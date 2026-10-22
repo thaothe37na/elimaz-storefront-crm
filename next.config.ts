@@ -11,6 +11,8 @@ const securityHeaders = [
 ];
 const config: NextConfig = {
 	poweredByHeader: false,
+	// Lower peak memory for production builds on the shared VPS.
+	experimental: { webpackMemoryOptimizations: true },
 	// Dev only: lets the Nhanh OAuth test run through an ngrok https tunnel (open.nhanh.vn rejects localhost).
 	allowedDevOrigins: ["*.ngrok-free.app"],
 	logging: { incomingRequests: { ignore: [/\/api\/auth\//, /\/tai-khoan\//, /\/api\/admin\//] } },

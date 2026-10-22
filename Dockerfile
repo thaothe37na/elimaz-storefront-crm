@@ -12,7 +12,8 @@ COPY . .
 # next.config reads APP_ORIGIN at build time (HSTS only behind HTTPS).
 ARG APP_ORIGIN=
 ENV NEXT_TELEMETRY_DISABLED=1 APP_ORIGIN=$APP_ORIGIN
-RUN npm run build && npm prune --omit=dev
+# Webpack build with a capped heap: Turbopack's parallel build ran out of memory on the shared VPS (exit 137).
+RUN NODE_OPTIONS=--max-old-space-size=1536 npx next build --webpack && npm prune --omit=dev
 
 FROM node:22-alpine AS run
 WORKDIR /app
@@ -28,6 +29,6 @@ RUN rm -rf .next/cache && ln -s /data/next-cache .next/cache
 USER elimaz
 VOLUME ["/data"]
 EXPOSE 4175
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://127.0.0.1:4175/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+HEALTHCHECK --interval=30s --timeout=15s --start-period=60s CMD node -e "fetch('http://127.0.0.1:4175/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 # Secrets live on the data volume (/data/app.env, written on the host), never in git or the image.
 CMD ["sh", "-c", "mkdir -p /data/next-cache; set -a; [ -f /data/app.env ] && . /data/app.env; set +a; exec npx next start --hostname 0.0.0.0 --port 4175"]
