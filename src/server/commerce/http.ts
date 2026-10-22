@@ -1,6 +1,8 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { catalogFiltersFromSearch } from "../../features/catalog/filters";
-import { createContactRequest } from "../contact/service";
+import { reasons } from "../../features/support/client";
+import { contactInput, createContactRequest } from "../contact/service";
+import { notifyStaff } from "../notify/telegram";
 import { createSupport } from "../support/service";
 import { CommerceError, type Config, createCommerce } from "./service";
 
@@ -68,7 +70,7 @@ export function createHandler(
 					? token
 					: randomBytes(32).toString("hex");
 			if (session !== token)
-				newCookie = `elimaz_fixture_session=${session}; HttpOnly; SameSite=Strict; Path=/commerce/v1; Max-Age=86400${new URL(config.origin).protocol === "https:" ? "; Secure" : ""}`;
+				newCookie = `elimaz_fixture_session=${session}; HttpOnly; SameSite=Strict; Path=/commerce/v1; Max-Age=15552000${new URL(config.origin).protocol === "https:" ? "; Secure" : ""}`;
 			const owner = createHash("sha256").update(session).digest("hex");
 			const customerId = [
 				"orders",
@@ -143,9 +145,30 @@ export function createHandler(
 					path.length === 3
 				) {
 					if (request.method === "GET") data = await support.list(path[1]);
-					else if (request.method === "POST")
-						data = await support.create(path[1], await readJson(request));
-					else throw new CommerceError("METHOD_NOT_ALLOWED", 405);
+					else if (request.method === "POST") {
+						const created = await support.create(
+							path[1],
+							await readJson(request),
+						);
+						data = created;
+						const kind = {
+							CANCEL: "hủy đơn",
+							EXCHANGE: "đổi hàng",
+							QUESTION: "hỗ trợ",
+						}[created.type];
+						void notifyStaff(
+							[
+								`📮 Yêu cầu ${kind} ${created.ref}`,
+								`Đơn: ${created.orderRef}`,
+								`Lý do: ${reasons[created.reason] ?? created.reason}`,
+								...(created.items.length
+									? [`Số dòng sản phẩm: ${created.items.length}`]
+									: []),
+								...(created.message ? [`Nội dung: ${created.message}`] : []),
+								`Xử lý tại ${config.origin}/quan-tri`,
+							].join("\n"),
+						);
+					} else throw new CommerceError("METHOD_NOT_ALLOWED", 405);
 				} else if (
 					resource === "orders" &&
 					path[2] === "attachments" &&
@@ -261,12 +284,33 @@ export function createHandler(
 					data = await api.order(owner, path[1], customerId);
 				else throw new CommerceError("NOT_FOUND", 404);
 			} else {
+				if (path.length === 1 && resource === "order-lookups") {
+					data = api.lookupOrder(owner, await readJson(request));
+					return respond({
+						data,
+						meta: {
+							source: config.mode,
+							environment: config.deployment,
+							requestId,
+						},
+					});
+				}
 				if (path.length === 1 && resource === "contact-requests") {
-					data = createContactRequest(
-						config.dataDir,
-						owner,
-						await readJson(request),
-					);
+					const body = await readJson(request);
+					data = createContactRequest(config.dataDir, owner, body);
+					const contact = contactInput.safeParse(body);
+					if (contact.success)
+						void notifyStaff(
+							[
+								`☎️ Yêu cầu liên hệ ${(data as { ref: string }).ref}`,
+								`Khách: ${contact.data.name} · ${contact.data.mobile}`,
+								...(contact.data.orderRef
+									? [`Đơn: ${contact.data.orderRef}`]
+									: []),
+								`Nội dung: ${contact.data.message}`,
+								`Xử lý tại ${config.origin}/quan-tri`,
+							].join("\n"),
+						);
 					return respond({
 						data,
 						meta: {

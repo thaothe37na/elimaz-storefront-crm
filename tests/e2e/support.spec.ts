@@ -1,5 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import sharp from "sharp";
+
 async function order(page: import("@playwright/test").Page) {
 	const origin = "http://127.0.0.1:4176";
 	await page.request.get("/commerce/v1/catalog");
@@ -33,13 +34,14 @@ async function order(page: import("@playwright/test").Page) {
 		});
 	return result.data.orderRef as string;
 }
-test("owned order lookup opens details but a fresh browser cannot recover it just by reference", async ({
+test("order lookup needs the order code plus the phone it was placed with, on any device", async ({
 	page,
 	browser,
 }) => {
 	const ref = await order(page);
 	await page.goto("/tra-cuu");
 	await page.getByLabel("Mã đơn hàng", { exact: true }).fill(ref);
+	await page.getByLabel("Số điện thoại đặt hàng").fill("0900000000");
 	await page.getByRole("button", { name: "Xem đơn hàng", exact: true }).click();
 	await expect(
 		page.getByRole("heading", {
@@ -52,13 +54,25 @@ test("owned order lookup opens details but a fresh browser cannot recover it jus
 		const tab = await other.newPage();
 		await tab.goto("/tra-cuu");
 		await tab.getByLabel("Mã đơn hàng", { exact: true }).fill(ref);
+		await tab.getByLabel("Số điện thoại đặt hàng").fill("0911111111");
 		await tab
 			.getByRole("button", { name: "Xem đơn hàng", exact: true })
 			.click();
 		await expect(
-			tab.getByRole("alert").filter({ hasText: "Chưa mở được đơn hàng" }),
+			tab.getByRole("alert").filter({ hasText: "Không tìm thấy đơn" }),
 		).toBeVisible();
 		await expect(tab.getByText("0900000000")).toHaveCount(0);
+		// The phone the order was placed with opens it on this other device.
+		await tab.getByLabel("Số điện thoại đặt hàng").fill("090 000 0000");
+		await tab
+			.getByRole("button", { name: "Xem đơn hàng", exact: true })
+			.click();
+		await expect(
+			tab.getByRole("heading", {
+				name: "Đơn đang chờ ELIMAZ xác nhận",
+				exact: true,
+			}),
+		).toBeVisible();
 	} finally {
 		await other.close();
 	}

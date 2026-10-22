@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { orderSchema } from "../features/checkout/contracts";
+import { z } from "zod";
 import { commerceRequest } from "../features/commerce/client";
+import { PublicApiError } from "../features/commerce/contracts";
 import { FormField } from "./FormField";
 export function OrderLookup() {
 	const [ref, setRef] = useState(""),
+		[mobile, setMobile] = useState(""),
 		[busy, setBusy] = useState(false),
 		[error, setError] = useState(""),
 		router = useRouter();
@@ -15,8 +17,8 @@ export function OrderLookup() {
 			<p className="kicker">ELIMAZ / HỖ TRỢ SAU MUA</p>
 			<h1>Tra cứu đơn hàng</h1>
 			<p className="lookup-lead">
-				Nhập mã đơn để mở đơn đã đặt trên trình duyệt này hoặc tài khoản đã đăng
-				nhập.
+				Nhập mã đơn và số điện thoại đã dùng khi đặt hàng để xem đơn trên bất kỳ
+				thiết bị nào.
 			</p>
 			<form
 				className="lookup-form"
@@ -25,14 +27,17 @@ export function OrderLookup() {
 					setError("");
 					setBusy(true);
 					try {
-						const order = await commerceRequest(
-							"orders/" + encodeURIComponent(ref.trim()),
-							orderSchema,
+						const found = await commerceRequest(
+							"order-lookups",
+							z.object({ publicRef: z.string() }),
+							{ body: { orderRef: ref.trim(), mobile: mobile.trim() } },
 						);
-						router.push("/don-hang/" + encodeURIComponent(order.publicRef));
-					} catch {
+						router.push("/don-hang/" + encodeURIComponent(found.publicRef));
+					} catch (e) {
 						setError(
-							"Chưa mở được đơn hàng. Vui lòng dùng trình duyệt đã đặt hàng hoặc đăng nhập đúng tài khoản.",
+							e instanceof PublicApiError && e.code === "RATE_LIMITED"
+								? "Bạn đã thử quá nhiều lần với mã đơn này. Vui lòng thử lại sau 1 giờ hoặc liên hệ ELIMAZ."
+								: "Không tìm thấy đơn khớp mã đơn và số điện thoại. Vui lòng kiểm tra lại.",
 						);
 					} finally {
 						setBusy(false);
@@ -48,6 +53,18 @@ export function OrderLookup() {
 					required
 					maxLength={100}
 					autoComplete="off"
+				/>
+				<FormField
+					id="orderMobile"
+					label="Số điện thoại đặt hàng"
+					placeholder="Ví dụ: 0912 345 678"
+					type="tel"
+					inputMode="tel"
+					value={mobile}
+					onChange={(e) => setMobile(e.target.value)}
+					required
+					maxLength={20}
+					autoComplete="tel"
 				/>
 				{error && (
 					<p role="alert" className="field-error">

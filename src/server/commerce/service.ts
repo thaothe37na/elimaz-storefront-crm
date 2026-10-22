@@ -12,6 +12,7 @@ import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
 import { type NhanhSettings, readNhanhSettings } from "../nhanh/config";
 import { mapProduct } from "../nhanh/mapping";
 import { createNhanhSource, VARIANT_PREFIX } from "../nhanh/source";
+import { notifyStaff, vnd } from "../notify/telegram";
 import {
 	activeFlash,
 	applyPromotions,
@@ -513,6 +514,11 @@ function sqliteStore(directory: string) {
 				customerId?: string,
 			): Store["orders"][string] | undefined;
 			customerOrders(customerId: string): { publicRef: string }[];
+			// Order lookup by code + phone: the matching browser is granted access to that order.
+			lookupRow(id: string): Store["orders"][string] | undefined;
+			grantOrder(id: string, owner: string): void;
+			lookupFailures(id: string, since: number): number;
+			recordLookupFailure(id: string): void;
 			findIntent(
 				owner: string,
 				field: "fingerprint" | "intentRef",
@@ -531,6 +537,9 @@ function sqliteStore(directory: string) {
 				db.exec(
 					`CREATE TABLE IF NOT EXISTS ${table}(id TEXT PRIMARY KEY, owner TEXT NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)))`,
 				);
+			db.exec(
+				"CREATE TABLE IF NOT EXISTS order_access(id TEXT NOT NULL, owner TEXT NOT NULL, granted_at INTEGER NOT NULL, PRIMARY KEY(id, owner)); CREATE TABLE IF NOT EXISTS order_lookup_failures(id TEXT NOT NULL, at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS order_lookup_failures_id ON order_lookup_failures(id, at)",
+			);
 			db.exec(
 				"CREATE INDEX IF NOT EXISTS intents_owner_fingerprint ON intents(owner,json_extract(payload,'$.fingerprint')); CREATE INDEX IF NOT EXISTS intents_owner_ref ON intents(owner,json_extract(payload,'$.result.intentRef')); CREATE INDEX IF NOT EXISTS orders_customer ON orders(json_extract(payload,'$.customerId')); CREATE INDEX IF NOT EXISTS orders_owner ON orders(owner)",
 			);
@@ -579,12 +588,37 @@ function sqliteStore(directory: string) {
 						getOrder(id, owner, customerId) {
 							const row = db
 								.prepare(
-									"SELECT payload FROM orders WHERE id=? AND ((owner=? AND json_extract(payload,'$.customerId') IS NULL) OR json_extract(payload,'$.customerId')=?)",
+									"SELECT payload FROM orders WHERE id=? AND ((owner=? AND json_extract(payload,'$.customerId') IS NULL) OR json_extract(payload,'$.customerId')=? OR EXISTS(SELECT 1 FROM order_access a WHERE a.id=orders.id AND a.owner=?))",
 								)
-								.get(id, owner, customerId ?? null) as
+								.get(id, owner, customerId ?? null, owner) as
 								| { payload: string }
 								| undefined;
 							return row ? JSON.parse(row.payload) : undefined;
+						},
+						lookupRow(id) {
+							const row = db
+								.prepare("SELECT payload FROM orders WHERE id=?")
+								.get(id) as { payload: string } | undefined;
+							return row ? JSON.parse(row.payload) : undefined;
+						},
+						grantOrder(id, owner) {
+							db.prepare(
+								"INSERT INTO order_access(id,owner,granted_at) VALUES(?,?,?) ON CONFLICT(id,owner) DO NOTHING",
+							).run(id, owner, Date.now());
+						},
+						lookupFailures(id, since) {
+							return (
+								db
+									.prepare(
+										"SELECT COUNT(*) n FROM order_lookup_failures WHERE id=? AND at>=?",
+									)
+									.get(id, since) as { n: number }
+							).n;
+						},
+						recordLookupFailure(id) {
+							db.prepare(
+								"INSERT INTO order_lookup_failures(id,at) VALUES(?,?)",
+							).run(id, Date.now());
 						},
 						customerOrders(customerId) {
 							return db
@@ -1168,7 +1202,40 @@ export function createCommerce(config: Config) {
 				? prepared.row.result
 				: recoverNhanh(source, prepared.row, key, customerId);
 		}
-		return sendNhanh(source, prepared.row, key);
+		const result = await sendNhanh(source, prepared.row, key);
+		if (result.status === "ACCEPTED") notifyNewOrder(prepared.row);
+		return result;
+	}
+	// New web order → Sale Telegram group (no-op unless configured).
+	function notifyNewOrder(row: Store["intents"][string]) {
+		const order = store.transaction((repo) =>
+			repo.get("orders", row.sourceOrderRef, row.owner),
+		)?.order;
+		if (!order) return;
+		const all = listProducts();
+		const lines = order.lines.map((l) => {
+			const product = all.find((p) =>
+				p.variants.some((v) => v.id === l.variantId),
+			);
+			const variant = product?.variants.find((v) => v.id === l.variantId);
+			return `• ${product?.name ?? l.variantId}${variant ? ` (${[variant.color, variant.size].filter(Boolean).join(" / ")})` : ""} × ${l.quantity} — ${vnd(l.lineTotal)}`;
+		});
+		const fee =
+			order.shippingFee.state === "QUOTED"
+				? vnd(order.shippingFee.amount)
+				: "chờ xác nhận";
+		void notifyStaff(
+			[
+				`🛍 Đơn web mới ${order.publicRef}`,
+				row.nhanh?.dryRun ? "(chạy thử, chưa gửi Nhanh)" : "Đã tạo trên Nhanh",
+				"",
+				`Khách: ${order.recipient?.name ?? ""} · ${order.recipient?.mobile ?? ""}`,
+				...lines,
+				`Phí giao: ${fee}${order.shipping ? ` · ${order.shipping.carrierName}` : ""}`,
+				`Tổng: ${order.payableTotal === null ? "chờ xác nhận" : vnd(order.payableTotal)}`,
+				...(order.note ? [`Ghi chú: ${order.note}`] : []),
+			].join("\n"),
+		);
 	}
 	// Dry run: keep the exact order/add body plus a readable summary to compare with the CRM by hand.
 	function saveDryRun(row: Store["intents"][string], key: string) {
@@ -1688,6 +1755,48 @@ export function createCommerce(config: Config) {
 			});
 		},
 
+		/**
+		 * Guest lookup from any device: the order code plus the phone number it was placed with. A match grants this
+		 * browser access to the order; wrong phones are limited per order so a leaked code cannot be brute-forced.
+		 */
+		lookupOrder(owner: string, input: unknown) {
+			const { orderRef, mobile } = parse(
+				z.strictObject({
+					orderRef: z.string().trim().min(8).max(100),
+					mobile: z.string().trim().min(9).max(20),
+				}),
+				input,
+			);
+			const ref = orderRef
+				.replace(/^elimaz-/i, "ELIMAZ-")
+				.replace(
+					/^(ELIMAZ-)(.*)$/,
+					(_, p: string, rest: string) => p + rest.toLowerCase(),
+				);
+			const phone = normalizeMobile(mobile);
+			// The failure must be committed, so the outcome is returned from the transaction and thrown after it.
+			const outcome = store.transaction((repo) => {
+				if (repo.lookupFailures(ref, Date.now() - 3600_000) >= 5)
+					return "RATE_LIMITED" as const;
+				const row = repo.lookupRow(ref);
+				if (
+					!row ||
+					row.order.pendingSource ||
+					!phone ||
+					normalizeMobile(row.order.recipient?.mobile ?? "") !== phone
+				) {
+					repo.recordLookupFailure(ref);
+					return "NOT_FOUND" as const;
+				}
+				repo.grantOrder(ref, owner);
+				return "GRANTED" as const;
+			});
+			if (outcome === "RATE_LIMITED")
+				throw new CommerceError("RATE_LIMITED", 429);
+			if (outcome === "NOT_FOUND") throw new CommerceError("NOT_FOUND", 404);
+			return { publicRef: ref };
+		},
+
 		async order(owner: string, ref: string, customerId?: string) {
 			return store.transaction((repo) => {
 				const row = repo.getOrder(ref, owner, customerId);
@@ -1699,6 +1808,12 @@ export function createCommerce(config: Config) {
 			});
 		},
 	};
+}
+
+// "+84 912 345 678", "0912.345.678" → "0912345678"; anything else → "".
+function normalizeMobile(value: string) {
+	const digits = value.replace(/\D/g, "").replace(/^84(?=\d{9}$)/, "0");
+	return /^0\d{9}$/.test(digits) ? digits : "";
 }
 
 // Mapping only: not a live transport. Public DTO never includes costs or credentials.

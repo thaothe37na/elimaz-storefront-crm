@@ -120,6 +120,38 @@ describe("fixture API contract", () => {
 			restarted.order("session-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", a.orderRef!),
 		).rejects.toThrow(/NOT_FOUND/);
 	});
+	it("opens an order on another device with the order code and the phone it was placed with", async () => {
+		const dataDir = await mkdtemp(join(tmpdir(), "elimaz-lookup-"));
+		const api = createCommerce({ ...config, dataDir });
+		const q = await quote(api);
+		const placed = await api.checkout(owner, {
+			quoteId: q.id,
+			quoteVersion: q.version,
+			idempotencyKey: "checkout-key-lookup-1",
+		});
+		const ref = placed.orderRef as string;
+		const other = "session-cccccccccccccccccccccccccccccccc";
+		await expect(api.order(other, ref)).rejects.toThrow(/NOT_FOUND/);
+		// Wrong phone: nothing granted.
+		expect(() =>
+			api.lookupOrder(other, { orderRef: ref, mobile: "0911111111" }),
+		).toThrow(/NOT_FOUND/);
+		await expect(api.order(other, ref)).rejects.toThrow(/NOT_FOUND/);
+		// Same phone written another way grants this device.
+		expect(
+			api.lookupOrder(other, { orderRef: ref, mobile: "+84 900 000 000" }),
+		).toEqual({ publicRef: ref });
+		expect((await api.order(other, ref)).publicRef).toBe(ref);
+		// A leaked code cannot be brute-forced: five wrong phones lock lookups for that order.
+		const third = "session-dddddddddddddddddddddddddddddddd";
+		for (let i = 0; i < 4; i++)
+			expect(() =>
+				api.lookupOrder(third, { orderRef: ref, mobile: `090000000${i + 1}` }),
+			).toThrow(/NOT_FOUND/);
+		expect(() =>
+			api.lookupOrder(third, { orderRef: ref, mobile: "0900000000" }),
+		).toThrow(/RATE_LIMITED/);
+	});
 	it("rejects same key with changed payload and another owner cannot read intent", async () => {
 		const api = await setup(),
 			q = await quote(api),
