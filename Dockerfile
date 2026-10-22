@@ -1,8 +1,10 @@
 # ELIMAZ storefront — single-host production image (spec 10: one host writes SQLite on a persistent disk).
 # Built on GitHub Actions (.github/workflows/docker.yml) and pulled by Coolify, so the shared VPS never builds.
-# Debian slim: better-sqlite3 and sharp download prebuilt glibc binaries instead of compiling with g++.
+# better-sqlite3 may have no prebuilt binary for this Node: compile it here (GitHub runner); the runtime stage
+# stays slim and only receives the traced files.
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 
