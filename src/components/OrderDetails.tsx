@@ -1,7 +1,6 @@
 "use client";
 import { Lock } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
 import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
@@ -11,6 +10,7 @@ import {
 	exchangeEligibilitySchema,
 } from "../features/support/contracts";
 import { money } from "./ProductCard";
+import Link from "./SmartLink";
 export function OrderDetails({ publicRef }: { publicRef: string }) {
 	const [order, setOrder] = useState<PublicOrder | null>(null),
 		[error, setError] = useState(""),

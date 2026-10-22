@@ -1,20 +1,18 @@
+// Any other route: a thin progress bar and a neutral text skeleton (listing routes have their own grid skeleton).
 export default function Loading() {
 	return (
-		<div
-			className="shell-container loading-page"
-			role="status"
-			aria-busy="true"
-		>
-			<p className="loading-title">Đang tải sản phẩm</p>
-			<div className="product-grid" aria-hidden="true">
-				{[0, 1, 2, 3].map((i) => (
-					<div className="skeleton-card" key={i}>
-						<span />
-						<span />
-						<span />
-					</div>
-				))}
+		<>
+			<div className="route-progress" aria-hidden="true" />
+			<div
+				className="shell-container page-skeleton"
+				role="status"
+				aria-busy="true"
+				aria-label="Đang tải trang"
+			>
+				<span />
+				<span />
+				<span />
 			</div>
-		</div>
+		</>
 	);
 }

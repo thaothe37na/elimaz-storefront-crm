@@ -1,6 +1,5 @@
 "use client";
 import { Check, Clock } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
 import { commerceRequest } from "../features/commerce/client";
@@ -11,6 +10,7 @@ import {
 	serviceRequestSchema,
 } from "../features/support/contracts";
 import { Dialog } from "./Dialog";
+import Link from "./SmartLink";
 import { SupportReplies } from "./SupportReplies";
 export function SupportCase({ requestRef }: { requestRef: string }) {
 	const [request, setRequest] = useState<ServiceRequest | null>(null),

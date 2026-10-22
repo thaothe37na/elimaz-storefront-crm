@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -13,6 +12,7 @@ import {
 	serviceRequestSchema,
 	serviceRequestsSchema,
 } from "../features/support/contracts";
+import Link from "./SmartLink";
 export function SupportForm({
 	orderRef,
 	initialType = "QUESTION",

@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import Link from "../../../components/SmartLink";
 import { guides } from "../../../features/content/guides";
 export function generateStaticParams() {
 	return guides.map((g) => ({ slug: g.slug }));

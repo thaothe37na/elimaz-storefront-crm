@@ -6287,3 +6287,98 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 		font-size: 36px;
 	}
 }
+
+/* Route transitions (React <ViewTransition> + View Transitions API; other browsers simply swap pages).
+   Only the page body animates: the header stays put, the old page leaves fast, the new one rises in. */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation: none;
+}
+::view-transition-old(.page-fade) {
+	animation: 120ms ease-out both vt-fade-out;
+}
+::view-transition-new(.page-fade) {
+	animation: 260ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both vt-rise-in;
+}
+@keyframes vt-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes vt-rise-in {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-old(.page-fade),
+	::view-transition-new(.page-fade) {
+		animation: none;
+	}
+}
+
+/* Product photos fade in when decoded instead of popping in line by line. */
+img[data-fade] {
+	transition: opacity 0.35s ease;
+}
+img[data-fade]:not([data-loaded]) {
+	opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+	img[data-fade] {
+		transition: none;
+	}
+}
+
+/* Navigation feedback: a thin progress bar under the header while the next page loads. */
+.route-progress {
+	position: fixed;
+	inset: env(safe-area-inset-top, 0px) 0 auto;
+	height: 2px;
+	z-index: 60;
+	overflow: hidden;
+	pointer-events: none;
+}
+.route-progress::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	width: 40%;
+	background: var(--brown);
+	animation: route-progress 0.9s ease-in-out infinite;
+}
+@keyframes route-progress {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(250%);
+	}
+}
+.page-skeleton {
+	display: grid;
+	gap: 14px;
+	padding-block: 32px 64px;
+}
+.page-skeleton span {
+	display: block;
+	height: 14px;
+	border-radius: 2px;
+	background: #f1ece7;
+}
+.page-skeleton span:first-child {
+	width: 40%;
+	height: 28px;
+}
+.page-skeleton span:nth-child(2) {
+	width: 70%;
+}
+.page-skeleton span:nth-child(3) {
+	width: 55%;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.page-skeleton span {
+		animation: skeleton-pulse 1.4s ease-in-out infinite;
+	}
+}

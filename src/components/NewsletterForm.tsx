@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
 import { useId, useState } from "react";
+import Link from "./SmartLink";
 /** Newsletter sign-up (spec 22/Q02): email + explicit consent; nothing is sent until a provider is chosen. */
 export function NewsletterForm({ compact = false }: { compact?: boolean }) {
 	const id = useId();

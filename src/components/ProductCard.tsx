@@ -1,6 +1,5 @@
 "use client";
 import Image from "next/image";
-import Link from "next/link";
 import { useState } from "react";
 import { colorLabel, swatchStyle } from "../features/catalog/swatch";
 import type { PublicProduct } from "../features/commerce/contracts";
@@ -10,6 +9,7 @@ import {
 	salePrice,
 	usePromotions,
 } from "../features/promotions/client";
+import Link from "./SmartLink";
 import { WishlistButton } from "./WishlistButton";
 export const money = (amount: number) =>
 	new Intl.NumberFormat("vi-VN", {
@@ -57,6 +57,10 @@ export function ProductCard({
 							fill
 							sizes="(min-width:1000px) 25vw, 50vw"
 							priority={priority}
+							data-fade=""
+							onLoad={(e) => {
+								e.currentTarget.dataset.loaded = "";
+							}}
 						/>
 					) : (
 						<span className="no-image">

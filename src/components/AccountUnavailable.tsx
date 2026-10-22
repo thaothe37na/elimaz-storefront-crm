@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./SmartLink";
 // Shown while customer accounts are not enabled (no mail provider yet): guests can still order and follow orders.
 export function AccountUnavailable() {
 	return (

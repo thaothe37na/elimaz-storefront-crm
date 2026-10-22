@@ -1,7 +1,6 @@
 "use client";
 import { ArrowRight, ChevronRight, Info } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { commerceRequest } from "../features/commerce/client";
 import {
@@ -10,6 +9,7 @@ import {
 	type PublicProduct,
 } from "../features/commerce/contracts";
 import { money } from "./ProductCard";
+import Link from "./SmartLink";
 
 const suggestions = ["Sơ mi", "Chân váy", "Quần suông"];
 export function SearchPreview({

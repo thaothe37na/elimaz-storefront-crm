@@ -9,7 +9,6 @@ import {
 	User,
 } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { authRequest } from "../features/account/client";
@@ -18,6 +17,7 @@ import type { Category } from "../features/commerce/contracts";
 import { Dialog } from "./Dialog";
 import { SearchField } from "./SearchField";
 import { SearchPreview } from "./SearchPreview";
+import Link from "./SmartLink";
 
 const nav = [
 	["Hàng mới", "/san-pham?sort=newest"],
@@ -53,6 +53,26 @@ export function Header({
 	const searchInput = useRef<HTMLInputElement>(null);
 	const router = useRouter();
 	const path = usePathname();
+	// Main shopping pages are prefetched in full once the browser is idle, so the first menu tap is instant.
+	useEffect(() => {
+		const warm = () => {
+			for (const href of [
+				"/san-pham",
+				"/san-pham?sort=newest",
+				"/danh-muc",
+				"/bo-suu-tap",
+				"/gio-hang",
+			])
+				router.prefetch(href);
+		};
+		const idle =
+			window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1200));
+		const id = idle(warm);
+		return () => {
+			if (window.cancelIdleCallback && typeof id === "number")
+				window.cancelIdleCallback(id);
+		};
+	}, [router]);
 	useEffect(() => {
 		if (!menu) return;
 		let live = true;

@@ -1,9 +1,9 @@
 "use client";
 import { Star } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { PublicVariant } from "../features/commerce/contracts";
 import { Dialog } from "./Dialog";
+import Link from "./SmartLink";
 
 type Review = {
 	id: string;

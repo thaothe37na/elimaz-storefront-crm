@@ -1,7 +1,7 @@
 "use client";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import Link from "./SmartLink";
 export function Unsubscribe() {
 	const token = useSearchParams().get("token") ?? "";
 	const [state, setState] = useState<"idle" | "sending" | "done" | "error">(

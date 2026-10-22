@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import Link from "next/link";
+import Link from "../../components/SmartLink";
 import { guides } from "../../features/content/guides";
 export const metadata = { title: "Cẩm nang" };
 export default function Page() {

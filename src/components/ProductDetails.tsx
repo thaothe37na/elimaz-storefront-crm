@@ -11,7 +11,6 @@ import {
 	Undo2,
 } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { addToCart, cartWriteMessage, useCart } from "../features/cart/store";
 import { sortSizes } from "../features/catalog/sizes";
@@ -33,6 +32,7 @@ import { Dialog } from "./Dialog";
 import { money } from "./ProductCard";
 import { ProductGallery } from "./ProductGallery";
 import { SizeGuide } from "./SizeGuide";
+import Link from "./SmartLink";
 import { WishlistButton } from "./WishlistButton";
 
 /** Big-site pattern: no exact stock, only a hint when the chosen size is nearly gone. */

@@ -1,7 +1,6 @@
 "use client";
 import { ArrowRight } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -14,6 +13,7 @@ import { safeReturnPath } from "../features/account/paths";
 import { usePromotions } from "../features/promotions/client";
 import { Dialog } from "./Dialog";
 import { FormField } from "./FormField";
+import Link from "./SmartLink";
 export type AccountCustomer = {
 	id: string;
 	name: string;

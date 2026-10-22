@@ -14,15 +14,22 @@ const config: NextConfig = {
 	output: "standalone",
 	poweredByHeader: false,
 	// Lower peak memory for production builds on the shared VPS.
-	experimental: { webpackMemoryOptimizations: true },
+	experimental: {
+		webpackMemoryOptimizations: true,
+		// Client cache: pages prefetched on intent (or visited) are reused instead of refetched, so back/forward and
+		// repeat visits are instant. Stock shown may be up to this old; checkout always re-checks on the server.
+		staleTimes: { dynamic: 30, static: 120 },
+	},
 	// Dev only: lets the Nhanh OAuth test run through an ngrok https tunnel (open.nhanh.vn rejects localhost).
 	allowedDevOrigins: ["*.ngrok-free.app"],
 	logging: { incomingRequests: { ignore: [/\/api\/auth\//, /\/tai-khoan\//, /\/api\/admin\//] } },
 	// Product photos in live mode come from Nhanh's CDN (images.avatar/others in product/list).
 	images: {
-		// Product photos load straight from Nhanh's CDN (Cloudflare, close to Vietnamese shoppers) instead of being
-		// fetched and re-encoded by our server, which timed out on the shared VPS.
-		unoptimized: true,
+		// Nhanh originals reach 380 KB: serve resized WebP. Each size is encoded once and kept 30 days on the data
+		// volume (.next/cache → /data/next-cache), so a redeploy does not re-encode the catalog.
+		formats: ["image/webp"],
+		deviceSizes: [360, 480, 640, 828, 1080, 1280],
+		imageSizes: [96, 160, 240, 320],
 		minimumCacheTTL: 2592000,
 		remotePatterns: [
 			{ protocol: "https", hostname: "pos.nvncdn.com" },

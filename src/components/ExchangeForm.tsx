@@ -1,6 +1,5 @@
 "use client";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -20,6 +19,7 @@ import {
 	exchangeEligibilitySchema,
 	serviceRequestSchema,
 } from "../features/support/contracts";
+import Link from "./SmartLink";
 
 type Choice = {
 	quantity: number;

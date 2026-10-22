@@ -1,6 +1,5 @@
 "use client";
 import { Check } from "lucide-react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { applyPurchaseToCart } from "../features/cart/store";
@@ -14,6 +13,7 @@ import {
 import { clearPending } from "../features/checkout/recovery";
 import { commerceRequest } from "../features/commerce/client";
 import { money } from "./ProductCard";
+import Link from "./SmartLink";
 export function CheckoutResult() {
 	const params = useSearchParams(),
 		ref = params.get("intent") ?? "";

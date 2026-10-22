@@ -1,7 +1,6 @@
 "use client";
 import { ChevronDown } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
@@ -31,6 +30,7 @@ import { AddressPicker } from "./AddressPicker";
 import { FormField } from "./FormField";
 import { PriceReview } from "./PriceReview";
 import { money } from "./ProductCard";
+import Link from "./SmartLink";
 
 /** Engine coupon errors (spec 22/Q03) in customer words. */
 const couponMessages: Record<string, string> = {

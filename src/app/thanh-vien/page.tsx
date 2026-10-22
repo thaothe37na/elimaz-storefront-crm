@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import Link from "../../components/SmartLink";
 import { support } from "../../features/content/config";
 import { loyaltyEarnRule, loyaltyTiers } from "../../features/content/loyalty";
 import { promoFlags } from "../../server/promotions/source";

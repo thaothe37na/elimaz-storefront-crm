@@ -1,10 +1,10 @@
 import { ArrowRight } from "lucide-react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductCard } from "../../../components/ProductCard";
 import { ProductDetails } from "../../../components/ProductDetails";
 import { ProductReviews } from "../../../components/ProductReviews";
 import { RecentlyViewed } from "../../../components/RecentlyViewed";
+import Link from "../../../components/SmartLink";
 import {
 	editorialSort,
 	NEW_ARRIVALS,

@@ -1,7 +1,6 @@
 "use client";
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import type { CartLine } from "../features/cart/model";
@@ -18,6 +17,7 @@ import { salePrice, usePromotions } from "../features/promotions/client";
 import { CartItemEditor } from "./CartItemEditor";
 import { Dialog } from "./Dialog";
 import { money } from "./ProductCard";
+import Link from "./SmartLink";
 
 type Action = {
 	kind: "edit" | "remove";

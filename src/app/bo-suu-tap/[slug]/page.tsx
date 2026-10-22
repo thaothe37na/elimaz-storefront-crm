@@ -1,8 +1,8 @@
 import { ArrowRight } from "lucide-react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CollectionArtwork } from "../../../components/CollectionArtwork";
 import { ProductCard } from "../../../components/ProductCard";
+import Link from "../../../components/SmartLink";
 import {
 	collectionProducts,
 	collections,

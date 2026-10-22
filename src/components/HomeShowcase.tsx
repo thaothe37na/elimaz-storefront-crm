@@ -1,10 +1,10 @@
 "use client";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRef, useState } from "react";
 import type { Category, PublicProduct } from "../features/commerce/contracts";
 import { ProductCard } from "./ProductCard";
+import Link from "./SmartLink";
 export type HomeSlide = {
 	image: { url: string; alt: string };
 	eyebrow: string;

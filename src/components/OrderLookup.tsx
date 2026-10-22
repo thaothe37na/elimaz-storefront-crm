@@ -1,11 +1,11 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { z } from "zod";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
 import { FormField } from "./FormField";
+import Link from "./SmartLink";
 export function OrderLookup() {
 	const [ref, setRef] = useState(""),
 		[mobile, setMobile] = useState(""),

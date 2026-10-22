@@ -1,9 +1,9 @@
 "use client";
 import { Heart } from "lucide-react";
-import Link from "next/link";
 import { useProducts } from "../features/catalog/use-products";
 import { useWishlist } from "../features/wishlist/store";
 import { ProductCard } from "./ProductCard";
+import Link from "./SmartLink";
 export function WishlistPage() {
 	const list = useWishlist();
 	const { items, status, retry } = useProducts(list.map((x) => x.variantId));

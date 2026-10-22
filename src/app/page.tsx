@@ -7,7 +7,6 @@ import {
 	Truck,
 } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { HomeFlash } from "../components/HomeFlash";
 import {
 	HomeHero,
@@ -16,6 +15,7 @@ import {
 } from "../components/HomeShowcase";
 import { ProductCard } from "../components/ProductCard";
 import { SearchForm } from "../components/SearchField";
+import Link from "../components/SmartLink";
 import {
 	CURATED,
 	editorialSort,

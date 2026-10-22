@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { type ReactNode, ViewTransition } from "react";
 import "@fontsource/montserrat/400.css";
 import "@fontsource/montserrat/500.css";
 import "@fontsource/montserrat/600.css";
@@ -85,7 +85,8 @@ export default function Layout({ children }: { children: ReactNode }) {
 						offers={promoFlags().flash}
 					/>
 					<main id="main" tabIndex={-1}>
-						{children}
+						{/* Route changes cross-fade (old page leaves fast, new one rises in); see .page-fade in globals.css. */}
+						<ViewTransition default="page-fade">{children}</ViewTransition>
 					</main>
 					<Footer
 						site={siteConfig()}

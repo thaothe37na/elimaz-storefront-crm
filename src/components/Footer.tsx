@@ -1,8 +1,8 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useRef } from "react";
 import type { SiteConfig } from "../server/site/config";
 import { NewsletterForm } from "./NewsletterForm";
+import Link from "./SmartLink";
 
 const groups = [
 	{

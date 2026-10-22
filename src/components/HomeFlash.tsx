@@ -1,9 +1,9 @@
 "use client";
 import { ArrowRight } from "lucide-react";
-import Link from "next/link";
 import { useProducts } from "../features/catalog/use-products";
 import { useCountdown, usePromotions } from "../features/promotions/client";
 import { ProductCard } from "./ProductCard";
+import Link from "./SmartLink";
 /** Home flash-sale module (design retail-flash): only while a real program is running. */
 export function HomeFlash() {
 	const promotions = usePromotions();

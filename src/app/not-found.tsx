@@ -1,5 +1,5 @@
 import { Info } from "lucide-react";
-import Link from "next/link";
+import Link from "../components/SmartLink";
 export default function NotFound() {
 	return (
 		<div className="shell-container state-page">
