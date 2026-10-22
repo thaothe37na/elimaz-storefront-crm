@@ -9,7 +9,12 @@ import {
 	type SourceVariant,
 } from "./mapping";
 import type { ModelRow, NhanhStore } from "./store";
-import { markWebhook, pendingWebhooks, purgeWebhooks } from "./webhook";
+import {
+	markWebhook,
+	pendingWebhooks,
+	purgeWebhooks,
+	webhookReceivedAt,
+} from "./webhook";
 
 type Client = ReturnType<typeof createNhanhClient>;
 const int = z.coerce.number().int();
@@ -358,6 +363,7 @@ export function processWebhooks(store: NhanhStore, settings: NhanhSettings) {
 	return done.length;
 }
 
+const lastWebhookRun = new Map<string, number>();
 // Single-flight background refresh: pages render from the snapshot while a sync runs.
 let running: Promise<unknown> | null = null;
 export function refreshInBackground(
@@ -366,7 +372,16 @@ export function refreshInBackground(
 	store: NhanhStore,
 	maxAgeMs = 10 * 60000,
 ) {
-	processWebhooks(store, settings);
+	// Open the inbox only when a webhook arrived since the last run (plus a 1-minute fallback for anything
+	// stored by another process), not on every request.
+	const lastRun = lastWebhookRun.get(settings.dataDir) ?? 0;
+	if (
+		webhookReceivedAt(settings.dataDir) >= lastRun ||
+		now() - lastRun >= 60_000
+	) {
+		lastWebhookRun.set(settings.dataDir, now());
+		processWebhooks(store, settings);
+	}
 	const last = Number(store.getState("catalogSyncedAt") ?? 0);
 	if (running || now() - last < maxAgeMs) return running;
 	running = syncCatalog(client, settings, store)

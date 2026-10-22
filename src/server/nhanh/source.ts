@@ -12,8 +12,17 @@ import {
 } from "./mapping";
 import { productCode, productDisplayName } from "./naming";
 import { createNhanhPromotionSource } from "./promotions";
-import { createNhanhStore } from "./store";
+import { catalogRevision, createNhanhStore } from "./store";
 import { refreshInBackground } from "./sync";
+
+type BuiltCatalog = {
+	products: (WebProduct & { sourceModelId: number })[];
+	categories: { id: string; name: string }[];
+};
+const catalogCache = new Map<
+	string,
+	{ revision: number; at: number; value: BuiltCatalog }
+>();
 
 // Adapts the synced Nhanh snapshot to the website catalog model and wraps the few live calls checkout needs.
 export const VARIANT_PREFIX = "nhanh-";
@@ -79,19 +88,34 @@ export function createNhanhSource(
 			reason: "catalog not synced yet",
 		});
 
-	function descriptionOf(modelId: number) {
-		const raw = store.getState(`desc:${modelId}`);
+	function descriptionOf(raw: string | undefined) {
 		const paragraphs = raw
 			? z.array(z.string()).catch([]).parse(JSON.parse(raw).paragraphs)
 			: [];
 		return paragraphs.length ? { description: paragraphs } : {};
 	}
 
+	// The built catalog is reused until the snapshot changes (sync, webhook, admin) or 5 minutes pass:
+	// every page and API call used to rebuild it from SQLite.
 	function catalog() {
-		const { models, variants, categories } = store.readCatalog();
+		const cacheKey = `${settings.dataDir}|${settings.requireImages !== false}`;
+		const revision = catalogRevision(settings.dataDir);
+		const hit = catalogCache.get(cacheKey);
+		if (hit && hit.revision === revision && Date.now() - hit.at < 300_000)
+			return hit.value;
+		const value = buildCatalog();
+		catalogCache.set(cacheKey, { revision, at: Date.now(), value });
+		return value;
+	}
+
+	function buildCatalog() {
+		const { models, variants, categories, descriptions } = store.readCatalog();
 		const byModel = new Map<number, typeof variants>();
-		for (const v of variants)
-			byModel.set(v.modelId, [...(byModel.get(v.modelId) ?? []), v]);
+		for (const v of variants) {
+			const list = byModel.get(v.modelId);
+			if (list) list.push(v);
+			else byModel.set(v.modelId, [v]);
+		}
 		const products: (WebProduct & { sourceModelId: number })[] = [];
 		for (const m of models) {
 			const visible = (byModel.get(m.id) ?? [])
@@ -127,7 +151,7 @@ export function createNhanhSource(
 				mediaStatus: Object.keys(galleryByColor).length
 					? "AVAILABLE"
 					: "MISSING",
-				...descriptionOf(m.id),
+				...descriptionOf(descriptions.get(m.id)),
 				galleryByColor,
 				variants: visible.map((v) => ({
 					id: VARIANT_PREFIX + v.sourceVariantId,

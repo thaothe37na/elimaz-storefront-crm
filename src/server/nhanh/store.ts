@@ -35,15 +35,26 @@ CREATE TABLE IF NOT EXISTS nhanh_state(key TEXT PRIMARY KEY, value TEXT NOT NULL
 	return db;
 }
 
+// One connection per data dir for the life of the server process: opening the file (and its DDL) on every read
+// cost more than the reads themselves. WAL keeps the sync and webhook writers compatible.
+const connections = new Map<string, Database.Database>();
+// Bumped on every write in this process (sync, webhooks, admin): readers cache derived data per revision.
+const revisions = new Map<string, number>();
+export function catalogRevision(dataDir: string) {
+	return revisions.get(resolve(/*turbopackIgnore: true*/ dataDir)) ?? 0;
+}
+
 export function createNhanhStore(dataDir: string) {
+	const key = resolve(/*turbopackIgnore: true*/ dataDir);
 	function use<T>(fn: (db: Database.Database) => T): T {
-		const db = open(dataDir);
-		try {
-			return fn(db);
-		} finally {
-			db.close();
+		let db = connections.get(key);
+		if (!db?.open) {
+			db = open(dataDir);
+			connections.set(key, db);
 		}
+		return fn(db);
 	}
+	const bump = () => revisions.set(key, (revisions.get(key) ?? 0) + 1);
 	return {
 		getState(key: string): string | null {
 			return use(
@@ -56,6 +67,7 @@ export function createNhanhStore(dataDir: string) {
 			);
 		},
 		setState(key: string, value: string) {
+			bump();
 			use((db) =>
 				db
 					.prepare(
@@ -70,6 +82,7 @@ export function createNhanhStore(dataDir: string) {
 			variants: { modelId: number; variant: SourceVariant }[],
 			syncedAt: number,
 		) {
+			bump();
 			use((db) =>
 				db.transaction(() => {
 					const m = db.prepare(
@@ -89,6 +102,7 @@ export function createNhanhStore(dataDir: string) {
 			);
 		},
 		hideVariants(ids: number[]) {
+			bump();
 			use((db) =>
 				db.transaction(() => {
 					const get = db.prepare(
@@ -115,6 +129,7 @@ export function createNhanhStore(dataDir: string) {
 			updates: { id: number; available: number }[],
 			syncedAt: number,
 		) {
+			bump();
 			use((db) =>
 				db.transaction(() => {
 					const get = db.prepare(
@@ -141,6 +156,7 @@ export function createNhanhStore(dataDir: string) {
 		replaceCategories(
 			rows: { id: number; name: string; parentId: number | null }[],
 		) {
+			bump();
 			use((db) =>
 				db.transaction(() => {
 					db.exec("DELETE FROM nhanh_categories");
@@ -180,7 +196,16 @@ export function createNhanhStore(dataDir: string) {
 					name: string;
 					parentId: number | null;
 				}[];
-				return { models, variants, categories };
+				const descriptions = new Map(
+					(
+						db
+							.prepare(
+								"SELECT key, value FROM nhanh_state WHERE key LIKE 'desc:%'",
+							)
+							.all() as { key: string; value: string }[]
+					).map((r) => [Number(r.key.slice(5)), r.value]),
+				);
+				return { models, variants, categories, descriptions };
 			});
 		},
 		variant(id: number): VariantRow | null {

@@ -52,6 +52,13 @@ function inbox(dataDir: string) {
 	return db;
 }
 
+// Arrival time of the newest stored event per data dir (this process), so readers apply the inbox only when
+// something new came in instead of opening it on every request.
+const lastReceived = new Map<string, number>();
+export function webhookReceivedAt(dataDir: string) {
+	return lastReceived.get(resolve(/*turbopackIgnore: true*/ dataDir)) ?? 0;
+}
+
 function sameToken(given: string | null, expected: string) {
 	if (!given) return false;
 	const a = Buffer.from(given),
@@ -105,6 +112,11 @@ export async function receiveWebhook(
 				"INSERT INTO nhanh_webhook_inbox(id,event,business_id,payload,received_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
 			)
 			.run(id, event, businessId ?? null, text, (config.now ?? Date.now)());
+		if (r.changes)
+			lastReceived.set(
+				resolve(/*turbopackIgnore: true*/ config.dataDir),
+				Date.now(),
+			);
 		return { status: 200, duplicate: r.changes === 0, event };
 	} finally {
 		db.close();
