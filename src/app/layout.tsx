@@ -1,9 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { Montserrat, Playfair_Display } from "next/font/google";
 import type { ReactNode } from "react";
-import "@fontsource/montserrat/400.css";
-import "@fontsource/montserrat/500.css";
-import "@fontsource/montserrat/600.css";
-import "@fontsource/playfair-display/400.css";
 import "../styles/globals.css";
 import { ContactActions } from "../components/ContactActions";
 import { Footer } from "../components/Footer";
@@ -12,6 +9,7 @@ import { MotionProvider } from "../components/MotionProvider";
 import { NetworkStatus } from "../components/NetworkStatus";
 import { PageTransition } from "../components/PageTransition";
 import type { PublicProduct } from "../features/commerce/contracts";
+import { customerAuthAvailable } from "../server/auth/config";
 import { readCommerce } from "../server/commerce/read";
 import { promoFlags } from "../server/promotions/source";
 import { siteConfig } from "../server/site/config";
@@ -21,6 +19,18 @@ const live = () => process.env.DEPLOYMENT_STAGE === "live";
 const description =
 	"ELIMAZ – thời trang công sở nữ: sơ mi, chân váy, quần thanh lịch mỗi ngày. Đặt hàng online, giao toàn quốc.";
 // Runtime metadata: the public origin and stage come from env (staging stays out of search results).
+// Self-hosted at build time (no request to Google), preloaded, Latin + Vietnamese only, one variable file per
+// subset instead of a file per weight; metric-matched fallbacks avoid text reflow while they load.
+const bodyFont = Montserrat({
+	subsets: ["latin", "vietnamese"],
+	display: "swap",
+	variable: "--font-montserrat",
+});
+const displayFont = Playfair_Display({
+	subsets: ["latin", "vietnamese"],
+	display: "swap",
+	variable: "--font-playfair",
+});
 // Browser UI (mobile address bar, PWA splash) in the brand brown.
 export const viewport: Viewport = { themeColor: "#6b4f3f" };
 export function generateMetadata(): Metadata {
@@ -71,7 +81,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 		/* Fail closed: no fixture fallback in live mode. */
 	}
 	return (
-		<html lang="vi">
+		<html lang="vi" className={`${bodyFont.variable} ${displayFont.variable}`}>
 			<body>
 				<MotionProvider>
 					<a className="skip-link" href="#main">
@@ -86,6 +96,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 						categories={categories}
 						categoryImages={categoryImages}
 						offers={promoFlags().flash}
+						accounts={customerAuthAvailable()}
 					/>
 					<main id="main" tabIndex={-1}>
 						<PageTransition>{children}</PageTransition>

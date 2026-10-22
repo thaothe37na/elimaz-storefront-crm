@@ -46,10 +46,13 @@ export function ProductReviews({
 	slug,
 	name,
 	variants,
+	accounts = true,
 }: {
 	slug: string;
 	name: string;
 	variants: PublicVariant[];
+	/** Customer accounts enabled on this site; when off there is no session to ask for. */
+	accounts?: boolean;
 }) {
 	const [summary, setSummary] = useState<Summary | null>(null),
 		[failed, setFailed] = useState(false),
@@ -66,14 +69,16 @@ export function ProductReviews({
 			.then((r) => (r.ok ? r.json() : Promise.reject(r)))
 			.then((b: { data: Summary }) => live && setSummary(b.data))
 			.catch(() => live && setFailed(true));
-		fetch("/api/auth/get-session", { credentials: "same-origin" })
-			.then((r) => (r.ok ? r.json() : null))
-			.then((s) => live && setSignedIn(Boolean(s?.user)))
-			.catch(() => live && setSignedIn(false));
+		if (accounts)
+			fetch("/api/auth/get-session", { credentials: "same-origin" })
+				.then((r) => (r.ok ? r.json() : null))
+				.then((s) => live && setSignedIn(Boolean(s?.user)))
+				.catch(() => live && setSignedIn(false));
+		else setSignedIn(false);
 		return () => {
 			live = false;
 		};
-	}, [slug]);
+	}, [slug, accounts]);
 	const shown =
 		summary?.reviews.filter((r) => !stars || r.rating === stars) ?? [];
 	const fitTotal = summary

@@ -28,8 +28,8 @@ const config: NextConfig = {
 		// Nhanh originals reach 380 KB: serve resized WebP. Each size is encoded once and kept 30 days on the data
 		// volume (.next/cache → /data/next-cache), so a redeploy does not re-encode the catalog.
 		formats: ["image/webp"],
-		deviceSizes: [360, 480, 640, 828, 1080, 1280],
-		imageSizes: [96, 160, 240, 320],
+		deviceSizes: [384, 640, 828, 1200],
+		imageSizes: [96, 256],
 		minimumCacheTTL: 2592000,
 		remotePatterns: [
 			{ protocol: "https", hostname: "pos.nvncdn.com" },

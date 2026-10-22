@@ -8,8 +8,8 @@
 	--rule: #e4dfda;
 	--error: #a32828;
 	--success: #3e6252;
-	--font-display: "Playfair Display", Georgia, serif;
-	--font-body: "Montserrat", Arial, sans-serif;
+	--font-display: var(--font-playfair, "Playfair Display"), Georgia, serif;
+	--font-body: var(--font-montserrat, "Montserrat"), Arial, sans-serif;
 	--space-xs: 4px;
 	--space-sm: 8px;
 	--space-md: 16px;

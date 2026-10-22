@@ -39,10 +39,13 @@ export function Header({
 	categories,
 	categoryImages = {},
 	offers = false,
+	accounts = true,
 }: {
 	categories: Category[];
 	categoryImages?: Record<string, { url: string; alt: string }>;
 	offers?: boolean;
+	/** Customer accounts enabled; when off the menu never asks for a session. */
+	accounts?: boolean;
 }) {
 	const links = offers ? [...nav, ["Ưu đãi", "/uu-dai"]] : nav;
 	const count = useCart().reduce((n, line) => n + line.quantity, 0);
@@ -75,6 +78,10 @@ export function Header({
 	}, [router]);
 	useEffect(() => {
 		if (!menu) return;
+		if (!accounts) {
+			setAccount(null);
+			return;
+		}
 		let live = true;
 		authRequest<{ user?: { name?: string } } | null>("get-session")
 			.then(
@@ -84,7 +91,7 @@ export function Header({
 		return () => {
 			live = false;
 		};
-	}, [menu]);
+	}, [menu, accounts]);
 	function submit(close: () => void) {
 		const q = query.trim();
 		if (!q) return;
