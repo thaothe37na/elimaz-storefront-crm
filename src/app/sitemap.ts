@@ -13,7 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 			{ url: origin + "/bo-suu-tap" },
 			...collections.map((c) => ({ url: origin + "/bo-suu-tap/" + c.slug })),
 			...readCommerce()
-				.catalog()
+				.catalog({ size: 100 })
 				.items.filter((p) => p.mediaStatus === "AVAILABLE")
 				.map((p) => ({ url: origin + "/san-pham/" + p.slug })),
 		];
