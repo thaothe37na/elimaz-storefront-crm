@@ -35,6 +35,7 @@ export function Catalog({
 	attributeOptions?: Partial<Record<AttributeKey, string[]>>;
 	attributes?: Partial<Record<AttributeKey, string>>;
 }) {
+	const category = categories.find((c) => c.id === categoryId);
 	if (query && !items.length)
 		return (
 			<div className="shell-container">
@@ -42,7 +43,8 @@ export function Catalog({
 					<Info aria-hidden="true" className="state-icon" />
 					<h1>Chưa tìm thấy sản phẩm</h1>
 					<p>Thử từ khóa ngắn hơn hoặc khám phá theo loại sản phẩm.</p>
-					<Link className="button full" href="/san-pham">
+					<SearchForm label="Tìm lại sản phẩm" initial={query} />
+					<Link className="button secondary full" href="/san-pham">
 						Xem tất cả sản phẩm
 					</Link>
 				</div>
@@ -50,11 +52,21 @@ export function Catalog({
 		);
 	return (
 		<div className="shell-container catalog-page">
-			<div className="breadcrumbs">
+			<nav className="breadcrumbs" aria-label="Đường dẫn">
 				<Link href="/">Trang chủ</Link>
 				<span aria-hidden="true">/</span>
-				<span>Sản phẩm</span>
-			</div>
+				{query !== undefined ? (
+					<span>Tìm kiếm</span>
+				) : category ? (
+					<>
+						<Link href="/san-pham">Sản phẩm</Link>
+						<span aria-hidden="true">/</span>
+						<span>{category.name}</span>
+					</>
+				) : (
+					<span>Sản phẩm</span>
+				)}
+			</nav>
 			<div className="catalog-title">
 				{query !== undefined && (
 					<SearchForm

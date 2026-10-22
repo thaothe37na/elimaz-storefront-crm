@@ -151,12 +151,14 @@ export function ProductDetails({
 	return (
 		<>
 			<div className="shell-container product-page">
-				<nav className="breadcrumbs">
-					<Link href="/">Trang chủ</Link> /{" "}
+				<nav className="breadcrumbs" aria-label="Đường dẫn">
+					<Link href="/">Trang chủ</Link>
+					<span aria-hidden="true">/</span>
 					<Link href={"/san-pham?categoryId=" + product.categoryId}>
 						{categoryName}
-					</Link>{" "}
-					/ {product.code ?? product.name}
+					</Link>
+					<span aria-hidden="true">/</span>
+					<span>{product.code ?? product.name}</span>
 				</nav>
 				<div className="product-detail-layout">
 					<ProductGallery

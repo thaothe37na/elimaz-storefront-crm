@@ -103,7 +103,7 @@ export function ProductReviews({
 					>
 						Viết đánh giá
 					</button>
-				) : signedIn === false ? (
+				) : signedIn === false && accounts ? (
 					<Link
 						className="text-link"
 						href={

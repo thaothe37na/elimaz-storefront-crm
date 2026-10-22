@@ -81,6 +81,7 @@ export default async function Page({
 	if (slug === "lien-he")
 		return (
 			<div className="shell-container reading-page contact-page">
+				<p className="kicker">ELIMAZ · LIÊN HỆ</p>
 				<h1>ELIMAZ luôn lắng nghe</h1>
 				<div className="contact-options">
 					<a href={"tel:" + support.phone}>

@@ -19,8 +19,8 @@ import { SearchField } from "./SearchField";
 import { SearchPreview } from "./SearchPreview";
 import Link from "./SmartLink";
 
+// "Sản phẩm" is already newest first, so there is no separate "Hàng mới" entry (old /san-pham?sort=newest links still work).
 const nav = [
-	["Hàng mới", "/san-pham?sort=newest"],
 	["Sản phẩm", "/san-pham"],
 	["Danh mục", "/danh-muc"],
 	["Bộ sưu tập", "/bo-suu-tap"],
@@ -59,13 +59,7 @@ export function Header({
 	// Main shopping pages are prefetched in full once the browser is idle, so the first menu tap is instant.
 	useEffect(() => {
 		const warm = () => {
-			for (const href of [
-				"/san-pham",
-				"/san-pham?sort=newest",
-				"/danh-muc",
-				"/bo-suu-tap",
-				"/gio-hang",
-			])
+			for (const href of ["/san-pham", "/danh-muc", "/bo-suu-tap", "/gio-hang"])
 				router.prefetch(href);
 		};
 		const idle =
@@ -201,19 +195,22 @@ export function Header({
 									Tư vấn qua Zalo
 								</a>
 							</nav>
-							<div className="menu-account">
-								<User aria-hidden="true" />
-								<div>
-									<strong>{account ? account : "Chào bạn đến ELIMAZ"}</strong>
-									<Link
-										className="text-link"
-										href={account ? "/tai-khoan" : "/tai-khoan/dang-nhap"}
-										onClick={() => setMenu(false)}
-									>
-										{account ? "Xem tài khoản" : "Đăng nhập / tạo tài khoản"}
-									</Link>
+							{/* Accounts off: no sign-in prompt that only leads to the "coming soon" notice. */}
+							{accounts && (
+								<div className="menu-account">
+									<User aria-hidden="true" />
+									<div>
+										<strong>{account ? account : "Chào bạn đến ELIMAZ"}</strong>
+										<Link
+											className="text-link"
+											href={account ? "/tai-khoan" : "/tai-khoan/dang-nhap"}
+											onClick={() => setMenu(false)}
+										>
+											{account ? "Xem tài khoản" : "Đăng nhập / tạo tài khoản"}
+										</Link>
+									</div>
 								</div>
-							</div>
+							)}
 						</div>
 					</Dialog>
 					<Link className="wordmark" href="/" aria-label="ELIMAZ — Trang chủ">
@@ -224,11 +221,7 @@ export function Header({
 							<Link
 								key={name}
 								href={url}
-								aria-current={
-									name !== "Hàng mới" && path.startsWith(url)
-										? "page"
-										: undefined
-								}
+								aria-current={path.startsWith(url) ? "page" : undefined}
 							>
 								{name}
 							</Link>

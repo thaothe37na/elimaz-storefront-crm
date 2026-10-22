@@ -32,7 +32,8 @@ export default async function Page({
 	return (
 		<div className="shell-container collection-detail">
 			<div className="breadcrumbs">
-				<Link href="/">Trang chủ</Link> /{" "}
+				<Link href="/">Trang chủ</Link>
+				<span aria-hidden="true">/</span>
 				<Link href="/bo-suu-tap">Bộ sưu tập</Link>
 			</div>
 			<section className="collection-entry collection-cover">

@@ -6,7 +6,8 @@ import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
 import { FormField } from "./FormField";
 import Link from "./SmartLink";
-export function OrderLookup() {
+/** `accounts`: customer accounts enabled; when off there is no sign-in link that only leads to a notice. */
+export function OrderLookup({ accounts = true }: { accounts?: boolean }) {
 	const [ref, setRef] = useState(""),
 		[mobile, setMobile] = useState(""),
 		[busy, setBusy] = useState(false),
@@ -81,9 +82,11 @@ export function OrderLookup() {
 				<Link className="text-link" href="/thong-tin/lien-he">
 					Nhờ ELIMAZ kiểm tra
 				</Link>
-				<Link className="text-link" href="/tai-khoan/dang-nhap">
-					Đăng nhập để xem đơn thuộc tài khoản
-				</Link>
+				{accounts && (
+					<Link className="text-link" href="/tai-khoan/dang-nhap">
+						Đăng nhập để xem đơn thuộc tài khoản
+					</Link>
+				)}
 			</section>
 		</div>
 	);

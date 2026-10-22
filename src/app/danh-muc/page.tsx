@@ -9,7 +9,8 @@ const order = (name: string) => {
 	const at = ["Áo", "Chân váy", "Quần"].indexOf(name);
 	return at < 0 ? 9 : at;
 };
-/** CatalogOverview (approved design): every category that has products on sale, three each. Empty ones stay hidden. */
+/** CatalogOverview (approved design): every category that has products on sale, four each (one full row on desktop,
+ * two full rows on mobile, no empty column). Empty ones stay hidden. */
 export default function Page() {
 	const api = readCommerce();
 	const items = editorialSort(
@@ -45,7 +46,7 @@ export default function Page() {
 							</Link>
 						</div>
 						<div className="product-grid">
-							{c.products.slice(0, 3).map((p) => (
+							{c.products.slice(0, 4).map((p) => (
 								<ProductCard key={p.id} product={p} />
 							))}
 						</div>

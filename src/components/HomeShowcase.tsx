@@ -70,17 +70,14 @@ export function HomeHero({ slides }: { slides: HomeSlide[] }) {
 						</span>
 						<div className="home-campaign-copy">
 							<p className="kicker">{slide.eyebrow}</p>
+							{/* One block per line so each line wraps (balanced) on its own when the column is narrow. */}
 							{index === 0 ? (
 								<h1>
-									{slide.title[0]}
-									<br />
-									{slide.title[1]}
+									<span>{slide.title[0]}</span> <span>{slide.title[1]}</span>
 								</h1>
 							) : (
 								<h2>
-									{slide.title[0]}
-									<br />
-									{slide.title[1]}
+									<span>{slide.title[0]}</span> <span>{slide.title[1]}</span>
 								</h2>
 							)}
 							<p>{slide.copy}</p>
@@ -148,7 +145,7 @@ export function HomeProducts({
 					<h2 id="home-new-heading">Thiết kế mới</h2>
 				</div>
 				<Link href="/san-pham" className="text-link">
-					Xem tất cả
+					Xem tất cả <ArrowRight size={16} aria-hidden="true" />
 				</Link>
 			</div>
 			<div

@@ -8,7 +8,6 @@ const groups = [
 	{
 		title: "Khám phá",
 		links: [
-			["Hàng mới", "/san-pham?sort=newest"],
 			["Sản phẩm", "/san-pham"],
 			["Danh mục", "/danh-muc"],
 			["Bộ sưu tập", "/bo-suu-tap"],

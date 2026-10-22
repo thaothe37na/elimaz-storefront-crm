@@ -24,8 +24,10 @@ import {
 import { readCommerce } from "../server/commerce/read";
 export const dynamic = "force-dynamic";
 export default function Page() {
+	// The whole catalogue (not the default first page of 20): category tiles, banners and story photos must find a
+	// photographed product in every category, not only in the newest twenty.
 	const api = readCommerce(),
-		items = api.catalog().items,
+		items = api.catalog({ size: 100 }).items,
 		categories = api.categories();
 	const available = items.filter((p) => p.mediaStatus === "AVAILABLE");
 	const slides: HomeSlide[] = [
@@ -114,24 +116,26 @@ export default function Page() {
 				<section className="home-categories" aria-label="Khám phá danh mục">
 					{categoryRail.map((c) => {
 						const p = available.find((x) => x.categoryId === c.id),
-							photo = p ? Object.values(p.galleryByColor)[0]?.[0] : undefined;
+							photo = p ? Object.values(p.galleryByColor)[0]?.[0] : undefined,
+							label = c.name === "Đồ ngủ cao cấp" ? "Đồ ngủ" : c.name;
 						return (
 							<Link href={"/san-pham?categoryId=" + c.id} key={c.id}>
 								<div className="category-photo">
 									{photo ? (
-										<Image src={photo.url} alt={c.name} fill sizes="25vw" />
+										<Image
+											src={photo.url}
+											alt={c.name}
+											fill
+											sizes={`(min-width:1000px) ${Math.round(100 / Math.max(categoryRail.length, 3))}vw, 34vw`}
+										/>
 									) : (
-										<span className="category-type">
-											<span>
-												HOME
-												<br />
-												WEAR
-											</span>
+										<span className="category-type" aria-hidden="true">
+											<span>{label}</span>
 											<small>ELIMAZ</small>
 										</span>
 									)}
 								</div>
-								<h2>{c.name === "Đồ ngủ cao cấp" ? "Đồ ngủ" : c.name}</h2>
+								<h2>{label}</h2>
 							</Link>
 						);
 					})}
