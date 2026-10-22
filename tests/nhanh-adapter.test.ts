@@ -21,7 +21,12 @@ import {
 	parseOrderAdd,
 	publicOrderStatus,
 } from "../src/server/nhanh/mapping";
-import { pendingWebhooks, receiveWebhook } from "../src/server/nhanh/webhook";
+import {
+	markWebhook,
+	pendingWebhooks,
+	purgeWebhooks,
+	receiveWebhook,
+} from "../src/server/nhanh/webhook";
 
 // Responses below follow the documented shapes at developers.nhanh.group/pos (fake transport, no network).
 type Call = { url: string; init: RequestInit };
@@ -468,5 +473,39 @@ describe("Nhanh webhooks", () => {
 			duplicate: true,
 		});
 		expect(pendingWebhooks(dataDir)).toHaveLength(1);
+	});
+	it("never stores orders from other channels and clears payloads once applied", async () => {
+		const dataDir = await mkdtemp(join(tmpdir(), "nhanh-hook-"));
+		const cfg = { token: "v".repeat(32), businessId: 220244, dataDir };
+		const order = (appOrderId: string | undefined) => ({
+			event: "orderUpdate",
+			businessId: 220244,
+			data: {
+				info: { id: 1, status: 59 },
+				shippingAddress: { name: "Khách Live", mobile: "0900000000" },
+				...(appOrderId ? { channel: { appOrderId } } : {}),
+			},
+		});
+		expect(await receiveWebhook(post(order(undefined)), cfg)).toMatchObject({
+			status: 200,
+			ignored: true,
+		});
+		expect(await receiveWebhook(post(order("SHOPEE-123")), cfg)).toMatchObject({
+			status: 200,
+			ignored: true,
+		});
+		expect(pendingWebhooks(dataDir)).toHaveLength(0);
+		await receiveWebhook(post(order("ELIMAZ-abc")), cfg);
+		const [row] = pendingWebhooks(dataDir);
+		expect(row.payload).toContain("ELIMAZ-abc");
+		markWebhook(dataDir, row.id);
+		expect(purgeWebhooks(dataDir)).toMatchObject({ removed: 0, cleared: 0 });
+		// Retries of an applied event still dedupe after its payload is gone.
+		expect(await receiveWebhook(post(order("ELIMAZ-abc")), cfg)).toMatchObject({
+			duplicate: true,
+		});
+		expect(
+			purgeWebhooks(dataDir, Date.now() + 8 * 24 * 3600_000),
+		).toMatchObject({ expired: 1 });
 	});
 });

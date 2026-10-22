@@ -19,6 +19,18 @@ export const WEBHOOK_EVENTS = [
 	"inventoryChange",
 ] as const;
 const MAX_BYTES = 2 * 1024 * 1024;
+// Processed events are kept (payload cleared) only long enough to dedupe Nhanh's retries.
+const KEEP_PROCESSED_MS = 7 * 24 * 3600_000;
+
+// Nhanh sends order events for every order of the business (Live, Facebook, POS…). The website tracks only the
+// orders it created (appOrderId "ELIMAZ-…"), so other orders and their customers' details are never stored.
+const ORDER_EVENTS: ReadonlySet<string> = new Set(["orderAdd", "orderUpdate"]);
+export function isWebsiteOrder(data: unknown) {
+	const r = z
+		.object({ channel: z.object({ appOrderId: z.string() }) })
+		.safeParse(data);
+	return r.success && r.data.channel.appOrderId.startsWith("ELIMAZ-");
+}
 
 const bodySchema = z.object({
 	event: z.enum(WEBHOOK_EVENTS),
@@ -55,7 +67,12 @@ export async function receiveWebhook(
 		dataDir: string;
 		now?: () => number;
 	},
-): Promise<{ status: number; duplicate?: boolean; event?: string }> {
+): Promise<{
+	status: number;
+	duplicate?: boolean;
+	event?: string;
+	ignored?: boolean;
+}> {
 	// Not configured: behave as if the endpoint does not exist rather than accepting unauthenticated data.
 	if (!config.token) return { status: 404 };
 	if (!sameToken(request.headers.get("authorization"), config.token))
@@ -76,6 +93,9 @@ export async function receiveWebhook(
 	if (event === "webhooksEnabled") return { status: 200, event };
 	if (config.businessId && businessId !== config.businessId)
 		return { status: 403 };
+	// Answer 200 so Nhanh does not retry, but keep nothing.
+	if (ORDER_EVENTS.has(event) && !isWebsiteOrder(parsed.data.data))
+		return { status: 200, event, ignored: true };
 	const db = inbox(config.dataDir);
 	try {
 		// Retries carry the same body: dedupe by content hash. Order of events is resolved later by updatedAt.
@@ -112,9 +132,49 @@ export function pendingWebhooks(dataDir: string, limit = 100) {
 export function markWebhook(dataDir: string, id: string, error?: string) {
 	const db = inbox(dataDir);
 	try {
+		// Applied events no longer need their payload; failed ones keep it for review.
 		db.prepare(
-			"UPDATE nhanh_webhook_inbox SET processed_at=?, error=? WHERE id=?",
-		).run(Date.now(), error ?? null, id);
+			"UPDATE nhanh_webhook_inbox SET processed_at=?, error=?, payload=CASE WHEN ? IS NULL THEN '{}' ELSE payload END WHERE id=?",
+		).run(Date.now(), error ?? null, error ?? null, id);
+	} finally {
+		db.close();
+	}
+}
+
+/**
+ * Data minimisation for rows stored before the filters above: drop other channels' order events, clear payloads
+ * of applied events, and forget processed rows once Nhanh can no longer retry them. Failed rows stay for review.
+ */
+export function purgeWebhooks(dataDir: string, now = Date.now()) {
+	const db = inbox(dataDir);
+	try {
+		const isWeb = db
+			.prepare(
+				"SELECT id, payload FROM nhanh_webhook_inbox WHERE event IN ('orderAdd','orderUpdate') AND payload <> '{}'",
+			)
+			.all() as { id: string; payload: string }[];
+		const drop = db.prepare("DELETE FROM nhanh_webhook_inbox WHERE id=?");
+		let removed = 0;
+		for (const row of isWeb) {
+			let data: unknown;
+			try {
+				data = (JSON.parse(row.payload) as { data?: unknown }).data;
+			} catch {
+				data = undefined;
+			}
+			if (!isWebsiteOrder(data)) removed += drop.run(row.id).changes;
+		}
+		const cleared = db
+			.prepare(
+				"UPDATE nhanh_webhook_inbox SET payload='{}' WHERE processed_at IS NOT NULL AND error IS NULL AND payload <> '{}'",
+			)
+			.run().changes;
+		const expired = db
+			.prepare(
+				"DELETE FROM nhanh_webhook_inbox WHERE processed_at IS NOT NULL AND error IS NULL AND processed_at < ?",
+			)
+			.run(now - KEEP_PROCESSED_MS).changes;
+		return { removed, cleared, expired };
 	} finally {
 		db.close();
 	}

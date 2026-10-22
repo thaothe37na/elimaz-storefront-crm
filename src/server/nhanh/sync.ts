@@ -9,7 +9,7 @@ import {
 	type SourceVariant,
 } from "./mapping";
 import type { ModelRow, NhanhStore } from "./store";
-import { markWebhook, pendingWebhooks } from "./webhook";
+import { markWebhook, pendingWebhooks, purgeWebhooks } from "./webhook";
 
 type Client = ReturnType<typeof createNhanhClient>;
 const int = z.coerce.number().int();
@@ -354,6 +354,7 @@ export function processWebhooks(store: NhanhStore, settings: NhanhSettings) {
 			);
 		}
 	}
+	if (done.length) purgeWebhooks(settings.dataDir);
 	return done.length;
 }
 
