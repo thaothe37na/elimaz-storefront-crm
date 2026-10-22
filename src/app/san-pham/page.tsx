@@ -1,0 +1,60 @@
+import { Catalog } from "../../components/Catalog";
+import { readCommerce } from "../../server/commerce/read";
+import { catalogFiltersFromSearch } from "../../features/catalog/filters";
+import {
+	type AttributeKey,
+	attributeLabels,
+	attributeOptions,
+	matchesAttributes,
+} from "../../features/content/products";
+export const metadata = { title: "Sản phẩm" };
+export const dynamic = "force-dynamic";
+export default async function Page({
+	searchParams,
+}: {
+	searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+	const params = await searchParams,
+		query = new URLSearchParams();
+	for (const [k, v] of Object.entries(params))
+		if (typeof v === "string") query.set(k, v);
+	// Attribute filters (spec 22/Q02) come from website content, not the catalog API.
+	const attributes: Partial<Record<AttributeKey, string>> = {};
+	for (const key of Object.keys(attributeLabels) as AttributeKey[]) {
+		const value = query.get(key);
+		if (value) attributes[key] = value.slice(0, 60);
+		query.delete(key);
+	}
+	const filters = catalogFiltersFromSearch(query);
+	filters.size ??= 6;
+	const api = readCommerce(),
+		categories = api.categories(),
+		all = api.catalog({ size: 100 }).items;
+	const attributeFiltered = Object.keys(attributes).length > 0;
+	const page = attributeFiltered
+		? (() => {
+				const items = api
+					.catalog({ ...filters, cursor: undefined, size: 100 })
+					.items.filter((p) => matchesAttributes(p.code, attributes));
+				return { items, next: null, total: items.length };
+			})()
+		: api.catalog(filters);
+	return (
+		<Catalog
+			title={
+				categories.find((c) => c.id === filters.categoryId)?.name ??
+				(filters.sort === "newest" ? "Thiết kế mới" : "Khám phá sản phẩm")
+			}
+			categories={categories}
+			categoryId={filters.categoryId}
+			items={page.items}
+			filters={filters}
+			next={page.next}
+			total={page.total}
+			colors={[...new Set(all.flatMap((p) => p.variants.map((v) => v.color)))]}
+			sizes={[...new Set(all.flatMap((p) => p.variants.map((v) => v.size)))]}
+			attributeOptions={attributeOptions(all.map((p) => p.code))}
+			attributes={attributes}
+		/>
+	);
+}

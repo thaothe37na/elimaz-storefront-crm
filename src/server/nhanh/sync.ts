@@ -1,0 +1,382 @@
+import { z } from "zod";
+import { createNhanhClient, NhanhError } from "./client";
+import type { NhanhSettings } from "./config";
+import {
+	carrierUsage,
+	descriptionParagraphs,
+	mapOrderProjection,
+	mapProduct,
+	type SourceVariant,
+} from "./mapping";
+import type { ModelRow, NhanhStore } from "./store";
+import { markWebhook, pendingWebhooks } from "./webhook";
+
+type Client = ReturnType<typeof createNhanhClient>;
+const int = z.coerce.number().int();
+const rawProduct = z
+	.object({
+		id: int.positive(),
+		parentId: int.optional().nullable(),
+		name: z.string().default(""),
+		code: z.string().default(""),
+		categoryId: int.optional().nullable(),
+		category: z
+			.object({ id: int.optional().nullable() })
+			.partial()
+			.optional()
+			.nullable(),
+		images: z
+			.object({
+				avatar: z.string().nullable().optional(),
+				others: z.array(z.string()).default([]),
+			})
+			.optional()
+			.nullable(),
+	})
+	.passthrough();
+
+// parentId: -2 = parent (model), -1/empty = standalone product (model and its own only variant), > 0 = child SKU.
+export function splitProducts(rows: unknown[], depotId: number) {
+	const models: ModelRow[] = [];
+	const variants: { modelId: number; variant: SourceVariant }[] = [];
+	const review: { id: number; code: string }[] = [];
+	for (const raw of rows) {
+		const r = rawProduct.safeParse(raw);
+		if (!r.success) continue;
+		const p = r.data;
+		const parentId = p.parentId ?? -1;
+		const images = [p.images?.avatar, ...(p.images?.others ?? [])].filter(
+			(u): u is string => !!u,
+		);
+		const model: ModelRow = {
+			id: p.id,
+			name: p.name,
+			code: p.code,
+			categoryId: p.categoryId ?? p.category?.id ?? null,
+			images,
+		};
+		if (parentId === -2) {
+			models.push(model);
+			continue;
+		}
+		try {
+			const variant = mapProduct(raw, depotId);
+			if (parentId > 0) variants.push({ modelId: parentId, variant });
+			else {
+				models.push(model);
+				variants.push({ modelId: p.id, variant });
+			}
+		} catch (e) {
+			if (e instanceof NhanhError) review.push({ id: p.id, code: e.code });
+			else throw e;
+		}
+	}
+	return { models, variants, review };
+}
+
+const now = () => Date.now();
+
+export async function syncCatalog(
+	client: Client,
+	settings: NhanhSettings,
+	store: NhanhStore,
+) {
+	const startedAt = now();
+	const last = Number(store.getState("catalogSyncedAt") ?? 0);
+	// Incremental by updatedAt after the first full scan (docs: product updatedAt excludes stock).
+	const filters = last ? { updatedAtFrom: Math.floor(last / 1000) - 300 } : {};
+	const categories: { id: number; name: string; parentId: number | null }[] =
+		[];
+	for await (const page of client.pages<Record<string, unknown>>(
+		"product/category",
+		{ status: 1 },
+		100,
+	)) {
+		for (const c of page) {
+			const r = z
+				.object({
+					id: int.positive(),
+					name: z.string(),
+					parentId: int.optional().nullable(),
+				})
+				.safeParse(c);
+			if (r.success)
+				categories.push({
+					id: r.data.id,
+					name: r.data.name,
+					parentId: r.data.parentId || null,
+				});
+		}
+	}
+	store.replaceCategories(categories);
+	const depot = await client.call<unknown[]>("business/depot", {
+		filters: { ids: [settings.depotId] },
+	});
+	const depotRow = z
+		.array(
+			z.object({
+				id: int,
+				location: z
+					.object({
+						cityId: int,
+						districtId: int.optional().nullable(),
+						wardId: int,
+						address: z.string().optional().nullable(),
+					})
+					.partial()
+					.optional()
+					.nullable(),
+				locationV2: z
+					.object({
+						cityId: int,
+						wardId: int,
+						address: z.string().optional().nullable(),
+					})
+					.partial()
+					.optional()
+					.nullable(),
+			}),
+		)
+		.safeParse(depot.data);
+	const found = depotRow.success
+		? depotRow.data.find((d) => d.id === settings.depotId)
+		: undefined;
+	if (!found)
+		throw new NhanhError("STALE_SOURCE", { reason: "depot not granted" });
+	store.setState("depot", JSON.stringify(found));
+	const missingParents = new Set<number>();
+	const seenModels = new Set<number>();
+	let reviewCount = 0;
+	for await (const page of client.pages<unknown>(
+		"product/list",
+		filters,
+		100,
+	)) {
+		const split = splitProducts(page, settings.depotId);
+		store.upsertCatalog(split.models, split.variants, startedAt);
+		for (const m of split.models) seenModels.add(m.id);
+		for (const v of split.variants)
+			if (!seenModels.has(v.modelId)) missingParents.add(v.modelId);
+		reviewCount += split.review.length;
+	}
+	// Parents can sit on another page or be outside the status filter; fetch them by id (≤ 100 per call).
+	const known = new Set(store.readCatalog().models.map((m) => m.id));
+	const need = [...missingParents].filter((id) => !known.has(id));
+	for (let i = 0; i < need.length; i += 100) {
+		const r = await client.call<unknown[]>("product/list", {
+			filters: { ids: need.slice(i, i + 100) },
+			paginator: { size: 100 },
+		});
+		const split = splitProducts(r.data ?? [], settings.depotId);
+		store.upsertCatalog(split.models, [], startedAt);
+	}
+	await syncInventory(client, settings, store);
+	store.setState("catalogSyncedAt", String(startedAt));
+	// Descriptions are optional content: a failure here never fails the catalog sync.
+	await syncDescriptions(client, store).catch((e) =>
+		console.error(
+			"[nhanh] descriptions",
+			e instanceof NhanhError ? e.code : String(e),
+		),
+	);
+	// Shipping follows the carriers staff use in the CRM; a failure keeps the previous usage.
+	if (settings.shipConnection === 2)
+		await syncCarrierUsage(client, settings, store).catch((e) =>
+			console.error(
+				"[nhanh] carrier usage",
+				e instanceof NhanhError ? e.code : String(e),
+			),
+		);
+	store.setState("catalogReview", String(reviewCount));
+	return { categories: categories.length, review: reviewCount };
+}
+
+const inventoryRow = z.object({
+	productId: int.positive().optional(),
+	id: int.positive().optional(),
+	inventory: z
+		.object({
+			depots: z
+				.array(z.object({ id: int, available: z.coerce.number() }))
+				.default([]),
+		})
+		.optional(),
+	depots: z
+		.array(z.object({ id: int, available: z.coerce.number() }))
+		.optional(),
+});
+function inventoryUpdates(rows: unknown[], depotId: number) {
+	const out: { id: number; available: number }[] = [];
+	for (const raw of rows) {
+		const r = inventoryRow.safeParse(raw);
+		if (!r.success) continue;
+		const id = r.data.productId ?? r.data.id;
+		const depot = (r.data.inventory?.depots ?? r.data.depots ?? []).find(
+			(d) => d.id === depotId,
+		);
+		if (id && depot) out.push({ id, available: depot.available });
+	}
+	return out;
+}
+
+export async function syncInventory(
+	client: Client,
+	settings: NhanhSettings,
+	store: NhanhStore,
+) {
+	const startedAt = now();
+	const last = Number(store.getState("inventorySyncedAt") ?? 0);
+	const filters = {
+		depotIds: [settings.depotId],
+		...(last ? { updatedAtFrom: Math.floor(last / 1000) - 300 } : {}),
+	};
+	for await (const page of client.pages<unknown>(
+		"product/inventory",
+		filters,
+		100,
+	))
+		store.setAvailable(inventoryUpdates(page, settings.depotId), startedAt);
+	store.setState("inventorySyncedAt", String(startedAt));
+}
+
+// product/list has no description; read product/detail (one call per model) for models on sale only,
+// refreshed at most once a day or after a productUpdate webhook. Read-only.
+export async function syncDescriptions(
+	client: Client,
+	store: NhanhStore,
+	maxAgeMs = 24 * 3600_000,
+	limit = 60,
+) {
+	const { models, variants } = store.readCatalog();
+	const onSale = new Set(
+		variants
+			.filter((v) => v.variant.publication !== "HIDDEN")
+			.map((v) => v.modelId),
+	);
+	let fetched = 0;
+	for (const m of models) {
+		if (!onSale.has(m.id) || fetched >= limit) continue;
+		const prev = store.getState(`desc:${m.id}`);
+		const at = prev ? Number(JSON.parse(prev).at ?? 0) : 0;
+		if (now() - at < maxAgeMs) continue;
+		const r = await client.call<Record<string, unknown>>("product/detail", {
+			filters: { id: m.id },
+		});
+		const d = (r.data ?? {}) as { description?: unknown; content?: unknown };
+		const paragraphs = descriptionParagraphs(d.description);
+		store.setState(
+			`desc:${m.id}`,
+			JSON.stringify({
+				at: now(),
+				paragraphs: paragraphs.length
+					? paragraphs
+					: descriptionParagraphs(d.content),
+			}),
+		);
+		fetched++;
+	}
+	return fetched;
+}
+
+// order/list (read-only) over the last 30 days → most used shop carrier services, refreshed every 6 hours.
+export async function syncCarrierUsage(
+	client: Client,
+	settings: NhanhSettings,
+	store: NhanhStore,
+	maxAgeMs = 6 * 3600_000,
+	maxOrders = 1000,
+) {
+	const prev = store.getState("carrierUsage");
+	if (prev && now() - Number(JSON.parse(prev).at ?? 0) < maxAgeMs) return;
+	const to = Math.floor(now() / 1000);
+	const orders: unknown[] = [];
+	for await (const page of client.pages<unknown>(
+		"order/list",
+		{
+			createdAtFrom: to - 30 * 86400,
+			createdAtTo: to,
+			depotIds: [settings.depotId],
+		},
+		100,
+	)) {
+		orders.push(...page);
+		if (orders.length >= maxOrders) break;
+	}
+	// No shop-carrier orders in the window: keep what we had rather than forget the CRM's choice.
+	const fresh = carrierUsage(orders);
+	const usage = fresh.length || !prev ? fresh : (JSON.parse(prev).usage ?? []);
+	store.setState("carrierUsage", JSON.stringify({ at: now(), usage }));
+}
+
+// Apply stored webhooks in arrival order. Anything that fails is marked with its error and kept for review.
+export function processWebhooks(store: NhanhStore, settings: NhanhSettings) {
+	const done: string[] = [];
+	for (const row of pendingWebhooks(settings.dataDir, 500)) {
+		try {
+			const body = JSON.parse(row.payload) as { data?: unknown };
+			if (row.event === "productAdd" || row.event === "productUpdate") {
+				const split = splitProducts([body.data], settings.depotId);
+				store.upsertCatalog(split.models, split.variants, now());
+				// Content may have changed: refetch descriptions on the next sync.
+				for (const m of split.models)
+					if (store.getState(`desc:${m.id}`))
+						store.setState(`desc:${m.id}`, JSON.stringify({ at: 0 }));
+			} else if (row.event === "productDelete") {
+				store.hideVariants(z.array(int).parse(body.data));
+			} else if (row.event === "inventoryChange") {
+				store.setAvailable(
+					inventoryUpdates(
+						z.array(z.unknown()).parse(body.data),
+						settings.depotId,
+					),
+					now(),
+				);
+			} else if (row.event === "orderAdd" || row.event === "orderUpdate") {
+				const o = mapOrderProjection(body.data);
+				// Only orders this website created are tracked; keep the newest by source updatedAt.
+				if (o.appOrderId?.startsWith("ELIMAZ-")) {
+					const key = `order:${o.appOrderId}`;
+					const prev = store.getState(key);
+					const prevAt = prev ? (JSON.parse(prev).sourceUpdatedAt ?? 0) : -1;
+					if ((o.sourceUpdatedAt ?? 0) >= prevAt)
+						store.setState(key, JSON.stringify(o));
+				}
+			} else if (row.event === "appUninstalled") {
+				store.setState("tokenRevoked", String(now()));
+			}
+			markWebhook(settings.dataDir, row.id);
+			done.push(row.id);
+		} catch (e) {
+			markWebhook(
+				settings.dataDir,
+				row.id,
+				e instanceof Error ? e.message.slice(0, 200) : "ERROR",
+			);
+		}
+	}
+	return done.length;
+}
+
+// Single-flight background refresh: pages render from the snapshot while a sync runs.
+let running: Promise<unknown> | null = null;
+export function refreshInBackground(
+	client: Client,
+	settings: NhanhSettings,
+	store: NhanhStore,
+	maxAgeMs = 10 * 60000,
+) {
+	processWebhooks(store, settings);
+	const last = Number(store.getState("catalogSyncedAt") ?? 0);
+	if (running || now() - last < maxAgeMs) return running;
+	running = syncCatalog(client, settings, store)
+		.catch((e) =>
+			store.setState(
+				"lastSyncError",
+				e instanceof NhanhError ? e.code : "SYNC_FAILED",
+			),
+		)
+		.finally(() => {
+			running = null;
+		});
+	return running;
+}

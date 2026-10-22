@@ -1,0 +1,201 @@
+import { test, expect, type Page } from "@playwright/test";
+async function cart(
+	page: Page,
+	lines: { variantId: string; quantity: number }[],
+) {
+	await page.goto("/");
+	await page.evaluate(
+		(lines) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({ version: 1, lines }),
+			),
+		lines,
+	);
+	await page.goto("/gio-hang");
+	await expect(page.locator(".cart-item")).toHaveCount(lines.length);
+}
+test("editing color/size merges the target SKU and retains only IDs and quantities", async ({
+	page,
+}) => {
+	await cart(page, [
+		{ variantId: "test-skirt-navy-xl", quantity: 1 },
+		{ variantId: "test-skirt-black-m", quantity: 2 },
+	]);
+	await page
+		.locator(".cart-item")
+		.filter({ hasText: "Xanh than / XL" })
+		.getByRole("button", { name: /Đổi màu\/size/ })
+		.click();
+	const dialog = page.getByRole("dialog", { name: "Đổi màu và kích cỡ" });
+	await dialog
+		.getByRole("button", { name: "Chọn màu Đen", exact: true })
+		.click();
+	await dialog
+		.getByRole("button", { name: "Chọn size M", exact: true })
+		.click();
+	await expect(dialog.getByText(/gộp thành 3 sản phẩm/)).toBeVisible();
+	await dialog
+		.getByRole("button", { name: "Cập nhật giỏ hàng", exact: true })
+		.click();
+	await expect(dialog).not.toBeVisible();
+	await expect(page.locator(".cart-item")).toHaveCount(1);
+	expect(
+		await page.evaluate(
+			() => JSON.parse(localStorage.getItem("elimaz-cart-v1")!).lines,
+		),
+	).toEqual([{ variantId: "test-skirt-black-m", quantity: 3 }]);
+	await expect(page.locator(".cart-focus-anchor")).toBeFocused();
+	await page.reload();
+	await expect(page.getByText("Đen / M", { exact: true })).toBeVisible();
+});
+test("removal is confirmed, cancellation preserves cart and deletion restores focus", async ({
+	page,
+}) => {
+	await cart(page, [
+		{ variantId: "test-shirt-pink-m", quantity: 1 },
+		{ variantId: "test-skirt-black-m", quantity: 1 },
+	]);
+	await page
+		.getByRole("button", { name: "Bỏ Sơ mi cổ đức dài tay", exact: true })
+		.click();
+	const dialog = page.getByRole("dialog", { name: "Xác nhận xóa" });
+	await dialog.getByRole("button", { name: "Giữ lại sản phẩm" }).click();
+	await expect(page.locator(".cart-item")).toHaveCount(2);
+	await page
+		.getByRole("button", { name: "Bỏ Sơ mi cổ đức dài tay", exact: true })
+		.click();
+	await dialog
+		.getByRole("button", { name: "Xóa khỏi giỏ", exact: true })
+		.click();
+	await expect(page.locator(".cart-item")).toHaveCount(1);
+	await expect(page.locator(".cart-focus-anchor")).toBeFocused();
+});
+test("a stale edit cannot overwrite a quantity changed in another tab", async ({
+	page,
+	context,
+}) => {
+	await cart(page, [{ variantId: "test-skirt-navy-xl", quantity: 1 }]);
+	await page.getByRole("button", { name: /Đổi màu\/size/ }).click();
+	const other = await context.newPage();
+	await other.goto("/gio-hang");
+	await other
+		.getByRole("button", {
+			name: "Tăng số lượng Chân váy chữ A xòe",
+			exact: true,
+		})
+		.click();
+	const dialog = page.getByRole("dialog", { name: "Đổi màu và kích cỡ" });
+	await dialog
+		.getByRole("button", { name: "Cập nhật giỏ hàng", exact: true })
+		.click();
+	await expect(dialog.getByRole("alert")).toContainText("Giỏ đã thay đổi");
+	expect(
+		await page.evaluate(
+			() =>
+				JSON.parse(localStorage.getItem("elimaz-cart-v1")!).lines[0].quantity,
+		),
+	).toBe(2);
+	await other.close();
+});
+test("short stock can be corrected explicitly and unavailable lines block checkout", async ({
+	page,
+}) => {
+	await cart(page, [
+		{ variantId: "test-skirt-navy-xl", quantity: 4 },
+		{ variantId: "missing-sku", quantity: 1 },
+	]);
+	await expect(
+		page.getByText("Chỉ còn 3 sản phẩm; bạn đang chọn 4."),
+	).toBeVisible();
+	await page.getByRole("button", { name: "Cập nhật còn 3" }).click();
+	await expect(
+		page.getByRole("link", { name: "Tiếp tục đặt hàng" }),
+	).toHaveCount(0);
+	await page.getByRole("button", { name: "Bỏ sản phẩm", exact: true }).click();
+	await page
+		.getByRole("dialog", { name: "Xác nhận xóa" })
+		.getByRole("button", { name: "Xóa khỏi giỏ", exact: true })
+		.click();
+	await expect(
+		page.getByRole("link", { name: "Tiếp tục đặt hàng" }),
+	).toBeVisible();
+});
+for (const width of [390, 1440])
+	test(`cart and variant editor layout at ${width}`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await cart(page, [
+			{ variantId: "test-shirt-pink-m", quantity: 1 },
+			{ variantId: "test-skirt-black-m", quantity: 2 },
+		]);
+		await expect(
+			page.getByRole("complementary", { name: "Liên hệ ELIMAZ" }),
+		).toHaveCount(0);
+		await page.screenshot({
+			path: `docs/release/screenshots/cart-design-${width}.png`,
+			fullPage: true,
+		});
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+		await page
+			.getByRole("button", {
+				name: "Đổi màu/size Sơ mi cổ đức dài tay",
+				exact: true,
+			})
+			.click();
+		const dialog = page.getByRole("dialog", { name: "Đổi màu và kích cỡ" });
+		await expect(dialog).toBeVisible();
+		await dialog.evaluate((el) =>
+			Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+		);
+		await dialog.screenshot({
+			path: `docs/release/screenshots/cart-editor-${width}.png`,
+		});
+		const { default: AxeBuilder } = await import("@axe-core/playwright");
+		const result = await new AxeBuilder({ page })
+			.withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+			.analyze();
+		expect(
+			result.violations.filter(
+				(v) => v.impact === "critical" || v.impact === "serious",
+			),
+		).toEqual([]);
+	});
+test("failed SKU lookup preserves the cart and retry restores the same selections", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await page.evaluate(() =>
+		localStorage.setItem(
+			"elimaz-cart-v1",
+			JSON.stringify({
+				version: 1,
+				lines: [{ variantId: "test-shirt-pink-m", quantity: 2 }],
+			}),
+		),
+	);
+	await page.route("**/commerce/v1/cart-products?*", (route) =>
+		route.fulfill({
+			status: 503,
+			contentType: "application/json",
+			body: JSON.stringify({ error: { code: "CRM_UNAVAILABLE" } }),
+		}),
+	);
+	await page.goto("/gio-hang");
+	await expect(
+		page.getByRole("alert").filter({ hasText: "Chưa tải được thông tin giỏ" }),
+	).toContainText("Các lựa chọn vẫn được giữ");
+	expect(
+		await page.evaluate(
+			() =>
+				JSON.parse(localStorage.getItem("elimaz-cart-v1")!).lines[0].quantity,
+		),
+	).toBe(2);
+	await page.unroute("**/commerce/v1/cart-products?*");
+	await page.getByRole("button", { name: "Thử lại", exact: true }).click();
+	await expect(page.locator(".cart-item")).toHaveCount(1);
+	await expect(page.getByText("Hồng / M", { exact: true })).toBeVisible();
+});

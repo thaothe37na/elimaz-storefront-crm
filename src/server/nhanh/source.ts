@@ -1,0 +1,351 @@
+import { z } from "zod";
+import { createNhanhClient, NhanhError } from "./client";
+import { type NhanhSettings, readStoredToken } from "./config";
+import {
+	type CarrierUsage,
+	carrierChoices,
+	carrierNames,
+	mapOrderProjection,
+	parseOrderAdd,
+	pickByUsage,
+	pickCarrier,
+} from "./mapping";
+import { productCode, productDisplayName } from "./naming";
+import { createNhanhPromotionSource } from "./promotions";
+import { createNhanhStore } from "./store";
+import { refreshInBackground } from "./sync";
+
+// Adapts the synced Nhanh snapshot to the website catalog model and wraps the few live calls checkout needs.
+export const VARIANT_PREFIX = "nhanh-";
+const int = z.coerce.number().int();
+const slugify = (s: string) =>
+	s
+		.toLowerCase()
+		.normalize("NFD")
+		.replace(/[̀-ͯ]/g, "")
+		.replace(/đ/g, "d")
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-|-$/g, "")
+		.slice(0, 80);
+
+export type WebVariant = {
+	id: string;
+	color: string;
+	size: string;
+	unitPrice: number;
+	available: number;
+};
+export type WebProduct = {
+	id: string;
+	slug: string;
+	name: string;
+	code?: string;
+	categoryId: string;
+	variants: WebVariant[];
+	mediaStatus: "AVAILABLE" | "MISSING";
+	description?: string[];
+	galleryByColor: Record<string, { url: string; alt: string }[]>;
+};
+
+export function createNhanhSource(
+	settings: NhanhSettings,
+	fetchImpl?: typeof fetch,
+) {
+	const store = createNhanhStore(settings.dataDir);
+	const token = readStoredToken(settings.dataDir);
+	// Fail closed: no token, expired token, revoked app or another business never falls back to fixture data.
+	if (
+		!token ||
+		token.businessId !== settings.businessId ||
+		token.expiredAt * 1000 <= Date.now() ||
+		store.getState("tokenRevoked")
+	)
+		throw new NhanhError("CRM_UNAVAILABLE");
+	const client = createNhanhClient({
+		appId: settings.appId,
+		businessId: settings.businessId,
+		accessToken: token.accessToken,
+		baseUrl: settings.baseUrl,
+		fetch: fetchImpl,
+		readOnly: settings.readOnly,
+	});
+	if (settings.locationVersion !== "v2")
+		throw new NhanhError("INTEGRATION_REVIEW", {
+			reason: "UI supports 2-level addresses",
+		});
+	refreshInBackground(client, settings, store);
+	if (!store.getState("catalogSyncedAt"))
+		throw new NhanhError("CRM_UNAVAILABLE", {
+			reason: "catalog not synced yet",
+		});
+
+	function descriptionOf(modelId: number) {
+		const raw = store.getState(`desc:${modelId}`);
+		const paragraphs = raw
+			? z.array(z.string()).catch([]).parse(JSON.parse(raw).paragraphs)
+			: [];
+		return paragraphs.length ? { description: paragraphs } : {};
+	}
+
+	function catalog() {
+		const { models, variants, categories } = store.readCatalog();
+		const byModel = new Map<number, typeof variants>();
+		for (const v of variants)
+			byModel.set(v.modelId, [...(byModel.get(v.modelId) ?? []), v]);
+		const products: (WebProduct & { sourceModelId: number })[] = [];
+		for (const m of models) {
+			const visible = (byModel.get(m.id) ?? [])
+				.map((x) => x.variant)
+				.filter((v) => v.publication !== "HIDDEN" && v.color && v.size);
+			if (!visible.length) continue;
+			const galleryByColor: WebProduct["galleryByColor"] = {};
+			for (const v of visible) {
+				const color = v.color as string;
+				if (galleryByColor[color]) continue;
+				const urls = v.images.length ? v.images : m.images;
+				if (urls.length)
+					galleryByColor[color] = urls.map((url) => ({
+						url,
+						alt: `${productDisplayName(m.name)} · ${color}`,
+					}));
+			}
+			// Only models with at least one photo are sold on the web (owner decision 22/10); NHANH_REQUIRE_IMAGES=0 lists all.
+			if (
+				settings.requireImages !== false &&
+				!Object.keys(galleryByColor).length
+			)
+				continue;
+			products.push({
+				sourceModelId: m.id,
+				id: `nhanh-model-${m.id}`,
+				slug: `${slugify(m.name) || "san-pham"}-${m.id}`,
+				name: productDisplayName(m.name),
+				...(productCode(m.name, m.code)
+					? { code: productCode(m.name, m.code) }
+					: {}),
+				categoryId: m.categoryId ? `nhanh-cat-${m.categoryId}` : "nhanh-cat-0",
+				mediaStatus: Object.keys(galleryByColor).length
+					? "AVAILABLE"
+					: "MISSING",
+				...descriptionOf(m.id),
+				galleryByColor,
+				variants: visible.map((v) => ({
+					id: VARIANT_PREFIX + v.sourceVariantId,
+					color: v.color as string,
+					size: v.size as string,
+					unitPrice: v.unitPrice,
+					available: v.publication === "SELLABLE" ? v.available : 0,
+				})),
+			});
+		}
+		const used = new Set(products.map((p) => p.categoryId));
+		return {
+			products,
+			categories: categories
+				.map((c) => ({ id: `nhanh-cat-${c.id}`, name: c.name }))
+				.filter((c) => used.has(c.id)),
+		};
+	}
+
+	function sourceVariant(variantId: string) {
+		const id = Number(variantId.slice(VARIANT_PREFIX.length));
+		if (
+			!variantId.startsWith(VARIANT_PREFIX) ||
+			!Number.isSafeInteger(id) ||
+			id <= 0
+		)
+			return null;
+		const v = store.variant(id);
+		if (!v || v.publication === "HIDDEN" || !v.color || !v.size) return null;
+		return v;
+	}
+
+	async function addresses(parentId?: number) {
+		const parent = parentId ?? null;
+		const cached = store.locations("v2", parent);
+		if (cached.length) return cached;
+		const r = await client.call<unknown[]>("shipping/location", {
+			filters: {
+				locationVersion: "v2",
+				type: parent === null ? "CITY" : "WARD",
+				...(parent === null ? {} : { parentId: parent }),
+			},
+		});
+		const rows = z
+			.array(z.object({ id: int.positive(), name: z.string() }))
+			.catch([])
+			.parse(r.data);
+		store.saveLocations("v2", parent, rows);
+		return store.locations("v2", parent);
+	}
+
+	function validLocation(cityId: number, wardId: number) {
+		return (
+			store.location("v2", wardId)?.parentId === cityId &&
+			!!store.location("v2", cityId)
+		);
+	}
+
+	async function shippingChoices(input: {
+		weightGrams: number;
+		merchandiseTotal: number;
+		recipient: { cityId: number; wardId: number; address: string };
+	}) {
+		const depot = z
+			.object({
+				locationV2: z.object({
+					cityId: int,
+					wardId: int,
+					address: z.string().optional().nullable(),
+				}),
+			})
+			.safeParse(JSON.parse(store.getState("depot") ?? "null"));
+		if (!depot.success)
+			throw new NhanhError("STALE_SOURCE", {
+				reason: "depot location missing",
+			});
+		const filters = {
+			type: settings.shipConnection,
+			depotId: settings.depotId,
+			shippingWeight: input.weightGrams,
+			price: input.merchandiseTotal,
+			totalCod: input.merchandiseTotal,
+			shippingFrom: {
+				...depot.data.locationV2,
+				address: depot.data.locationV2.address ?? "",
+				locationVersion: "v2",
+			},
+			shippingTo: {
+				cityId: input.recipient.cityId,
+				wardId: input.recipient.wardId,
+				address: input.recipient.address,
+				locationVersion: "v2",
+			},
+		};
+		const choices = (rows: unknown) =>
+			carrierChoices(rows, {
+				connection: settings.shipConnection,
+				merchandiseTotal: input.merchandiseTotal,
+				// Full customer fee; the commerce service applies freeship after discounts are known.
+				freeShipThreshold: null,
+			}).map((c) => ({
+				...c,
+				carrierName: carrierNames[c.carrierId] ?? `Hãng ${c.carrierId}`,
+			}));
+		if (settings.shipConnection === 1) {
+			const r = await client.call<unknown[]>("shipping/fee", { filters });
+			const all = choices(r.data);
+			return settings.preferredCarriers?.length
+				? pickCarrier(all, settings.preferredCarriers)
+				: all;
+		}
+		// Shop carrier accounts (type 2): Nhanh quotes one carrier per call (carrier.id is required).
+		// Carriers and services follow the CRM's own recent orders; preferredCarriers is only the fallback.
+		const usage = shopCarrierUsage();
+		const ids = usage.length
+			? [...new Set(usage.map((u) => u.carrierId))]
+			: settings.preferredCarriers?.length
+				? carrierIdsByName(settings.preferredCarriers)
+				: Object.keys(carrierNames).map(Number);
+		const quotes = await Promise.allSettled(
+			ids.map((id) =>
+				client.call<unknown[]>("shipping/fee", {
+					filters: { ...filters, carrier: { id } },
+				}),
+			),
+		);
+		const rows = quotes.flatMap((q) =>
+			q.status === "fulfilled" && Array.isArray(q.value.data)
+				? q.value.data
+				: [],
+		);
+		const failed = quotes.find((q) => q.status === "rejected");
+		if (!rows.length && failed?.status === "rejected") throw failed.reason;
+		// Several shop accounts per carrier: quote with the one the CRM uses for that carrier.
+		const accounts = settings.carrierAccounts ?? {};
+		const all = choices(rows).filter(
+			(c) =>
+				c.carrier.sendCarrierType !== 2 ||
+				!accounts[c.carrierId] ||
+				c.carrier.accountId === accounts[c.carrierId],
+		);
+		if (usage.length) return pickByUsage(all, usage);
+		return settings.preferredCarriers?.length
+			? pickCarrier(all, settings.preferredCarriers)
+			: all;
+	}
+
+	function shopCarrierUsage(): CarrierUsage[] {
+		const raw = store.getState("carrierUsage");
+		if (!raw) return [];
+		const r = z
+			.object({
+				usage: z.array(
+					z.object({
+						carrierId: int.positive(),
+						serviceCode: z.string().min(1),
+						count: int,
+					}),
+				),
+			})
+			.safeParse(JSON.parse(raw));
+		return r.success ? r.data.usage : [];
+	}
+
+	function carrierIdsByName(names: string[]) {
+		const fold = (s: string) => s.trim().toLocaleLowerCase("vi");
+		return names.flatMap((name) => {
+			const hit = Object.entries(carrierNames).find(([, n]) =>
+				fold(n).includes(fold(name)),
+			);
+			return hit ? [Number(hit[0])] : [];
+		});
+	}
+
+	async function createOrder(payload: unknown) {
+		const r = await client.call("order/add", payload);
+		return parseOrderAdd(r.data);
+	}
+
+	// order/list cannot filter by appOrderId: scan the creation window of API-channel orders.
+	async function findOrder(appOrderId: string, createdAtMs: number) {
+		const from = Math.floor(createdAtMs / 1000) - 600,
+			to = Math.floor(createdAtMs / 1000) + 3600;
+		for await (const page of client.pages<unknown>(
+			"order/list",
+			{ createdAtFrom: from, createdAtTo: to, depotIds: [settings.depotId] },
+			100,
+			20,
+		)) {
+			for (const raw of page) {
+				try {
+					const o = mapOrderProjection(raw);
+					if (o.appOrderId === appOrderId) return o;
+				} catch {
+					/* skip malformed rows */
+				}
+			}
+		}
+		return null;
+	}
+
+	function orderProjection(appOrderId: string) {
+		const raw = store.getState(`order:${appOrderId}`);
+		return raw
+			? (JSON.parse(raw) as ReturnType<typeof mapOrderProjection>)
+			: null;
+	}
+
+	return {
+		catalog,
+		sourceVariant,
+		addresses,
+		validLocation,
+		shippingChoices,
+		createOrder,
+		findOrder,
+		orderProjection,
+		promotions: createNhanhPromotionSource(client, settings, store),
+	};
+}
+export type NhanhSource = ReturnType<typeof createNhanhSource>;

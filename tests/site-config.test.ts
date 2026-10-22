@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { siteConfig } from "../src/server/site/config";
+import { modelNote } from "../src/features/content/products";
+describe("site config (footer, legal, freeship)", () => {
+	it("shows nothing invented when the company has not provided values", () => {
+		const site = siteConfig({});
+		expect(site.business).toEqual({
+			name: undefined,
+			taxCode: undefined,
+			registrationDate: undefined,
+			registrationPlace: undefined,
+			address: undefined,
+			email: undefined,
+			legalRepresentative: undefined,
+		});
+		expect(site.moitUrl).toBeUndefined();
+		expect(site.social).toEqual([]);
+		expect(site.freeShipThreshold).toBeUndefined();
+	});
+	it("keeps valid values and drops only the malformed one", () => {
+		const site = siteConfig({
+			SITE_COMPANY_NAME: "Công ty thử",
+			SITE_EMAIL: "not-an-email",
+			SITE_FACEBOOK_URL: "https://facebook.com/elimaz.test",
+			SITE_INSTAGRAM_URL: "http://insecure.example",
+			NHANH_FREE_SHIP_THRESHOLD: "500000",
+		});
+		expect(site.business.name).toBe("Công ty thử");
+		expect(site.business.email).toBeUndefined();
+		expect(site.social).toEqual([
+			{ label: "Facebook", href: "https://facebook.com/elimaz.test" },
+		]);
+		expect(site.freeShipThreshold).toBe(500000);
+	});
+	it("prefers the explicit site threshold and reads live stage", () => {
+		const site = siteConfig({
+			SITE_FREE_SHIP_THRESHOLD: "600000",
+			NHANH_FREE_SHIP_THRESHOLD: "500000",
+			DEPLOYMENT_STAGE: "live",
+		});
+		expect(site.freeShipThreshold).toBe(600000);
+		expect(site.staging).toBe(false);
+	});
+	it("formats the model note only from given measurements", () => {
+		expect(modelNote({ heightCm: 165, weightKg: 49, size: "S" })).toBe(
+			"Người mẫu cao 165 cm, nặng 49 kg, mặc size S.",
+		);
+		expect(modelNote({ heightCm: 170, size: "M", color: "Be" })).toBe(
+			"Người mẫu cao 170 cm, mặc size M màu Be.",
+		);
+	});
+});
+it("shows the BCT badge only for an online.gov.vn record link", () => {
+	expect(
+		siteConfig({ SITE_MOIT_URL: "https://online.gov.vn/Home/WebDetails/12345" })
+			.moitUrl,
+	).toBe("https://online.gov.vn/Home/WebDetails/12345");
+	expect(
+		siteConfig({ SITE_MOIT_URL: "https://example.com/fake-badge" }).moitUrl,
+	).toBeUndefined();
+});

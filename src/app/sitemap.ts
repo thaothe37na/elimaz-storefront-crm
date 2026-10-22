@@ -1,0 +1,22 @@
+import type { MetadataRoute } from "next";
+import { collections } from "../features/content/collections";
+import { readCommerce } from "../server/commerce/read";
+export default function sitemap(): MetadataRoute.Sitemap {
+	const origin = process.env.SITE_URL ?? "http://127.0.0.1:4175";
+	if (!process.env.SITE_URL) return [];
+	try {
+		return [
+			{ url: origin },
+			{ url: origin + "/san-pham" },
+			{ url: origin + "/danh-muc" },
+			{ url: origin + "/bo-suu-tap" },
+			...collections.map((c) => ({ url: origin + "/bo-suu-tap/" + c.slug })),
+			...readCommerce()
+				.catalog()
+				.items.filter((p) => p.mediaStatus === "AVAILABLE")
+				.map((p) => ({ url: origin + "/san-pham/" + p.slug })),
+		];
+	} catch {
+		return [];
+	}
+}

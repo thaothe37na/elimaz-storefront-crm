@@ -1,0 +1,852 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { ChevronDown } from "lucide-react";
+import { useCart } from "../features/cart/store";
+import { useProducts } from "../features/catalog/use-products";
+import { commerceRequest } from "../features/commerce/client";
+import { PublicApiError } from "../features/commerce/contracts";
+import {
+	shippingOptionsSchema,
+	quoteSchema,
+	checkoutResultSchema,
+	recipientSchema,
+	type ShippingOption,
+	type Quote,
+} from "../features/checkout/contracts";
+import {
+	keepPending,
+	pendingCheckout,
+	clearPending,
+	type PendingCheckout,
+} from "../features/checkout/recovery";
+import { AddressPicker } from "./AddressPicker";
+import { FormField } from "./FormField";
+import {
+	priceDifferences,
+	type PriceChange,
+} from "../features/checkout/price-review";
+import { PriceReview } from "./PriceReview";
+import { money } from "./ProductCard";
+import { salePrice, usePromotions } from "../features/promotions/client";
+/** Engine coupon errors (spec 22/Q03) in customer words. */
+const couponMessages: Record<string, string> = {
+	NOT_FOUND: "Mã ưu đãi không đúng hoặc không còn áp dụng.",
+	INACTIVE: "Mã ưu đãi không đúng hoặc không còn áp dụng.",
+	EXPIRED: "Mã ưu đãi đã hết hạn.",
+	NOT_STARTED: "Mã ưu đãi chưa đến thời gian áp dụng.",
+	USED_UP: "Mã ưu đãi đã hết lượt sử dụng.",
+	MIN_ORDER: "Đơn chưa đạt giá trị tối thiểu để dùng mã này.",
+	MAX_ORDER: "Đơn vượt giá trị tối đa áp dụng mã này.",
+	NO_ELIGIBLE_ITEMS:
+		"Mã không áp dụng cho sản phẩm trong giỏ (kể cả sản phẩm đang ưu đãi).",
+	UNAVAILABLE: "Chưa kiểm tra được mã lúc này. Vui lòng thử lại sau.",
+	FEATURE_DISABLED: "Hiện chưa áp dụng mã ưu đãi trên website.",
+};
+const couponMessage = (code: string) =>
+	couponMessages[code] ?? couponMessages.NOT_FOUND;
+export function Checkout() {
+	const cart = useCart(),
+		{ items, status, retry } = useProducts(cart.map((l) => l.variantId)),
+		router = useRouter();
+	const [hydrated, setHydrated] = useState(false),
+		[recipient, setRecipient] = useState({
+			name: "",
+			mobile: "",
+			address: "",
+			cityId: 0,
+			wardId: 0,
+			locationVersion: "v2" as const,
+		}),
+		[note, setNote] = useState(""),
+		[options, setOptions] = useState<ShippingOption[]>([]),
+		[selected, setSelected] = useState(""),
+		[quote, setQuote] = useState<Quote | null>(null),
+		[shippingState, setShippingState] = useState<
+			"idle" | "loading" | "ready" | "error"
+		>("idle"),
+		[busy, setBusy] = useState(false),
+		[error, setError] = useState(""),
+		[sourceNotice, setSourceNotice] = useState(""),
+		[priceChanges, setPriceChanges] = useState<PriceChange[]>([]),
+		[retryShipping, setRetryShipping] = useState(0),
+		[pending, setPending] = useState<PendingCheckout | null>(null),
+		[keyboard, setKeyboard] = useState(false),
+		[time, setTime] = useState(Date.now()),
+		[desktop, setDesktop] = useState(false),
+		[summaryOpen, setSummaryOpen] = useState(false),
+		[showErrors, setShowErrors] = useState(false),
+		[shippingMissing, setShippingMissing] = useState(false),
+		[couponInput, setCouponInput] = useState(""),
+		[couponCode, setCouponCode] = useState(""),
+		[couponPreview, setCouponPreview] = useState<number | null>(null),
+		[couponError, setCouponError] = useState(""),
+		[couponBusy, setCouponBusy] = useState(false),
+		[couponOpen, setCouponOpen] = useState(false);
+	const promos = usePromotions();
+	const priceBaseline = useRef<
+			{ variantId: string; unitPrice: number }[] | null
+		>(null),
+		submitButton = useRef<HTMLButtonElement>(null);
+	const selectionRun = useRef(0),
+		shippingRun = useRef(0),
+		submitting = useRef(false);
+	useEffect(() => {
+		setHydrated(true);
+		setPending(pendingCheckout());
+		const timer = setInterval(() => setTime(Date.now()), 1000);
+		return () => clearInterval(timer);
+	}, []);
+	useEffect(() => {
+		const media = matchMedia("(min-width:1000px)");
+		const sync = () => setDesktop(media.matches);
+		sync();
+		media.addEventListener("change", sync);
+		return () => media.removeEventListener("change", sync);
+	}, []);
+	useEffect(() => {
+		const viewport = window.visualViewport;
+		if (!viewport) return;
+		const update = () => setKeyboard(innerHeight - viewport.height > 150);
+		viewport.addEventListener("resize", update);
+		return () => viewport.removeEventListener("resize", update);
+	}, []);
+	const bodyKey = JSON.stringify({ lines: cart, recipient });
+	useEffect(() => {
+		setSourceNotice("");
+	}, [bodyKey]);
+	useEffect(() => {
+		const run = ++shippingRun.current;
+		++selectionRun.current;
+		setSelected("");
+		setQuote(null);
+		setPriceChanges([]);
+		setOptions([]);
+		setError("");
+		if (!recipientSchema.safeParse(recipient).success || !cart.length) {
+			setShippingState("idle");
+			return;
+		}
+		setShippingState("loading");
+		const timer = setTimeout(() => {
+			commerceRequest("shipping-options", shippingOptionsSchema, {
+				body: JSON.parse(bodyKey),
+			})
+				.then((result) => {
+					if (run !== shippingRun.current) return;
+					setOptions(result.options);
+					setShippingState("ready");
+				})
+				.catch(() => {
+					if (run === shippingRun.current) setShippingState("error");
+				});
+		}, 350);
+		return () => clearTimeout(timer);
+	}, [bodyKey, retryShipping]);
+	function change(key: "name" | "mobile" | "address", value: string) {
+		setRecipient((r) => ({
+			...r,
+			[key]:
+				key === "mobile"
+					? value.replace(/\s/g, "").replace(/^\+84/, "0")
+					: value,
+		}));
+	}
+	async function choose(option: ShippingOption, coupon = couponCode) {
+		const run = ++selectionRun.current;
+		const before = resolved.flatMap(({ line, variant }) =>
+			variant
+				? [
+						{
+							variantId: line.variantId,
+							unitPrice:
+								priceBaseline.current?.find(
+									(p) => p.variantId === line.variantId,
+								)?.unitPrice ??
+								salePrice(promos, line.variantId)?.price ??
+								variant.unitPrice,
+						},
+					]
+				: [],
+		);
+		setSelected(option.ref);
+		setShippingMissing(false);
+		setQuote(null);
+		setError("");
+		try {
+			const next = await commerceRequest("quotes", quoteSchema, {
+				body: {
+					...JSON.parse(bodyKey),
+					shippingOptionRef: option.ref,
+					...(note.trim() ? { note: note.trim() } : {}),
+					...(coupon ? { couponCode: coupon } : {}),
+				},
+			});
+			if (run !== selectionRun.current) return;
+			if (next.promotion?.couponError) {
+				setCouponError(couponMessage(next.promotion.couponError));
+				setCouponCode("");
+				setCouponPreview(null);
+			}
+			const changes = priceDifferences(before, next.lines);
+			priceBaseline.current = changes.length ? before : next.lines;
+			setPriceChanges(changes);
+			setQuote(next);
+			setSourceNotice("");
+		} catch {
+			if (run === selectionRun.current) {
+				setSelected("");
+				setError("Chưa thể xác nhận phí giao hàng. Vui lòng chọn lại dịch vụ.");
+			}
+		}
+	}
+	async function applyCoupon() {
+		const code = couponInput.trim().toUpperCase();
+		if (!code || couponBusy) return;
+		setCouponBusy(true);
+		setCouponError("");
+		try {
+			const response = await fetch("/api/engagement/promotions/preview", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ couponCode: code, lines: cart }),
+			});
+			const body = (await response.json().catch(() => null)) as {
+				data?: { coupon?: { amount: number }; couponError?: string };
+				error?: { code?: string };
+			} | null;
+			const serverCode = body?.error?.code ?? "";
+			const failure =
+				body?.data?.couponError ??
+				(response.ok
+					? ""
+					: serverCode === "FEATURE_DISABLED"
+						? serverCode
+						: "UNAVAILABLE");
+			if (failure || !body?.data?.coupon) {
+				setCouponError(couponMessage(failure || "NOT_FOUND"));
+				return;
+			}
+			setCouponCode(code);
+			setCouponPreview(body.data.coupon.amount);
+			const option = options.find((o) => o.ref === selected);
+			if (option) void choose(option, code);
+		} catch {
+			setCouponError(couponMessage("UNAVAILABLE"));
+		} finally {
+			setCouponBusy(false);
+		}
+	}
+	function removeCoupon() {
+		setCouponCode("");
+		setCouponPreview(null);
+		setCouponError("");
+		const option = options.find((o) => o.ref === selected);
+		if (option) void choose(option, "");
+	}
+	function message(e: unknown) {
+		const code = e instanceof PublicApiError ? e.code : "";
+		if (code === "NOT_FOUND")
+			return "Chưa thể xác minh yêu cầu này. Vui lòng đăng nhập đúng tài khoản hoặc liên hệ ELIMAZ; không cần đặt thêm đơn.";
+		if (code === "REQUOTE_REQUIRED" || code === "SHIPPING_OPTION_INVALID")
+			return "Giá hoặc dịch vụ đã thay đổi. Vui lòng kiểm tra và chọn lại dịch vụ trước khi đặt hàng.";
+		if (code === "INSUFFICIENT_AVAILABLE" || code === "VARIANT_UNAVAILABLE")
+			return "Một sản phẩm không còn đủ số lượng. Vui lòng kiểm tra lại giỏ hàng.";
+		return "Chưa xác định được kết quả gửi đơn. Vui lòng kiểm tra lại bằng nút bên dưới; đừng đặt thêm đơn mới.";
+	}
+	async function send(saved: PendingCheckout) {
+		if (submitting.current) return;
+		submitting.current = true;
+		setBusy(true);
+		setError("");
+		try {
+			const result = await commerceRequest("checkouts", checkoutResultSchema, {
+				body: saved,
+			});
+			router.push(
+				"/ket-qua-dat-hang?intent=" + encodeURIComponent(result.intentRef),
+			);
+		} catch (e) {
+			if (
+				e instanceof PublicApiError &&
+				[
+					"REQUOTE_REQUIRED",
+					"SHIPPING_REQUIRED",
+					"INSUFFICIENT_AVAILABLE",
+					"VARIANT_UNAVAILABLE",
+					"INVALID_INPUT",
+				].includes(e.code)
+			) {
+				clearPending();
+				setPending(null);
+				setQuote(null);
+				setSelected("");
+				setSourceNotice(message(e));
+				setError("");
+				setRetryShipping((x) => x + 1);
+			} else setError(message(e));
+		} finally {
+			submitting.current = false;
+			setBusy(false);
+		}
+	}
+	const resolved = cart.map((line) => {
+		const product = items.find((p) =>
+				p.variants.some((v) => v.id === line.variantId),
+			),
+			variant = product?.variants.find((v) => v.id === line.variantId);
+		return { line, product, variant };
+	});
+	const valid = resolved.every(
+			(x) => x.variant && x.line.quantity <= x.variant.available,
+		),
+		expired = !!quote && Date.parse(quote.expiresAt) <= time;
+	const unitOf = (variantId: string, list: number) =>
+		quote?.lines.find((p) => p.variantId === variantId)?.unitPrice ??
+		salePrice(promos, variantId, time)?.price ??
+		list;
+	const merchandise =
+		quote?.promotion?.merchandiseBeforeDiscounts ??
+		quote?.merchandiseTotal ??
+		resolved.reduce(
+			(sum, x) =>
+				sum +
+				(x.variant ? unitOf(x.line.variantId, x.variant.unitPrice) : 0) *
+					x.line.quantity,
+			0,
+		);
+	const couponAmount = quote
+		? (quote.promotion?.coupon?.amount ?? null)
+		: couponPreview;
+	const count = cart.reduce((s, l) => s + l.quantity, 0);
+	const fee =
+		quote?.shippingFee.state === "QUOTED" ? quote.shippingFee.amount : null;
+	const payable = quote?.payableTotal ?? null;
+	const totalLabel =
+		payable != null
+			? "Tổng thanh toán"
+			: couponAmount
+				? "Tạm tính"
+				: "Tiền hàng";
+	const totalValue =
+		payable != null ? payable : merchandise - (couponAmount ?? 0);
+	const fieldErrors = {
+		name: recipient.name.trim().length < 2 ? "Nhập tên người nhận." : undefined,
+		mobile: !/^0\d{9}$/.test(recipient.mobile)
+			? "Số điện thoại chưa hợp lệ."
+			: undefined,
+		city: !recipient.cityId ? "Chọn tỉnh/thành và phường/xã." : undefined,
+		address:
+			recipient.address.trim().length < 5
+				? "Nhập số nhà, tên đường."
+				: undefined,
+	};
+	const addressReady = recipient.cityId > 0 && recipient.wardId > 0;
+	if (!hydrated || status === "loading")
+		return (
+			<div className="shell-container checkout-page">
+				<h1>Thông tin đặt hàng</h1>
+				<p role="status">Đang kiểm tra giỏ hàng…</p>
+			</div>
+		);
+	if (status === "error")
+		return (
+			<div className="shell-container state-page">
+				<h1>Thông tin đặt hàng</h1>
+				<p role="alert">Chưa tải được giỏ hàng. Các lựa chọn vẫn được giữ.</p>
+				<button className="button" type="button" onClick={retry}>
+					Thử lại
+				</button>
+			</div>
+		);
+	if (!cart.length && !pending)
+		return (
+			<div className="shell-container state-page">
+				<h1>Giỏ hàng còn trống</h1>
+				<p>Khám phá sản phẩm mới và chọn món bạn yêu thích.</p>
+				<Link className="button full" href="/san-pham">
+					Khám phá sản phẩm
+				</Link>
+			</div>
+		);
+	return (
+		<div className="shell-container checkout-page">
+			<Link href="/gio-hang" className="text-link">
+				← Quay lại giỏ hàng
+			</Link>
+			<h1>Thông tin đặt hàng</h1>
+			<nav className="steps" aria-label="Các bước đặt hàng">
+				<span>01 Giỏ hàng</span>
+				<span className="active" aria-current="step">
+					02 Thông tin
+				</span>
+				<span>03 Hoàn tất</span>
+			</nav>
+			<div className="checkout-layout">
+				<div className="checkout-summary">
+					<details
+						className="summary-toggle"
+						open={desktop || summaryOpen}
+						onToggle={(e) => {
+							if (!desktop) setSummaryOpen(e.currentTarget.open);
+						}}
+					>
+						<summary>
+							<span>
+								Đơn hàng <small>({count} sản phẩm)</small>
+							</span>
+							<span>
+								{money(totalValue)}
+								<ChevronDown aria-hidden="true" />
+							</span>
+						</summary>
+						<div className="summary">
+							<h2 className="sr-only">Tóm tắt đơn hàng</h2>
+							<div className="checkout-products">
+								{resolved.map(({ line, product, variant }) => {
+									const photo =
+										product && variant
+											? product.galleryByColor[variant.color]?.[0]
+											: undefined;
+									return (
+										<article key={line.variantId}>
+											{photo ? (
+												<Image
+													src={photo.url}
+													alt={product?.name ?? ""}
+													width={58}
+													height={87}
+												/>
+											) : (
+												<span className="checkout-product-placeholder">
+													ELIMAZ
+												</span>
+											)}
+											<div>
+												<strong>
+													{product?.name ?? "Sản phẩm không còn khả dụng"}
+												</strong>
+												{variant && (
+													<p>
+														{variant.color} / {variant.size} · SL{" "}
+														{line.quantity}
+													</p>
+												)}
+												<span>
+													{variant
+														? money(
+																unitOf(line.variantId, variant.unitPrice) *
+																	line.quantity,
+															)
+														: "—"}
+												</span>
+											</div>
+										</article>
+									);
+								})}
+							</div>
+							<div className="line-pair">
+								<span>Tiền hàng</span>
+								<span>{money(merchandise)}</span>
+							</div>
+							{couponCode && couponAmount != null && (
+								<div className="line-pair discount" data-testid="coupon-line">
+									<span>Mã ưu đãi {couponCode}</span>
+									<span>−{money(couponAmount)}</span>
+								</div>
+							)}
+							<div className="line-pair">
+								<span>Phí giao hàng</span>
+								<span>
+									{fee === null
+										? "Chọn dịch vụ"
+										: fee === 0
+											? "Miễn phí"
+											: money(fee)}
+								</span>
+							</div>
+							<div className="line-pair total">
+								<span>{payable != null ? "Tổng đơn hàng" : "Tiền hàng"}</span>
+								<span data-testid="checkout-total">{money(totalValue)}</span>
+							</div>
+						</div>
+					</details>
+					{!pending && (
+						<div className={"order-dock " + (keyboard ? "keyboard-open" : "")}>
+							<div className="dock-total">
+								<span>{totalLabel}</span>
+								<strong>{money(totalValue)}</strong>
+							</div>
+							<button
+								type="submit"
+								form="checkout-form"
+								className="button"
+								ref={submitButton}
+								disabled={
+									busy ||
+									!valid ||
+									priceChanges.length > 0 ||
+									!!sourceNotice ||
+									(!!selected && !quote && !expired)
+								}
+							>
+								{busy ? "Đang gửi…" : "Đặt hàng"}
+							</button>
+						</div>
+					)}
+				</div>
+				{pending ? (
+					<section className="checkout-form checkout-recovery">
+						<h2>Kiểm tra đơn đang gửi</h2>
+						<p>Giữ nguyên yêu cầu để tránh tạo trùng đơn.</p>
+						{error && (
+							<p role="alert" className="field-error">
+								{error}
+							</p>
+						)}
+						<Link href="/thong-tin/lien-he" className="text-link">
+							Liên hệ về đơn hàng
+						</Link>
+						<button
+							className="button"
+							type="button"
+							onClick={() => send(pending)}
+							disabled={busy}
+						>
+							{busy ? "Đang kiểm tra…" : "Kiểm tra lại đơn"}
+						</button>
+					</section>
+				) : (
+					<form
+						id="checkout-form"
+						className="checkout-form"
+						noValidate
+						onSubmit={async (e) => {
+							e.preventDefault();
+							setError("");
+							const invalidField = Object.values(fieldErrors).some(Boolean);
+							if (invalidField) {
+								setShowErrors(true);
+								requestAnimationFrame(() =>
+									document
+										.querySelector<HTMLElement>(
+											"#checkout-form [aria-invalid=true], #checkout-form .address-trigger",
+										)
+										?.focus(),
+								);
+								return;
+							}
+							if (priceChanges.length) {
+								setError(
+									"Vui lòng kiểm tra và xác nhận giá cập nhật trước khi đặt.",
+								);
+								return;
+							}
+							if (!valid) {
+								setError("Vui lòng kiểm tra số lượng trong giỏ hàng.");
+								return;
+							}
+							if (!quote || !selected || expired) {
+								setShippingMissing(true);
+								document
+									.getElementById("shipping-section")
+									?.scrollIntoView({ block: "center" });
+								return;
+							}
+							const saved = {
+								quoteId: quote.id,
+								quoteVersion: quote.version,
+								idempotencyKey: crypto.randomUUID(),
+							};
+							try {
+								keepPending(saved);
+							} catch {
+								setError(
+									"Trình duyệt chưa cho phép lưu yêu cầu. Vui lòng bật lưu trữ rồi thử lại.",
+								);
+								return;
+							}
+							setPending(saved);
+							await send(saved);
+						}}
+					>
+						<div className="form-section-title">
+							<span>01</span>
+							<h2>Thông tin người nhận</h2>
+						</div>
+						<div className="field-pair">
+							<FormField
+								id="recipientName"
+								label="Họ và tên"
+								placeholder="Họ và tên"
+								value={recipient.name}
+								onChange={(e) => change("name", e.target.value)}
+								required
+								minLength={2}
+								maxLength={100}
+								autoComplete="shipping name"
+								error={showErrors ? fieldErrors.name : undefined}
+							/>
+							<FormField
+								id="recipientMobile"
+								label="Số điện thoại"
+								placeholder="Số điện thoại"
+								type="tel"
+								value={recipient.mobile}
+								onChange={(e) => change("mobile", e.target.value)}
+								required
+								inputMode="tel"
+								autoComplete="shipping tel"
+								maxLength={14}
+								error={showErrors ? fieldErrors.mobile : undefined}
+							/>
+						</div>
+						<div className="form-section-title">
+							<span>02</span>
+							<h2>Địa chỉ giao hàng</h2>
+						</div>
+						<AddressPicker
+							cityId={recipient.cityId}
+							wardId={recipient.wardId}
+							fieldError={showErrors ? fieldErrors.city : undefined}
+							onChange={(cityId, wardId) =>
+								setRecipient((r) => ({ ...r, cityId, wardId }))
+							}
+						/>
+						<FormField
+							id="recipientAddress"
+							label="Số nhà, tên đường"
+							placeholder="Số nhà, tên đường, tòa nhà"
+							value={recipient.address}
+							onChange={(e) => change("address", e.target.value)}
+							required
+							minLength={5}
+							maxLength={250}
+							autoComplete="shipping street-address"
+							error={showErrors ? fieldErrors.address : undefined}
+						/>
+						<details className="checkout-note" open={note ? true : undefined}>
+							<summary>Thêm ghi chú cho đơn hàng</summary>
+							<label className="form-field" htmlFor="orderNote">
+								Ghi chú
+								<textarea
+									id="orderNote"
+									placeholder="Ví dụ: gọi trước khi giao (không bắt buộc)"
+									value={note}
+									onChange={(e) => {
+										++selectionRun.current;
+										setNote(e.target.value);
+										setQuote(null);
+										setSelected("");
+									}}
+									maxLength={500}
+								/>
+							</label>
+						</details>
+						{promos?.flags.voucher && (
+							<details
+								className="checkout-note checkout-coupon"
+								open={couponOpen}
+								onToggle={(e) => setCouponOpen(e.currentTarget.open)}
+							>
+								<summary>Nhập mã ưu đãi</summary>
+								{couponCode ? (
+									<div className="coupon-applied" role="status">
+										<span>
+											Đã áp dụng <strong>{couponCode}</strong>
+											{couponAmount != null && <> · −{money(couponAmount)}</>}
+										</span>
+										<button
+											type="button"
+											className="text-link"
+											onClick={removeCoupon}
+										>
+											Bỏ mã
+										</button>
+									</div>
+								) : (
+									<div className="coupon-row">
+										<input
+											id="couponCode"
+											aria-label="Mã ưu đãi"
+											placeholder="Mã ưu đãi"
+											value={couponInput}
+											onChange={(e) => {
+												setCouponInput(e.target.value);
+												setCouponError("");
+											}}
+											onKeyDown={(e) => {
+												if (e.key === "Enter") {
+													e.preventDefault();
+													void applyCoupon();
+												}
+											}}
+											maxLength={40}
+											autoComplete="off"
+											autoCapitalize="characters"
+											aria-invalid={couponError ? true : undefined}
+											aria-describedby={couponError ? "couponError" : undefined}
+										/>
+										<button
+											type="button"
+											className="button secondary"
+											disabled={!couponInput.trim() || couponBusy}
+											onClick={() => void applyCoupon()}
+										>
+											{couponBusy ? "Đang kiểm tra…" : "Áp dụng"}
+										</button>
+									</div>
+								)}
+								{couponError && (
+									<p className="field-error" id="couponError" role="alert">
+										{couponError}
+									</p>
+								)}
+								<p className="coupon-hint">
+									Mỗi đơn dùng một mã. Mức giảm cuối cùng được tính lại khi đặt
+									hàng.
+								</p>
+							</details>
+						)}
+						{priceChanges.length > 0 && (
+							<PriceReview
+								changes={priceChanges}
+								products={items}
+								disabled={!quote || expired || busy}
+								onAccept={() => {
+									if (!quote || expired) return;
+									priceBaseline.current = quote.lines;
+									setPriceChanges([]);
+									setError("");
+									requestAnimationFrame(() => submitButton.current?.focus());
+								}}
+							/>
+						)}
+						{sourceNotice && (
+							<p className="checkout-source-notice" role="alert">
+								{sourceNotice}
+							</p>
+						)}
+						<fieldset className="shipping-section" id="shipping-section">
+							<legend className="sr-only">Phương thức giao hàng</legend>
+							<div className="form-section-title">
+								<span>03</span>
+								<h2>Phương thức giao hàng</h2>
+							</div>
+							{shippingState === "idle" && (
+								<p className="shipping-prompt">
+									{addressReady
+										? "Nhập họ tên, số điện thoại và số nhà để xem dịch vụ giao hàng."
+										: "Chọn tỉnh và phường/xã để xem dịch vụ giao hàng."}
+								</p>
+							)}
+							{shippingState === "loading" && (
+								<p className="shipping-prompt" role="status">
+									Đang tìm dịch vụ phù hợp địa chỉ…
+								</p>
+							)}
+							{shippingState === "error" && (
+								<div className="shipping-prompt" role="alert">
+									<p>
+										Chưa tải được dịch vụ và phí giao. Thông tin đã nhập vẫn
+										được giữ.
+									</p>
+									<button
+										type="button"
+										className="button secondary"
+										onClick={() => setRetryShipping((x) => x + 1)}
+									>
+										Thử lại
+									</button>
+								</div>
+							)}
+							{shippingState === "ready" && !options.length && (
+								<div className="shipping-prompt" role="status">
+									<p>
+										Chưa có dịch vụ giao phù hợp địa chỉ này. Kiểm tra lại địa
+										chỉ hoặc liên hệ ELIMAZ.
+									</p>
+									<a className="text-link" href="tel:0868009696">
+										Gọi 0868009696
+									</a>
+								</div>
+							)}
+							{expired ? (
+								<div className="shipping-prompt" role="alert">
+									<p>
+										Lựa chọn giao hàng đã hết hiệu lực. Cập nhật phí trước khi
+										đặt.
+									</p>
+									<button
+										type="button"
+										className="button secondary"
+										onClick={() => setRetryShipping((x) => x + 1)}
+									>
+										Cập nhật dịch vụ
+									</button>
+								</div>
+							) : (
+								options.map((option) => (
+									<label
+										className={
+											"shipping-option" +
+											(selected === option.ref ? " is-selected" : "")
+										}
+										key={option.ref}
+									>
+										<input
+											type="radio"
+											name="shipping"
+											value={option.ref}
+											checked={selected === option.ref}
+											onChange={() => choose(option)}
+										/>
+										<span>
+											<strong>{option.carrierName}</strong>
+											<small>{option.serviceName}</small>
+										</span>
+										<b>{money(option.customerFee)}</b>
+									</label>
+								))
+							)}
+							{selected && !quote && !expired && (
+								<p className="shipping-status" role="status">
+									Đang xác nhận phí…
+								</p>
+							)}
+							{shippingMissing && !selected && (
+								<p className="field-error" role="alert">
+									Chọn một dịch vụ giao hàng trước khi đặt.
+								</p>
+							)}
+						</fieldset>
+						{!valid && (
+							<p className="field-error" role="alert">
+								Một sản phẩm không còn đủ số lượng.{" "}
+								<Link href="/gio-hang">Kiểm tra giỏ hàng</Link>
+							</p>
+						)}
+						{error && (
+							<p className="field-error checkout-error" role="alert">
+								{error}
+							</p>
+						)}
+						<p className="order-legal">
+							Bằng việc đặt hàng, bạn đồng ý{" "}
+							<Link className="text-link" href="/thong-tin/dieu-khoan">
+								Điều khoản mua hàng
+							</Link>{" "}
+							và{" "}
+							<Link className="text-link" href="/thong-tin/bao-mat">
+								Chính sách bảo mật
+							</Link>
+							.
+						</p>
+					</form>
+				)}
+			</div>
+		</div>
+	);
+}

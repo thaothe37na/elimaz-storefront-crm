@@ -1,0 +1,228 @@
+/**
+ * One server-side promotions engine (spec 22/Q03–Q05). Order: flash-sale unit price → voucher → points.
+ * Pure: no I/O. Prices come from the server catalog; the browser never sends prices or discounts.
+ * Sources (fixture or Nhanh `promotion/*`, `customer/list`) are read elsewhere and passed in.
+ */
+export type PromoFlags = {
+	voucher: boolean;
+	flash: boolean;
+	loyalty: boolean;
+	/** VND per point when redeeming (LOYALTY_POINT_VALUE); undefined = redemption off. */
+	pointValue?: number;
+};
+export type FlashProgram = {
+	id: string;
+	name: string;
+	startsAt: string;
+	endsAt: string;
+	/** Sale unit price by variant id (server-owned, from a Nhanh price list or fixture). */
+	prices: Record<string, number>;
+};
+export type Coupon = {
+	code: string;
+	/** 1 = money, 2 = percent (Nhanh valueType). */
+	valueType: 1 | 2;
+	value: number;
+	valueMax?: number;
+	startsAt: string;
+	endsAt: string;
+	active: boolean;
+	remainingUses: number;
+	minOrder?: number;
+	maxOrder?: number;
+	/** Product codes the coupon applies to; empty = all products. */
+	productCodes: string[];
+	notWithSale: boolean;
+};
+export type EngineLine = {
+	variantId: string;
+	productCode?: string;
+	unitPrice: number;
+	quantity: number;
+};
+export type EngineInput = {
+	lines: EngineLine[];
+	couponCode?: string;
+	usePoints?: number;
+	/** Points balance of a phone-verified account; undefined = not verified (spec 22/Q04). */
+	pointsBalance?: number;
+};
+export type PricedLine = EngineLine & {
+	listPrice: number;
+	flashProgramId?: string;
+	/** Integer VND voucher discount allocated to this line (whole line, not per unit). */
+	couponDiscount: number;
+	pointsDiscount: number;
+};
+export type EngineResult = {
+	lines: PricedLine[];
+	merchandiseBeforeDiscounts: number;
+	merchandiseTotal: number;
+	coupon?: { code: string; amount: number };
+	couponError?:
+		| "FEATURE_DISABLED"
+		| "NOT_FOUND"
+		| "INACTIVE"
+		| "EXPIRED"
+		| "NOT_STARTED"
+		| "USED_UP"
+		| "MIN_ORDER"
+		| "MAX_ORDER"
+		| "NO_ELIGIBLE_ITEMS";
+	points?: { used: number; amount: number };
+	pointsError?: "FEATURE_DISABLED" | "PHONE_NOT_VERIFIED" | "INSUFFICIENT";
+	/** Earliest end of an applied flash program: the quote must expire no later than this. */
+	priceValidUntil?: string;
+};
+const t = (iso: string) => Date.parse(iso);
+export function activeFlash(programs: FlashProgram[], now: number) {
+	return programs.filter((p) => t(p.startsAt) <= now && now < t(p.endsAt));
+}
+/** Split an integer amount over weights without losing or inventing a đồng. */
+export function allocate(amount: number, weights: number[]) {
+	const total = weights.reduce((s, w) => s + w, 0);
+	if (!total || amount <= 0) return weights.map(() => 0);
+	const raw = weights.map((w) => (amount * w) / total);
+	const out = raw.map(Math.floor);
+	let rest = amount - out.reduce((s, v) => s + v, 0);
+	const order = raw
+		.map((r, i) => [r - Math.floor(r), i] as const)
+		.sort((a, b) => b[0] - a[0]);
+	for (const [, i] of order) {
+		if (!rest) break;
+		out[i]++;
+		rest--;
+	}
+	return out;
+}
+export function applyPromotions(
+	input: EngineInput,
+	ctx: {
+		now: number;
+		flags: PromoFlags;
+		flash: FlashProgram[];
+		findCoupon: (code: string) => Coupon | undefined;
+	},
+): EngineResult {
+	const running = ctx.flags.flash ? activeFlash(ctx.flash, ctx.now) : [];
+	let priceValidUntil: string | undefined;
+	const lines: PricedLine[] = input.lines.map((line) => {
+		let best: { price: number; program: FlashProgram } | undefined;
+		for (const program of running) {
+			const sale = program.prices[line.variantId];
+			if (
+				Number.isInteger(sale) &&
+				sale > 0 &&
+				sale < line.unitPrice &&
+				(!best || sale < best.price)
+			)
+				best = { price: sale, program };
+		}
+		if (
+			best &&
+			(!priceValidUntil || t(best.program.endsAt) < t(priceValidUntil))
+		)
+			priceValidUntil = best.program.endsAt;
+		return {
+			...line,
+			listPrice: line.unitPrice,
+			unitPrice: best?.price ?? line.unitPrice,
+			flashProgramId: best?.program.id,
+			couponDiscount: 0,
+			pointsDiscount: 0,
+		};
+	});
+	const merchandiseBeforeDiscounts = lines.reduce(
+		(s, l) => s + l.unitPrice * l.quantity,
+		0,
+	);
+	const result: EngineResult = {
+		lines,
+		merchandiseBeforeDiscounts,
+		merchandiseTotal: merchandiseBeforeDiscounts,
+		priceValidUntil,
+	};
+	const code = input.couponCode?.trim().toUpperCase();
+	if (code) {
+		const coupon = ctx.flags.voucher ? ctx.findCoupon(code) : undefined;
+		const error: EngineResult["couponError"] = !ctx.flags.voucher
+			? "FEATURE_DISABLED"
+			: !coupon
+				? "NOT_FOUND"
+				: !coupon.active
+					? "INACTIVE"
+					: ctx.now < t(coupon.startsAt)
+						? "NOT_STARTED"
+						: ctx.now >= t(coupon.endsAt)
+							? "EXPIRED"
+							: coupon.remainingUses <= 0
+								? "USED_UP"
+								: coupon.minOrder &&
+										merchandiseBeforeDiscounts < coupon.minOrder
+									? "MIN_ORDER"
+									: coupon.maxOrder &&
+											merchandiseBeforeDiscounts > coupon.maxOrder
+										? "MAX_ORDER"
+										: undefined;
+		if (error || !coupon) result.couponError = error ?? "NOT_FOUND";
+		else {
+			const eligible = lines.map(
+				(l) =>
+					(!coupon.productCodes.length ||
+						coupon.productCodes.includes(l.productCode ?? "")) &&
+					!(coupon.notWithSale && l.flashProgramId),
+			);
+			const base = lines.reduce(
+				(s, l, i) => s + (eligible[i] ? l.unitPrice * l.quantity : 0),
+				0,
+			);
+			if (!base) result.couponError = "NO_ELIGIBLE_ITEMS";
+			else {
+				let amount =
+					coupon.valueType === 1
+						? coupon.value
+						: Math.floor((base * coupon.value) / 100);
+				if (coupon.valueMax) amount = Math.min(amount, coupon.valueMax);
+				amount = Math.max(0, Math.min(amount, base));
+				const shares = allocate(
+					amount,
+					lines.map((l, i) => (eligible[i] ? l.unitPrice * l.quantity : 0)),
+				);
+				lines.forEach((l, i) => {
+					l.couponDiscount = shares[i];
+				});
+				result.coupon = { code: coupon.code, amount };
+				result.merchandiseTotal -= amount;
+			}
+		}
+	}
+	if (input.usePoints) {
+		if (!ctx.flags.loyalty || !ctx.flags.pointValue)
+			result.pointsError = "FEATURE_DISABLED";
+		else if (input.pointsBalance === undefined)
+			result.pointsError = "PHONE_NOT_VERIFIED";
+		else if (
+			!Number.isInteger(input.usePoints) ||
+			input.usePoints < 0 ||
+			input.usePoints > input.pointsBalance
+		)
+			result.pointsError = "INSUFFICIENT";
+		else {
+			const amount = Math.min(
+				input.usePoints * ctx.flags.pointValue,
+				result.merchandiseTotal,
+			);
+			const used = Math.ceil(amount / ctx.flags.pointValue);
+			const shares = allocate(
+				amount,
+				lines.map((l) => l.unitPrice * l.quantity - l.couponDiscount),
+			);
+			lines.forEach((l, i) => {
+				l.pointsDiscount = shares[i];
+			});
+			result.points = { used, amount };
+			result.merchandiseTotal -= amount;
+		}
+	}
+	return result;
+}

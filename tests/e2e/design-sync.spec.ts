@@ -1,0 +1,249 @@
+import { test, expect } from "@playwright/test";
+// Task 13: behaviours taken from the approved prototype (design-v2/prototype).
+test("home hero has three banners, follows swipe and never autoplays", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/");
+	const hero = page.getByRole("region", { name: "À découvrir · ELIMAZ" });
+	await expect(hero.locator(".home-campaign-slide")).toHaveCount(3);
+	await expect(hero.locator(".home-campaign-index").first()).toHaveText(
+		"01 / 03",
+	);
+	await page.waitForTimeout(4500);
+	expect(
+		await hero.locator(".home-campaign-track").evaluate((el) => el.scrollLeft),
+	).toBe(0);
+	// A horizontal swipe is a native scroll of the snap track.
+	await hero
+		.locator(".home-campaign-track")
+		.evaluate((el) =>
+			el.scrollTo({ left: el.clientWidth, behavior: "instant" }),
+		);
+	await expect(
+		hero.getByRole("button", { name: "Xem banner 2" }),
+	).toHaveAttribute("aria-current", "true");
+	await expect(
+		hero.getByRole("link", { name: "Khám phá chân váy" }),
+	).toBeVisible();
+	await hero.getByRole("button", { name: "Banner tiếp theo" }).click();
+	await expect(
+		hero.getByRole("button", { name: "Xem banner 3" }),
+	).toHaveAttribute("aria-current", "true");
+	await hero.getByRole("button", { name: "Banner tiếp theo" }).click();
+	await expect(
+		hero.getByRole("button", { name: "Xem banner 1" }),
+	).toHaveAttribute("aria-current", "true");
+	await hero.getByRole("button", { name: "Banner trước" }).click();
+	await expect(
+		hero.getByRole("button", { name: "Xem banner 3" }),
+	).toHaveAttribute("aria-current", "true");
+});
+test("search clear uses one custom control and keeps focus in the field", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/");
+	await page.getByRole("button", { name: "Tìm kiếm sản phẩm" }).click();
+	const dialog = page.getByRole("dialog", { name: "Tìm kiếm" });
+	const input = dialog.getByRole("searchbox", {
+		name: "Tìm sản phẩm",
+		exact: true,
+	});
+	await expect(dialog.getByRole("button", { name: "Xóa từ khóa" })).toHaveCount(
+		0,
+	);
+	await input.fill("sơ mi");
+	await expect(dialog.locator(".search-preview-item").first()).toBeVisible();
+	await dialog.getByRole("button", { name: "Xóa từ khóa" }).click();
+	await expect(input).toHaveValue("");
+	await expect(input).toBeFocused();
+	await expect(dialog.getByText("Khám phá nhanh")).toBeVisible();
+	await dialog.getByRole("button", { name: "Chân váy" }).click();
+	await expect(input).toHaveValue("Chân váy");
+});
+async function checkout(page: import("@playwright/test").Page) {
+	await page.goto("/");
+	await page.evaluate(() =>
+		localStorage.setItem(
+			"elimaz-cart-v1",
+			JSON.stringify({
+				version: 1,
+				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+			}),
+		),
+	);
+	await page.goto("/dat-hang");
+}
+test("mobile province and ward are chosen in one bottom sheet with search", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await checkout(page);
+	const trigger = page.getByRole("button", {
+		name: "Tỉnh / thành phố",
+		exact: true,
+	});
+	await trigger.click();
+	const sheet = page.getByRole("dialog", { name: "Chọn tỉnh thành" });
+	await expect(sheet).toBeVisible();
+	// Bottom sheet: full width, anchored to the bottom edge once the enter motion settles.
+	await expect
+		.poll(async () => {
+			const box = (await sheet.boundingBox())!;
+			return [box.width, Math.round(box.y + box.height), box.y > 100];
+		})
+		.toEqual([390, 844, true]);
+	await sheet
+		.getByRole("searchbox", { name: "Tìm tỉnh / thành phố" })
+		.fill("khong-co");
+	await expect(sheet.getByText("Chưa thấy địa chỉ cần tìm")).toBeVisible();
+	await sheet.getByRole("button", { name: "Xóa từ khóa" }).click();
+	await sheet
+		.getByRole("option", { name: "Tỉnh/thành thử nghiệm A", exact: true })
+		.click();
+	const ward = page.getByRole("dialog", { name: "Chọn phường xã" });
+	await expect(ward).toBeVisible();
+	await expect(
+		ward.getByRole("button", { name: "Tỉnh/thành thử nghiệm A" }),
+	).toBeVisible();
+	await ward
+		.getByRole("option", { name: "Phường thử nghiệm A", exact: true })
+		.click();
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(trigger).toHaveText(/Tỉnh\/thành thử nghiệm A/);
+	await expect(
+		page.getByRole("button", { name: "Phường / xã", exact: true }),
+	).toHaveText(/Phường thử nghiệm A/);
+});
+test("desktop keeps the anchored searchable dropdown under the field", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await checkout(page);
+	const trigger = page.getByRole("button", {
+		name: "Tỉnh / thành phố",
+		exact: true,
+	});
+	await trigger.click();
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	const list = page.getByRole("listbox", { name: "Tỉnh / thành phố" });
+	await expect(list).toBeVisible();
+	const field = (await trigger.boundingBox())!,
+		panel = (await page.locator(".address-popover").boundingBox())!;
+	expect(panel.y).toBeGreaterThan(field.y + field.height - 1);
+	expect(Math.abs(panel.x - field.x)).toBeLessThan(2);
+	await expect(
+		page.getByRole("searchbox", { name: "Tìm tỉnh / thành phố" }),
+	).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(list).toHaveCount(0);
+	await expect(trigger).toBeFocused();
+});
+test("checkout validates on submit like the approved CheckoutErrors state", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await checkout(page);
+	await page
+		.locator(".order-dock")
+		.getByRole("button", { name: "Đặt hàng" })
+		.click();
+	await expect(page.getByText("Nhập tên người nhận.")).toBeVisible();
+	await expect(page.getByText("Số điện thoại chưa hợp lệ.")).toBeVisible();
+	await expect(page.getByLabel("Họ và tên", { exact: true })).toBeFocused();
+});
+test("footer identifies the business without inventing values and links legal pages", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/");
+	const business = page.locator(".footer-business");
+	// Real value from SITE_TAX_CODE when configured, otherwise the explicit pending wording.
+	await expect(business).toContainText(
+		/Mã số doanh nghiệp: (0107813664|đang cập nhật)/,
+	);
+	await expect(
+		business.getByRole("link", { name: "0868 009 696" }),
+	).toHaveAttribute("href", "tel:0868009696");
+	// No Bộ Công Thương badge until a verified notification link is configured.
+	await expect(page.getByAltText("Đã thông báo Bộ Công Thương")).toHaveCount(0);
+	await page.locator("footer").getByRole("link", { name: "Khiếu nại" }).click();
+	await expect(
+		page.getByRole("heading", { name: "Thông tin đang được cập nhật" }),
+	).toBeVisible();
+	await expect(page.getByText(/Liên hệ về đơn/)).toBeVisible();
+	await page.goto("/thong-tin/kiem-hang");
+	await expect(page.getByText("Chính sách kiểm hàng")).toBeVisible();
+	await page.goto("/thong-tin/bao-mat");
+	await expect(
+		page.getByRole("heading", { name: "Bảo mật và bảo vệ dữ liệu cá nhân" }),
+	).toBeVisible();
+	await expect(page.getByRole("link", { name: "Quyền của bạn" })).toBeVisible();
+});
+test("product page suggests pieces to pair and remembers recently viewed models", async ({
+	page,
+}) => {
+	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	const pairs = page.getByRole("region", { name: "Phối cùng" });
+	await expect(pairs.locator(".product-card")).toHaveCount(1);
+	await expect(pairs).toContainText("Sơ mi cổ đức dài tay");
+	await expect(
+		page.getByRole("region", { name: "Sản phẩm đã xem" }),
+	).toHaveCount(0);
+	await page.goto("/san-pham/quan-suong-khoa-suon");
+	const recent = page.getByRole("region", { name: "Sản phẩm đã xem" });
+	await expect(recent.locator(".product-card")).toHaveCount(1);
+	await expect(recent).toContainText("Chân váy chữ A xòe");
+	expect(
+		await page.evaluate(() => localStorage.getItem("elimaz-recent-v1")),
+	).not.toMatch(/name|mobile|address|price/);
+});
+test("cart shows free-shipping progress and checkout applies the same threshold", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await page.evaluate(() =>
+		localStorage.setItem(
+			"elimaz-cart-v1",
+			JSON.stringify({
+				version: 1,
+				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+			}),
+		),
+	);
+	await page.goto("/gio-hang");
+	const progress = page.locator(".freeship-progress");
+	await expect(progress).toContainText("Mua thêm");
+	await expect(progress).toContainText("1.000");
+	await page
+		.getByRole("button", { name: "Tăng số lượng Chân váy chữ A xòe" })
+		.click();
+	await expect(progress).toContainText("Đơn đủ điều kiện miễn phí giao hàng.");
+	await expect(page.getByRole("progressbar")).toHaveAttribute(
+		"aria-valuenow",
+		"500000",
+	);
+	await page.getByRole("link", { name: "Tiếp tục đặt hàng" }).click();
+	await page
+		.getByLabel("Họ và tên", { exact: true })
+		.fill("Khách thử freeship");
+	await page.getByLabel("Số điện thoại", { exact: true }).fill("0900000000");
+	await page
+		.getByLabel("Số nhà, tên đường", { exact: true })
+		.fill("Địa chỉ thử nghiệm");
+	await page
+		.getByRole("button", { name: "Tỉnh / thành phố", exact: true })
+		.click();
+	await page
+		.getByRole("option", { name: "Tỉnh/thành thử nghiệm A", exact: true })
+		.click();
+	await page
+		.getByRole("option", { name: "Phường thử nghiệm A", exact: true })
+		.click();
+	await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+	await expect(
+		page.locator(".checkout-summary").getByTestId("checkout-total"),
+	).toContainText("998.000");
+	await expect(page.locator(".checkout-summary")).toContainText("Miễn phí");
+});

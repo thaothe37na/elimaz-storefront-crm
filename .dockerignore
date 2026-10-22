@@ -1,0 +1,12 @@
+node_modules
+.next
+.fixture-data
+.test-browser-data
+test-results
+playwright-report
+.env
+.env.*
+!.env.example
+docs
+tests
+*.tsbuildinfo

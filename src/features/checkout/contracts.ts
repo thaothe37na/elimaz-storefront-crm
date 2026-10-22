@@ -1,0 +1,131 @@
+import { z } from "zod";
+const amount = z.number().int().safe().nonnegative();
+export const addressSchema = z.array(
+	z.strictObject({
+		id: z.number().int().positive(),
+		parentId: z.number().int().nullable(),
+		name: z.string(),
+	}),
+);
+export const shippingOptionSchema = z.strictObject({
+	ref: z.uuid(),
+	carrierName: z.string(),
+	serviceName: z.string(),
+	customerFee: amount,
+	expiresAt: z.iso.datetime(),
+});
+export const shippingOptionsSchema = z.strictObject({
+	options: z.array(shippingOptionSchema),
+	expiresAt: z.iso.datetime(),
+});
+export const recipientSchema = z.strictObject({
+	name: z.string().trim().min(2).max(100),
+	mobile: z.string().regex(/^0\d{9}$/),
+	address: z.string().trim().min(5).max(250),
+	cityId: z.number().int().positive(),
+	wardId: z.number().int().positive(),
+	locationVersion: z.literal("v2"),
+});
+export const pricedLineSchema = z.strictObject({
+	variantId: z.string(),
+	quantity: z.number().int().positive(),
+	unitPrice: amount,
+	lineTotal: amount,
+	/** List price before a flash sale (only when the sale applies). */
+	listPrice: amount.optional(),
+	/** Whole-line voucher/points discount. */
+	discount: amount.optional(),
+});
+export const quoteSchema = z.strictObject({
+	id: z.uuid(),
+	version: z.number().int().positive(),
+	lines: z.array(pricedLineSchema),
+	shippingFee: z.discriminatedUnion("state", [
+		z.strictObject({ state: z.literal("PENDING_CONFIRMATION") }),
+		z.strictObject({ state: z.literal("QUOTED"), amount }),
+	]),
+	shipping: shippingOptionSchema.optional(),
+	merchandiseTotal: amount,
+	payableTotal: amount.nullable(),
+	expiresAt: z.iso.datetime(),
+	currency: z.literal("VND"),
+	recipient: recipientSchema,
+	note: z.string().optional(),
+	/** Spec 22/Q03: promotions applied by the server engine (present only when one was requested or applies). */
+	promotion: z
+		.strictObject({
+			couponCode: z.string().optional(),
+			usePoints: z.number().int().nonnegative().optional(),
+			merchandiseBeforeDiscounts: amount,
+			coupon: z.strictObject({ code: z.string(), amount }).optional(),
+			couponError: z.string().optional(),
+			points: z
+				.strictObject({ used: z.number().int().nonnegative(), amount })
+				.optional(),
+			pointsError: z.string().optional(),
+		})
+		.optional(),
+	invoice: z
+		.strictObject({
+			type: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+			taxCode: z.string().optional(),
+			name: z.string(),
+			address: z.string(),
+			email: z.string(),
+		})
+		.optional(),
+});
+export const checkoutResultSchema = z.strictObject({
+	status: z.enum(["ACCEPTED", "PROCESSING"]),
+	intentRef: z.string(),
+	orderRef: z.string().optional(),
+	source: z.enum(["fixture", "nhanh"]),
+});
+export type Recipient = z.infer<typeof recipientSchema>;
+export type ShippingOption = z.infer<typeof shippingOptionSchema>;
+export type Quote = z.infer<typeof quoteSchema>;
+export type CheckoutResult = z.infer<typeof checkoutResultSchema>;
+export const orderSchema = z.strictObject({
+	publicRef: z.string(),
+	// Spec 08/K07 public projection; unknown source codes arrive as ProcessingReview.
+	status: z.enum([
+		"AwaitingConfirmation",
+		"Preparing",
+		"AwaitingPickup",
+		"InTransit",
+		"Delivered",
+		"DeliveryIssue",
+		"Cancelled",
+		"ShipmentCancelled",
+		"StockIssue",
+		"ReturnInProgress",
+		"ReturnReview",
+		"ProcessingReview",
+	]),
+	paymentStatus: z.literal("NOT_COLLECTED"),
+	shipmentStatus: z.enum([
+		"NOT_SENT",
+		"WITH_CARRIER",
+		"DELIVERED",
+		"RETURNING",
+	]),
+	carrier: z
+		.strictObject({ name: z.string().nullable(), code: z.string().nullable() })
+		.optional(),
+	trackingUrl: z.url().optional(),
+	deliveredAt: z.iso.datetime().optional(),
+	statusUpdatedAt: z.iso.datetime().optional(),
+	lines: z.array(pricedLineSchema),
+	shippingFee: z.discriminatedUnion("state", [
+		z.strictObject({ state: z.literal("PENDING_CONFIRMATION") }),
+		z.strictObject({ state: z.literal("QUOTED"), amount }),
+	]),
+	shipping: shippingOptionSchema.optional(),
+	merchandiseTotal: amount,
+	payableTotal: amount.nullable(),
+	createdAt: z.iso.datetime(),
+	source: z.enum(["fixture", "nhanh"]),
+	recipient: recipientSchema.optional(),
+	note: z.string().optional(),
+});
+export type PublicOrder = z.infer<typeof orderSchema>;

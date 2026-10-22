@@ -1,0 +1,30 @@
+:root {
+	--brown: #6b4f3f;
+	--pink: #d9c7c1;
+	--ink: #222;
+	--muted: #70665f;
+	--paper: #fff;
+	--surface: #f5f1ed;
+	--rule: #e4dfda;
+	--error: #a32828;
+	--success: #3e6252;
+	--font-display: "Playfair Display", Georgia, serif;
+	--font-body: "Montserrat", Arial, sans-serif;
+	--space-xs: 4px;
+	--space-sm: 8px;
+	--space-md: 16px;
+	--space-lg: 24px;
+	--space-xl: 40px;
+	--space-2xl: 64px;
+	--ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@theme inline {
+	--color-brand: var(--brown);
+	--color-paper: var(--paper);
+	--color-surface: var(--surface);
+	--color-ink: var(--ink);
+	--color-muted: var(--muted);
+	--color-rule: var(--rule);
+	--font-sans: var(--font-body);
+	--font-serif: var(--font-display);
+}

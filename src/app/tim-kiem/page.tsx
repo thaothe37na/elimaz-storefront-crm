@@ -1,0 +1,34 @@
+import { Catalog } from "../../components/Catalog";
+import { readCommerce } from "../../server/commerce/read";
+import { catalogFiltersFromSearch } from "../../features/catalog/filters";
+export const metadata = { title: "Tìm kiếm" };
+export const dynamic = "force-dynamic";
+export default async function Page({
+	searchParams,
+}: {
+	searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+	const params = await searchParams,
+		query = new URLSearchParams();
+	for (const [k, v] of Object.entries(params))
+		if (typeof v === "string") query.set(k, v);
+	const filters = catalogFiltersFromSearch(query);
+	filters.size ??= 6;
+	const q = filters.q ?? "",
+		api = readCommerce(),
+		page = q ? api.catalog(filters) : { items: [], total: 0, next: null },
+		all = api.catalog({ size: 100 }).items;
+	return (
+		<Catalog
+			title={q ? "Kết quả cho “" + q + "”" : "Tìm sản phẩm"}
+			categories={api.categories()}
+			query={q}
+			items={page.items}
+			filters={filters}
+			next={page.next}
+			total={page.total}
+			colors={[...new Set(all.flatMap((p) => p.variants.map((v) => v.color)))]}
+			sizes={[...new Set(all.flatMap((p) => p.variants.map((v) => v.size)))]}
+		/>
+	);
+}

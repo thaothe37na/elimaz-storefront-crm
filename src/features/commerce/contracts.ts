@@ -1,0 +1,73 @@
+import { z } from "zod";
+
+const nonnegative = z.number().int().safe().nonnegative();
+export const variantSchema = z.strictObject({
+	id: z.string(),
+	color: z.string(),
+	size: z.string(),
+	unitPrice: nonnegative,
+	available: nonnegative,
+	// Active flash price for display only; the quote is authoritative (spec 22/Q05).
+	saleUnitPrice: nonnegative.optional(),
+	saleEndsAt: z.iso.datetime().optional(),
+});
+export const productSchema = z.strictObject({
+	id: z.string(),
+	slug: z.string(),
+	name: z.string(),
+	code: z.string().min(1).max(100).optional(),
+	categoryId: z.string(),
+	variants: z.array(variantSchema),
+	mediaStatus: z.enum(["AVAILABLE", "MISSING"]),
+	/** Plain-text paragraphs from Nhanh product/detail (description, else content). */
+	description: z.array(z.string().max(1000)).max(20).optional(),
+	galleryByColor: z.record(
+		z.string(),
+		z.array(z.strictObject({ url: z.string(), alt: z.string() })),
+	),
+});
+export const categoriesSchema = z.array(
+	z.strictObject({ id: z.string(), name: z.string() }),
+);
+export const catalogSchema = z.strictObject({
+	items: z.array(productSchema),
+	total: nonnegative,
+	next: z.string().nullable(),
+});
+export const cartProductsSchema = z.strictObject({
+	items: z.array(productSchema),
+	unavailableVariantIds: z.array(z.string()),
+});
+export type PublicProduct = z.infer<typeof productSchema>;
+export type PublicVariant = z.infer<typeof variantSchema>;
+export type Category = z.infer<typeof categoriesSchema>[number];
+export class PublicApiError extends Error {
+	constructor(
+		public code: string,
+		public requestId?: string,
+	) {
+		super(code);
+	}
+}
+export function parseCommerceResponse<T>(
+	body: unknown,
+	schema: z.ZodType<T>,
+): T {
+	const envelope = z
+		.object({
+			data: z.unknown().optional(),
+			error: z
+				.object({ code: z.string(), requestId: z.string().optional() })
+				.optional(),
+		})
+		.safeParse(body);
+	if (!envelope.success) throw new PublicApiError("INVALID_RESPONSE");
+	if (envelope.data.error)
+		throw new PublicApiError(
+			envelope.data.error.code,
+			envelope.data.error.requestId,
+		);
+	const result = schema.safeParse(envelope.data.data);
+	if (!result.success) throw new PublicApiError("INVALID_RESPONSE");
+	return result.data;
+}

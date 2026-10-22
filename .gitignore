@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.fixture-data/
+.nhanh-mock-data/
+.nhanh-live-data/
+tsconfig.tsbuildinfo
+
+.test-browser-data/
+.test-diagnostics/
+test-results/
+playwright-report/

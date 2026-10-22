@@ -1,0 +1,314 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { catalogFiltersFromSearch } from "../../features/catalog/filters";
+import { createContactRequest } from "../contact/service";
+import { createSupport } from "../support/service";
+import { CommerceError, type Config, createCommerce } from "./service";
+
+async function readBytes(request: Request, maximum = 16384) {
+	const reader = request.body?.getReader();
+	if (!reader) throw new CommerceError("INVALID_INPUT");
+	let length = 0;
+	const parts: Uint8Array[] = [];
+	while (true) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		length += value.byteLength;
+		if (length > maximum) {
+			await reader.cancel();
+			throw new CommerceError("PAYLOAD_TOO_LARGE", 413);
+		}
+		parts.push(value);
+	}
+	return Buffer.concat(parts);
+}
+async function readJson(request: Request) {
+	if (!request.headers.get("content-type")?.startsWith("application/json"))
+		throw new CommerceError("INVALID_INPUT", 415);
+
+	const bytes = await readBytes(request);
+	try {
+		return JSON.parse(bytes.toString("utf8")) as unknown;
+	} catch {
+		throw new CommerceError("INVALID_INPUT");
+	}
+}
+export function createHandler(
+	config: Config,
+	auth?: { customerId: (request: Request) => Promise<string | undefined> },
+) {
+	return async function handle(
+		request: Request,
+		path: string[],
+	): Promise<Response> {
+		const requestId = randomUUID();
+		let newCookie: string | undefined;
+		const respond = (body: unknown, status = 200) => {
+			const headers = new Headers({
+				"Content-Type": "application/json; charset=utf-8",
+				"Cache-Control": "private, no-store",
+				"X-Robots-Tag": "noindex, nofollow",
+				"X-Content-Type-Options": "nosniff",
+				"Referrer-Policy": "no-referrer",
+				"X-Request-Id": requestId,
+			});
+			if (newCookie) headers.set("Set-Cookie", newCookie);
+			if (status === 405) headers.set("Allow", "GET, POST");
+			return new Response(JSON.stringify(body), { status, headers });
+		};
+		try {
+			const api = createCommerce(config);
+			const token = request.headers
+				.get("cookie")
+				?.split(";")
+				.map((s) => s.trim())
+				.find((s) => s.startsWith("elimaz_fixture_session="))
+				?.split("=")[1];
+			const session =
+				token && /^[a-f0-9]{64}$/.test(token)
+					? token
+					: randomBytes(32).toString("hex");
+			if (session !== token)
+				newCookie = `elimaz_fixture_session=${session}; HttpOnly; SameSite=Strict; Path=/commerce/v1; Max-Age=86400${new URL(config.origin).protocol === "https:" ? "; Secure" : ""}`;
+			const owner = createHash("sha256").update(session).digest("hex");
+			const customerId = [
+				"orders",
+				"checkouts",
+				"service-requests",
+				"attachments",
+			].includes(path[0])
+				? await auth?.customerId(request)
+				: undefined;
+			if (!["GET", "POST", "DELETE"].includes(request.method))
+				throw new CommerceError("METHOD_NOT_ALLOWED", 405);
+			if (
+				request.method === "DELETE" &&
+				!(
+					path.length === 4 &&
+					path[0] === "orders" &&
+					path[2] === "attachments"
+				)
+			)
+				throw new CommerceError("METHOD_NOT_ALLOWED", 405);
+			if (
+				request.method !== "GET" &&
+				request.headers.get("origin") !== config.origin
+			)
+				throw new CommerceError("ORIGIN_NOT_ALLOWED", 403);
+			let data: unknown;
+			const resource = path[0];
+			const url = new URL(request.url);
+			const supportRoute =
+				(resource === "orders" &&
+					path.length >= 3 &&
+					["service-requests", "attachments", "exchange-eligibility"].includes(
+						path[2],
+					)) ||
+				["service-requests", "attachments"].includes(resource);
+			if (supportRoute) {
+				const support = createSupport({
+					dataDir: config.dataDir,
+					authorizeOrder: (ref) => api.authorizedOrder(owner, ref, customerId),
+				});
+				if (
+					resource === "orders" &&
+					path[2] === "exchange-eligibility" &&
+					path.length === 3
+				) {
+					if (request.method !== "GET")
+						throw new CommerceError("METHOD_NOT_ALLOWED", 405);
+					data = await support.exchangeEligibility(path[1]);
+				} else if (
+					resource === "service-requests" &&
+					path.length === 3 &&
+					path[2] === "reply"
+				) {
+					if (request.method !== "POST")
+						throw new CommerceError("METHOD_NOT_ALLOWED", 405);
+					data = await support.reply(path[1], await readJson(request));
+				} else if (
+					resource === "service-requests" &&
+					path.length === 3 &&
+					path[2] === "cancel"
+				) {
+					if (request.method !== "POST")
+						throw new CommerceError("METHOD_NOT_ALLOWED", 405);
+					const body = await readJson(request);
+					// Withdraw a customer's own request; no fields are accepted.
+					if (!body || typeof body !== "object" || Object.keys(body).length)
+						throw new CommerceError("INVALID_INPUT");
+					data = await support.cancel(path[1]);
+				} else if (
+					resource === "orders" &&
+					path[2] === "service-requests" &&
+					path.length === 3
+				) {
+					if (request.method === "GET") data = await support.list(path[1]);
+					else if (request.method === "POST")
+						data = await support.create(path[1], await readJson(request));
+					else throw new CommerceError("METHOD_NOT_ALLOWED", 405);
+				} else if (
+					resource === "orders" &&
+					path[2] === "attachments" &&
+					path.length === 3 &&
+					request.method === "GET"
+				) {
+					data = await support.uploads(path[1]);
+				} else if (
+					resource === "orders" &&
+					path[2] === "attachments" &&
+					request.method === "POST" &&
+					path.length === 3
+				) {
+					data = await support.upload(
+						path[1],
+						request.headers.get("content-type") ?? "",
+						await readBytes(request, 5 * 1024 * 1024),
+					);
+				} else if (
+					resource === "orders" &&
+					path[2] === "attachments" &&
+					request.method === "DELETE" &&
+					path.length === 4
+				) {
+					data = await support.removeUpload(path[1], path[3]);
+				} else if (
+					resource === "service-requests" &&
+					path.length === 2 &&
+					request.method === "GET"
+				) {
+					data = await support.get(path[1]);
+				} else if (
+					resource === "service-requests" &&
+					path.length === 2 &&
+					path[1] === "recover" &&
+					request.method === "POST"
+				) {
+					const body = (await readJson(request)) as {
+						orderRef?: unknown;
+						idempotencyKey?: unknown;
+					};
+					if (
+						!body ||
+						typeof body.orderRef !== "string" ||
+						typeof body.idempotencyKey !== "string" ||
+						Object.keys(body).some(
+							(k) => !["orderRef", "idempotencyKey"].includes(k),
+						)
+					)
+						throw new CommerceError("INVALID_INPUT");
+					data = await support.recover(body.orderRef, body.idempotencyKey);
+				} else if (
+					resource === "attachments" &&
+					path.length === 2 &&
+					request.method === "GET"
+				) {
+					const image = await support.file(path[1]);
+					return new Response(new Uint8Array(image.bytes), {
+						headers: {
+							"Content-Type": image.mime,
+							"Cache-Control": "private, no-store",
+							"X-Content-Type-Options": "nosniff",
+							"Referrer-Policy": "no-referrer",
+							"Cross-Origin-Resource-Policy": "same-origin",
+							"Content-Disposition": "inline; filename=attachment.webp",
+							"X-Robots-Tag": "noindex, nofollow",
+						},
+					});
+				} else throw new CommerceError("METHOD_NOT_ALLOWED", 405);
+			} else if (request.method === "GET") {
+				if (path.length === 1 && resource === "catalog") {
+					try {
+						data = api.catalog(catalogFiltersFromSearch(url.searchParams));
+					} catch (e) {
+						if (e instanceof CommerceError) throw e;
+						throw new CommerceError("INVALID_INPUT");
+					}
+				} else if (path.length === 1 && resource === "cart-products") {
+					const value = url.searchParams.get("variantIds");
+					if (
+						!value ||
+						value.length > 4000 ||
+						url.searchParams.getAll("variantIds").length !== 1 ||
+						[...url.searchParams.keys()].some((k) => k !== "variantIds")
+					)
+						throw new CommerceError("INVALID_INPUT");
+					let ids: unknown;
+					try {
+						ids = JSON.parse(value);
+					} catch {
+						throw new CommerceError("INVALID_INPUT");
+					}
+					data = api.cartProducts(ids);
+				} else if (path.length === 1 && resource === "categories")
+					data = api.categories();
+				else if (path.length === 1 && resource === "addresses") {
+					const parent = url.searchParams.has("parentId")
+						? Number(url.searchParams.get("parentId"))
+						: undefined;
+					if (
+						parent !== undefined &&
+						(!Number.isSafeInteger(parent) || parent <= 0)
+					)
+						throw new CommerceError("INVALID_INPUT");
+					data = await api.addresses(parent);
+				} else if (path.length === 2 && resource === "products")
+					data = api.product(path[1]);
+				else if (path.length === 2 && resource === "inventory")
+					data = api.inventory(path[1]);
+				else if (path.length === 2 && resource === "checkouts")
+					data = await api.intent(owner, path[1], customerId);
+				else if (path.length === 2 && resource === "orders")
+					data = await api.order(owner, path[1], customerId);
+				else throw new CommerceError("NOT_FOUND", 404);
+			} else {
+				if (path.length === 1 && resource === "contact-requests") {
+					data = createContactRequest(
+						config.dataDir,
+						owner,
+						await readJson(request),
+					);
+					return respond({
+						data,
+						meta: {
+							source: config.mode,
+							environment: config.deployment,
+							requestId,
+						},
+					});
+				}
+				if (
+					path.length !== 1 ||
+					!["quotes", "checkouts", "shipping-options"].includes(resource)
+				)
+					throw new CommerceError("METHOD_NOT_ALLOWED", 405);
+				const body = await readJson(request);
+				data =
+					resource === "shipping-options"
+						? await api.shippingOptions(owner, body)
+						: resource === "quotes"
+							? await api.quote(owner, body)
+							: await api.checkout(owner, body, customerId);
+			}
+			return respond({
+				data,
+				meta: {
+					source: config.mode,
+					environment: config.deployment,
+					requestId,
+					...(config.mode === "fixture"
+						? { notice: "Dữ liệu thử — không tạo đơn trong Nhanh." }
+						: {}),
+				},
+			});
+		} catch (error) {
+			const safe =
+				error instanceof CommerceError
+					? error
+					: new CommerceError("INTERNAL_ERROR", 500);
+			// Unexpected errors stay generic for the browser but must be traceable by requestId on the server.
+			if (safe.status >= 500 && !(error instanceof CommerceError))
+				console.error(`[commerce] ${requestId}`, error);
+			return respond({ error: { code: safe.code, requestId } }, safe.status);
+		}
+	};
+}

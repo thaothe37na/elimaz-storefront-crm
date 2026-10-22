@@ -1,0 +1,673 @@
+"use client";
+import {
+	Check,
+	ChevronRight,
+	ExternalLink,
+	Minus,
+	Plus,
+	RefreshCw,
+	ShoppingBag,
+	Truck,
+	Undo2,
+} from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { addToCart, cartWriteMessage, useCart } from "../features/cart/store";
+import { sortSizes } from "../features/catalog/sizes";
+import { useProducts } from "../features/catalog/use-products";
+import {
+	chooseColor,
+	resolveVariant,
+} from "../features/catalog/variant-selection";
+import type { PublicProduct } from "../features/commerce/contracts";
+import { contentFor, modelNote } from "../features/content/products";
+import {
+	percentOff,
+	salePrice,
+	useCountdown,
+	usePromotions,
+} from "../features/promotions/client";
+import { Dialog } from "./Dialog";
+import { money } from "./ProductCard";
+import { colorLabel, swatchStyle } from "../features/catalog/swatch";
+import { ProductGallery } from "./ProductGallery";
+import { SizeGuide } from "./SizeGuide";
+import { WishlistButton } from "./WishlistButton";
+/** Big-site pattern: no exact stock, only a hint when the chosen size is nearly gone. */
+const LOW_STOCK = 3;
+export function ProductDetails({
+	product,
+	categoryName,
+	initialColor,
+}: {
+	product: PublicProduct;
+	categoryName: string;
+	initialColor?: string;
+}) {
+	const returnFocus = useRef<HTMLElement | null>(null);
+	const sizeChoices = useRef<HTMLDivElement>(null),
+		buyButton = useRef<HTMLButtonElement>(null);
+	const [showDock, setShowDock] = useState(false),
+		[adding, setAdding] = useState(false),
+		[added, setAdded] = useState<{
+			variantId: string;
+			quantity: number;
+		} | null>(null);
+	const addingRef = useRef(false);
+	useEffect(() => {
+		const button = buyButton.current;
+		if (!button) return;
+		const observer = new IntersectionObserver(([entry]) =>
+			setShowDock(!entry.isIntersecting),
+		);
+		observer.observe(button);
+		return () => observer.disconnect();
+	}, []);
+	// The clicked control, not document.activeElement: Safari does not focus buttons on mouse click.
+	function showInfo(
+		value: "size" | "shipping" | "returns",
+		opener?: EventTarget | null,
+	) {
+		returnFocus.current =
+			opener instanceof HTMLElement
+				? opener
+				: document.activeElement instanceof HTMLElement
+					? document.activeElement
+					: null;
+		setInfo(value);
+	}
+	const colors = Object.keys(product.galleryByColor);
+	const [color, setColor] = useState(
+			colors.includes(initialColor ?? "") ? initialColor! : (colors[0] ?? ""),
+		),
+		[size, setSize] = useState(""),
+		[quantity, setQuantity] = useState(1),
+		[error, setError] = useState(""),
+		[cart, setCart] = useState(false),
+		[info, setInfo] = useState<"size" | "shipping" | "returns" | null>(null);
+	const variant = resolveVariant(product.variants, color, size);
+	const price =
+		variant?.unitPrice ??
+		product.variants.find((v) => v.color === color)?.unitPrice;
+	const promotions = usePromotions();
+	const sale = salePrice(
+		promotions,
+		variant?.id ?? product.variants.find((v) => v.color === color)?.id,
+	);
+	const countdown = useCountdown(sale?.endsAt);
+	const sizes = sortSizes(product.variants.map((v) => v.size));
+	const content = contentFor(product.code);
+	function changeColor(c: string) {
+		const next = chooseColor(product.variants, c, size);
+		setColor(next.color);
+		setSize(next.size);
+		setQuantity(1);
+		setError("");
+	}
+	async function add() {
+		if (addingRef.current) return;
+		if (!size) {
+			setError("Chọn kích cỡ trước khi thêm vào giỏ.");
+			const first = sizeChoices.current?.querySelector<HTMLButtonElement>(
+				"button:not(:disabled)",
+			);
+			first?.focus({ preventScroll: true });
+			sizeChoices.current?.scrollIntoView({
+				block: "center",
+				behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+					? "instant"
+					: "smooth",
+			});
+			return;
+		}
+		if (!variant || variant.available < quantity) {
+			setError("Sản phẩm chưa đủ số lượng đã chọn.");
+			return;
+		}
+		const trigger =
+			document.activeElement instanceof HTMLElement
+				? document.activeElement
+				: null;
+		addingRef.current = true;
+		setAdding(true);
+		try {
+			await addToCart({ variantId: variant.id, quantity });
+			setAdded({ variantId: variant.id, quantity });
+			setError("");
+			returnFocus.current = trigger;
+			setCart(true);
+		} catch (error) {
+			setError(
+				cartWriteMessage(error) ??
+					"Không thể cập nhật giỏ. Kiểm tra dung lượng lưu trữ hoặc số lượng.",
+			);
+		} finally {
+			addingRef.current = false;
+			setAdding(false);
+		}
+	}
+	return (
+		<>
+			<div className="shell-container product-page">
+				<nav className="breadcrumbs">
+					<Link href="/">Trang chủ</Link> /{" "}
+					<Link href={"/san-pham?categoryId=" + product.categoryId}>
+						{categoryName}
+					</Link>{" "}
+					/ {product.code ?? product.name}
+				</nav>
+				<div className="product-detail-layout">
+					<ProductGallery
+						product={product}
+						color={color}
+						onColor={changeColor}
+					/>
+					<section className="product-panel">
+						<p className="product-code">
+							ELIMAZ{product.code ? " · " + product.code : ""}
+						</p>
+						<h1>{product.name}</h1>
+						{price !== undefined &&
+							(sale ? (
+								<>
+									<p className="product-price sale-price">
+										{money(sale.price)}
+										<s className="price-compare">{money(price)}</s>
+										<span className="discount-pill">
+											−{percentOff(price, sale.price)}%
+										</span>
+									</p>
+									<div className="pdp-sale-band">
+										<strong>FLASH SALE</strong>
+										<span>Tiết kiệm {money(price - sale.price)}</span>
+										{countdown && <span>Kết thúc sau {countdown.text}</span>}
+									</div>
+								</>
+							) : (
+								<p className="product-price">{money(price)}</p>
+							))}
+						<div className="variant-section">
+							<p>
+								Màu sắc: <strong>{color || "Đang cập nhật"}</strong>
+							</p>
+							<div className="color-choices">
+								{colors.map((c) => (
+									<button
+										key={c}
+										aria-label={"Chọn màu " + colorLabel(c)}
+										aria-pressed={color === c}
+										onClick={() => changeColor(c)}
+									>
+										<span className="swatch-color" style={swatchStyle(c)} />
+										{colorLabel(c)}
+									</button>
+								))}
+							</div>
+						</div>
+						<div className="variant-section">
+							<div className="section-head">
+								<p>Kích cỡ{size ? ": " + size : ""}</p>
+								<button
+									className="text-link"
+									onClick={(e) => showInfo("size", e.currentTarget)}
+								>
+									Hướng dẫn chọn size
+								</button>
+							</div>
+							<div className="size-choices" ref={sizeChoices}>
+								{sizes.map((s) => {
+									const sku = resolveVariant(product.variants, color, s);
+									return (
+										<button
+											key={s}
+											disabled={!sku}
+											aria-label={"Chọn size " + s}
+											aria-pressed={size === s}
+											className={sku?.available === 0 ? "sold-out" : ""}
+											onClick={() => {
+												setSize(s);
+												setQuantity(1);
+												setError("");
+											}}
+										>
+											{s}
+										</button>
+									);
+								})}
+							</div>
+							{variant?.available === 0 && (
+								<p className="field-error">Kích cỡ này hiện hết hàng.</p>
+							)}
+							{variant &&
+								variant.available > 0 &&
+								variant.available <= LOW_STOCK && (
+									<p className="low-stock" role="status">
+										Chỉ còn {variant.available} sản phẩm
+									</p>
+								)}
+							{content?.model && (
+								<p className="model-note">{modelNote(content.model)}</p>
+							)}
+							<a
+								className="size-help"
+								href="https://zalo.me/0868009696"
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								Chưa chắc kích cỡ? Nhờ ELIMAZ tư vấn
+								<ChevronRight aria-hidden="true" />
+							</a>
+						</div>
+						<div className="product-quantity">
+							<span>Số lượng</span>
+							<div className="quantity-control">
+								<button
+									className="icon-button"
+									aria-label="Giảm số lượng"
+									disabled={quantity <= 1}
+									onClick={() => setQuantity((x) => x - 1)}
+								>
+									<Minus size={16} />
+								</button>
+								<span>{quantity}</span>
+								<button
+									className="icon-button"
+									aria-label="Tăng số lượng"
+									disabled={
+										!variant || quantity >= Math.min(20, variant.available)
+									}
+									onClick={() => setQuantity((x) => x + 1)}
+								>
+									<Plus size={16} />
+								</button>
+							</div>
+						</div>
+						{error && (
+							<p className="field-error" role="alert">
+								{error}
+							</p>
+						)}
+						<div className="buy-row">
+							<button
+								className="button w-full"
+								ref={buyButton}
+								aria-label="Thêm vào giỏ hàng"
+								disabled={
+									adding || !product.variants.length || variant?.available === 0
+								}
+								onClick={add}
+							>
+								<ShoppingBag size={18} />
+								{adding ? "Đang thêm…" : "Thêm vào giỏ hàng"}
+							</button>
+							<WishlistButton
+								slug={product.slug}
+								variantId={product.variants[0]?.id}
+								name={product.name}
+								className="pdp-wishlist"
+							/>
+						</div>
+						<div className="product-services">
+							<button onClick={(e) => showInfo("shipping", e.currentTarget)}>
+								<Truck size={21} />
+								<span>
+									Giao hàng<small>Miễn phí cho đơn từ 500.000đ</small>
+								</span>
+								<ChevronRight aria-hidden="true" />
+							</button>
+							<button onClick={(e) => showInfo("returns", e.currentTarget)}>
+								<Undo2 size={21} />
+								<span>
+									Đổi sản phẩm<small>Trong 7 ngày · Xem điều kiện</small>
+								</span>
+								<ChevronRight aria-hidden="true" />
+							</button>
+						</div>
+						<div className="product-help">
+							<strong>Tư vấn sản phẩm</strong>
+							<p>Chọn màu, chọn size hoặc cần hỗ trợ về sản phẩm?</p>
+							<div>
+								<a
+									href="https://zalo.me/0868009696"
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									Chat Zalo
+								</a>
+								<a href="tel:0868009696">0868 009 696</a>
+							</div>
+						</div>
+					</section>
+				</div>
+				<section className="product-information">
+					<details className="disclosure" open>
+						<summary>Thông tin sản phẩm</summary>
+						<div>
+							{product.description?.length ? (
+								<div className="product-description">
+									{product.description.map((line, i) => (
+										<p key={`${i}-${line.slice(0, 16)}`}>{line}</p>
+									))}
+								</div>
+							) : null}
+							<dl>
+								{product.code && (
+									<div>
+										<dt>Mã sản phẩm</dt>
+										<dd>{product.code}</dd>
+									</div>
+								)}
+								<div>
+									<dt>Danh mục</dt>
+									<dd>{categoryName}</dd>
+								</div>
+								<div>
+									<dt>Màu sắc</dt>
+									<dd>{colors.join(" / ") || "Đang cập nhật"}</dd>
+								</div>
+								<div>
+									<dt>Kích cỡ</dt>
+									<dd>{sizes.join(" / ") || "Đang cập nhật"}</dd>
+								</div>
+							</dl>
+							<details className="disclosure product-care-disclosure">
+								<summary>Chất liệu & hướng dẫn bảo quản</summary>
+								{content?.material || content?.care?.length ? (
+									<div className="product-care">
+										{content.material && (
+											<p>
+												<strong>Chất liệu:</strong> {content.material}
+											</p>
+										)}
+										{content.care?.length ? (
+											<ul>
+												{content.care.map((line) => (
+													<li key={line}>{line}</li>
+												))}
+											</ul>
+										) : null}
+									</div>
+								) : (
+									<p>
+										Thông tin chất liệu của mẫu đang được cập nhật. Liên hệ
+										ELIMAZ để được tư vấn chất liệu và bảo quản.
+									</p>
+								)}
+							</details>
+						</div>
+					</details>
+					<details className="disclosure">
+						<summary>Chọn kích cỡ và cách đo</summary>
+						<div>
+							<p>
+								Đối chiếu bảng của đúng mẫu; số đo cơ thể khác số đo trang phục.
+							</p>
+							<button
+								className="text-link"
+								onClick={(e) => showInfo("size", e.currentTarget)}
+							>
+								Xem hướng dẫn
+							</button>
+						</div>
+					</details>
+					<details className="disclosure">
+						<summary>Hướng dẫn mua hàng và hỗ trợ</summary>
+						<div className="product-purchase-guide">
+							<details open>
+								<summary>Đặt hàng và xác nhận</summary>
+								<p>
+									Chọn màu, kích cỡ, thêm vào giỏ và gửi thông tin nhận hàng.
+									Kiểm tra phí theo địa chỉ và dịch vụ trước khi đặt.
+								</p>
+							</details>
+							<details>
+								<summary>Theo dõi đơn hàng</summary>
+								<p>
+									Dùng liên kết được cấp sau khi tiếp nhận đơn. Nếu cần hỗ trợ,
+									liên hệ Zalo hoặc hotline 0868 009 696.
+								</p>
+							</details>
+							<details>
+								<summary>Yêu cầu đổi sản phẩm</summary>
+								<p>
+									Gửi mã đơn, sản phẩm và nhu cầu hỗ trợ. Nhân viên kiểm tra
+									điều kiện trước khi xác nhận phương án.
+								</p>
+							</details>
+						</div>
+					</details>
+				</section>
+			</div>
+			{showDock && (
+				<aside
+					className="product-sticky-buy"
+					aria-label="Mua sản phẩm đang xem"
+				>
+					<div>
+						<small>
+							{color}
+							{size ? " / " + size : ""}
+						</small>
+						{price !== undefined && (
+							<strong>{money(sale?.price ?? price)}</strong>
+						)}
+					</div>
+					<button
+						className="button"
+						type="button"
+						onClick={add}
+						disabled={
+							adding || !product.variants.length || variant?.available === 0
+						}
+					>
+						<ShoppingBag size={18} />
+						{adding
+							? "Đang thêm…"
+							: variant?.available === 0
+								? "Tạm hết size"
+								: "Thêm vào giỏ"}
+					</button>
+				</aside>
+			)}
+			<Dialog
+				title="Thêm giỏ thành công"
+				returnFocusRef={returnFocus}
+				open={cart}
+				onOpenChange={setCart}
+			>
+				{added && (
+					<AddedToCart
+						product={product}
+						added={added}
+						onNavigate={() => setCart(false)}
+					/>
+				)}
+			</Dialog>
+			<Dialog
+				title={
+					info === "size"
+						? "Hướng dẫn size"
+						: info === "shipping"
+							? "Thông tin giao hàng"
+							: "Thông tin đổi sản phẩm"
+				}
+				variant={info === "size" ? "standard" : "policy"}
+				open={info !== null}
+				returnFocusRef={returnFocus}
+				onOpenChange={(open) => {
+					if (!open) setInfo(null);
+				}}
+			>
+				{info === "size" ? (
+					<SizeGuide
+						key={color}
+						product={product}
+						category={categoryName}
+						color={color}
+						onClose={() => setInfo(null)}
+					/>
+				) : (
+					<PolicySheet
+						kind={info === "shipping" ? "shipping" : "returns"}
+						onClose={() => setInfo(null)}
+					/>
+				)}
+			</Dialog>
+		</>
+	);
+}
+const policies = {
+	shipping: {
+		icon: Truck,
+		title: "Miễn phí giao hàng từ 500.000đ",
+		href: "/thong-tin/giao-hang",
+		sections: [
+			[
+				"Phí giao hàng",
+				"Đơn từ 500.000đ được miễn phí giao hàng. Với đơn dưới ngưỡng, ELIMAZ xác nhận phí với bạn trước khi giao.",
+			],
+			[
+				"Chuẩn bị đơn",
+				"Sau khi tiếp nhận, ELIMAZ kiểm tra hàng và liên hệ xác nhận. Tiến độ được cập nhật tại trang theo dõi đơn.",
+			],
+			[
+				"Cần tư vấn?",
+				"Liên hệ 0868 009 696 hoặc Zalo, 8:30–17:30 từ thứ Hai đến Chủ nhật.",
+			],
+		],
+	},
+	returns: {
+		icon: RefreshCw,
+		title: "Đổi sản phẩm trong 7 ngày",
+		href: "/thong-tin/doi-san-pham",
+		sections: [
+			["Thời hạn", "Với đơn online, 7 ngày tính từ ngày giao hàng thành công."],
+			[
+				"Điều kiện sản phẩm",
+				"Giữ nguyên tem nhãn và tình trạng ban đầu; chưa sử dụng, giặt hoặc chỉnh sửa.",
+			],
+			[
+				"Cách yêu cầu đổi",
+				"Liên hệ ELIMAZ kèm mã đơn và màu/size mong muốn trước khi gửi hàng. Phương án và chi phí nếu có được xác nhận trước.",
+			],
+		],
+	},
+} as const;
+function PolicySheet({
+	kind,
+	onClose,
+}: {
+	kind: keyof typeof policies;
+	onClose: () => void;
+}) {
+	const policy = policies[kind];
+	const Icon = policy.icon;
+	return (
+		<div className="policy-sheet">
+			<div className="policy-sheet-lead">
+				<Icon aria-hidden="true" />
+				<div>
+					<p className="kicker">ELIMAZ · THÔNG TIN MUA SẮM</p>
+					<h3>{policy.title}</h3>
+				</div>
+			</div>
+			<div className="policy-sheet-content">
+				{policy.sections.map(([title, copy]) => (
+					<section key={title}>
+						<h3>{title}</h3>
+						<p>{copy}</p>
+					</section>
+				))}
+			</div>
+			<Link
+				className="text-link"
+				href={policy.href}
+				target="_blank"
+				rel="noopener noreferrer"
+			>
+				Xem chính sách đầy đủ <ExternalLink aria-hidden="true" />
+				<span className="sr-only"> (mở tab mới)</span>
+			</Link>
+			<button type="button" className="button full" onClick={onClose}>
+				Tiếp tục xem sản phẩm
+			</button>
+		</div>
+	);
+}
+function AddedToCart({
+	product,
+	added,
+	onNavigate,
+}: {
+	product: PublicProduct;
+	added: { variantId: string; quantity: number };
+	onNavigate: () => void;
+}) {
+	const lines = useCart();
+	const { items, status } = useProducts(lines.map((l) => l.variantId));
+	const promotions = usePromotions();
+	const variant = product.variants.find((v) => v.id === added.variantId);
+	const photo = variant
+		? product.galleryByColor[variant.color]?.[0]
+		: undefined;
+	const subtotal = lines.reduce((sum, line) => {
+		const listed = items
+			.flatMap((p) => p.variants)
+			.find((v) => v.id === line.variantId)?.unitPrice;
+		const price =
+			listed === undefined
+				? undefined
+				: (salePrice(promotions, line.variantId)?.price ?? listed);
+		return price === undefined ? sum : sum + price * line.quantity;
+	}, 0);
+	const complete =
+		status === "ready" &&
+		lines.every((line) =>
+			items.some((p) => p.variants.some((v) => v.id === line.variantId)),
+		);
+	return (
+		<div className="added-sheet">
+			<Check aria-hidden="true" className="added-check" />
+			<div className="added-line">
+				<div className="added-photo">
+					{photo ? (
+						<Image src={photo.url} alt="" fill sizes="95px" />
+					) : (
+						<span>ELIMAZ</span>
+					)}
+				</div>
+				<div>
+					<strong>{product.name}</strong>
+					{variant && (
+						<p>
+							{variant.color} / {variant.size}
+						</p>
+					)}
+					{variant && (
+						<span>
+							{money(
+								salePrice(promotions, variant.id)?.price ?? variant.unitPrice,
+							)}
+						</span>
+					)}
+					<p>Số lượng: {added.quantity}</p>
+				</div>
+			</div>
+			<div className="added-total">
+				<span>Tạm tính</span>
+				<strong>{complete ? money(subtotal) : "Đang cập nhật…"}</strong>
+			</div>
+			<Link href="/gio-hang" className="button full" onClick={onNavigate}>
+				Xem giỏ hàng
+			</Link>
+			<button
+				type="button"
+				className="button secondary full"
+				onClick={onNavigate}
+			>
+				Tiếp tục mua sắm
+			</button>
+		</div>
+	);
+}

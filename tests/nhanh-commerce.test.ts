@@ -1,0 +1,745 @@
+import { readFileSync } from "node:fs";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createCommerce } from "../src/server/commerce/service";
+import { createNhanhClient } from "../src/server/nhanh/client";
+import {
+	type NhanhSettings,
+	writeStoredToken,
+} from "../src/server/nhanh/config";
+import { createNhanhStore } from "../src/server/nhanh/store";
+import { syncCatalog } from "../src/server/nhanh/sync";
+import { receiveWebhook } from "../src/server/nhanh/webhook";
+
+// A fake Nhanh POS v3 answering the documented shapes. No request leaves the process.
+type Handler = (body: Record<string, unknown>) => unknown;
+function fakeNhanh(overrides: Partial<Record<string, Handler>> = {}) {
+	const calls: { path: string; body: Record<string, unknown> }[] = [];
+	const routes: Record<string, Handler> = {
+		"product/category": () => ({
+			code: 1,
+			data: [{ id: 10, parentId: 0, name: "Chân váy", status: 1 }],
+		}),
+		"business/depot": () => ({
+			code: 1,
+			data: [
+				{
+					id: 228219,
+					name: "Elimaz",
+					locationV2: { cityId: 1, wardId: 11, address: "Kho" },
+				},
+			],
+		}),
+		"product/list": () => ({
+			code: 1,
+			data: [
+				{
+					id: 2100,
+					parentId: -2,
+					name: "Chân váy chữ A xòe",
+					code: "ECV26.002",
+					categoryId: 10,
+					status: 2,
+					images: { avatar: "https://pos.nvncdn.com/a.jpg" },
+					prices: { retail: 0 },
+					inventory: { depots: [] },
+				},
+				child(2175, "Xanh than", "XL", 3, 2),
+				child(2176, "Đen", "M", -12, 2),
+				child(2177, "Đen", "L", 9, 3),
+			],
+			paginator: { next: null },
+		}),
+		"product/inventory": () => ({
+			code: 1,
+			data: [
+				{
+					productId: 2175,
+					inventory: { depots: [{ id: 228219, available: 2 }] },
+				},
+			],
+			paginator: { next: null },
+		}),
+		"shipping/location": (b) => {
+			const f = b.filters as { type: string; parentId?: number };
+			return {
+				code: 1,
+				data:
+					f.type === "CITY"
+						? [{ id: 1, name: "Hà Nội" }]
+						: [{ id: 11, name: "Phường Ô Chợ Dừa" }],
+			};
+		},
+		// Like Nhanh type 2: one carrier per call; carriers without a shop account are refused.
+		"shipping/fee": (b) => {
+			const id = (b.filters as { carrier?: { id?: number } }).carrier?.id;
+			if (id === 29)
+				return {
+					code: 1,
+					data: [
+						{
+							carrier: { id: 29, accountId: 708, accountName: "SPX" },
+							service: {
+								id: 0,
+								name: "Giao tiêu chuẩn",
+								code: "DefaultService",
+							},
+							shipFee: 12000,
+							customerShipFee: 25000,
+						},
+					],
+				};
+			if (id !== 26)
+				return {
+					code: 0,
+					messages: ["Doanh nghiệp không có cấu hình kết nối riêng"],
+				};
+			return {
+				code: 1,
+				data: [
+					{
+						carrier: {
+							id: 26,
+							accountId: 5,
+							accountName: "Best",
+							shopId: "77",
+						},
+						service: { id: 0, name: "Chuẩn", code: "STD" },
+						shipFee: 20000,
+						customerShipFee: 30000,
+					},
+				],
+			};
+		},
+		"order/add": () => ({
+			code: 1,
+			data: { id: 9001, trackingUrl: "https://nhanh.vn/t/9001" },
+		}),
+		"order/list": () => ({ code: 1, data: [], paginator: { next: null } }),
+		"product/detail": () => ({
+			code: 1,
+			data: {
+				id: 2100,
+				description:
+					"<p>Chất liệu Tằm Mỹ&nbsp;mềm mại</p><p>Form xòe &amp; rủ<script>alert(1)</script></p>",
+				content: "",
+			},
+		}),
+		...overrides,
+	};
+	const fakeFetch = (async (url: string, init: RequestInit) => {
+		const path = new URL(url).pathname.replace("/v3.0/", "");
+		const body = JSON.parse(String(init.body ?? "{}"));
+		calls.push({ path, body });
+		const handler = routes[path];
+		if (!handler) throw new Error("unexpected path " + path);
+		const result = handler(body);
+		if (result instanceof Error) throw result;
+		return new Response(JSON.stringify(result), {
+			headers: { "Content-Type": "application/json" },
+		});
+	}) as typeof fetch;
+	return { fetch: fakeFetch, calls, routes };
+}
+function child(
+	id: number,
+	color: string,
+	size: string,
+	available: number,
+	status: number,
+) {
+	return {
+		id,
+		parentId: 2100,
+		code: `ECV26.002-${color}-${size}`,
+		name: "Chân váy chữ A xòe",
+		status,
+		categoryId: 10,
+		priceVatMode: 2,
+		prices: { retail: 462037, retailVat: 36963, avgCost: 150000 },
+		shipping: { weight: 350 },
+		inventory: { depots: [{ id: 228219, available }] },
+		attributes: [
+			{ name: "Màu", value: color },
+			{ name: "Size", value: size },
+		],
+	};
+}
+async function setup(
+	overrides: Partial<Record<string, Handler>> = {},
+	options: {
+		token?: boolean;
+		freeShipThreshold?: number | null;
+		readOnly?: boolean;
+		dryRunOrders?: boolean;
+		carrierAccounts?: Record<string, number>;
+	} = {},
+) {
+	const dataDir = await mkdtemp(join(tmpdir(), "elimaz-nhanh-"));
+	const settings: NhanhSettings = {
+		appId: 1,
+		businessId: 220244,
+		secretKey: "secret-key",
+		depotId: 228219,
+		shipConnection: 2,
+		locationVersion: "v2",
+		sourceName: "Website",
+		freeShipThreshold: options.freeShipThreshold ?? 500000,
+		webhookToken: null,
+		flashPriceListIds: [],
+		baseUrl: "https://pos.open.nhanh.vn",
+		readOnly: options.readOnly ?? false,
+		...(options.dryRunOrders ? { dryRunOrders: true } : {}),
+		...(options.carrierAccounts
+			? { carrierAccounts: options.carrierAccounts }
+			: {}),
+		dataDir,
+	};
+	const fake = fakeNhanh(overrides);
+	if (options.token !== false) {
+		writeStoredToken(dataDir, {
+			accessToken: "a".repeat(64),
+			expiredAt: Math.floor(Date.now() / 1000) + 86400,
+			businessId: 220244,
+			depotIds: [],
+			permissions: [],
+		});
+		await syncCatalog(
+			createNhanhClient({
+				appId: 1,
+				businessId: 220244,
+				accessToken: "a".repeat(64),
+				fetch: fake.fetch,
+			}),
+			settings,
+			createNhanhStore(dataDir),
+		);
+	}
+	const api = () =>
+		createCommerce({
+			mode: "nhanh",
+			deployment: "staging",
+			origin: "http://127.0.0.1:4175",
+			dataDir,
+			nhanh: settings,
+			nhanhFetch: fake.fetch,
+		});
+	return { api, fake, dataDir };
+}
+const recipient = {
+	name: "Khách thử",
+	mobile: "0900000000",
+	address: "170 La Thành",
+	cityId: 1,
+	wardId: 11,
+	locationVersion: "v2" as const,
+};
+
+async function quoteFor(api: ReturnType<typeof createCommerce>, quantity = 1) {
+	await api.addresses();
+	await api.addresses(1);
+	const lines = [{ variantId: "nhanh-2175", quantity }];
+	const options = await api.shippingOptions("owner", { lines, recipient });
+	return api.quote("owner", {
+		lines,
+		recipient,
+		shippingOptionRef: options.options[0].ref,
+	});
+}
+
+describe("COMMERCE_MODE=nhanh", () => {
+	it("serves the synced catalog: child SKUs by colour/size, VAT-inclusive price, stock from inventory, stopped SKUs hidden", async () => {
+		const { api } = await setup();
+		const c = api();
+		const [p] = c.catalog().items;
+		expect(p).toMatchObject({
+			name: "Chân váy chữ A xòe",
+			code: "ECV26.002",
+			categoryId: "nhanh-cat-10",
+			mediaStatus: "AVAILABLE",
+		});
+		expect(p.variants).toEqual([
+			{
+				id: "nhanh-2175",
+				color: "Xanh than",
+				size: "XL",
+				unitPrice: 499000,
+				available: 2,
+			},
+			{
+				id: "nhanh-2176",
+				color: "Đen",
+				size: "M",
+				unitPrice: 499000,
+				available: 0,
+			},
+		]);
+		expect(c.categories()).toEqual([{ id: "nhanh-cat-10", name: "Chân váy" }]);
+		expect(c.product(p.slug).id).toBe(p.id);
+		expect(JSON.stringify(c.catalog())).not.toMatch(/avgCost|150000|462037/);
+	});
+	it("is unavailable without a token or before the first sync, and never falls back to fixture data", async () => {
+		const { api } = await setup({}, { token: false });
+		expect(() => api()).toThrow(/CRM_UNAVAILABLE/);
+	});
+	it("quotes Nhanh's customer fee per service and keeps carrier account data on the server", async () => {
+		const { api, fake } = await setup();
+		const c = api();
+		const options = await (async () => {
+			await c.addresses();
+			await c.addresses(1);
+			return c.shippingOptions("owner", {
+				lines: [{ variantId: "nhanh-2175", quantity: 1 }],
+				recipient,
+			});
+		})();
+		// No CRM usage and no preferred carriers: every carrier the shop has an account for.
+		expect(options.options.map((o) => o.carrierName)).toEqual([
+			"Best Express",
+			"SPX",
+		]);
+		expect(options.options[0]).toMatchObject({
+			carrierName: "Best Express",
+			serviceName: "Chuẩn",
+			customerFee: 30000,
+		});
+		expect(JSON.stringify(options)).not.toMatch(/accountId|"77"|shopId/);
+		const fee = fake.calls.find((x) => x.path === "shipping/fee")?.body
+			.filters as Record<string, unknown>;
+		expect(fee).toMatchObject({
+			type: 2,
+			depotId: 228219,
+			shippingWeight: 350,
+			price: 499000,
+		});
+		// Type 2 needs carrier.id: one quote per carrier.
+		expect(
+			fake.calls
+				.filter((x) => x.path === "shipping/fee")
+				.every(
+					(x) =>
+						typeof (x.body.filters as { carrier?: { id?: number } }).carrier
+							?.id === "number",
+				),
+		).toBe(true);
+	});
+	it("quotes with the carrier account the CRM uses when a carrier has several", async () => {
+		const best = (accountId: number, fee: number) => ({
+			carrier: { id: 26, accountId, accountName: `BEST_${accountId}` },
+			service: { id: 0, name: "Giao Nhanh", code: "12490" },
+			shipFee: 19000,
+			customerShipFee: fee,
+		});
+		const { api, fake } = await setup(
+			{
+				"shipping/fee": (b) =>
+					(b.filters as { carrier: { id: number } }).carrier.id === 26
+						? {
+								code: 1,
+								data: [best(134, 31000), best(709, 30000), best(173, 32000)],
+							}
+						: {
+								code: 0,
+								messages: ["Doanh nghiệp không có cấu hình kết nối riêng"],
+							},
+			},
+			{ carrierAccounts: { "26": 709 } },
+		);
+		const c = api();
+		await c.addresses();
+		await c.addresses(1);
+		const options = await c.shippingOptions("owner", {
+			lines: [{ variantId: "nhanh-2175", quantity: 1 }],
+			recipient,
+		});
+		expect(options.options).toEqual([
+			expect.objectContaining({
+				carrierName: "Best Express",
+				customerFee: 30000,
+			}),
+		]);
+		expect(JSON.stringify(options)).not.toMatch(/709|accountId/);
+		expect(fake.calls.some((x) => x.path === "shipping/fee")).toBe(true);
+	});
+	it("follows the carrier and service the CRM's own recent orders use (CRM is the source of truth)", async () => {
+		const crmOrder = (id: number, code: string) => ({
+			info: { id: 1 },
+			carrier: { id, sendCarrierType: 2, service: { id: 0, code } },
+		});
+		const { api, fake } = await setup({
+			"order/list": () => ({
+				code: 1,
+				data: [
+					crmOrder(29, "DefaultService"),
+					crmOrder(29, "DefaultService"),
+					crmOrder(26, "STD"),
+					{ carrier: { id: 12, sendCarrierType: 1, service: { id: 0 } } },
+				],
+				paginator: { next: null },
+			}),
+		});
+		const c = api();
+		await c.addresses();
+		await c.addresses(1);
+		const options = await c.shippingOptions("owner", {
+			lines: [{ variantId: "nhanh-2175", quantity: 1 }],
+			recipient,
+		});
+		expect(options.options).toHaveLength(1);
+		expect(options.options[0]).toMatchObject({
+			carrierName: "SPX",
+			serviceName: "Giao tiêu chuẩn",
+			customerFee: 25000,
+		});
+		const asked = fake.calls
+			.filter((x) => x.path === "shipping/fee")
+			.map((x) => (x.body.filters as { carrier: { id: number } }).carrier.id);
+		expect(asked.sort()).toEqual([26, 29]);
+	});
+	it("applies freeship at the configured threshold", async () => {
+		const { api } = await setup({}, { freeShipThreshold: 400000 });
+		const q = await quoteFor(api());
+		expect(q.shippingFee).toEqual({ state: "QUOTED", amount: 0 });
+		expect(q.payableTotal).toBe(499000);
+	});
+	it("shows the Nhanh product/detail description as plain paragraphs (read-only, no HTML)", async () => {
+		const { api, fake } = await setup();
+		const p = api().catalog({}).items[0];
+		expect(p.description).toEqual([
+			"Chất liệu Tằm Mỹ mềm mại",
+			"Form xòe & rủ",
+		]);
+		const detail = fake.calls.filter((x) => x.path === "product/detail");
+		expect(detail).toEqual([
+			{ path: "product/detail", body: { filters: { id: 2100 } } },
+		]);
+	});
+	it("stops serving and checkout when the stored token has expired (owner must grant again)", async () => {
+		const { api, dataDir } = await setup();
+		writeStoredToken(dataDir, {
+			accessToken: "a".repeat(64),
+			expiredAt: Math.floor(Date.now() / 1000) - 60,
+			businessId: 220244,
+			depotIds: [],
+			permissions: [],
+		});
+		expect(() => api()).toThrow(/CRM_UNAVAILABLE/);
+	});
+	it("read-only trial (NHANH_READ_ONLY=1) serves the catalog but pauses checkout and never calls order/add", async () => {
+		const { api, fake } = await setup({}, { readOnly: true });
+		const c = api();
+		expect(c.catalog({}).items.length).toBeGreaterThan(0);
+		const q = await quoteFor(c);
+		await expect(
+			c.checkout("owner", {
+				quoteId: q.id,
+				quoteVersion: 1,
+				idempotencyKey: "nhanh-readonly-key-1",
+			}),
+		).rejects.toMatchObject({ code: "CHECKOUT_PAUSED" });
+		expect(fake.calls.some((x) => x.path === "order/add")).toBe(false);
+		await expect(
+			createNhanhClient({
+				appId: 1,
+				businessId: 220244,
+				accessToken: "a".repeat(64),
+				fetch: fake.fetch,
+				readOnly: true,
+			}).call("order/add", {}),
+		).rejects.toMatchObject({ code: "NHANH_READ_ONLY" });
+		expect(fake.calls.some((x) => x.path === "order/add")).toBe(false);
+	});
+	it("dry run (NHANH_READ_ONLY=1 + NHANH_DRY_RUN_ORDERS=1) saves the exact order/add body locally and never sends it", async () => {
+		const { api, fake, dataDir } = await setup(
+			{},
+			{ readOnly: true, dryRunOrders: true },
+		);
+		const c = api();
+		const q = await quoteFor(c);
+		const r = await c.checkout("owner", {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-dryrun-key-1",
+		});
+		expect(r).toMatchObject({ status: "ACCEPTED", source: "nhanh" });
+		expect(fake.calls.some((x) => x.path === "order/add")).toBe(false);
+		const saved = JSON.parse(
+			readFileSync(
+				join(dataDir, "nhanh-dry-run", r.orderRef + ".json"),
+				"utf8",
+			),
+		);
+		expect(saved).toMatchObject({ appOrderId: r.orderRef, sentToNhanh: false });
+		expect(saved.payload.channel).toEqual({
+			appOrderId: r.orderRef,
+			sourceName: "Website",
+		});
+		expect(saved.payload.info).toMatchObject({ status: 54, depotId: 228219 });
+		expect(saved.payload.products).toEqual([
+			{ id: 2175, quantity: 1, price: 499000, priceVatMode: 1 },
+		]);
+		expect(saved.summary.lines[0]).toMatchObject({
+			nhanhProductId: 2175,
+			name: "Chân váy chữ A xòe",
+			color: "Xanh than",
+			size: "XL",
+			quantity: 1,
+		});
+		// The order page still opens for the customer.
+		expect((await c.order("owner", r.orderRef!)).publicRef).toBe(r.orderRef);
+	});
+	it("creates one source order with a fixed appOrderId, status 54, no auto-send and no payment", async () => {
+		const { api, fake } = await setup();
+		const c = api();
+		const q = await quoteFor(c);
+		const r = await c.checkout("owner", {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-checkout-key-1",
+		});
+		expect(r).toMatchObject({ status: "ACCEPTED", source: "nhanh" });
+		const sent = fake.calls.filter((x) => x.path === "order/add");
+		expect(sent).toHaveLength(1);
+		const body = sent[0].body as Record<string, any>;
+		expect(body.channel.appOrderId).toBe(r.orderRef);
+		expect(body.info).toMatchObject({ type: 1, status: 54, depotId: 228219 });
+		expect(body.carrier).toMatchObject({
+			sendCarrierType: 2,
+			id: 26,
+			serviceCode: "STD",
+			accountId: 5,
+			shopId: 77,
+			customerShipFee: 30000,
+		});
+		expect(body.carrier).not.toHaveProperty("autoSend");
+		expect(body).not.toHaveProperty("payment");
+		expect(body.products).toEqual([
+			{ id: 2175, quantity: 1, price: 499000, priceVatMode: 1 },
+		]);
+		expect((await c.order("owner", r.orderRef as string)).source).toBe("nhanh");
+		const again = await c.checkout("owner", {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-checkout-key-1",
+		});
+		expect(again.orderRef).toBe(r.orderRef);
+		expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(1);
+	});
+	it("keeps a lost order/add response PROCESSING and recovers it from order/list without sending again", async () => {
+		let appOrderId = "";
+		const { api, fake } = await setup({
+			"order/add": (b) => {
+				appOrderId = (b.channel as { appOrderId: string }).appOrderId;
+				return new Error("socket hang up");
+			},
+			"order/list": () => ({
+				code: 1,
+				data: [{ info: { id: 9002, status: 54 }, channel: { appOrderId } }],
+				paginator: { next: null },
+			}),
+		});
+		const c = api();
+		const q = await quoteFor(c);
+		const r = await c.checkout("owner", {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-checkout-key-2",
+		});
+		expect(r.status).toBe("PROCESSING");
+		await expect(c.order("owner", appOrderId)).rejects.toThrow(/NOT_FOUND/);
+		const recovered = await c.intent("owner", r.intentRef);
+		expect(recovered).toMatchObject({
+			status: "ACCEPTED",
+			orderRef: appOrderId,
+		});
+		expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(1);
+		expect((await c.order("owner", appOrderId)).publicRef).toBe(appOrderId);
+	});
+	it("turns a definite source rejection into requote and never resends it under the same key", async () => {
+		const { api, fake } = await setup({
+			"order/add": () => ({
+				code: 0,
+				errorCode: "ERR_INVALID_FORM_FIELDS",
+				messages: { "products.0.id": "invalid" },
+			}),
+		});
+		const c = api();
+		const q = await quoteFor(c);
+		const body = {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-checkout-key-3",
+		};
+		await expect(c.checkout("owner", body)).rejects.toThrow(/REQUOTE_REQUIRED/);
+		await expect(c.checkout("owner", body)).rejects.toThrow(/REQUOTE_REQUIRED/);
+		expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(1);
+	});
+	it("rejects an address that Nhanh did not list under the chosen city", async () => {
+		const { api } = await setup();
+		const c = api();
+		await c.addresses();
+		await c.addresses(1);
+		await expect(
+			c.shippingOptions("owner", {
+				lines: [{ variantId: "nhanh-2175", quantity: 1 }],
+				recipient: { ...recipient, wardId: 999 },
+			}),
+		).rejects.toThrow(/INVALID_INPUT/);
+	});
+	it("gives support the delivery status Nhanh reported for this website's order", async () => {
+		const { api, dataDir } = await setup();
+		const c = api();
+		const q = await quoteFor(c);
+		const r = await c.checkout("owner", {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-support-key-1",
+		});
+		const ref = r.orderRef as string;
+		expect((await c.authorizedOrder("owner", ref)).order.status).toBe(
+			"AwaitingConfirmation",
+		);
+		createNhanhStore(dataDir).setState(
+			`order:${ref}`,
+			JSON.stringify({
+				sourceOrderId: 9001,
+				appOrderId: ref,
+				sourceStatus: 60,
+				status: "Delivered",
+				deliveredAt: "2026-10-20T03:00:00.000Z",
+				sourceUpdatedAt: 1,
+			}),
+		);
+		expect((await c.authorizedOrder("owner", ref)).order).toMatchObject({
+			status: "Delivered",
+			deliveredAt: "2026-10-20T03:00:00.000Z",
+		});
+		await expect(c.authorizedOrder("someone-else", ref)).rejects.toThrow(
+			/NOT_FOUND/,
+		);
+	});
+	it("shows the tracking status Nhanh sends by webhook, newest update wins, for this website's orders only", async () => {
+		const { api, dataDir } = await setup();
+		const c = api();
+		const q = await quoteFor(c);
+		const r = await c.checkout("owner", {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-tracking-key-1",
+		});
+		const ref = r.orderRef as string;
+		const hook = (
+			status: number,
+			updatedAt: number,
+			extra: Record<string, unknown> = {},
+		) =>
+			receiveWebhook(
+				new Request("https://shop.test/integrations/nhanh/webhook", {
+					method: "POST",
+					headers: {
+						Authorization: "v".repeat(32),
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({
+						event: "orderUpdate",
+						businessId: 220244,
+						data: {
+							info: {
+								id: 9001,
+								status,
+								updatedAt,
+								trackingUrl: "https://nhanh.vn/t/9001",
+							},
+							channel: { appOrderId: ref },
+							...extra,
+						},
+					}),
+				}),
+				{ token: "v".repeat(32), businessId: 220244, dataDir },
+			);
+		await hook(59, 1700000100, {
+			carrier: { name: "Best Express", carrierCode: "BEST123" },
+		});
+		await hook(56, 1700000000); // older event arriving late must not roll the status back
+		const o = await api().order("owner", ref);
+		expect(o).toMatchObject({
+			status: "InTransit",
+			shipmentStatus: "WITH_CARRIER",
+			carrier: { name: "Best Express", code: "BEST123" },
+			trackingUrl: "https://nhanh.vn/t/9001",
+			statusUpdatedAt: "2023-11-14T22:15:00.000Z",
+		});
+		await expect(api().order("someone-else", ref)).rejects.toThrow(/NOT_FOUND/);
+	});
+	it("reads a Nhanh voucher read-only and sends it as an exact cash order discount plus code", async () => {
+		vi.stubEnv("PROMO_VOUCHER_ENABLED", "1");
+		const { api, fake } = await setup({
+			"promotion/batch": () => ({
+				code: 1,
+				data: [
+					{
+						id: 5,
+						startDate: "2026-01-01",
+						endDate: "2099-12-31",
+						status: 1,
+						valueType: 1,
+						value: 50000,
+						depotIds: [],
+						notApplyWithDiscountPromotion: false,
+					},
+				],
+			}),
+			"promotion/couponcode": () => ({
+				code: 1,
+				data: [{ code: "WEB50", status: 1, totalCanUsed: 10, totalUsed: 0 }],
+			}),
+			"promotion/couponproduct": () => ({
+				code: 1,
+				data: [],
+				paginator: { next: null },
+			}),
+		});
+		const c = api();
+		await c.addresses();
+		await c.addresses(1);
+		const lines = [{ variantId: "nhanh-2175", quantity: 1 }];
+		const options = await c.shippingOptions("owner", { lines, recipient });
+		const q = await c.quote("owner", {
+			lines,
+			recipient,
+			shippingOptionRef: options.options[0].ref,
+			couponCode: "web50",
+		});
+		expect(q.promotion?.coupon).toEqual({ code: "WEB50", amount: 50000 });
+		expect(q.merchandiseTotal).toBe(449000);
+		expect(q.shippingFee).toEqual({ state: "QUOTED", amount: 30000 });
+		const r = await c.checkout("owner", {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-voucher-key-1",
+		});
+		expect(r.status).toBe("ACCEPTED");
+		const body = fake.calls.find((x) => x.path === "order/add")?.body as Record<
+			string,
+			any
+		>;
+		expect(body.payment).toEqual({
+			discountAmount: 50000,
+			discountType: "cash",
+			couponCode: "WEB50",
+		});
+		expect(body.carrier.customerShipFee).toBe(30000);
+		expect(
+			fake.calls.some((x) => /coupon(update|add)|batchadd/.test(x.path)),
+		).toBe(false);
+		// The voucher preview (engagement API) reads the same Nhanh source as checkout.
+		const preview = await c.promotions().coupon("WEB50");
+		expect(preview?.code).toBe("WEB50");
+		expect(await c.promotions().coupon("NOPE")).toBeUndefined();
+	});
+});
+afterEach(() => {
+	vi.unstubAllEnvs();
+});

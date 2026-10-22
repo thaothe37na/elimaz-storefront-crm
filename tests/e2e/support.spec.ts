@@ -1,0 +1,189 @@
+import { test, expect } from "@playwright/test";
+import sharp from "sharp";
+async function order(page: import("@playwright/test").Page) {
+	const origin = "http://127.0.0.1:4176";
+	await page.request.get("/commerce/v1/catalog");
+	const data = {
+		lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+		recipient: {
+			name: "Khách thử hồ sơ",
+			mobile: "0900000000",
+			address: "Địa chỉ thử nghiệm",
+			cityId: 101,
+			wardId: 10101,
+			locationVersion: "v2",
+		},
+	};
+	const post = async (path: string, body: unknown) =>
+		(
+			await page.request.post("/commerce/v1/" + path, {
+				headers: { origin },
+				data: body,
+			})
+		).json();
+	const shipping = await post("shipping-options", data),
+		q = await post("quotes", {
+			...data,
+			shippingOptionRef: shipping.data.options[0].ref,
+		}),
+		result = await post("checkouts", {
+			quoteId: q.data.id,
+			quoteVersion: 1,
+			idempotencyKey: crypto.randomUUID(),
+		});
+	return result.data.orderRef as string;
+}
+test("owned order lookup opens details but a fresh browser cannot recover it just by reference", async ({
+	page,
+	browser,
+}) => {
+	const ref = await order(page);
+	await page.goto("/tra-cuu");
+	await page.getByLabel("Mã đơn hàng", { exact: true }).fill(ref);
+	await page.getByRole("button", { name: "Xem đơn hàng", exact: true }).click();
+	await expect(
+		page.getByRole("heading", {
+			name: "Đơn đang chờ ELIMAZ xác nhận",
+			exact: true,
+		}),
+	).toBeVisible();
+	const other = await browser.newContext({ baseURL: "http://127.0.0.1:4176" });
+	try {
+		const tab = await other.newPage();
+		await tab.goto("/tra-cuu");
+		await tab.getByLabel("Mã đơn hàng", { exact: true }).fill(ref);
+		await tab
+			.getByRole("button", { name: "Xem đơn hàng", exact: true })
+			.click();
+		await expect(
+			tab.getByRole("alert").filter({ hasText: "Chưa mở được đơn hàng" }),
+		).toBeVisible();
+		await expect(tab.getByText("0900000000")).toHaveCount(0);
+	} finally {
+		await other.close();
+	}
+});
+test("customer sends cancel request with a private image; receipt is not cancellation", async ({
+	page,
+}) => {
+	const ref = await order(page);
+	await page.goto("/don-hang/" + ref);
+	await page
+		.getByRole("link", { name: "Gửi yêu cầu hủy", exact: true })
+		.click();
+	await expect(
+		page.getByRole("heading", { name: "Yêu cầu hủy đơn", exact: true }),
+	).toBeVisible();
+	await page
+		.getByLabel("Lý do", { exact: true })
+		.selectOption("Thay đổi nhu cầu");
+	await page
+		.getByLabel("Mô tả thêm", { exact: true })
+		.fill("Tôi muốn nhờ kiểm tra trước khi hủy đơn.");
+	const png = await sharp({
+		create: { width: 12, height: 12, channels: 3, background: "#d9c7c1" },
+	})
+		.png()
+		.toBuffer();
+	await page.getByLabel("Ảnh đính kèm", { exact: true }).setInputFiles({
+		name: "test-only.png",
+		mimeType: "image/png",
+		buffer: png,
+	});
+	await expect(page.getByRole("img", { name: "Ảnh đính kèm 1" })).toBeVisible();
+	await page.getByRole("button", { name: "Gửi yêu cầu", exact: true }).click();
+	await expect(page).toHaveURL(/yeu-cau/);
+	await expect(
+		page.getByRole("heading", { name: "Đã tiếp nhận yêu cầu" }),
+	).toBeVisible();
+	await expect(
+		page.getByText("chưa đồng nghĩa đơn đã được hủy", { exact: false }),
+	).toBeVisible();
+	expect(
+		(await (await page.request.get("/commerce/v1/orders/" + ref)).json()).data
+			.status,
+	).toBe("AwaitingConfirmation");
+	await page.reload();
+	await expect(
+		page.getByRole("heading", { name: "Đã tiếp nhận yêu cầu" }),
+	).toBeVisible();
+});
+test("unknown support response recovers the received case with the original key", async ({
+	page,
+}) => {
+	const ref = await order(page);
+	await page.goto("/don-hang/" + ref + "/ho-tro");
+	await page.getByLabel("Lý do", { exact: true }).selectOption("Lý do khác");
+	await page
+		.getByLabel("Mô tả thêm", { exact: true })
+		.fill("Cần kiểm tra thêm thông tin đơn hàng.");
+	await page.route("**/orders/*/service-requests", async (route) => {
+		if (route.request().method() === "POST") {
+			await route.fetch();
+			await route.abort("failed");
+		} else await route.continue();
+	});
+	await page.getByRole("button", { name: "Gửi yêu cầu", exact: true }).click();
+	await page
+		.getByRole("button", { name: "Kiểm tra yêu cầu đã gửi", exact: true })
+		.click();
+	await expect(
+		page.getByRole("heading", { name: "Đã tiếp nhận yêu cầu" }),
+	).toBeVisible();
+	const result = await (
+		await page.request.get("/commerce/v1/orders/" + ref + "/service-requests")
+	).json();
+	expect(result.data).toHaveLength(1);
+});
+test("support form remains inside mobile/desktop columns and has no serious accessibility violations", async ({
+	page,
+}) => {
+	const ref = await order(page);
+	for (const width of [320, 390, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/don-hang/" + ref + "/ho-tro");
+		await expect(page.getByLabel("Mô tả thêm", { exact: true })).toBeVisible();
+		if (width === 390)
+			await page.screenshot({
+				path: "docs/release/screenshots/support-form-390.png",
+				fullPage: true,
+			});
+		expect(
+			await page
+				.locator(
+					".support-form-shell input,.support-form-shell textarea,.support-types",
+				)
+				.evaluateAll((elements) =>
+					elements.every((element) => {
+						const r = element.getBoundingClientRect();
+						return !r.width || (r.left >= 0 && r.right <= innerWidth);
+					}),
+				),
+		).toBe(true);
+	}
+	await page.screenshot({
+		path: "docs/release/screenshots/support-form-1440.png",
+	});
+	const { default: AxeBuilder } = await import("@axe-core/playwright");
+	const result = await new AxeBuilder({ page })
+		.withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+		.analyze();
+	expect(
+		result.violations.filter(
+			(v) => v.impact === "critical" || v.impact === "serious",
+		),
+	).toEqual([]);
+});
+test("floating support controls do not cover the mobile support form submit", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const ref = await order(page);
+	await page.goto("/don-hang/" + ref + "/ho-tro");
+	await expect(
+		page.getByRole("button", { name: "Gửi yêu cầu", exact: true }),
+	).toBeVisible();
+	await expect(
+		page.getByRole("complementary", { name: "Liên hệ ELIMAZ", exact: true }),
+	).toHaveCount(0);
+});

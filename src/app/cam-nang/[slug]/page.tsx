@@ -1,0 +1,51 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { guides } from "../../../features/content/guides";
+export function generateStaticParams() {
+	return guides.map((g) => ({ slug: g.slug }));
+}
+export async function generateMetadata({
+	params,
+}: {
+	params: Promise<{ slug: string }>;
+}) {
+	const { slug } = await params;
+	const guide = guides.find((g) => g.slug === slug);
+	return { title: guide?.title ?? "Cẩm nang", description: guide?.summary };
+}
+export default async function Page({
+	params,
+}: {
+	params: Promise<{ slug: string }>;
+}) {
+	const { slug } = await params;
+	const guide = guides.find((g) => g.slug === slug);
+	if (!guide) notFound();
+	return (
+		<article className="shell-container reading-page">
+			<div className="breadcrumbs">
+				<Link href="/">Trang chủ</Link>
+				<span aria-hidden="true">/</span>
+				<Link href="/cam-nang">Cẩm nang</Link>
+			</div>
+			<h1>{guide.title}</h1>
+			<p className="lookup-lead">{guide.summary}</p>
+			{guide.sections.map((s) => (
+				<section className="reading-section" key={s.title}>
+					<h2>{s.title}</h2>
+					{s.paragraphs.map((p) => (
+						<p key={p}>{p}</p>
+					))}
+				</section>
+			))}
+			<div className="help-panel">
+				<h3>Xem thêm</h3>
+				{guide.related.map((r) => (
+					<Link key={r.href} className="text-link" href={r.href}>
+						{r.label}
+					</Link>
+				))}
+			</div>
+		</article>
+	);
+}

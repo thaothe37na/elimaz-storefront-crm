@@ -1,0 +1,34 @@
+# One host: Caddy terminates HTTPS (automatic certificates) and proxies to the app; SQLite lives on the `data` volume.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env.production
+    volumes:
+      - data:/data
+    expose:
+      - "4175"
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - app
+  backup:
+    build: .
+    restart: unless-stopped
+    volumes:
+      - data:/data
+      - ./backups:/backups
+    # Daily consistent backup, newest 14 kept. Copy /backups off the host as well.
+    entrypoint: ["sh", "-c", "while true; do node scripts/backup.mjs /data /backups 14; sleep 86400; done"]
+volumes:
+  data:
+  caddy_data:

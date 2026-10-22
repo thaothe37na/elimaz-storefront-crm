@@ -1,0 +1,281 @@
+"use client";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import {
+	Menu,
+	Search,
+	ShoppingBag,
+	User,
+	ArrowRight,
+	ChevronRight,
+	Heart,
+} from "lucide-react";
+import { SearchPreview } from "./SearchPreview";
+import { SearchField } from "./SearchField";
+import { Dialog } from "./Dialog";
+import { useCart } from "../features/cart/store";
+import { authRequest } from "../features/account/client";
+import type { Category } from "../features/commerce/contracts";
+const nav = [
+	["Hàng mới", "/san-pham?sort=newest"],
+	["Sản phẩm", "/san-pham"],
+	["Danh mục", "/danh-muc"],
+	["Bộ sưu tập", "/bo-suu-tap"],
+];
+const categoryNote: Record<string, string> = {
+	Áo: "Sơ mi mỗi ngày",
+	"Chân váy": "Điểm nhấn thanh lịch",
+	Quần: "Lựa chọn chỉn chu",
+	"Đồ ngủ cao cấp": "Thiết kế cho tủ đồ ở nhà",
+};
+const menuOrder = (name: string) => {
+	const at = ["Áo", "Chân váy", "Quần"].indexOf(name);
+	return at < 0 ? 9 : at;
+};
+export function Header({
+	categories,
+	categoryImages = {},
+	offers = false,
+}: {
+	categories: Category[];
+	categoryImages?: Record<string, { url: string; alt: string }>;
+	offers?: boolean;
+}) {
+	const links = offers ? [...nav, ["Ưu đãi", "/uu-dai"]] : nav;
+	const count = useCart().reduce((n, line) => n + line.quantity, 0);
+	const [menu, setMenu] = useState(false),
+		[search, setSearch] = useState(false),
+		[query, setQuery] = useState(""),
+		[account, setAccount] = useState<string | null | undefined>(undefined);
+	const searchInput = useRef<HTMLInputElement>(null);
+	const router = useRouter();
+	const path = usePathname();
+	useEffect(() => {
+		if (!menu) return;
+		let live = true;
+		authRequest<{ user?: { name?: string } } | null>("get-session")
+			.then(
+				(s) => live && setAccount(s?.user ? s.user.name || "Tài khoản" : null),
+			)
+			.catch(() => live && setAccount(null));
+		return () => {
+			live = false;
+		};
+	}, [menu]);
+	function submit(close: () => void) {
+		const q = query.trim();
+		if (!q) return;
+		close();
+		router.push("/tim-kiem?q=" + encodeURIComponent(q));
+	}
+	return (
+		<>
+			<div className="announcement">ELIMAZ · THỜI TRANG CÔNG SỞ NỮ</div>
+			<header className="site-header">
+				<div className="header-inner">
+					<Dialog
+						title="Menu"
+						variant="navigation"
+						open={menu}
+						onOpenChange={setMenu}
+						trigger={
+							<button
+								className="icon-button mobile-menu-trigger"
+								aria-label="Mở danh mục"
+							>
+								<Menu aria-hidden="true" />
+							</button>
+						}
+					>
+						<div className="menu-body">
+							<form
+								role="search"
+								onSubmit={(e) => {
+									e.preventDefault();
+									submit(() => setMenu(false));
+								}}
+							>
+								<SearchField
+									label="Tìm sản phẩm trong danh mục"
+									submitLabel="Tìm trong danh mục"
+									value={query}
+									onValueChange={setQuery}
+								/>
+							</form>
+							<nav className="menu-shortcuts" aria-label="Khám phá ELIMAZ">
+								{links
+									.filter(([label]) => label !== "Sản phẩm")
+									.map(([name, url]) => (
+										<Link key={name} href={url} onClick={() => setMenu(false)}>
+											{name}
+										</Link>
+									))}
+							</nav>
+							<nav className="menu-categories" aria-label="Danh mục sản phẩm">
+								{[...categories]
+									.sort((a, b) => menuOrder(a.name) - menuOrder(b.name))
+									.map((c) => (
+										<Link
+											key={c.id}
+											href={"/san-pham?categoryId=" + c.id}
+											onClick={() => setMenu(false)}
+										>
+											<div className="menu-category-image">
+												{categoryImages[c.id] ? (
+													<Image
+														src={categoryImages[c.id].url}
+														alt=""
+														fill
+														sizes="88px"
+													/>
+												) : (
+													<span aria-hidden="true">ELIMAZ</span>
+												)}
+											</div>
+											<div>
+												<strong>{c.name}</strong>
+												<span>
+													{categoryNote[c.name] ?? "Khám phá sản phẩm"}
+												</span>
+											</div>
+											<ChevronRight aria-hidden="true" size={18} />
+										</Link>
+									))}
+							</nav>
+							<Link
+								href="/san-pham"
+								className="button secondary menu-all"
+								onClick={() => setMenu(false)}
+							>
+								Xem tất cả sản phẩm <ArrowRight size={17} />
+							</Link>
+							<nav className="menu-support" aria-label="Hỗ trợ mua sắm">
+								<Link href="/tra-cuu" onClick={() => setMenu(false)}>
+									Tra cứu đơn hàng
+								</Link>
+								<Link href="/yeu-thich" onClick={() => setMenu(false)}>
+									Sản phẩm yêu thích
+								</Link>
+								<Link
+									href="/thong-tin/chon-kich-co"
+									onClick={() => setMenu(false)}
+								>
+									Hướng dẫn chọn size
+								</Link>
+								<a href="tel:0868009696">Hotline · 0868 009 696</a>
+								<a
+									href="https://zalo.me/0868009696"
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									Tư vấn qua Zalo
+								</a>
+							</nav>
+							<div className="menu-account">
+								<User aria-hidden="true" />
+								<div>
+									<strong>{account ? account : "Chào bạn đến ELIMAZ"}</strong>
+									<Link
+										className="text-link"
+										href={account ? "/tai-khoan" : "/tai-khoan/dang-nhap"}
+										onClick={() => setMenu(false)}
+									>
+										{account ? "Xem tài khoản" : "Đăng nhập / tạo tài khoản"}
+									</Link>
+								</div>
+							</div>
+						</div>
+					</Dialog>
+					<Link className="wordmark" href="/" aria-label="ELIMAZ — Trang chủ">
+						ELIMAZ
+					</Link>
+					<nav className="desktop-nav" aria-label="Điều hướng chính">
+						{links.map(([name, url]) => (
+							<Link
+								key={name}
+								href={url}
+								aria-current={
+									name !== "Hàng mới" && path.startsWith(url)
+										? "page"
+										: undefined
+								}
+							>
+								{name}
+							</Link>
+						))}
+					</nav>
+					<div className="header-actions">
+						<Link
+							className="icon-button"
+							href="/tai-khoan"
+							aria-label="Tài khoản"
+						>
+							<User aria-hidden="true" />
+						</Link>
+						<div className="desktop-search">
+							<Dialog
+								title="Tìm kiếm"
+								variant="search"
+								open={search}
+								onOpenChange={setSearch}
+								trigger={
+									<button
+										className="icon-button"
+										aria-label="Tìm kiếm sản phẩm"
+									>
+										<Search aria-hidden="true" />
+									</button>
+								}
+							>
+								<div className="search-sheet">
+									<form
+										role="search"
+										onSubmit={(e) => {
+											e.preventDefault();
+											submit(() => setSearch(false));
+										}}
+									>
+										<SearchField
+											label="Tìm sản phẩm"
+											submitLabel="Xem kết quả"
+											value={query}
+											onValueChange={setQuery}
+											inputRef={searchInput}
+										/>
+									</form>
+									<SearchPreview
+										query={query}
+										categories={categories}
+										onQuery={(q) => {
+											setQuery(q);
+											searchInput.current?.focus();
+										}}
+										onNavigate={() => setSearch(false)}
+									/>
+								</div>
+							</Dialog>
+							<Link href="/tra-cuu">Tra cứu đơn</Link>
+							<Link
+								className="icon-button"
+								href="/yeu-thich"
+								aria-label="Yêu thích"
+							>
+								<Heart aria-hidden="true" />
+							</Link>
+						</div>
+						<Link
+							href="/gio-hang"
+							className="icon-button header-cart"
+							aria-label="Giỏ hàng"
+						>
+							<ShoppingBag aria-hidden="true" />
+							{count > 0 && <span className="cart-count">{count}</span>}
+						</Link>
+					</div>
+				</div>
+			</header>
+		</>
+	);
+}

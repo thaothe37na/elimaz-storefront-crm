@@ -1,0 +1,28 @@
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { getVerifiedCustomer } from "../../server/auth/access";
+import { AccountView } from "../../components/AccountView";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const metadata = {
+	title: "Tài khoản",
+	referrer: "no-referrer" as const,
+};
+export default async function Page() {
+	const customer = await getVerifiedCustomer(new Headers(await headers()));
+	if (!customer) redirect("/tai-khoan/dang-nhap?next=/tai-khoan");
+	if (!customer.contactPhone || !customer.acceptedTerms)
+		redirect("/tai-khoan/hoan-thien");
+	return (
+		<AccountView
+			view="tong-quan"
+			customer={{
+				id: customer.id,
+				name: customer.name,
+				email: customer.email,
+				contactPhone: customer.contactPhone,
+				acceptedTerms: customer.acceptedTerms,
+			}}
+		/>
+	);
+}
