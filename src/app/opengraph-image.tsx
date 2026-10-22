@@ -113,7 +113,7 @@ export default async function Image() {
 						color: "#70665f",
 					}}
 				>
-					elimaz.vn · Giao hàng toàn quốc
+					elimaz.com · Giao hàng toàn quốc
 				</div>
 			</div>
 			{tile(left)}

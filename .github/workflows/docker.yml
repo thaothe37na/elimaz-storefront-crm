@@ -31,7 +31,7 @@ jobs:
           context: .
           platforms: linux/amd64
           push: true
-          build-args: APP_ORIGIN=https://elimaz.vn
+          build-args: APP_ORIGIN=https://elimaz.com
           tags: |
             ghcr.io/thaothe37na/elimaz-storefront:latest
             ghcr.io/thaothe37na/elimaz-storefront:${{ github.sha }}

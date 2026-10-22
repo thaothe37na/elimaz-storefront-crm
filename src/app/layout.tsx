@@ -23,7 +23,7 @@ const description =
 export function generateMetadata(): Metadata {
 	return {
 		metadataBase: new URL(
-			process.env.SITE_URL || process.env.APP_ORIGIN || "https://elimaz.vn",
+			process.env.SITE_URL || process.env.APP_ORIGIN || "https://elimaz.com",
 		),
 		title: {
 			default: "ELIMAZ · Thời trang công sở nữ thanh lịch",
