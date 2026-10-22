@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { type ReactNode, ViewTransition } from "react";
 import "@fontsource/montserrat/400.css";
 import "@fontsource/montserrat/500.css";
@@ -20,6 +20,8 @@ const live = () => process.env.DEPLOYMENT_STAGE === "live";
 const description =
 	"ELIMAZ – thời trang công sở nữ: sơ mi, chân váy, quần thanh lịch mỗi ngày. Đặt hàng online, giao toàn quốc.";
 // Runtime metadata: the public origin and stage come from env (staging stays out of search results).
+// Browser UI (mobile address bar, PWA splash) in the brand brown.
+export const viewport: Viewport = { themeColor: "#6b4f3f" };
 export function generateMetadata(): Metadata {
 	return {
 		metadataBase: new URL(
