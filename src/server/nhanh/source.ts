@@ -13,7 +13,7 @@ import {
 import { productCode, productDisplayName } from "./naming";
 import { createNhanhPromotionSource } from "./promotions";
 import { catalogRevision, createNhanhStore } from "./store";
-import { refreshInBackground } from "./sync";
+import { inventoryUpdates, refreshInBackground } from "./sync";
 
 type BuiltCatalog = {
 	products: (WebProduct & { sourceModelId: number })[];
@@ -360,8 +360,31 @@ export function createNhanhSource(
 			: null;
 	}
 
+	/**
+	 * Live sellable stock in our depot straight from Nhanh (product/inventory, read-only, ~0.1 s), used at checkout.
+	 * Nhanh's `available` already excludes stock held by open orders. The answer also refreshes the snapshot so
+	 * every shopper sees the corrected numbers. Variants Nhanh does not return count as 0.
+	 */
+	async function liveAvailable(variantIds: string[]) {
+		const ids = variantIds.map((id) => Number(id.slice(VARIANT_PREFIX.length)));
+		const r = await client.call<unknown[]>("product/inventory", {
+			filters: { ids, depotIds: [settings.depotId] },
+			paginator: { size: 100 },
+		});
+		const updates = inventoryUpdates(r.data ?? [], settings.depotId);
+		if (updates.length) store.setAvailable(updates, Date.now());
+		const live = new Map(
+			updates.map((u) => [
+				VARIANT_PREFIX + u.id,
+				Math.max(0, Math.floor(u.available)),
+			]),
+		);
+		return new Map(variantIds.map((id) => [id, live.get(id) ?? 0]));
+	}
+
 	return {
 		catalog,
+		liveAvailable,
 		sourceVariant,
 		addresses,
 		validLocation,

@@ -253,6 +253,8 @@ export function Checkout() {
 			return "Chưa thể xác minh yêu cầu này. Vui lòng đăng nhập đúng tài khoản hoặc liên hệ ELIMAZ; không cần đặt thêm đơn.";
 		if (code === "REQUOTE_REQUIRED" || code === "SHIPPING_OPTION_INVALID")
 			return "Giá hoặc dịch vụ đã thay đổi. Vui lòng kiểm tra và chọn lại dịch vụ trước khi đặt hàng.";
+		if (code === "STOCK_CHECK_UNAVAILABLE" || code === "CHECKOUT_BUSY")
+			return "Chưa xác nhận được tồn kho với kho hàng ELIMAZ, đơn chưa được tạo. Vui lòng bấm Đặt hàng lại sau ít giây.";
 		if (code === "INSUFFICIENT_AVAILABLE" || code === "VARIANT_UNAVAILABLE")
 			return "Một sản phẩm không còn đủ số lượng. Vui lòng kiểm tra lại giỏ hàng.";
 		return "Chưa xác định được kết quả gửi đơn. Vui lòng kiểm tra lại bằng nút bên dưới; đừng đặt thêm đơn mới.";

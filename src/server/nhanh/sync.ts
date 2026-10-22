@@ -210,7 +210,7 @@ const inventoryRow = z.object({
 		.array(z.object({ id: int, available: z.coerce.number() }))
 		.optional(),
 });
-function inventoryUpdates(rows: unknown[], depotId: number) {
+export function inventoryUpdates(rows: unknown[], depotId: number) {
 	const out: { id: number; available: number }[] = [];
 	for (const raw of rows) {
 		const r = inventoryRow.safeParse(raw);

@@ -405,6 +405,146 @@ describe("COMMERCE_MODE=nhanh", () => {
 		expect(q.shippingFee).toEqual({ state: "QUOTED", amount: 0 });
 		expect(q.payableTotal).toBe(499000);
 	});
+	describe("live stock at checkout", () => {
+		// product/inventory: the catalog sync asks by depot (snapshot: 2 left); checkout asks by ids (live answer).
+		const inventory =
+			(live: (calls: number) => number | Error) =>
+			(b: Record<string, unknown>) => {
+				const f = b.filters as { ids?: number[] };
+				const available = f.ids ? live(0) : 2;
+				if (available instanceof Error) throw available;
+				return {
+					code: 1,
+					data: [
+						{
+							productId: 2175,
+							inventory: { depots: [{ id: 228219, available }] },
+						},
+					],
+					paginator: { next: null },
+				};
+			};
+		async function quoteAs(
+			c: ReturnType<typeof createCommerce>,
+			owner: string,
+			quantity = 1,
+		) {
+			await c.addresses();
+			await c.addresses(1);
+			const lines = [{ variantId: "nhanh-2175", quantity }];
+			const options = await c.shippingOptions(owner, { lines, recipient });
+			return c.quote(owner, {
+				lines,
+				recipient,
+				shippingOptionRef: options.options[0].ref,
+			});
+		}
+		const checkoutAs = (
+			c: ReturnType<typeof createCommerce>,
+			owner: string,
+			quoteId: string,
+			key: string,
+		) => c.checkout(owner, { quoteId, quoteVersion: 1, idempotencyKey: key });
+
+		it("refuses when Nhanh has less than ordered (sold at the shop meanwhile) and corrects the web stock", async () => {
+			const { api, fake } = await setup({
+				"product/inventory": inventory(() => 0),
+			});
+			const c = api();
+			const q = await quoteAs(c, "owner");
+			await expect(
+				checkoutAs(c, "owner", q.id, "live-stock-checkout-key-1"),
+			).rejects.toMatchObject({ code: "INSUFFICIENT_AVAILABLE" });
+			expect(fake.calls.some((x) => x.path === "order/add")).toBe(false);
+			expect(
+				api()
+					.catalog({})
+					.items[0].variants.find((v) => v.id === "nhanh-2175")?.available,
+			).toBe(0);
+		});
+		it("fails closed when Nhanh stock cannot be read: no order is sent", async () => {
+			const { api, fake } = await setup({
+				"product/inventory": (b) => {
+					if ((b.filters as { ids?: number[] }).ids)
+						return { code: 0, errorCode: "ERR_500", messages: ["down"] };
+					return inventory(() => 2)(b);
+				},
+			});
+			const c = api();
+			const q = await quoteAs(c, "owner");
+			await expect(
+				checkoutAs(c, "owner", q.id, "live-stock-checkout-key-2"),
+			).rejects.toMatchObject({ code: "STOCK_CHECK_UNAVAILABLE" });
+			expect(fake.calls.some((x) => x.path === "order/add")).toBe(false);
+		});
+		it("sells the last unit once when two shoppers check out at the same time", async () => {
+			let left = 1;
+			const { api, fake } = await setup({
+				"product/inventory": inventory(() => left),
+				"order/add": () => {
+					left -= 1; // Nhanh holds stock for a new order immediately
+					return {
+						code: 1,
+						data: { id: 9001 + left, trackingUrl: "https://nhanh.vn/t/1" },
+					};
+				},
+			});
+			const c = api();
+			const [qa, qb] = [
+				await quoteAs(c, "owner-a"),
+				await quoteAs(c, "owner-b"),
+			];
+			const results = await Promise.allSettled([
+				checkoutAs(c, "owner-a", qa.id, "race-checkout-key-a1"),
+				checkoutAs(c, "owner-b", qb.id, "race-checkout-key-b1"),
+			]);
+			expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+			const lost = results.find(
+				(r) => r.status === "rejected",
+			) as PromiseRejectedResult;
+			expect(lost.reason).toMatchObject({ code: "INSUFFICIENT_AVAILABLE" });
+			expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(1);
+		});
+		it("lets a restocked item through even if the web snapshot still says sold out", async () => {
+			const { api, fake, dataDir } = await setup({
+				"product/inventory": inventory(() => 2),
+			});
+			const c = api();
+			const q = await quoteAs(c, "owner", 2);
+			// The snapshot falls behind (shows 0) while Nhanh really has 2 again after a restock.
+			createNhanhStore(dataDir).setAvailable(
+				[{ id: 2175, available: 0 }],
+				Date.now(),
+			);
+			const r = await checkoutAs(c, "owner", q.id, "restock-checkout-key-1");
+			expect(r).toMatchObject({ status: "ACCEPTED" });
+			expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(1);
+		});
+		it("does not check stock again when the same order is retried", async () => {
+			const { api, fake } = await setup({
+				"product/inventory": inventory(() => 2),
+			});
+			const c = api();
+			const q = await quoteAs(c, "owner");
+			const first = await checkoutAs(c, "owner", q.id, "retry-checkout-key-1");
+			const checks = fake.calls.filter(
+				(x) =>
+					x.path === "product/inventory" &&
+					(x.body.filters as { ids?: number[] }).ids,
+			).length;
+			expect(
+				await checkoutAs(c, "owner", q.id, "retry-checkout-key-1"),
+			).toEqual(first);
+			expect(
+				fake.calls.filter(
+					(x) =>
+						x.path === "product/inventory" &&
+						(x.body.filters as { ids?: number[] }).ids,
+				),
+			).toHaveLength(checks);
+			expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(1);
+		});
+	});
 	it("serves the catalog from memory but sees writes made by another process at once", async () => {
 		const { api, dataDir } = await setup();
 		const first = api().catalog({}).items;

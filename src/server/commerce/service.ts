@@ -516,6 +516,13 @@ function sqliteStore(directory: string) {
 			customerOrders(customerId: string): { publicRef: string }[];
 			// Order lookup by code + phone: the matching browser is granted access to that order.
 			lookupRow(id: string): Store["orders"][string] | undefined;
+			// Checkout stock locks (all-or-nothing per order), shared by every process using this data dir.
+			tryLockStock(
+				variantIds: string[],
+				holder: string,
+				ttlMs: number,
+			): boolean;
+			unlockStock(holder: string): void;
 			grantOrder(id: string, owner: string): void;
 			lookupFailures(id: string, since: number): number;
 			recordLookupFailure(id: string): void;
@@ -538,7 +545,7 @@ function sqliteStore(directory: string) {
 					`CREATE TABLE IF NOT EXISTS ${table}(id TEXT PRIMARY KEY, owner TEXT NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)))`,
 				);
 			db.exec(
-				"CREATE TABLE IF NOT EXISTS order_access(id TEXT NOT NULL, owner TEXT NOT NULL, granted_at INTEGER NOT NULL, PRIMARY KEY(id, owner)); CREATE TABLE IF NOT EXISTS order_lookup_failures(id TEXT NOT NULL, at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS order_lookup_failures_id ON order_lookup_failures(id, at)",
+				"CREATE TABLE IF NOT EXISTS stock_locks(variant_id TEXT PRIMARY KEY, holder TEXT NOT NULL, expires_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS order_access(id TEXT NOT NULL, owner TEXT NOT NULL, granted_at INTEGER NOT NULL, PRIMARY KEY(id, owner)); CREATE TABLE IF NOT EXISTS order_lookup_failures(id TEXT NOT NULL, at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS order_lookup_failures_id ON order_lookup_failures(id, at)",
 			);
 			db.exec(
 				"CREATE INDEX IF NOT EXISTS intents_owner_fingerprint ON intents(owner,json_extract(payload,'$.fingerprint')); CREATE INDEX IF NOT EXISTS intents_owner_ref ON intents(owner,json_extract(payload,'$.result.intentRef')); CREATE INDEX IF NOT EXISTS orders_customer ON orders(json_extract(payload,'$.customerId')); CREATE INDEX IF NOT EXISTS orders_owner ON orders(owner)",
@@ -594,6 +601,22 @@ function sqliteStore(directory: string) {
 								| { payload: string }
 								| undefined;
 							return row ? JSON.parse(row.payload) : undefined;
+						},
+						tryLockStock(variantIds, holder, ttlMs) {
+							const now = Date.now();
+							db.prepare("DELETE FROM stock_locks WHERE expires_at<?").run(now);
+							const held = db.prepare(
+								"SELECT 1 FROM stock_locks WHERE variant_id=? AND holder<>?",
+							);
+							if (variantIds.some((id) => held.get(id, holder))) return false;
+							const put = db.prepare(
+								"INSERT INTO stock_locks(variant_id,holder,expires_at) VALUES(?,?,?) ON CONFLICT(variant_id) DO UPDATE SET holder=excluded.holder, expires_at=excluded.expires_at",
+							);
+							for (const id of variantIds) put.run(id, holder, now + ttlMs);
+							return true;
+						},
+						unlockStock(holder) {
+							db.prepare("DELETE FROM stock_locks WHERE holder=?").run(holder);
 						},
 						lookupRow(id) {
 							const row = db
@@ -1116,7 +1139,116 @@ export function createCommerce(config: Config) {
 		fingerprint: string,
 		customerId?: string,
 	) {
-		const fresh = await freshFor(owner, body.quoteId);
+		const fresh = await freshForLive(source, owner, body.quoteId);
+		// A retry of an order already started (same key or same content) resumes it: no new stock check or lock.
+		const replay = store.transaction(
+			(repo) =>
+				!!(
+					repo.get("intents", key, owner) ??
+					repo.findIntent(owner, "fingerprint", fingerprint)
+				),
+		);
+		const lines = fresh?.lines ?? [];
+		if (replay || !lines.length)
+			return createNhanhOrder(
+				source,
+				owner,
+				body,
+				key,
+				fingerprint,
+				fresh,
+				customerId,
+			);
+		// New order: hold its variants so a concurrent checkout for the same items waits, confirm the stock live in
+		// Nhanh, and release only after order/add (Nhanh then holds the stock itself, so the next check is exact).
+		return withStockLock(
+			lines.map((l) => l.variantId),
+			async () => {
+				await confirmLiveStock(source, lines);
+				return createNhanhOrder(
+					source,
+					owner,
+					body,
+					key,
+					fingerprint,
+					fresh,
+					customerId,
+				);
+			},
+		);
+	}
+
+	// The snapshot may be behind Nhanh in both directions. If it says "not enough", ask Nhanh before refusing:
+	// restocked items must stay orderable (the live answer also corrects the snapshot for everyone).
+	async function freshForLive(
+		source: ReturnType<typeof openNhanh>,
+		owner: string,
+		quoteId: string,
+	) {
+		const fresh = await freshFor(owner, quoteId);
+		if (fresh) return fresh;
+		// freshFor gives undefined when the quote no longer prices (stock, price, promotion). Refresh the quoted
+		// variants from Nhanh once and retry, so a stale "not enough" never blocks a sale Nhanh can fill.
+		const quoted = store.transaction((repo) =>
+			repo.get("quotes", quoteId, owner),
+		)?.quote.lines;
+		if (!quoted?.length) return fresh;
+		try {
+			await source.liveAvailable(quoted.map((l) => l.variantId));
+		} catch {
+			throw new CommerceError("STOCK_CHECK_UNAVAILABLE", 503);
+		}
+		return freshFor(owner, quoteId);
+	}
+
+	async function withStockLock<T>(variantIds: string[], fn: () => Promise<T>) {
+		const holder = randomUUID();
+		const ids = [...new Set(variantIds)].sort();
+		const deadline = Date.now() + 10_000;
+		for (;;) {
+			let locked = false;
+			try {
+				locked = store.transaction((repo) =>
+					repo.tryLockStock(ids, holder, 30_000),
+				);
+			} catch {
+				locked = false; // another process is writing; try again
+			}
+			if (locked) break;
+			if (Date.now() > deadline) throw new CommerceError("CHECKOUT_BUSY", 503);
+			await new Promise((r) => setTimeout(r, 50));
+		}
+		try {
+			return await fn();
+		} finally {
+			store.transaction((repo) => repo.unlockStock(holder));
+		}
+	}
+
+	async function confirmLiveStock(
+		source: ReturnType<typeof openNhanh>,
+		lines: { variantId: string; quantity: number }[],
+	) {
+		let live: Map<string, number>;
+		try {
+			live = await source.liveAvailable(lines.map((l) => l.variantId));
+		} catch {
+			// Fail closed: without a confirmed count no order is sent (Nhanh is needed for order/add anyway).
+			throw new CommerceError("STOCK_CHECK_UNAVAILABLE", 503);
+		}
+		if (lines.some((l) => (live.get(l.variantId) ?? 0) < l.quantity))
+			throw new CommerceError("INSUFFICIENT_AVAILABLE", 409);
+	}
+
+	async function createNhanhOrder(
+		source: ReturnType<typeof openNhanh>,
+		owner: string,
+		body: z.infer<typeof checkoutInput>,
+		key: string,
+		fingerprint: string,
+		fresh: Awaited<ReturnType<typeof freshFor>>,
+		customerId?: string,
+	) {
 		const prepared = store.transaction((repo) => {
 			const old =
 				repo.get("intents", key, owner) ??
