@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Database from "better-sqlite3";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCommerce } from "../src/server/commerce/service";
 import { createNhanhClient } from "../src/server/nhanh/client";
@@ -403,6 +404,20 @@ describe("COMMERCE_MODE=nhanh", () => {
 		const q = await quoteFor(api());
 		expect(q.shippingFee).toEqual({ state: "QUOTED", amount: 0 });
 		expect(q.payableTotal).toBe(499000);
+	});
+	it("serves the catalog from memory but sees writes made by another process at once", async () => {
+		const { api, dataDir } = await setup();
+		const first = api().catalog({}).items;
+		expect(first.length).toBeGreaterThan(0);
+		// Another connection (second container, restore script) hides every variant directly in SQLite.
+		const other = new Database(join(dataDir, "nhanh.sqlite"));
+		other
+			.prepare(
+				"UPDATE nhanh_variants SET payload=json_set(payload,'$.publication','HIDDEN')",
+			)
+			.run();
+		other.close();
+		expect(api().catalog({}).items).toHaveLength(0);
 	});
 	it("shows the Nhanh product/detail description as plain paragraphs (read-only, no HTML)", async () => {
 		const { api, fake } = await setup();

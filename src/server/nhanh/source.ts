@@ -21,7 +21,7 @@ type BuiltCatalog = {
 };
 const catalogCache = new Map<
 	string,
-	{ revision: number; at: number; value: BuiltCatalog }
+	{ revision: string; at: number; value: BuiltCatalog }
 >();
 
 // Adapts the synced Nhanh snapshot to the website catalog model and wraps the few live calls checkout needs.

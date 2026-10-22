@@ -38,21 +38,31 @@ CREATE TABLE IF NOT EXISTS nhanh_state(key TEXT PRIMARY KEY, value TEXT NOT NULL
 // One connection per data dir for the life of the server process: opening the file (and its DDL) on every read
 // cost more than the reads themselves. WAL keeps the sync and webhook writers compatible.
 const connections = new Map<string, Database.Database>();
-// Bumped on every write in this process (sync, webhooks, admin): readers cache derived data per revision.
+// Snapshot version that readers cache derived data against. Two parts: a counter bumped on every write through
+// this process's connection, and SQLite's data_version, which changes when any other connection or process
+// commits (a second container, a restore script). Either change invalidates caches; reading it costs microseconds.
 const revisions = new Map<string, number>();
+function connection(dataDir: string) {
+	const key = resolve(/*turbopackIgnore: true*/ dataDir);
+	let db = connections.get(key);
+	if (!db?.open) {
+		db = open(dataDir);
+		connections.set(key, db);
+	}
+	return db;
+}
 export function catalogRevision(dataDir: string) {
-	return revisions.get(resolve(/*turbopackIgnore: true*/ dataDir)) ?? 0;
+	const key = resolve(/*turbopackIgnore: true*/ dataDir);
+	const external = connection(dataDir).pragma("data_version", {
+		simple: true,
+	});
+	return `${revisions.get(key) ?? 0}:${external}`;
 }
 
 export function createNhanhStore(dataDir: string) {
 	const key = resolve(/*turbopackIgnore: true*/ dataDir);
 	function use<T>(fn: (db: Database.Database) => T): T {
-		let db = connections.get(key);
-		if (!db?.open) {
-			db = open(dataDir);
-			connections.set(key, db);
-		}
-		return fn(db);
+		return fn(connection(dataDir));
 	}
 	const bump = () => revisions.set(key, (revisions.get(key) ?? 0) + 1);
 	return {
