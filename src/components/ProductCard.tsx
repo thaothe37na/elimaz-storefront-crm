@@ -57,10 +57,6 @@ export function ProductCard({
 							fill
 							sizes="(min-width:1000px) 25vw, 50vw"
 							priority={priority}
-							data-fade=""
-							onLoad={(e) => {
-								e.currentTarget.dataset.loaded = "";
-							}}
 						/>
 					) : (
 						<span className="no-image">

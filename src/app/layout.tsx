@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { type ReactNode, ViewTransition } from "react";
+import type { ReactNode } from "react";
 import "@fontsource/montserrat/400.css";
 import "@fontsource/montserrat/500.css";
 import "@fontsource/montserrat/600.css";
@@ -10,6 +10,7 @@ import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
 import { MotionProvider } from "../components/MotionProvider";
 import { NetworkStatus } from "../components/NetworkStatus";
+import { PageTransition } from "../components/PageTransition";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { readCommerce } from "../server/commerce/read";
 import { promoFlags } from "../server/promotions/source";
@@ -87,8 +88,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 						offers={promoFlags().flash}
 					/>
 					<main id="main" tabIndex={-1}>
-						{/* Route changes cross-fade (old page leaves fast, new one rises in); see .page-fade in globals.css. */}
-						<ViewTransition default="page-fade">{children}</ViewTransition>
+						<PageTransition>{children}</PageTransition>
 					</main>
 					<Footer
 						site={siteConfig()}
