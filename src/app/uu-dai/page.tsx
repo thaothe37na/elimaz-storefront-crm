@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { OffersPage } from "../../components/OffersPage";
-import { NEW_ARRIVALS, editorialSort } from "../../features/catalog/editorial";
+import { editorialSort, NEW_ARRIVALS } from "../../features/catalog/editorial";
 import { readCommerce } from "../../server/commerce/read";
 import { promoFlags } from "../../server/promotions/source";
 export const metadata = { title: "Ưu đãi" };

@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 const pendingSchema = z.strictObject({
 	quoteId: z.uuid(),
 	quoteVersion: z.number().int().positive(),

@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { ProductCard } from "../../components/ProductCard";
-import { NEW_ARRIVALS, editorialSort } from "../../features/catalog/editorial";
+import { editorialSort, NEW_ARRIVALS } from "../../features/catalog/editorial";
 import { readCommerce } from "../../server/commerce/read";
 export const metadata = { title: "Khám phá theo danh mục" };
 export const dynamic = "force-dynamic";

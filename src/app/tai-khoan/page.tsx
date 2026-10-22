@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getVerifiedCustomer } from "../../server/auth/access";
 import { AccountView } from "../../components/AccountView";
+import { getVerifiedCustomer } from "../../server/auth/access";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const metadata = {

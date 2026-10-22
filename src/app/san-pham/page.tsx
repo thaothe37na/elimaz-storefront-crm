@@ -1,5 +1,4 @@
 import { Catalog } from "../../components/Catalog";
-import { readCommerce } from "../../server/commerce/read";
 import { catalogFiltersFromSearch } from "../../features/catalog/filters";
 import {
 	type AttributeKey,
@@ -7,6 +6,7 @@ import {
 	attributeOptions,
 	matchesAttributes,
 } from "../../features/content/products";
+import { readCommerce } from "../../server/commerce/read";
 export const metadata = { title: "Sản phẩm" };
 export const dynamic = "force-dynamic";
 export default async function Page({

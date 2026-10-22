@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import type { SiteConfig } from "../server/site/config";
 import { NewsletterForm } from "./NewsletterForm";
+
 const groups = [
 	{
 		title: "Khám phá",

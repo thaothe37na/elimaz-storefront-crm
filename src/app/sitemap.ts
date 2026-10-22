@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { collections } from "../features/content/collections";
 import { readCommerce } from "../server/commerce/read";
+export const dynamic = "force-dynamic";
 export default function sitemap(): MetadataRoute.Sitemap {
 	const origin = process.env.SITE_URL ?? "http://127.0.0.1:4175";
 	if (!process.env.SITE_URL) return [];

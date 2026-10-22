@@ -1,26 +1,50 @@
-import type { ReactNode } from "react";
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import "@fontsource/montserrat/400.css";
 import "@fontsource/montserrat/500.css";
 import "@fontsource/montserrat/600.css";
 import "@fontsource/playfair-display/400.css";
 import "../styles/globals.css";
-import { Header } from "../components/Header";
-import { Footer } from "../components/Footer";
 import { ContactActions } from "../components/ContactActions";
-import { NetworkStatus } from "../components/NetworkStatus";
+import { Footer } from "../components/Footer";
+import { Header } from "../components/Header";
 import { MotionProvider } from "../components/MotionProvider";
+import { NetworkStatus } from "../components/NetworkStatus";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { readCommerce } from "../server/commerce/read";
-import { siteConfig } from "../server/site/config";
 import { promoFlags } from "../server/promotions/source";
+import { siteConfig } from "../server/site/config";
 // Footer business/legal details and the free-ship threshold come from runtime env, not the build.
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
-	title: { default: "ELIMAZ · Thanh lịch mỗi ngày", template: "%s · ELIMAZ" },
-	description: "Khám phá những thiết kế thời trang nữ ELIMAZ.",
-	robots: { index: false, follow: false },
-};
+const live = () => process.env.DEPLOYMENT_STAGE === "live";
+const description =
+	"ELIMAZ – thời trang công sở nữ: sơ mi, chân váy, quần thanh lịch mỗi ngày. Đặt hàng online, giao toàn quốc.";
+// Runtime metadata: the public origin and stage come from env (staging stays out of search results).
+export function generateMetadata(): Metadata {
+	return {
+		metadataBase: new URL(
+			process.env.SITE_URL || process.env.APP_ORIGIN || "https://elimaz.vn",
+		),
+		title: {
+			default: "ELIMAZ · Thời trang công sở nữ thanh lịch",
+			template: "%s · ELIMAZ",
+		},
+		description,
+		applicationName: "ELIMAZ",
+		openGraph: {
+			type: "website",
+			siteName: "ELIMAZ",
+			locale: "vi_VN",
+			url: "/",
+			title: "ELIMAZ · Thời trang công sở nữ thanh lịch",
+			description,
+		},
+		twitter: { card: "summary_large_image" },
+		robots: live()
+			? { index: true, follow: true }
+			: { index: false, follow: false },
+	};
+}
 export default function Layout({ children }: { children: ReactNode }) {
 	let categories: ReturnType<ReturnType<typeof readCommerce>["categories"]> =
 		[];
@@ -50,9 +74,11 @@ export default function Layout({ children }: { children: ReactNode }) {
 					<a className="skip-link" href="#main">
 						Đến nội dung chính
 					</a>
-					<div className="stage-banner" role="note">
-						Môi trường thử nghiệm — không tiếp nhận đơn hàng thật
-					</div>
+					{live() ? null : (
+						<div className="stage-banner" role="note">
+							Môi trường thử nghiệm — không tiếp nhận đơn hàng thật
+						</div>
+					)}
 					<Header
 						categories={categories}
 						categoryImages={categoryImages}

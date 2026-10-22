@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { parseCommerceResponse, PublicApiError } from "./contracts";
+import { PublicApiError, parseCommerceResponse } from "./contracts";
 export async function commerceRequest<T>(
 	path: string,
 	schema: z.ZodType<T>,

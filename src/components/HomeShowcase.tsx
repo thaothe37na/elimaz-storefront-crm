@@ -1,8 +1,8 @@
 "use client";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { Category, PublicProduct } from "../features/commerce/contracts";
 import { ProductCard } from "./ProductCard";
 export type HomeSlide = {

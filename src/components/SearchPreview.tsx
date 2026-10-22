@@ -1,15 +1,16 @@
 "use client";
+import { ArrowRight, ChevronRight, Info } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, ChevronRight, Info } from "lucide-react";
 import { commerceRequest } from "../features/commerce/client";
 import {
-	catalogSchema,
 	type Category,
+	catalogSchema,
 	type PublicProduct,
 } from "../features/commerce/contracts";
 import { money } from "./ProductCard";
+
 const suggestions = ["Sơ mi", "Chân váy", "Quần suông"];
 export function SearchPreview({
 	query,

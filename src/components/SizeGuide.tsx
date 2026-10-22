@@ -1,8 +1,8 @@
 "use client";
 import Image from "next/image";
 import { useState } from "react";
-import type { PublicProduct } from "../features/commerce/contracts";
 import { sortSizes } from "../features/catalog/sizes";
+import type { PublicProduct } from "../features/commerce/contracts";
 import { contentFor } from "../features/content/products";
 export function measurementSteps(category: string) {
 	const rows =

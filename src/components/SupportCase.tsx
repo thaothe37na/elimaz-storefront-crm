@@ -1,17 +1,17 @@
 "use client";
-import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Check, Clock } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useProducts } from "../features/catalog/use-products";
 import { commerceRequest } from "../features/commerce/client";
-import { SupportReplies } from "./SupportReplies";
-import {
-	serviceRequestSchema,
-	type ServiceRequest,
-} from "../features/support/contracts";
 import { cancelServiceRequest } from "../features/support/cancel";
 import { exchangeReasons, reasons } from "../features/support/client";
-import { useProducts } from "../features/catalog/use-products";
+import {
+	type ServiceRequest,
+	serviceRequestSchema,
+} from "../features/support/contracts";
 import { Dialog } from "./Dialog";
+import { SupportReplies } from "./SupportReplies";
 export function SupportCase({ requestRef }: { requestRef: string }) {
 	const [request, setRequest] = useState<ServiceRequest | null>(null),
 		[error, setError] = useState(false),

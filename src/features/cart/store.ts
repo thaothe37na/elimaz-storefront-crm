@@ -1,16 +1,17 @@
 "use client";
 import { useMemo, useSyncExternalStore } from "react";
 import {
+	addCartLine,
+	applyPurchasedLines,
+	type CartLine,
+	type CartState,
 	parseCart,
 	parseCartState,
-	applyPurchasedLines,
-	type CartState,
-	addCartLine,
-	replaceCartLine,
-	removeCartLineChecked,
 	reduceCartLine,
-	type CartLine,
+	removeCartLineChecked,
+	replaceCartLine,
 } from "./model";
+
 const key = "elimaz-cart-v1",
 	event = "elimaz-cart-change";
 function snapshot() {

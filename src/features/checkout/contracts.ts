@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 const amount = z.number().int().safe().nonnegative();
 export const addressSchema = z.array(
 	z.strictObject({

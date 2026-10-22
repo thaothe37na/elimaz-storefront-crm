@@ -1,16 +1,16 @@
 "use client";
 import Image from "next/image";
-import { colorLabel, swatchStyle } from "../features/catalog/swatch";
 import Link from "next/link";
 import { useState } from "react";
+import { colorLabel, swatchStyle } from "../features/catalog/swatch";
 import type { PublicProduct } from "../features/commerce/contracts";
-import { WishlistButton } from "./WishlistButton";
 import { isNew } from "../features/content/products";
 import {
 	percentOff,
 	salePrice,
 	usePromotions,
 } from "../features/promotions/client";
+import { WishlistButton } from "./WishlistButton";
 export const money = (amount: number) =>
 	new Intl.NumberFormat("vi-VN", {
 		style: "currency",

@@ -1,23 +1,24 @@
 "use client";
+import { Minus, Plus, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { Minus, Plus, ShoppingBag } from "lucide-react";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
+import type { CartLine } from "../features/cart/model";
 import {
-	useCart,
-	replaceInCart,
+	cartWriteMessage,
 	confirmRemoveFromCart,
 	reduceInCart,
-	cartWriteMessage,
+	replaceInCart,
+	useCart,
 } from "../features/cart/store";
-import type { CartLine } from "../features/cart/model";
-import type { PublicProduct } from "../features/commerce/contracts";
 import { useProducts } from "../features/catalog/use-products";
-import { money } from "./ProductCard";
+import type { PublicProduct } from "../features/commerce/contracts";
 import { salePrice, usePromotions } from "../features/promotions/client";
-import { Dialog } from "./Dialog";
 import { CartItemEditor } from "./CartItemEditor";
+import { Dialog } from "./Dialog";
+import { money } from "./ProductCard";
+
 type Action = {
 	kind: "edit" | "remove";
 	line: CartLine;

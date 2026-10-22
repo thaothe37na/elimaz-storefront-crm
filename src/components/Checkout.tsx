@@ -1,36 +1,37 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
 import { useProducts } from "../features/catalog/use-products";
-import { commerceRequest } from "../features/commerce/client";
-import { PublicApiError } from "../features/commerce/contracts";
 import {
-	shippingOptionsSchema,
-	quoteSchema,
 	checkoutResultSchema,
+	type Quote,
+	quoteSchema,
 	recipientSchema,
 	type ShippingOption,
-	type Quote,
+	shippingOptionsSchema,
 } from "../features/checkout/contracts";
 import {
-	keepPending,
-	pendingCheckout,
+	type PriceChange,
+	priceDifferences,
+} from "../features/checkout/price-review";
+import {
 	clearPending,
+	keepPending,
 	type PendingCheckout,
+	pendingCheckout,
 } from "../features/checkout/recovery";
+import { commerceRequest } from "../features/commerce/client";
+import { PublicApiError } from "../features/commerce/contracts";
+import { salePrice, usePromotions } from "../features/promotions/client";
 import { AddressPicker } from "./AddressPicker";
 import { FormField } from "./FormField";
-import {
-	priceDifferences,
-	type PriceChange,
-} from "../features/checkout/price-review";
 import { PriceReview } from "./PriceReview";
 import { money } from "./ProductCard";
-import { salePrice, usePromotions } from "../features/promotions/client";
+
 /** Engine coupon errors (spec 22/Q03) in customer words. */
 const couponMessages: Record<string, string> = {
 	NOT_FOUND: "Mã ưu đãi không đúng hoặc không còn áp dụng.",

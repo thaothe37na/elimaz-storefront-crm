@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+
 /**
  * Swatch colour from a Vietnamese colour name as written in Nhanh ("TRẮNG XANH", "HOA ĐỎ", "XANH THAN"…).
  * Two-word names win over single words; "đậm"/"nhạt" shade the colour before them; pattern words

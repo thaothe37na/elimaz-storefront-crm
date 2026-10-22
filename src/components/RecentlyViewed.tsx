@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
 import { ProductCard } from "./ProductCard";
+
 const KEY = "elimaz-recent-v1";
 type Entry = { slug: string; variantId: string };
 function read(): Entry[] {

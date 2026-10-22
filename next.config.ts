@@ -16,6 +16,8 @@ const config: NextConfig = {
 	logging: { incomingRequests: { ignore: [/\/api\/auth\//, /\/tai-khoan\//, /\/api\/admin\//] } },
 	// Product photos in live mode come from Nhanh's CDN (images.avatar/others in product/list).
 	images: {
+		// Nhanh CDN photos change only with a new URL: keep optimized copies for 30 days.
+		minimumCacheTTL: 2592000,
 		remotePatterns: [
 			{ protocol: "https", hostname: "pos.nvncdn.com" },
 			{ protocol: "https", hostname: "**.nvncdn.com" },

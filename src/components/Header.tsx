@@ -1,23 +1,24 @@
 "use client";
-import Image from "next/image";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
 import {
+	ArrowRight,
+	ChevronRight,
+	Heart,
 	Menu,
 	Search,
 	ShoppingBag,
 	User,
-	ArrowRight,
-	ChevronRight,
-	Heart,
 } from "lucide-react";
-import { SearchPreview } from "./SearchPreview";
-import { SearchField } from "./SearchField";
-import { Dialog } from "./Dialog";
-import { useCart } from "../features/cart/store";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { authRequest } from "../features/account/client";
+import { useCart } from "../features/cart/store";
 import type { Category } from "../features/commerce/contracts";
+import { Dialog } from "./Dialog";
+import { SearchField } from "./SearchField";
+import { SearchPreview } from "./SearchPreview";
+
 const nav = [
 	["Hàng mới", "/san-pham?sort=newest"],
 	["Sản phẩm", "/san-pham"],

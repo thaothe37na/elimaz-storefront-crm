@@ -2,6 +2,7 @@
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { faq } from "../features/content/config";
+
 const normal = (value: string) =>
 	value.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 /** FAQ: search across groups, otherwise one group per tab (approved-updates uFaq). */

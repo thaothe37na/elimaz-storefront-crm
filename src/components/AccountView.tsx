@@ -1,19 +1,19 @@
 "use client";
-import Link from "next/link";
-import Image from "next/image";
 import { ArrowRight } from "lucide-react";
-import { useEffect, useState, useRef } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormField } from "./FormField";
-import { Dialog } from "./Dialog";
+import { useEffect, useRef, useState } from "react";
 import {
-	authRequest,
 	AuthError,
+	authRequest,
 	getVerificationEmail,
 	setVerificationEmail,
 } from "../features/account/client";
 import { safeReturnPath } from "../features/account/paths";
 import { usePromotions } from "../features/promotions/client";
+import { Dialog } from "./Dialog";
+import { FormField } from "./FormField";
 export type AccountCustomer = {
 	id: string;
 	name: string;

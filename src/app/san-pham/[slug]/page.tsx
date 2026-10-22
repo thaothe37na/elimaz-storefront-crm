@@ -1,15 +1,18 @@
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight } from "lucide-react";
-import {
-	NEW_ARRIVALS,
-	editorialSort,
-} from "../../../features/catalog/editorial";
-import { ProductDetails } from "../../../components/ProductDetails";
 import { ProductCard } from "../../../components/ProductCard";
-import { RecentlyViewed } from "../../../components/RecentlyViewed";
+import { ProductDetails } from "../../../components/ProductDetails";
 import { ProductReviews } from "../../../components/ProductReviews";
-import { collections } from "../../../features/content/collections";
+import { RecentlyViewed } from "../../../components/RecentlyViewed";
+import {
+	editorialSort,
+	NEW_ARRIVALS,
+} from "../../../features/catalog/editorial";
+import {
+	collectionProducts,
+	collections,
+} from "../../../features/content/collections";
 import { readCommerce } from "../../../server/commerce/read";
 import { CommerceError } from "../../../server/commerce/service";
 export const dynamic = "force-dynamic";
@@ -31,18 +34,16 @@ export default async function Page({
 		throw e;
 	}
 	const all = api.catalog({ size: 100 }).items;
-	// "Phối cùng": other pieces from approved styling suggestions that include this model.
-	const pairSlugs = [
+	// "Phối cùng": other pieces from the styling suggestions that include this model.
+	const pairs = [
 		...new Set(
 			collections
-				.filter((c) => c.productSlugs.includes(product.slug))
-				.flatMap((c) => c.productSlugs)
-				.filter((s) => s !== product.slug),
+				.map((c) => collectionProducts(c, all, 2))
+				.filter((items) => items.some((p) => p.slug === product.slug))
+				.flat()
+				.filter((p) => p.slug !== product.slug),
 		),
 	];
-	const pairs = pairSlugs
-		.map((s) => all.find((p) => p.slug === s))
-		.filter((p): p is NonNullable<typeof p> => Boolean(p));
 	const firstVariant = product.variants[0]?.id;
 	return (
 		<>
@@ -115,9 +116,21 @@ export async function generateMetadata({
 }) {
 	try {
 		const product = readCommerce().product((await params).slug);
+		const description = `Khám phá màu sắc và kích cỡ của ${product.name} tại ELIMAZ.`;
+		// Share card for Zalo/Facebook: the product's own first photo instead of the site card.
+		const photo = Object.values(product.galleryByColor)[0]?.[0];
 		return {
 			title: product.name,
-			description: `Khám phá màu sắc và kích cỡ của ${product.name} tại ELIMAZ.`,
+			description,
+			openGraph: {
+				type: "website",
+				siteName: "ELIMAZ",
+				locale: "vi_VN",
+				title: `${product.name} · ELIMAZ`,
+				description,
+				url: `/san-pham/${product.slug}`,
+				...(photo ? { images: [{ url: photo.url, alt: photo.alt }] } : {}),
+			},
 		};
 	} catch {
 		return { title: "Sản phẩm" };

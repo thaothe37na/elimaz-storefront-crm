@@ -23,9 +23,11 @@ COPY --from=build --chown=elimaz /app/.next ./.next
 COPY --from=build --chown=elimaz /app/public ./public
 COPY --from=build --chown=elimaz /app/package.json /app/next.config.ts ./
 COPY --from=build --chown=elimaz /app/scripts ./scripts
+# Optimized product images are cached on the data volume so a redeploy does not re-encode every photo.
+RUN rm -rf .next/cache && ln -s /data/next-cache .next/cache
 USER elimaz
 VOLUME ["/data"]
 EXPOSE 4175
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://127.0.0.1:4175/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 # Secrets live on the data volume (/data/app.env, written on the host), never in git or the image.
-CMD ["sh", "-c", "set -a; [ -f /data/app.env ] && . /data/app.env; set +a; exec npx next start --hostname 0.0.0.0 --port 4175"]
+CMD ["sh", "-c", "mkdir -p /data/next-cache; set -a; [ -f /data/app.env ] && . /data/app.env; set +a; exec npx next start --hostname 0.0.0.0 --port 4175"]

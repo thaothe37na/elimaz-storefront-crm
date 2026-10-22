@@ -1,11 +1,11 @@
+import { Info } from "lucide-react";
+import Link from "next/link";
+import type { CatalogFilter } from "../features/catalog/filters";
+import type { Category, PublicProduct } from "../features/commerce/contracts";
+import type { AttributeKey } from "../features/content/products";
 import { CatalogControls } from "./CatalogControls";
 import { CatalogGrid } from "./CatalogGrid";
-import type { CatalogFilter } from "../features/catalog/filters";
-import Link from "next/link";
-import { Info } from "lucide-react";
 import { SearchForm } from "./SearchField";
-import type { AttributeKey } from "../features/content/products";
-import type { Category, PublicProduct } from "../features/commerce/contracts";
 export function Catalog({
 	title,
 	items,

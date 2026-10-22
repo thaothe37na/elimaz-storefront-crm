@@ -1,14 +1,14 @@
 "use client";
-import { sortSizes } from "../features/catalog/sizes";
-import { colorLabel, swatchStyle } from "../features/catalog/swatch";
 import Image from "next/image";
 import { useState } from "react";
 import type { CartLine } from "../features/cart/model";
-import type { PublicProduct } from "../features/commerce/contracts";
+import { sortSizes } from "../features/catalog/sizes";
+import { colorLabel, swatchStyle } from "../features/catalog/swatch";
 import {
 	chooseColor,
 	resolveVariant,
 } from "../features/catalog/variant-selection";
+import type { PublicProduct } from "../features/commerce/contracts";
 import { money } from "./ProductCard";
 export function CartItemEditor({
 	product,

@@ -1,6 +1,6 @@
 "use client";
-import { type ReactNode, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { type ReactNode, useRef } from "react";
 /** Horizontal product rail: native swipe on touch, arrow buttons on desktop. */
 export function DraftRail({
 	label,

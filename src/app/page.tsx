@@ -1,14 +1,14 @@
-import Image from "next/image";
-import Link from "next/link";
 import {
 	ArrowRight,
-	Truck,
-	RefreshCw,
 	Clock,
 	Info,
+	RefreshCw,
 	ShoppingBag,
+	Truck,
 } from "lucide-react";
-import { readCommerce } from "../server/commerce/read";
+import Image from "next/image";
+import Link from "next/link";
+import { HomeFlash } from "../components/HomeFlash";
 import {
 	HomeHero,
 	HomeProducts,
@@ -16,12 +16,12 @@ import {
 } from "../components/HomeShowcase";
 import { ProductCard } from "../components/ProductCard";
 import { SearchForm } from "../components/SearchField";
-import { HomeFlash } from "../components/HomeFlash";
 import {
 	CURATED,
-	NEW_ARRIVALS,
 	editorialSort,
+	NEW_ARRIVALS,
 } from "../features/catalog/editorial";
+import { readCommerce } from "../server/commerce/read";
 export const dynamic = "force-dynamic";
 export default function Page() {
 	const api = readCommerce(),

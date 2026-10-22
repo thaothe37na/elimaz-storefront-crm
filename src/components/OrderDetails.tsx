@@ -1,16 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Lock } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { Lock } from "lucide-react";
-import { commerceRequest } from "../features/commerce/client";
-import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
+import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
-import { money } from "./ProductCard";
+import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
+import { commerceRequest } from "../features/commerce/client";
 import {
-	exchangeEligibilitySchema,
 	type ExchangeEligibility,
+	exchangeEligibilitySchema,
 } from "../features/support/contracts";
+import { money } from "./ProductCard";
 export function OrderDetails({ publicRef }: { publicRef: string }) {
 	const [order, setOrder] = useState<PublicOrder | null>(null),
 		[error, setError] = useState(""),

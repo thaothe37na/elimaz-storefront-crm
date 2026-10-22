@@ -1,8 +1,8 @@
 "use client";
 import Image from "next/image";
-import { useRef, useEffect, useState, useMemo } from "react";
-import type { PublicProduct } from "../features/commerce/contracts";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { galleryFrames } from "../features/catalog/variant-selection";
+import type { PublicProduct } from "../features/commerce/contracts";
 import { Dialog } from "./Dialog";
 export function ProductGallery({
 	product,

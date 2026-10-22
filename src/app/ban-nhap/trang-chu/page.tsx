@@ -1,15 +1,15 @@
+import { ArrowRight, MessageCircle, RefreshCw, Truck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, RefreshCw, Truck, MessageCircle } from "lucide-react";
-import { readCommerce } from "../../../server/commerce/read";
+import { ProductCard } from "../../../components/ProductCard";
 import {
-	NEW_ARRIVALS,
 	editorialSort,
+	NEW_ARRIVALS,
 } from "../../../features/catalog/editorial";
 import { colorLabel, swatchStyle } from "../../../features/catalog/swatch";
-import { ProductCard } from "../../../components/ProductCard";
-import { DraftRail } from "./DraftRail";
 import type { PublicProduct } from "../../../features/commerce/contracts";
+import { readCommerce } from "../../../server/commerce/read";
+import { DraftRail } from "./DraftRail";
 export const dynamic = "force-dynamic";
 export const metadata = {
 	title: "Trang chủ (bản nháp)",

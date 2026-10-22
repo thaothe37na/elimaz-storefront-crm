@@ -1,7 +1,7 @@
+import { resolve } from "node:path";
 import { getVerifiedCustomer } from "../../../../server/auth/access";
 import { createHandler } from "../../../../server/commerce/http";
 import type { Config } from "../../../../server/commerce/service";
-import { resolve } from "node:path";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +24,7 @@ function handler(
 		})(request, path),
 	);
 }
+
 export {
 	handler as GET,
 	handler as POST,

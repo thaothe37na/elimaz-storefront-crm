@@ -1,10 +1,13 @@
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ProductCard } from "../../../components/ProductCard";
 import { CollectionArtwork } from "../../../components/CollectionArtwork";
+import { ProductCard } from "../../../components/ProductCard";
+import {
+	collectionProducts,
+	collections,
+} from "../../../features/content/collections";
 import { readCommerce } from "../../../server/commerce/read";
-import { collections } from "../../../features/content/collections";
 export const dynamic = "force-dynamic";
 export async function generateMetadata({
 	params,
@@ -25,9 +28,7 @@ export default async function Page({
 	const collection = collections.find((c) => c.slug === slug);
 	if (!collection) notFound();
 	const all = readCommerce().catalog({ size: 100 }).items;
-	const items = collection.productSlugs.flatMap((slug) =>
-		all.filter((p) => p.slug === slug),
-	);
+	const items = collectionProducts(collection, all, 4);
 	return (
 		<div className="shell-container collection-detail">
 			<div className="breadcrumbs">
@@ -35,7 +36,7 @@ export default async function Page({
 				<Link href="/bo-suu-tap">Bộ sưu tập</Link>
 			</div>
 			<section className="collection-entry collection-cover">
-				<CollectionArtwork products={items} priority />
+				<CollectionArtwork products={items.slice(0, 2)} priority />
 				<div className="collection-entry-copy">
 					<p className="kicker">ELIMAZ · GỢI Ý KẾT HỢP</p>
 					<h1>{collection.title}</h1>

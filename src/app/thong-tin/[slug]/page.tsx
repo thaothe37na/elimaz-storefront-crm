@@ -1,11 +1,12 @@
-import { notFound } from "next/navigation";
+import { Info } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { pages, pendingPages, support } from "../../../features/content/config";
-import { Info } from "lucide-react";
-import { FaqBrowser } from "../../../components/FaqBrowser";
+import { notFound } from "next/navigation";
 import { ContactForm } from "../../../components/ContactForm";
+import { FaqBrowser } from "../../../components/FaqBrowser";
+import { pages, pendingPages, support } from "../../../features/content/config";
 import { readCommerce } from "../../../server/commerce/read";
+
 const titles: Record<string, string> = {
 	"cau-hoi": "Câu hỏi thường gặp",
 	"ve-elimaz": "Về ELIMAZ",

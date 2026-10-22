@@ -1,9 +1,9 @@
-import { readCommerce } from "../../../server/commerce/read";
 import { headers } from "next/headers";
-import { redirect, notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AccountView } from "../../../components/AccountView";
-import { getCustomerAuth } from "../../../server/auth/config";
 import { getVerifiedCustomer } from "../../../server/auth/access";
+import { getCustomerAuth } from "../../../server/auth/config";
+import { readCommerce } from "../../../server/commerce/read";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const metadata = {

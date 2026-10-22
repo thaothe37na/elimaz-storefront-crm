@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
 import { Heart } from "lucide-react";
+import Link from "next/link";
 import { useProducts } from "../features/catalog/use-products";
 import { useWishlist } from "../features/wishlist/store";
 import { ProductCard } from "./ProductCard";

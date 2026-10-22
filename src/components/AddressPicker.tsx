@@ -1,5 +1,4 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
 import {
 	ArrowLeft,
 	Check,
@@ -7,9 +6,11 @@ import {
 	ChevronRight,
 	Search,
 } from "lucide-react";
-import { Dialog } from "./Dialog";
-import { commerceRequest } from "../features/commerce/client";
+import { useEffect, useRef, useState } from "react";
 import { addressSchema } from "../features/checkout/contracts";
+import { commerceRequest } from "../features/commerce/client";
+import { Dialog } from "./Dialog";
+
 type Location = { id: number; parentId: number | null; name: string };
 function normalized(value: string) {
 	return value

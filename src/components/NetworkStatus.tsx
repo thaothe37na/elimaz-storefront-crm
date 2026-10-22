@@ -1,6 +1,6 @@
 "use client";
+import { Wifi, WifiOff, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { WifiOff, Wifi, X } from "lucide-react";
 
 // Design states Offline / OfflineRecovered (packet 10): selections are kept; nothing is resent automatically.
 export function NetworkStatus() {

@@ -1,19 +1,19 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check } from "lucide-react";
-import { commerceRequest } from "../features/commerce/client";
+import { useEffect, useState } from "react";
+import { applyPurchaseToCart } from "../features/cart/store";
+import { useProducts } from "../features/catalog/use-products";
 import {
 	checkoutResultSchema,
 	orderSchema,
-	type CheckoutResult as Result,
 	type PublicOrder,
+	type CheckoutResult as Result,
 } from "../features/checkout/contracts";
-import { useProducts } from "../features/catalog/use-products";
-import { money } from "./ProductCard";
 import { clearPending } from "../features/checkout/recovery";
-import { applyPurchaseToCart } from "../features/cart/store";
+import { commerceRequest } from "../features/commerce/client";
+import { money } from "./ProductCard";
 export function CheckoutResult() {
 	const params = useSearchParams(),
 		ref = params.get("intent") ?? "";

@@ -1,8 +1,11 @@
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { readCommerce } from "../../server/commerce/read";
-import { collections } from "../../features/content/collections";
+import Link from "next/link";
 import { CollectionArtwork } from "../../components/CollectionArtwork";
+import {
+	collectionProducts,
+	collections,
+} from "../../features/content/collections";
+import { readCommerce } from "../../server/commerce/read";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Bộ sưu tập" };
 export default function CollectionsPage() {
@@ -20,9 +23,7 @@ export default function CollectionsPage() {
 				{collections.map((collection) => (
 					<section className="collection-entry" key={collection.slug}>
 						<CollectionArtwork
-							products={collection.productSlugs.flatMap((slug) =>
-								products.filter((p) => p.slug === slug),
-							)}
+							products={collectionProducts(collection, products).slice(0, 2)}
 						/>
 						<div className="collection-entry-copy">
 							<p className="kicker">GỢI Ý KẾT HỢP</p>

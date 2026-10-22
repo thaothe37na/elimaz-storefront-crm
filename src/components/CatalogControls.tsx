@@ -1,15 +1,16 @@
 "use client";
-import { useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Check, ListFilter } from "lucide-react";
-import { Dialog } from "./Dialog";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import type { CatalogFilter } from "../features/catalog/filters";
 import { sortSizes } from "../features/catalog/sizes";
+import type { Category } from "../features/commerce/contracts";
 import {
 	type AttributeKey,
 	attributeLabels,
 } from "../features/content/products";
-import type { Category } from "../features/commerce/contracts";
+import { Dialog } from "./Dialog";
+
 const sortOptions = [
 	["newest", "Mới nhất"],
 	["price-asc", "Giá tăng dần"],

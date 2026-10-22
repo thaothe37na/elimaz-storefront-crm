@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { addToCart, cartWriteMessage, useCart } from "../features/cart/store";
 import { sortSizes } from "../features/catalog/sizes";
+import { colorLabel, swatchStyle } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
 import {
 	chooseColor,
@@ -30,10 +31,10 @@ import {
 } from "../features/promotions/client";
 import { Dialog } from "./Dialog";
 import { money } from "./ProductCard";
-import { colorLabel, swatchStyle } from "../features/catalog/swatch";
 import { ProductGallery } from "./ProductGallery";
 import { SizeGuide } from "./SizeGuide";
 import { WishlistButton } from "./WishlistButton";
+
 /** Big-site pattern: no exact stock, only a hint when the chosen size is nearly gone. */
 const LOW_STOCK = 3;
 export function ProductDetails({

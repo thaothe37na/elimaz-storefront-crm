@@ -1,13 +1,14 @@
 "use client";
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { PublicProduct } from "../features/commerce/contracts";
 import { useProducts } from "../features/catalog/use-products";
+import type { PublicProduct } from "../features/commerce/contracts";
 import { useCountdown, usePromotions } from "../features/promotions/client";
 import { Dialog } from "./Dialog";
 import { ProductCard } from "./ProductCard";
+
 const dateTime = (iso: string) =>
 	new Intl.DateTimeFormat("vi-VN", {
 		day: "2-digit",

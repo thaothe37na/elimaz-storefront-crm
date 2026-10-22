@@ -28,4 +28,5 @@ async function handler(
 		},
 	})(request, path);
 }
+
 export { handler as GET, handler as POST };

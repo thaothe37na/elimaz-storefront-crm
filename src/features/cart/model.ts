@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 const line = z.strictObject({
 	variantId: z.string().min(1).max(80),
 	quantity: z.number().int().min(1).max(20),

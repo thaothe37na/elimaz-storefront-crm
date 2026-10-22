@@ -1,12 +1,12 @@
 "use client";
 import { useState } from "react";
-import { ProductCard } from "./ProductCard";
+import type { CatalogFilter } from "../features/catalog/filters";
 import { commerceRequest } from "../features/commerce/client";
 import {
 	catalogSchema,
 	type PublicProduct,
 } from "../features/commerce/contracts";
-import type { CatalogFilter } from "../features/catalog/filters";
+import { ProductCard } from "./ProductCard";
 export function CatalogGrid({
 	initial,
 	filters,

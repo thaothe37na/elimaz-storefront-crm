@@ -1,25 +1,26 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { useProducts } from "../features/catalog/use-products";
+import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
-import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
-import { useProducts } from "../features/catalog/use-products";
 import {
-	attachmentSchema,
-	exchangeEligibilitySchema,
-	serviceRequestSchema,
-	type ExchangeEligibility,
-} from "../features/support/contracts";
-import {
+	type ExchangeReason,
 	exchangeReasons,
 	exchangeRequestReason,
 	uploadEvidence,
-	type ExchangeReason,
 } from "../features/support/client";
+import {
+	attachmentSchema,
+	type ExchangeEligibility,
+	exchangeEligibilitySchema,
+	serviceRequestSchema,
+} from "../features/support/contracts";
+
 type Choice = {
 	quantity: number;
 	reason: ExchangeReason | "";

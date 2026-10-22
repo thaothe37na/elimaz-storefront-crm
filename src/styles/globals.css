@@ -5914,7 +5914,11 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	content: "";
 	position: absolute;
 	inset: 0;
-	background: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(20, 14, 10, 0.72) 100%);
+	background: linear-gradient(
+		180deg,
+		rgba(0, 0, 0, 0) 40%,
+		rgba(20, 14, 10, 0.72) 100%
+	);
 }
 .dh-hero-copy {
 	position: absolute;
@@ -5951,7 +5955,9 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	font-weight: 600;
 	letter-spacing: 0.04em;
 	text-decoration: none;
-	transition: background 0.2s, color 0.2s;
+	transition:
+		background 0.2s,
+		color 0.2s;
 }
 .dh-btn.light {
 	background: #fff;
