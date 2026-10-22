@@ -10,6 +10,8 @@ const securityHeaders = [
 	...(https ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
 ];
 const config: NextConfig = {
+	// Self-contained server (only traced dependencies): a small Docker image built on GitHub Actions.
+	output: "standalone",
 	poweredByHeader: false,
 	// Lower peak memory for production builds on the shared VPS.
 	experimental: { webpackMemoryOptimizations: true },
