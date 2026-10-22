@@ -387,6 +387,29 @@ export async function createCustomerAuth(config: Config) {
 		},
 	};
 }
+/**
+ * Customer accounts need verification/reset email, a session secret and HTTPS (loopback staging uses the test
+ * sink). Until a mail provider is configured the account pages show a notice instead of failing.
+ */
+export function customerAuthAvailable() {
+	const origin = process.env.APP_ORIGIN ?? "http://127.0.0.1:4175";
+	let url: URL;
+	try {
+		url = new URL(origin);
+	} catch {
+		return false;
+	}
+	if (
+		process.env.DEPLOYMENT_STAGE !== "live" &&
+		["localhost", "127.0.0.1"].includes(url.hostname)
+	)
+		return true;
+	return (
+		!!readMailSettings() &&
+		!!process.env.AUTH_SECRET &&
+		url.protocol === "https:"
+	);
+}
 let singleton: ReturnType<typeof createCustomerAuth> | undefined;
 export function getCustomerAuth() {
 	if (!["staging", "live"].includes(process.env.DEPLOYMENT_STAGE ?? "staging"))

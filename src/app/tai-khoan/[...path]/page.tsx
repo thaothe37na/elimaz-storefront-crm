@@ -1,8 +1,12 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { AccountUnavailable } from "../../../components/AccountUnavailable";
 import { AccountView } from "../../../components/AccountView";
 import { getVerifiedCustomer } from "../../../server/auth/access";
-import { getCustomerAuth } from "../../../server/auth/config";
+import {
+	customerAuthAvailable,
+	getCustomerAuth,
+} from "../../../server/auth/config";
 import { readCommerce } from "../../../server/commerce/read";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,6 +31,7 @@ export default async function Page({
 }) {
 	const { path } = await params;
 	if (path.length !== 1 || !views.includes(path[0])) notFound();
+	if (!customerAuthAvailable()) return <AccountUnavailable />;
 	const view = path[0],
 		app = await getCustomerAuth();
 	const protectedView = ["ho-so", "don-hang", "hoan-thien"].includes(view);

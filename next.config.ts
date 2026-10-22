@@ -16,7 +16,9 @@ const config: NextConfig = {
 	logging: { incomingRequests: { ignore: [/\/api\/auth\//, /\/tai-khoan\//, /\/api\/admin\//] } },
 	// Product photos in live mode come from Nhanh's CDN (images.avatar/others in product/list).
 	images: {
-		// Nhanh CDN photos change only with a new URL: keep optimized copies for 30 days.
+		// Product photos load straight from Nhanh's CDN (Cloudflare, close to Vietnamese shoppers) instead of being
+		// fetched and re-encoded by our server, which timed out on the shared VPS.
+		unoptimized: true,
 		minimumCacheTTL: 2592000,
 		remotePatterns: [
 			{ protocol: "https", hostname: "pos.nvncdn.com" },

@@ -1,6 +1,7 @@
 import { ArrowRight, MessageCircle, RefreshCw, Truck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ProductCard } from "../../../components/ProductCard";
 import {
 	editorialSort,
@@ -25,6 +26,8 @@ const photo = (p: PublicProduct | undefined) =>
 	p ? Object.values(p.galleryByColor)[0]?.[0] : undefined;
 /** Draft home (22/10) for the owner to review: editorial layout on real catalog data. Not linked from the site. */
 export default function Page() {
+	// Draft layouts are for review on staging only, never on the public live site.
+	if (process.env.DEPLOYMENT_STAGE === "live") notFound();
 	const api = readCommerce();
 	const items = editorialSort(
 		api
