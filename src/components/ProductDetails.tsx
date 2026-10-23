@@ -184,7 +184,9 @@ export function ProductDetails({
 						<h1>{product.name}</h1>
 						{/* SHEIN-style meta line under the title: product code (tap to copy) · rating. */}
 						<div className="product-meta">
-							{product.code && <CopyCode code={product.code} />}
+							{(variant?.sku ?? product.code) && (
+								<CopyCode code={(variant?.sku ?? product.code) as string} />
+							)}
 							{reviews.summary && reviews.summary.count > 0 && (
 								<a className="product-rating" href="#danh-gia">
 									<Star aria-hidden="true" fill="currentColor" />

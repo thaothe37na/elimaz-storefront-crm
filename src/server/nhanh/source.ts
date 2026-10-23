@@ -56,6 +56,7 @@ export type WebVariant = {
 	size: string;
 	unitPrice: number;
 	available: number;
+	sku?: string;
 };
 export type WebProduct = {
 	id: string;
@@ -186,6 +187,7 @@ export function createNhanhSource(
 					size: v.size as string,
 					unitPrice: v.unitPrice,
 					available: v.publication === "SELLABLE" ? v.available : 0,
+					...(v.code ? { sku: v.code } : {}),
 				})),
 			});
 		}

@@ -10,6 +10,8 @@ export const variantSchema = z.strictObject({
 	// Active flash price for display only; the quote is authoritative (spec 22/Q05).
 	saleUnitPrice: nonnegative.optional(),
 	saleEndsAt: z.iso.datetime().optional(),
+	/** The SKU staff see in Nhanh for this colour/size, e.g. "ECV26.002-ĐEN-S". */
+	sku: z.string().max(100).optional(),
 });
 export const productSchema = z.strictObject({
 	id: z.string(),

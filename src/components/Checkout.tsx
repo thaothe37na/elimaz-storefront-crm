@@ -991,7 +991,11 @@ export function Checkout({
 											<strong>{option.carrierName}</strong>
 											<small>{option.serviceName}</small>
 										</span>
-										<b>{money(option.customerFee)}</b>
+										<b>
+											{option.customerFee === 0
+												? "Miễn phí"
+												: money(option.customerFee)}
+										</b>
 									</label>
 								))
 							)}

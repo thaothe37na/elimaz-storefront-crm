@@ -273,6 +273,8 @@ describe("COMMERCE_MODE=nhanh", () => {
 				size: "XL",
 				unitPrice: 499000,
 				available: 2,
+				// The Nhanh SKU, shown as "Mã" once colour and size are chosen.
+				sku: "ECV26.002-Xanh than-XL",
 			},
 			{
 				id: "nhanh-2176",
@@ -280,6 +282,7 @@ describe("COMMERCE_MODE=nhanh", () => {
 				size: "M",
 				unitPrice: 499000,
 				available: 0,
+				sku: "ECV26.002-Đen-M",
 			},
 		]);
 		// Names come from Nhanh; a category with nothing on sale (even a paused one) is "Sắp ra mắt".

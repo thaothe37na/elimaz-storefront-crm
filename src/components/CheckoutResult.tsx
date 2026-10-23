@@ -190,7 +190,9 @@ export function CheckoutResult() {
 					<section className="order-carrier">
 						<h2>Thông tin giao hàng</h2>
 						<p>{order.shipping.carrierName}</p>
-						{fee !== null && <p>Phí giao: {money(fee)}</p>}
+						{fee !== null && (
+							<p>Phí giao: {fee === 0 ? "Miễn phí" : money(fee)}</p>
+						)}
 						<p>
 							Chưa có mã vận đơn ở bước tiếp nhận. Theo dõi cập nhật sau khi đơn
 							được xử lý.
