@@ -2,27 +2,14 @@
 import { Star } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PublicVariant } from "../features/commerce/contracts";
+import {
+	type ReviewSummary,
+	useReviewSummary,
+} from "../features/reviews/summary";
 import { Dialog } from "./Dialog";
 import Link from "./SmartLink";
 
-type Review = {
-	id: string;
-	rating: number;
-	fit: "SMALL" | "TRUE" | "LARGE";
-	size: string;
-	color: string;
-	heightCm?: number;
-	weightKg?: number;
-	body: string;
-	authorName: string;
-	createdAt: string;
-};
-type Summary = {
-	count: number;
-	average: number | null;
-	fit: Record<Review["fit"], number>;
-	reviews: Review[];
-};
+type Review = ReviewSummary["reviews"][number];
 const fitLabel = { SMALL: "Chật", TRUE: "Vừa", LARGE: "Rộng" } as const;
 function Stars({ value, label }: { value: number; label?: string }) {
 	return (
@@ -54,21 +41,14 @@ export function ProductReviews({
 	/** Customer accounts enabled on this site; when off there is no session to ask for. */
 	accounts?: boolean;
 }) {
-	const [summary, setSummary] = useState<Summary | null>(null),
-		[failed, setFailed] = useState(false),
-		[stars, setStars] = useState(0),
+	const { summary, failed } = useReviewSummary(slug);
+	const [stars, setStars] = useState(0),
 		[open, setOpen] = useState(false),
 		[signedIn, setSignedIn] = useState<boolean | null>(null),
 		[state, setState] = useState<"idle" | "sending" | "sent" | string>("idle");
 	const trigger = useRef<HTMLButtonElement>(null);
 	useEffect(() => {
 		let live = true;
-		fetch("/api/engagement/reviews/" + encodeURIComponent(slug), {
-			cache: "no-store",
-		})
-			.then((r) => (r.ok ? r.json() : Promise.reject(r)))
-			.then((b: { data: Summary }) => live && setSummary(b.data))
-			.catch(() => live && setFailed(true));
 		if (accounts)
 			fetch("/api/auth/get-session", { credentials: "same-origin" })
 				.then((r) => (r.ok ? r.json() : null))
@@ -86,6 +66,7 @@ export function ProductReviews({
 		: 0;
 	return (
 		<section
+			id="danh-gia"
 			className="product-reviews shell-container"
 			aria-labelledby="reviews-heading"
 		>

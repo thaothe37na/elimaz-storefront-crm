@@ -6,11 +6,13 @@ import {
 	Plus,
 	RefreshCw,
 	ShoppingBag,
+	Star,
 	Truck,
 	Undo2,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addToCart, cartWriteMessage } from "../features/cart/store";
+import { sizeChartFor, sizeHint } from "../features/catalog/size-charts";
 import { sortSizes } from "../features/catalog/sizes";
 import { colorLabel, swatchStyle } from "../features/catalog/swatch";
 import {
@@ -26,10 +28,12 @@ import {
 	useCountdown,
 	usePromotions,
 } from "../features/promotions/client";
+import { trueFitShare, useReviewSummary } from "../features/reviews/summary";
 import { AddedToast } from "./AddedToast";
 import { Dialog } from "./Dialog";
 import { money } from "./ProductCard";
 import { ProductGallery } from "./ProductGallery";
+import { SizeChartTable } from "./SizeChartTable";
 import { SizeGuide } from "./SizeGuide";
 import Link from "./SmartLink";
 import { WishlistButton } from "./WishlistButton";
@@ -61,6 +65,9 @@ export function ProductDetails({
 		} | null>(null);
 	const addingRef = useRef(false);
 	const closeAdded = useCallback(() => setCart(false), []);
+	const chart = sizeChartFor(categoryName);
+	const reviews = useReviewSummary(product.slug);
+	const fitShare = trueFitShare(reviews.summary);
 	useEffect(() => {
 		const button = buyButton.current;
 		if (!button) return;
@@ -171,6 +178,17 @@ export function ProductDetails({
 							ELIMAZ{product.code ? " · " + product.code : ""}
 						</p>
 						<h1>{product.name}</h1>
+						{reviews.summary && reviews.summary.count > 0 && (
+							<a className="product-rating" href="#danh-gia">
+								<Star aria-hidden="true" fill="currentColor" />
+								<strong>
+									{reviews.summary.average?.toLocaleString("vi-VN", {
+										maximumFractionDigits: 1,
+									})}
+								</strong>
+								<span>{reviews.summary.count} đánh giá</span>
+							</a>
+						)}
 						{price !== undefined &&
 							(sale ? (
 								<>
@@ -210,7 +228,15 @@ export function ProductDetails({
 						</div>
 						<div className="variant-section">
 							<div className="section-head">
-								<p>Kích cỡ{size ? ": " + size : ""}</p>
+								<p>
+									Kích cỡ{size ? ": " + size : ""}
+									{size && sizeHint(chart, size) && (
+										<span className="size-hint">
+											{" "}
+											· {sizeHint(chart, size)}
+										</span>
+									)}
+								</p>
 								<button
 									className="text-link"
 									onClick={(e) => showInfo("size", e.currentTarget)}
@@ -249,6 +275,12 @@ export function ProductDetails({
 										Chỉ còn {variant.available} sản phẩm
 									</p>
 								)}
+							{fitShare && (
+								<p className="fit-share">
+									<strong>{fitShare.percent}%</strong> khách đánh giá thấy vừa
+									size ({fitShare.total} lượt)
+								</p>
+							)}
 							{content?.model && (
 								<p className="model-note">{modelNote(content.model)}</p>
 							)}
@@ -404,16 +436,21 @@ export function ProductDetails({
 						</div>
 					</details>
 					<details className="disclosure">
-						<summary>Chọn kích cỡ và cách đo</summary>
+						<summary>Bảng size</summary>
 						<div>
-							<p>
-								Đối chiếu bảng của đúng mẫu; số đo cơ thể khác số đo trang phục.
-							</p>
+							{chart ? (
+								<SizeChartTable chart={chart} selected={size} />
+							) : (
+								<p>
+									Đối chiếu bảng của đúng mẫu; số đo cơ thể khác số đo trang
+									phục.
+								</p>
+							)}
 							<button
 								className="text-link"
 								onClick={(e) => showInfo("size", e.currentTarget)}
 							>
-								Xem hướng dẫn
+								Xem cách đo
 							</button>
 						</div>
 					</details>

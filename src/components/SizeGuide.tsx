@@ -2,10 +2,12 @@
 import Image from "next/image";
 import { useState } from "react";
 import { departmentOf } from "../features/catalog/departments";
+import { sizeChartFor } from "../features/catalog/size-charts";
 import { sortSizes } from "../features/catalog/sizes";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { contentFor } from "../features/content/products";
+import { SizeChartTable } from "./SizeChartTable";
 export function measurementSteps(category: string) {
 	const kind = departmentOf(category)?.key;
 	const rows =
@@ -43,7 +45,9 @@ export function SizeGuide({
 	const photo = product.galleryByColor[color]?.[0],
 		sizes = sortSizes(product.variants.map((v) => v.size)),
 		steps = measurementSteps(category),
-		measured = contentFor(product.code)?.measurements;
+		measured = contentFor(product.code)?.measurements,
+		// No model-specific table yet: the shop's chart for the department (body measurements) is shown instead.
+		chart = measured ? undefined : sizeChartFor(category);
 	return (
 		<div className="size-guide">
 			<div className="size-product-context">
@@ -68,7 +72,15 @@ export function SizeGuide({
 					</button>
 				))}
 			</div>
-			{tab === "measure" ? (
+			{tab === "measure" && chart ? (
+				<>
+					<SizeChartTable chart={chart} />
+					<p className="size-guide-note">
+						Bảng size theo số đo cơ thể của bạn. Nằm giữa hai size, hoặc chưa
+						chắc chắn? Nhờ ELIMAZ tư vấn theo đúng mẫu này.
+					</p>
+				</>
+			) : tab === "measure" ? (
 				<>
 					{!measured && (
 						<div className="size-guide-pending">

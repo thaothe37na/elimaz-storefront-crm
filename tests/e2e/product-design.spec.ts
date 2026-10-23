@@ -63,10 +63,8 @@ for (const width of [390, 1440])
 			.getByRole("button", { name: "Hướng dẫn chọn size", exact: true })
 			.click();
 		const dialog = page.getByRole("dialog", { name: "Hướng dẫn size" });
-		await expect(
-			dialog.getByText("Thông số của mẫu đang được cập nhật"),
-		).toBeVisible();
-		await expect(dialog.getByRole("table")).toBeVisible();
+		// No model-specific table yet: the shop's skirt chart (waist above the navel) is shown, not empty dashes.
+		await expect(dialog.getByRole("table")).toContainText("đo trên rốn 5 cm");
 		await dialog.getByRole("button", { name: "Cách đo", exact: true }).click();
 		await expect(
 			dialog.getByRole("heading", { name: "Vòng eo", exact: true }),

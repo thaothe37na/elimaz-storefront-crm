@@ -7364,3 +7364,74 @@ body:has(.tab-bar) .contact-actions {
 	transition: opacity 120ms;
 	pointer-events: none;
 }
+/* Product page: rating under the title, size hint, fit share and the shop's size chart (owner 2026-10-24). */
+.product-rating {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 32px;
+	margin-top: 4px;
+	font-size: 13px;
+}
+.product-rating svg {
+	width: 16px;
+	height: 16px;
+	color: #c9932c;
+}
+.product-rating span {
+	color: var(--muted);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.size-hint {
+	color: var(--brown);
+	font-weight: 500;
+}
+.fit-share {
+	margin: 8px 0 0;
+	font-size: 12px;
+	color: var(--muted);
+}
+.fit-share strong {
+	color: var(--success);
+}
+.size-chart table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+}
+.size-chart caption {
+	caption-side: top;
+	padding-bottom: 8px;
+	text-align: left;
+	font-size: 12px;
+	color: var(--muted);
+}
+.size-chart th,
+.size-chart td {
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--rule);
+	text-align: center;
+}
+.size-chart thead th {
+	background: var(--surface);
+	font-weight: 600;
+	vertical-align: bottom;
+}
+.size-chart thead small {
+	display: block;
+	font-size: 11px;
+	font-weight: 400;
+	color: var(--muted);
+}
+.size-chart tbody th {
+	font-weight: 600;
+}
+.size-chart tr[aria-current="true"] {
+	background: #f3e9e4;
+}
+.size-chart tr[aria-current="true"] th,
+.size-chart tr[aria-current="true"] td {
+	color: var(--brown);
+	font-weight: 600;
+}
