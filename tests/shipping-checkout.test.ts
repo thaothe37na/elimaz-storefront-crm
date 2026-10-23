@@ -25,7 +25,7 @@ async function setup() {
 		}),
 	};
 }
-it("binds eligible shipping to owner, exact cart and address; never exposes connection IDs", async () => {
+it("binds eligible shipping to owner, exact cart and destination; never exposes connection IDs", async () => {
 	const { api } = await setup();
 	const choices = await api.shippingOptions("a", { lines, recipient });
 	expect(choices.options.length).toBe(2);
@@ -45,11 +45,19 @@ it("binds eligible shipping to owner, exact cart and address; never exposes conn
 	for (const [owner, body] of [
 		["b", { lines, recipient }],
 		["a", { lines: [{ ...lines[0], quantity: 2 }], recipient }],
-		["a", { lines, recipient: { ...recipient, address: "Địa chỉ thay đổi" } }],
+		["a", { lines, recipient: { ...recipient, cityId: 202, wardId: 20201 } }],
 	] as const)
 		await expect(
 			api.quote(owner, { ...body, shippingOptionRef: choice.ref }),
 		).rejects.toThrow(/SHIPPING_OPTION_INVALID/);
+	// The fee depends only on the destination: a corrected name, phone or street keeps the chosen service.
+	await expect(
+		api.quote("a", {
+			lines,
+			recipient: { ...recipient, name: "Khách sửa tên", address: "Số nhà mới" },
+			shippingOptionRef: choice.ref,
+		}),
+	).resolves.toMatchObject({ shippingFee: { state: "QUOTED", amount: 30000 } });
 	await expect(
 		api.quote("a", {
 			lines,

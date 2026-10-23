@@ -99,5 +99,16 @@ it("sorts newest models first", async () => {
 	const newest = c
 		.catalog({ size: 100, sort: "newest" })
 		.items.map((p) => p.id);
-	expect(newest).toEqual([...all].reverse());
+	// Newest first, then sold-out models last (stable within each group).
+	const items = c.catalog({ size: 100, sort: "default" }).items;
+	const sellable = new Set(
+		items
+			.filter((p) => p.variants.some((v) => v.available > 0))
+			.map((p) => p.id),
+	);
+	const reversed = [...all].reverse();
+	expect(newest).toEqual([
+		...reversed.filter((id) => sellable.has(id)),
+		...reversed.filter((id) => !sellable.has(id)),
+	]);
 });

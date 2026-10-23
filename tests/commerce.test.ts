@@ -42,6 +42,44 @@ async function quote(api: ReturnType<typeof createCommerce>, quantity = 1) {
 }
 
 describe("fixture API contract", () => {
+	it("quotes shipping from city and ward alone, and the option still prices the full order", async () => {
+		const api = await setup();
+		const lines = [{ variantId: "test-skirt-navy-xl", quantity: 1 }];
+		const { cityId, wardId, locationVersion } = recipient;
+		const choices = await api.shippingOptions(owner, {
+			lines,
+			recipient: { cityId, wardId, locationVersion },
+		});
+		expect(choices.options.length).toBeGreaterThan(0);
+		// Typing name, phone and street afterwards keeps the chosen option valid.
+		const q = await api.quote(owner, {
+			lines,
+			recipient,
+			shippingOptionRef: choices.options[0].ref,
+		});
+		expect(q.shippingFee).toMatchObject({ state: "QUOTED" });
+		// The full order still needs a real recipient.
+		await expect(
+			api.quote(owner, {
+				lines,
+				recipient: { cityId, wardId, locationVersion },
+				shippingOptionRef: choices.options[0].ref,
+			}),
+		).rejects.toThrow(/INVALID_INPUT/);
+	});
+	it("lists sold-out models after everything that can be bought", async () => {
+		const api = await setup();
+		const items = api.catalog({ size: 100 }).items;
+		const firstSoldOut = items.findIndex(
+			(p) => !p.variants.some((v) => v.available > 0),
+		);
+		expect(firstSoldOut).toBeGreaterThan(0);
+		expect(
+			items
+				.slice(firstSoldOut)
+				.every((p) => !p.variants.some((v) => v.available > 0)),
+		).toBe(true);
+	});
 	it("fails closed for production and unavailable live mode", () => {
 		expect(() => validateConfig({ ...config, deployment: "live" })).toThrow();
 		expect(() =>

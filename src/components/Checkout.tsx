@@ -115,6 +115,17 @@ export function Checkout() {
 		return () => viewport.removeEventListener("resize", update);
 	}, []);
 	const bodyKey = JSON.stringify({ lines: cart, recipient });
+	const recipientValid = recipientSchema.safeParse(recipient).success;
+	// The fee depends only on the cart and the destination: options load as soon as city and ward are chosen,
+	// before the shopper types a name or phone number.
+	const shippingKey = JSON.stringify({
+		lines: cart,
+		recipient: {
+			cityId: recipient.cityId,
+			wardId: recipient.wardId,
+			locationVersion: recipient.locationVersion,
+		},
+	});
 	useEffect(() => {
 		setSourceNotice("");
 	}, [bodyKey]);
@@ -126,26 +137,44 @@ export function Checkout() {
 		setPriceChanges([]);
 		setOptions([]);
 		setError("");
-		if (!recipientSchema.safeParse(recipient).success || !cart.length) {
+		const destination = JSON.parse(shippingKey).recipient;
+		if (!destination.cityId || !destination.wardId || !cart.length) {
 			setShippingState("idle");
 			return;
 		}
 		setShippingState("loading");
 		const timer = setTimeout(() => {
 			commerceRequest("shipping-options", shippingOptionsSchema, {
-				body: JSON.parse(bodyKey),
+				body: JSON.parse(shippingKey),
 			})
 				.then((result) => {
 					if (run !== shippingRun.current) return;
 					setOptions(result.options);
 					setShippingState("ready");
+					// Preselect the cheapest service so the total shows right away; the shopper can still change it.
+					const cheapest = [...result.options].sort(
+						(a, b) => a.customerFee - b.customerFee,
+					)[0];
+					if (cheapest) setSelected(cheapest.ref);
 				})
 				.catch(() => {
 					if (run === shippingRun.current) setShippingState("error");
 				});
 		}, 350);
 		return () => clearTimeout(timer);
-	}, [bodyKey, retryShipping]);
+	}, [shippingKey, retryShipping]);
+	// The quote needs the full recipient: confirm the chosen service once name, phone and street are valid, and again
+	// whenever they change.
+	useEffect(() => {
+		// Any change to who or where invalidates a confirmed price at once (no stale quote can be submitted).
+		++selectionRun.current;
+		setQuote(null);
+		const option = options.find((o) => o.ref === selected);
+		if (!option || !recipientValid) return;
+		const timer = setTimeout(() => void choose(option), 400);
+		return () => clearTimeout(timer);
+		// choose reads the latest recipient, note and coupon; rerun only when the request itself would change.
+	}, [bodyKey, selected, options, recipientValid]);
 	function change(key: "name" | "mobile" | "address", value: string) {
 		setRecipient((r) => ({
 			...r,
@@ -176,6 +205,7 @@ export function Checkout() {
 		setShippingMissing(false);
 		setQuote(null);
 		setError("");
+		if (!recipientSchema.safeParse(recipient).success) return;
 		try {
 			const next = await commerceRequest("quotes", quoteSchema, {
 				body: {
@@ -324,17 +354,21 @@ export function Checkout() {
 		? (quote.promotion?.coupon?.amount ?? null)
 		: couponPreview;
 	const count = cart.reduce((s, l) => s + l.quantity, 0);
+	// Before the quote confirms it, the chosen service's fee is shown as an estimate.
+	const optionFee = options.find((o) => o.ref === selected)?.customerFee;
 	const fee =
-		quote?.shippingFee.state === "QUOTED" ? quote.shippingFee.amount : null;
+		quote?.shippingFee.state === "QUOTED"
+			? quote.shippingFee.amount
+			: (optionFee ?? null);
 	const payable = quote?.payableTotal ?? null;
 	const totalLabel =
 		payable != null
 			? "Tổng thanh toán"
-			: couponAmount
+			: couponAmount || fee !== null
 				? "Tạm tính"
 				: "Tiền hàng";
 	const totalValue =
-		payable != null ? payable : merchandise - (couponAmount ?? 0);
+		payable != null ? payable : merchandise - (couponAmount ?? 0) + (fee ?? 0);
 	const fieldErrors = {
 		name: recipient.name.trim().length < 2 ? "Nhập tên người nhận." : undefined,
 		mobile: !/^0\d{9}$/.test(recipient.mobile)
@@ -492,7 +526,7 @@ export function Checkout() {
 									!valid ||
 									priceChanges.length > 0 ||
 									!!sourceNotice ||
-									(!!selected && !quote && !expired)
+									(!!selected && !quote && !expired && recipientValid)
 								}
 							>
 								{busy ? "Đang gửi…" : "Đặt hàng"}
@@ -740,9 +774,7 @@ export function Checkout() {
 							</div>
 							{shippingState === "idle" && (
 								<p className="shipping-prompt">
-									{addressReady
-										? "Nhập họ tên, số điện thoại và số nhà để xem dịch vụ giao hàng."
-										: "Chọn tỉnh và phường/xã để xem dịch vụ giao hàng."}
+									Chọn tỉnh và phường/xã để xem dịch vụ giao hàng.
 								</p>
 							)}
 							{shippingState === "loading" && (
@@ -804,7 +836,10 @@ export function Checkout() {
 											name="shipping"
 											value={option.ref}
 											checked={selected === option.ref}
-											onChange={() => choose(option)}
+											onChange={() => {
+												setSelected(option.ref);
+												setShippingMissing(false);
+											}}
 										/>
 										<span>
 											<strong>{option.carrierName}</strong>
@@ -814,7 +849,7 @@ export function Checkout() {
 									</label>
 								))
 							)}
-							{selected && !quote && !expired && (
+							{selected && !quote && !expired && recipientValid && (
 								<p className="shipping-status" role="status">
 									Đang xác nhận phí…
 								</p>

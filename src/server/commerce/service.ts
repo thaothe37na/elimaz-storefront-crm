@@ -21,6 +21,7 @@ import {
 	type FlashProgram,
 } from "../promotions/engine";
 import { promoFlags, promotionSource } from "../promotions/source";
+import { searchMatcher } from "./search";
 
 export class CommerceError extends Error {
 	constructor(
@@ -40,6 +41,13 @@ const recipientSchema = z.strictObject({
 	cityId: positive,
 	wardId: positive,
 	locationVersion: z.literal("v2"),
+});
+// Shipping fee depends only on where the parcel goes (Nhanh shipping/fee: city + ward), so shoppers see it before
+// typing their name and phone; the quote still requires the full recipient.
+const destinationSchema = recipientSchema.partial({
+	name: true,
+	mobile: true,
+	address: true,
 });
 const lineSchema = z.strictObject({
 	variantId: z.string().min(1).max(80),
@@ -902,7 +910,7 @@ export function createCommerce(config: Config) {
 			};
 		});
 	}
-	function validateRecipient(recipient: Recipient) {
+	function validateRecipient(recipient: Pick<Recipient, "cityId" | "wardId">) {
 		if (nhanh) {
 			if (
 				!sourceRead(() =>
@@ -919,13 +927,21 @@ export function createCommerce(config: Config) {
 		)
 			throw new CommerceError("INVALID_INPUT");
 	}
-	function shippingFingerprint(lines: PricedLine[], recipient: Recipient) {
+	// An option stays valid while the cart and the destination are unchanged; name/phone/street do not change the fee.
+	function shippingFingerprint(
+		lines: PricedLine[],
+		recipient: Pick<Recipient, "cityId" | "wardId" | "locationVersion">,
+	) {
 		return sha(
 			JSON.stringify({
 				lines: [...lines].sort((a, b) =>
 					a.variantId.localeCompare(b.variantId),
 				),
-				recipient,
+				destination: {
+					cityId: recipient.cityId,
+					wardId: recipient.wardId,
+					locationVersion: recipient.locationVersion,
+				},
 			}),
 		);
 	}
@@ -1550,12 +1566,15 @@ export function createCommerce(config: Config) {
 				!!filter.variantSize ||
 				filter.minPrice !== undefined ||
 				filter.maxPrice !== undefined;
+			const matches = filter.q ? searchMatcher(filter.q) : null;
+			const categoryNames = new Map(
+				(nhanh ? sourceRead(() => nhanh.catalog().categories) : categories).map(
+					(c) => [c.id, c.name],
+				),
+			);
 			const rows = listProducts().filter(
 				(p) =>
-					(!filter.q ||
-						normalize(`${p.name} ${p.code ?? ""}`).includes(
-							normalize(filter.q),
-						)) &&
+					(!matches || matches(p, categoryNames.get(p.categoryId))) &&
 					(!filter.categoryId || p.categoryId === filter.categoryId) &&
 					(!constrained ||
 						p.variants.some(
@@ -1590,6 +1609,10 @@ export function createCommerce(config: Config) {
 								? price(a) - price(b)
 								: price(b) - price(a),
 				);
+			// Sold-out models go last in every order, so a shopper never opens the shop on something she cannot buy.
+			const inStock = (p: ListedProduct) =>
+				p.variants.some((v) => v.available > 0);
+			rows.sort((a, b) => Number(inStock(b)) - Number(inStock(a)));
 			const next =
 				offset + size < rows.length
 					? Buffer.from(
@@ -1604,13 +1627,15 @@ export function createCommerce(config: Config) {
 		},
 		async shippingOptions(owner: string, input: unknown) {
 			const body = parse(
-				quoteInput.omit({
-					shippingOptionRef: true,
-					note: true,
-					couponCode: true,
-					usePoints: true,
-					invoice: true,
-				}),
+				quoteInput
+					.omit({
+						shippingOptionRef: true,
+						note: true,
+						couponCode: true,
+						usePoints: true,
+						invoice: true,
+					})
+					.extend({ recipient: destinationSchema }),
 				input,
 			);
 			validateRecipient(body.recipient);
@@ -1635,7 +1660,10 @@ export function createCommerce(config: Config) {
 					nhanh.shippingChoices({
 						weightGrams: weight,
 						merchandiseTotal: shown,
-						recipient: body.recipient,
+						recipient: {
+							...body.recipient,
+							address: body.recipient.address ?? "",
+						},
 					}),
 				);
 				const live: ShippingRecord[] = choices.map((c) => ({
