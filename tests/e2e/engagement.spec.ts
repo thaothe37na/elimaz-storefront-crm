@@ -74,10 +74,12 @@ test("flagged programmes are hidden while switched off", async ({ page }) => {
 	}
 	await page.goto("/");
 	await expect(
-		page.locator("footer").getByRole("link", { name: "Ưu đãi" }),
+		page.locator("footer").getByRole("link", { name: "Ưu đãi", exact: true }),
 	).toHaveCount(0);
 	await expect(
-		page.locator("footer").getByRole("link", { name: "Thành viên" }),
+		page
+			.locator("footer")
+			.getByRole("link", { name: "Thành viên", exact: true }),
 	).toHaveCount(0);
 	const flags = await page.evaluate(() =>
 		fetch("/api/engagement/promotions").then((r) => r.json()),

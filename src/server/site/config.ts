@@ -2,7 +2,8 @@ import { z } from "zod";
 
 /**
  * Public business, legal and social details shown in the footer and policy pages.
- * Every value comes from the company via environment variables; nothing is invented in code.
+ * Every value comes from the company via environment variables; nothing is invented in code, except the social
+ * pages the owner gave on 2026-10-23 (env still overrides them).
  * Unset values are shown as "đang cập nhật" on staging and must be filled before live.
  */
 const optional = z
@@ -79,9 +80,12 @@ export function siteConfig(
 		},
 		moitUrl: v.SITE_MOIT_URL,
 		social: [
-			["Facebook", v.SITE_FACEBOOK_URL],
+			[
+				"Facebook",
+				v.SITE_FACEBOOK_URL ?? "https://www.facebook.com/ElimazFashion/",
+			],
 			["Instagram", v.SITE_INSTAGRAM_URL],
-			["TikTok", v.SITE_TIKTOK_URL],
+			["TikTok", v.SITE_TIKTOK_URL ?? "https://www.tiktok.com/@elimazfashion"],
 		].flatMap(([label, href]) => (href ? [{ label: label!, href }] : [])),
 		// Must equal the threshold the server quote applies; no default, so the cart never
 		// promises free shipping that checkout would then charge.

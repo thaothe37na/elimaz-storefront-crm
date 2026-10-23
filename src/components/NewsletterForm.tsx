@@ -2,7 +2,14 @@
 import { useId, useState } from "react";
 import Link from "./SmartLink";
 /** Newsletter sign-up (spec 22/Q02): email + explicit consent; nothing is sent until a provider is chosen. */
-export function NewsletterForm({ compact = false }: { compact?: boolean }) {
+export function NewsletterForm({
+	compact = false,
+	beside = false,
+}: {
+	compact?: boolean;
+	/** Footer: the email box sits under the Zalo OA button, so it drops its own heading. */
+	beside?: boolean;
+}) {
 	const id = useId();
 	const [state, setState] = useState<"idle" | "sending" | "done" | "error">(
 		"idle",
@@ -33,10 +40,14 @@ export function NewsletterForm({ compact = false }: { compact?: boolean }) {
 				setState(response?.ok ? "done" : "error");
 			}}
 		>
-			<p className="newsletter-title">Nhận tin từ ELIMAZ</p>
-			<p className="newsletter-lead">
-				Bộ sưu tập mới và ưu đãi dành cho người đăng ký.
-			</p>
+			{!beside && (
+				<>
+					<p className="newsletter-title">Nhận tin từ ELIMAZ</p>
+					<p className="newsletter-lead">
+						Bộ sưu tập mới và ưu đãi dành cho người đăng ký.
+					</p>
+				</>
+			)}
 			<div className="newsletter-row">
 				<label className="sr-only" htmlFor={id + "email"}>
 					Email nhận tin
@@ -48,7 +59,7 @@ export function NewsletterForm({ compact = false }: { compact?: boolean }) {
 					required
 					maxLength={254}
 					autoComplete="email"
-					placeholder="Nhập email"
+					placeholder={beside ? "Hoặc nhập email" : "Nhập email"}
 				/>
 				<button className="button" disabled={state === "sending"}>
 					{state === "sending" ? "Đang gửi…" : "Đăng ký"}

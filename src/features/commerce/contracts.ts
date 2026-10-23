@@ -23,6 +23,8 @@ export const productSchema = z.strictObject({
 	description: z.array(z.string().max(1000)).max(20).optional(),
 	/** When the model was created in Nhanh; newer than NEW_DAYS shows the "Mới" label. */
 	listedAt: z.iso.datetime().optional(),
+	/** Nhanh product labels (e.g. "Must have", "Must try") that place the model on homepage shelves. */
+	labels: z.array(z.string().max(100)).max(20).optional(),
 	galleryByColor: z.record(
 		z.string(),
 		z.array(z.strictObject({ url: z.string(), alt: z.string() })),

@@ -16,10 +16,11 @@ test("mobile navigation closes and returns focus; support links use confirmed co
 	// The rest of the page is aria-hidden until the close animation finishes (Radix); wait for it in every engine.
 	await expect(page.getByRole("dialog", { name: "Danh mục" })).toBeHidden();
 	await expect(page.getByRole("link", { name: "Gọi ELIMAZ" })).toHaveCount(0);
-	await expect(page.getByLabel("Zalo ELIMAZ")).toHaveAttribute(
-		"href",
-		"https://zalo.me/0966866262",
-	);
+	await expect(
+		page
+			.getByRole("navigation", { name: "Liên hệ ELIMAZ" })
+			.getByLabel("Zalo ELIMAZ"),
+	).toHaveAttribute("href", "https://zalo.me/0966866262");
 });
 test("search stays usable without overlapping input or horizontal scroll", async ({
 	page,

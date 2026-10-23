@@ -15,7 +15,11 @@ describe("site config (footer, legal, freeship)", () => {
 			legalRepresentative: undefined,
 		});
 		expect(site.moitUrl).toBeUndefined();
-		expect(site.social).toEqual([]);
+		// The only built-in values: the social pages the owner gave (2026-10-23).
+		expect(site.social).toEqual([
+			{ label: "Facebook", href: "https://www.facebook.com/ElimazFashion/" },
+			{ label: "TikTok", href: "https://www.tiktok.com/@elimazfashion" },
+		]);
 		expect(site.freeShipThreshold).toBeUndefined();
 	});
 	it("keeps valid values and drops only the malformed one", () => {
@@ -30,6 +34,7 @@ describe("site config (footer, legal, freeship)", () => {
 		expect(site.business.email).toBeUndefined();
 		expect(site.social).toEqual([
 			{ label: "Facebook", href: "https://facebook.com/elimaz.test" },
+			{ label: "TikTok", href: "https://www.tiktok.com/@elimazfashion" },
 		]);
 		expect(site.freeShipThreshold).toBe(500000);
 	});

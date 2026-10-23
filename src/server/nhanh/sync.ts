@@ -38,6 +38,15 @@ const rawProduct = z
 			.optional()
 			.nullable(),
 		createdAt: int.positive().optional().nullable(),
+		// The live API may send arrays as JSON strings ("[12,15]"), like depotIds.
+		tagIds: z
+			.preprocess(
+				(v) => (typeof v === "string" && v.startsWith("[") ? JSON.parse(v) : v),
+				z.array(int.positive()),
+			)
+			.optional()
+			.nullable()
+			.catch(null),
 	})
 	.passthrough();
 
@@ -61,6 +70,7 @@ export function splitProducts(rows: unknown[], depotId: number) {
 			categoryId: p.categoryId ?? p.category?.id ?? null,
 			images,
 			createdAt: p.createdAt ?? null,
+			tagIds: p.tagIds ?? null,
 		};
 		if (parentId === -2) {
 			models.push(model);
@@ -82,8 +92,9 @@ export function splitProducts(rows: unknown[], depotId: number) {
 }
 
 const now = () => Date.now();
-// Bump to force one full rescan after an upgrade (2: createdAt for "Mới"; 3: every category, incl. paused ones).
-const CATALOG_SCHEMA = "3";
+// Bump to force one full rescan after an upgrade (2: createdAt for "Mới"; 3: every category, incl. paused ones;
+// 4: product label ids for the homepage shelves).
+const CATALOG_SCHEMA = "4";
 
 export async function syncCatalog(
 	client: Client,
@@ -122,6 +133,10 @@ export async function syncCatalog(
 		}
 	}
 	store.replaceCategories(categories);
+	// Labels are optional content: a failure keeps the previous list.
+	await syncTags(client, store).catch((e) =>
+		console.error("[nhanh] tags", e instanceof NhanhError ? e.code : String(e)),
+	);
 	const depot = await client.call<unknown[]>("business/depot", {
 		filters: { ids: [settings.depotId] },
 	});
@@ -219,6 +234,19 @@ const inventoryRow = z.object({
 		.array(z.object({ id: int, available: z.coerce.number() }))
 		.optional(),
 });
+/** Label names by id ("nhãn sản phẩm" created by staff in Nhanh), kept in nhanh_state as JSON. */
+export async function syncTags(client: Client, store: NhanhStore) {
+	const tags: { id: number; name: string }[] = [];
+	for await (const page of client.pages<unknown>("product/tags", {}, 100))
+		for (const raw of page) {
+			const r = z
+				.object({ id: int.positive(), name: z.string() })
+				.safeParse(raw);
+			if (r.success) tags.push({ id: r.data.id, name: r.data.name.trim() });
+		}
+	store.setState("productTags", JSON.stringify(tags));
+}
+
 export function inventoryUpdates(rows: unknown[], depotId: number) {
 	const out: { id: number; available: number }[] = [];
 	for (const raw of rows) {

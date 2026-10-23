@@ -1,41 +1,28 @@
 import { expect, test } from "@playwright/test";
 
 // Task 13: behaviours taken from the approved prototype (design-v2/prototype).
-test("home hero has three banners, follows swipe and never autoplays", async ({
+test("home banner has three slides, follows swipe and never autoplays", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/");
-	const hero = page.getByRole("region", { name: "À découvrir · ELIMAZ" });
-	await expect(hero.locator(".home-campaign-slide")).toHaveCount(3);
-	await expect(hero.locator(".home-campaign-index").first()).toHaveText(
-		"01 / 03",
-	);
+	const hero = page.getByRole("region", { name: "Nổi bật tại ELIMAZ" });
+	await expect(hero.locator(".home-hero-slide")).toHaveCount(3);
 	await page.waitForTimeout(4500);
 	expect(
-		await hero.locator(".home-campaign-track").evaluate((el) => el.scrollLeft),
+		await hero.locator(".home-hero-track").evaluate((el) => el.scrollLeft),
 	).toBe(0);
 	// A horizontal swipe is a native scroll of the snap track.
 	await hero
-		.locator(".home-campaign-track")
+		.locator(".home-hero-track")
 		.evaluate((el) =>
 			el.scrollTo({ left: el.clientWidth, behavior: "instant" }),
 		);
 	await expect(
 		hero.getByRole("button", { name: "Xem banner 2" }),
 	).toHaveAttribute("aria-current", "true");
-	await expect(
-		hero.getByRole("link", { name: "Khám phá chân váy" }),
-	).toBeVisible();
-	await hero.getByRole("button", { name: "Banner tiếp theo" }).click();
-	await expect(
-		hero.getByRole("button", { name: "Xem banner 3" }),
-	).toHaveAttribute("aria-current", "true");
-	await hero.getByRole("button", { name: "Banner tiếp theo" }).click();
-	await expect(
-		hero.getByRole("button", { name: "Xem banner 1" }),
-	).toHaveAttribute("aria-current", "true");
-	await hero.getByRole("button", { name: "Banner trước" }).click();
+	await expect(hero.getByRole("link", { name: "Xem chân váy" })).toBeVisible();
+	await hero.getByRole("button", { name: "Xem banner 3" }).click();
 	await expect(
 		hero.getByRole("button", { name: "Xem banner 3" }),
 	).toHaveAttribute("aria-current", "true");
@@ -159,6 +146,7 @@ test("footer identifies the business without inventing values and links legal pa
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/");
+	const footer = page.locator("footer");
 	const business = page.locator(".footer-business");
 	// Real value from SITE_TAX_CODE when configured, otherwise the explicit pending wording.
 	await expect(business).toContainText(
@@ -171,18 +159,90 @@ test("footer identifies the business without inventing values and links legal pa
 	await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
 	// No Bộ Công Thương badge until a verified notification link is configured.
 	await expect(page.getByAltText("Đã thông báo Bộ Công Thương")).toHaveCount(0);
-	await page.locator("footer").getByRole("link", { name: "Khiếu nại" }).click();
+	// Approved footer: social pages, Zalo OA, accepted payments, legal row.
+	await expect(
+		footer.getByRole("link", { name: "Facebook ELIMAZ" }),
+	).toHaveAttribute("href", "https://www.facebook.com/ElimazFashion/");
+	await expect(
+		footer.getByRole("link", { name: "TikTok ELIMAZ" }),
+	).toHaveAttribute("href", "https://www.tiktok.com/@elimazfashion");
+	await expect(footer.getByText("Quan tâm Zalo OA ELIMAZ")).toBeVisible();
+	await expect(footer.getByText("Chúng tôi chấp nhận")).toBeVisible();
+	const legal = footer.getByRole("navigation", { name: "Pháp lý" });
+	for (const name of [
+		"Chính sách bảo mật & Cookie",
+		"Điều khoản và Điều kiện",
+		"Bảo vệ dữ liệu cá nhân",
+		"Quyền sở hữu trí tuệ",
+		"Sơ đồ trang",
+	])
+		await expect(legal.getByRole("link", { name })).toBeVisible();
+	await footer.getByRole("link", { name: "Giải quyết khiếu nại" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Thông tin đang được cập nhật" }),
 	).toBeVisible();
 	await expect(page.getByText(/Liên hệ về đơn/)).toBeVisible();
 	await page.goto("/thong-tin/kiem-hang");
 	await expect(page.getByText("Chính sách kiểm hàng")).toBeVisible();
+	await page.goto("/thong-tin/du-lieu-ca-nhan");
+	await expect(
+		page.locator("main").getByText("Bảo vệ dữ liệu cá nhân", { exact: true }),
+	).toBeVisible();
 	await page.goto("/thong-tin/bao-mat");
 	await expect(
 		page.getByRole("heading", { name: "Bảo mật và bảo vệ dữ liệu cá nhân" }),
 	).toBeVisible();
 	await expect(page.getByRole("link", { name: "Quyền của bạn" })).toBeVisible();
+	await page.goto("/so-do-trang");
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Sơ đồ trang" }),
+	).toBeVisible();
+	await expect(
+		page.locator("main").getByRole("link", { name: "Cơ hội nghề nghiệp" }),
+	).toHaveAttribute("href", "/tuyen-dung");
+});
+test("phone footer folds its link groups and keeps the address clear of the Zalo button", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/");
+	const group = page.locator("footer details").first();
+	await expect(group).not.toHaveAttribute("open", "");
+	await group.locator("summary").click();
+	await expect(
+		group.getByRole("link", { name: "Cơ hội nghề nghiệp" }),
+	).toBeVisible();
+	await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+	const address = await page.locator(".footer-business").boundingBox();
+	const zalo = await page.locator(".contact-actions a").first().boundingBox();
+	expect(address && zalo).toBeTruthy();
+	if (address && zalo)
+		expect(
+			address.y + address.height <= zalo.y ||
+				address.x + address.width <= zalo.x,
+		).toBe(true);
+});
+test("careers page shows values, the open roles and how to apply", async ({
+	page,
+}) => {
+	await page.goto("/tuyen-dung");
+	await expect(
+		page.getByRole("heading", {
+			level: 1,
+			name: /Cùng ELIMAZ làm thời trang công sở/,
+		}),
+	).toBeVisible();
+	await expect(
+		page.getByRole("heading", { name: "Điều ELIMAZ theo đuổi" }),
+	).toBeVisible();
+	// No role is invented: with an empty list the page says so and keeps "send your CV".
+	await expect(page.getByText(/chưa tuyển thêm vị trí nào/)).toBeVisible();
+	await expect(
+		page.getByRole("heading", { name: "Chưa thấy vị trí phù hợp?" }),
+	).toBeVisible();
+	await expect(
+		page.getByRole("link", { name: "Gửi CV qua Zalo" }).first(),
+	).toHaveAttribute("href", "https://zalo.me/0966866262");
 });
 test("product page suggests pieces to pair and remembers recently viewed models", async ({
 	page,

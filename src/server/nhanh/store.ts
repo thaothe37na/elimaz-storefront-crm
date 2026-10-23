@@ -13,6 +13,8 @@ export type ModelRow = {
 	images: string[];
 	/** Nhanh createdAt (unix seconds) of the model; drives the "Mới" label. */
 	createdAt?: number | null;
+	/** Nhanh label ids (product/list tagIds); names come from product/tags. */
+	tagIds?: number[] | null;
 };
 export type VariantRow = SourceVariant & { syncedAt: number };
 export type LocationRow = { id: number; parentId: number | null; name: string };
@@ -98,8 +100,8 @@ export function createNhanhStore(dataDir: string) {
 			use((db) =>
 				db.transaction(() => {
 					const m = db.prepare(
-						// Webhook payloads carry no createdAt: keep the one a product scan stored.
-						"INSERT INTO nhanh_models(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=json_set(excluded.payload,'$.createdAt',coalesce(json_extract(excluded.payload,'$.createdAt'),json_extract(nhanh_models.payload,'$.createdAt')))",
+						// Webhook payloads carry no createdAt or tagIds: keep the ones a product scan stored.
+						"INSERT INTO nhanh_models(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=json_set(excluded.payload,'$.createdAt',coalesce(json_extract(excluded.payload,'$.createdAt'),json_extract(nhanh_models.payload,'$.createdAt')),'$.tagIds',coalesce(json_extract(excluded.payload,'$.tagIds'),json_extract(nhanh_models.payload,'$.tagIds')))",
 					);
 					for (const row of models) m.run(row.id, JSON.stringify(row));
 					const v = db.prepare(

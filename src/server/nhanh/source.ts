@@ -28,6 +28,17 @@ const catalogCache = new Map<
 // Adapts the synced Nhanh snapshot to the website catalog model and wraps the few live calls checkout needs.
 export const VARIANT_PREFIX = "nhanh-";
 const int = z.coerce.number().int();
+/** Label names for a model's Nhanh tag ids; unknown ids (label deleted in Nhanh) are dropped. */
+export function labelsOf(
+	tagIds: number[] | null | undefined,
+	names: Map<number, string>,
+) {
+	const labels = (tagIds ?? []).flatMap((id) => {
+		const name = names.get(id);
+		return name ? [name] : [];
+	});
+	return labels.length ? { labels } : {};
+}
 const slugify = (s: string) =>
 	s
 		.toLowerCase()
@@ -55,6 +66,8 @@ export type WebProduct = {
 	mediaStatus: "AVAILABLE" | "MISSING";
 	description?: string[];
 	listedAt?: string;
+	/** Nhanh label names (e.g. "Must have", "Must try"). */
+	labels?: string[];
 	galleryByColor: Record<string, { url: string; alt: string }[]>;
 };
 
@@ -112,6 +125,13 @@ export function createNhanhSource(
 
 	function buildCatalog() {
 		const { models, variants, categories, descriptions } = store.readCatalog();
+		const tagNames = new Map(
+			z
+				.array(z.object({ id: z.number(), name: z.string() }))
+				.catch([])
+				.parse(JSON.parse(store.getState("productTags") ?? "[]"))
+				.map((t) => [t.id, t.name]),
+		);
 		const byModel = new Map<number, typeof variants>();
 		for (const v of variants) {
 			const list = byModel.get(v.modelId);
@@ -157,6 +177,7 @@ export function createNhanhSource(
 				...(m.createdAt
 					? { listedAt: new Date(m.createdAt * 1000).toISOString() }
 					: {}),
+				...labelsOf(m.tagIds, tagNames),
 				galleryByColor,
 				variants: visible.map((v) => ({
 					id: VARIANT_PREFIX + v.sourceVariantId,

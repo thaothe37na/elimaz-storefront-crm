@@ -4,6 +4,15 @@ export const support = {
 	label: "Zalo ELIMAZ",
 	hours: "8:30–17:30, thứ Hai–Chủ nhật",
 };
+/**
+ * Footer "Chúng tôi chấp nhận" (approved footer 2026-10-23). The owner still has to confirm bank transfer and
+ * checking goods before paying; drop any line that is not true before going live.
+ */
+export const acceptedPayments = [
+	{ icon: "cash", label: "Thanh toán khi nhận hàng (COD)" },
+	{ icon: "bank", label: "Chuyển khoản ngân hàng" },
+	{ icon: "check", label: "Được kiểm hàng trước khi trả tiền" },
+] as const;
 type Section = { title: string; paragraphs: string[] };
 /** Policy pages: copy from the approved prototype (design.js `policy`, approved-updates u-policy-layout). */
 export const pages: Record<string, { title: string; sections: Section[] }> = {
@@ -219,6 +228,25 @@ export const pendingPages: Record<
 	string,
 	{ title: string; lead: string; known: string[] }
 > = {
+	"du-lieu-ca-nhan": {
+		title: "Bảo vệ dữ liệu cá nhân",
+		lead: "Thông báo xử lý dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP đang được ELIMAZ hoàn thiện. Dưới đây là những điều ELIMAZ đang áp dụng; chi tiết xem Chính sách bảo mật & Cookie.",
+		known: [
+			"ELIMAZ chỉ thu thập thông tin cần để giao đơn và hỗ trợ bạn: họ tên, số điện thoại, địa chỉ nhận hàng, email nếu bạn nhập.",
+			"Website không thu thập thông tin thẻ hoặc tài khoản thanh toán.",
+			"Tên, số điện thoại và địa chỉ nhận hàng chỉ được chia sẻ với đơn vị vận chuyển để giao hàng. ELIMAZ không bán dữ liệu cá nhân cho bên khác.",
+			"Bạn có thể yêu cầu xem, sửa, hạn chế xử lý hoặc xóa dữ liệu, hoặc rút lại sự đồng ý, qua Zalo ELIMAZ.",
+		],
+	},
+	"so-huu-tri-tue": {
+		title: "Quyền sở hữu trí tuệ",
+		lead: "Quy định chi tiết về sử dụng nội dung của ELIMAZ đang được hoàn thiện.",
+		known: [
+			"Tên, logo ELIMAZ, ảnh sản phẩm và nội dung trên website thuộc về Công ty Cổ phần ELIMAZ.",
+			"Vui lòng không sao chép, chỉnh sửa hoặc dùng các nội dung này cho mục đích thương mại khi chưa có sự đồng ý của ELIMAZ.",
+			"Nếu bạn thấy nội dung của ELIMAZ bị dùng sai hoặc nội dung trên website ảnh hưởng tới quyền của bạn, hãy báo qua Zalo ELIMAZ.",
+		],
+	},
 	"kiem-hang": {
 		title: "Chính sách kiểm hàng",
 		lead: "Điều kiện kiểm hàng khi nhận đang được ELIMAZ hoàn thiện. Nếu cần xác nhận trước khi đặt, bạn liên hệ ELIMAZ.",
