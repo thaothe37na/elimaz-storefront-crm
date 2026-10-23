@@ -86,6 +86,32 @@ export function AddressPicker({
 	useEffect(() => {
 		setSearch("");
 	}, [step]);
+	// A restored checkout draft arrives with ids only: load those lists (cached) so the fields show the names.
+	useEffect(() => {
+		if (!cityId) return;
+		let live = true;
+		const load = (
+			path: string,
+			set: (rows: z.infer<typeof addressSchema>) => void,
+		) => {
+			const cached = addressCache.get(path);
+			if (cached) return set(cached);
+			commerceRequest(path, addressSchema)
+				.then((rows) => {
+					addressCache.set(path, rows);
+					if (live) set(rows);
+				})
+				.catch(() => {
+					/* The picker loads it again when opened. */
+				});
+		};
+		if (!cities.some((c) => c.id === cityId)) load("addresses", setCities);
+		if (wardId && !wards.some((w) => w.id === wardId))
+			load(`addresses?parentId=${cityId}`, setWards);
+		return () => {
+			live = false;
+		};
+	}, [cityId, wardId, cities, wards]);
 	useEffect(() => {
 		// Desktop dropdown: move focus into its search. Mobile sheet keeps focus on the
 		// sheet so the keyboard does not cover the list until the customer taps search.

@@ -19,7 +19,23 @@ describe("homepage shelves from Nhanh labels", () => {
 			{ id: 3, parentId: -2, name: "Váy", tagIds: "không hợp lệ" },
 		];
 		const { models } = splitProducts(rows, 1);
-		expect(models.map((m) => m.tagIds)).toEqual([[7, 9], [9], null]);
+		// A full product/list scan describes the labels: unreadable or missing means none (the label was removed).
+		expect(models.map((m) => m.tagIds)).toEqual([[7, 9], [9], []]);
+		// A webhook may omit the field: then the stored labels are kept (null = unknown).
+		expect(
+			splitProducts([{ id: 4, parentId: -2, name: "Áo" }], 1, false).models[0]
+				.tagIds,
+		).toBeNull();
+		// "12,15" and a broken "[12," never stop the sync.
+		expect(
+			splitProducts(
+				[
+					{ id: 5, parentId: -2, name: "Áo", tagIds: "12,15" },
+					{ id: 6, parentId: -2, name: "Áo", tagIds: "[12," },
+				],
+				1,
+			).models.map((m) => m.tagIds),
+		).toEqual([[12, 15], []]);
 	});
 	it("names labels and drops ids of labels deleted in Nhanh", () => {
 		const names = new Map([[7, "Must have"]]);

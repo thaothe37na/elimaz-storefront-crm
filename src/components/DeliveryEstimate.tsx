@@ -35,23 +35,25 @@ export function DeliveryEstimate({
 		"Thanh toán khi nhận hàng",
 	].filter(Boolean);
 	return (
-		<button
-			type="button"
-			className="delivery-estimate"
-			onClick={(e) => onOpen(e.currentTarget)}
-		>
-			<Truck aria-hidden="true" />
-			<span className="delivery-estimate-main">
-				{range ? (
-					<>
-						<b>Dự kiến nhận hàng:</b> <strong>{range}</strong>
-						<small>Theo thời gian giao thực tế của các đơn gần đây</small>
-					</>
-				) : (
-					<b>Giao hàng toàn quốc</b>
-				)}
-			</span>
-			<ChevronRight aria-hidden="true" className="delivery-estimate-more" />
+		<div className="delivery-estimate">
+			<button
+				type="button"
+				className="delivery-estimate-open"
+				onClick={(e) => onOpen(e.currentTarget)}
+			>
+				<Truck aria-hidden="true" />
+				<span className="delivery-estimate-main">
+					{range ? (
+						<>
+							<b>Dự kiến nhận hàng:</b> <strong>{range}</strong>
+							<small>Theo thời gian giao thực tế của các đơn gần đây</small>
+						</>
+					) : (
+						<b>Giao hàng toàn quốc</b>
+					)}
+				</span>
+				<ChevronRight aria-hidden="true" className="delivery-estimate-more" />
+			</button>
 			<ul>
 				{checks.map((c) => (
 					<li key={String(c)}>
@@ -60,6 +62,6 @@ export function DeliveryEstimate({
 					</li>
 				))}
 			</ul>
-		</button>
+		</div>
 	);
 }

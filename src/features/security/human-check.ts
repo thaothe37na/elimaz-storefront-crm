@@ -7,8 +7,7 @@
  */
 type Turnstile = {
 	render(element: HTMLElement, options: Record<string, unknown>): string;
-	execute(widgetId: string): void;
-	reset(widgetId: string): void;
+	remove(widgetId: string): void;
 };
 declare global {
 	interface Window {
@@ -38,24 +37,15 @@ function loadTurnstile() {
 	return script;
 }
 
-type Waiter = { resolve: (token: string) => void; reject: (e: Error) => void };
-let widget: { id: string; card: HTMLElement; turnstile: Turnstile } | null =
-	null;
-let waiter: Waiter | null = null;
-let queue: Promise<unknown> = Promise.resolve();
-
-function settle(result: { token: string } | { error: string }) {
-	const current = waiter;
-	waiter = null;
-	if (widget) widget.card.hidden = true;
-	if (!current) return;
-	if ("token" in result) current.resolve(result.token);
-	else current.reject(new HumanCheckError(result.error));
-}
-
-async function ensureWidget(siteKey: string) {
-	if (widget) return widget;
+/**
+ * One widget per request, mounted inside the open modal when there is one (a modal makes everything outside it
+ * inert, so a card on <body> could not be clicked), removed again once it answered.
+ */
+async function token(siteKey: string) {
 	const turnstile = await loadTurnstile();
+	const host =
+		document.querySelector<HTMLElement>('[role="dialog"][data-state="open"]') ??
+		document.body;
 	const card = document.createElement("div");
 	card.className = "human-check";
 	card.hidden = true;
@@ -66,59 +56,54 @@ async function ensureWidget(siteKey: string) {
 		'<div class="human-check-card"><p class="human-check-title" id="human-check-title">Xác minh bạn là người thật</p>' +
 		'<p class="human-check-lead">Bấm vào ô bên dưới để ELIMAZ tiếp tục gửi yêu cầu của bạn.</p>' +
 		'<div class="human-check-widget"></div><button type="button" class="text-link">Hủy</button></div>';
-	document.body.appendChild(card);
-	card
-		.querySelector("button")
-		?.addEventListener("click", () =>
-			settle({ error: "HUMAN_CHECK_CANCELLED" }),
+	host.appendChild(card);
+	return new Promise<string>((resolve, reject) => {
+		let id = "";
+		let done = false;
+		const finish = (result: { token: string } | { error: string }) => {
+			if (done) return;
+			done = true;
+			clearTimeout(timer);
+			try {
+				if (id) turnstile.remove(id);
+			} catch {
+				/* already gone */
+			}
+			card.remove();
+			if ("token" in result) resolve(result.token);
+			else reject(new HumanCheckError(result.error));
+		};
+		const timer = setTimeout(
+			() => finish({ error: "HUMAN_CHECK_TIMEOUT" }),
+			120_000,
 		);
-	const id = turnstile.render(
-		card.querySelector(".human-check-widget") as HTMLElement,
-		{
-			sitekey: siteKey,
-			execution: "execute",
-			appearance: "interaction-only",
-			language: "vi",
-			callback: (token: string) => settle({ token }),
-			"error-callback": () => settle({ error: "HUMAN_CHECK_FAILED" }),
-			"expired-callback": () => settle({ error: "HUMAN_CHECK_EXPIRED" }),
-			"before-interactive-callback": () => {
-				card.hidden = false;
-			},
-			"after-interactive-callback": () => {
-				card.hidden = true;
-			},
-		},
-	);
-	widget = { id, card, turnstile };
-	return widget;
-}
-
-function token(siteKey: string) {
-	// One check at a time: the single widget hands out one token per request.
-	const run = queue.then(async () => {
-		const w = await ensureWidget(siteKey);
-		return new Promise<string>((resolve, reject) => {
-			const timer = setTimeout(
-				() => settle({ error: "HUMAN_CHECK_TIMEOUT" }),
-				120_000,
+		card
+			.querySelector("button")
+			?.addEventListener("click", () =>
+				finish({ error: "HUMAN_CHECK_CANCELLED" }),
 			);
-			waiter = {
-				resolve: (t) => {
-					clearTimeout(timer);
-					resolve(t);
+		try {
+			id = turnstile.render(
+				card.querySelector(".human-check-widget") as HTMLElement,
+				{
+					sitekey: siteKey,
+					appearance: "interaction-only",
+					language: "vi",
+					callback: (t: string) => finish({ token: t }),
+					"error-callback": () => finish({ error: "HUMAN_CHECK_FAILED" }),
+					"expired-callback": () => finish({ error: "HUMAN_CHECK_EXPIRED" }),
+					"before-interactive-callback": () => {
+						card.hidden = false;
+					},
+					"after-interactive-callback": () => {
+						card.hidden = true;
+					},
 				},
-				reject: (e) => {
-					clearTimeout(timer);
-					reject(e);
-				},
-			};
-			w.turnstile.reset(w.id);
-			w.turnstile.execute(w.id);
-		});
+			);
+		} catch {
+			finish({ error: "TURNSTILE_UNAVAILABLE" });
+		}
 	});
-	queue = run.catch(() => undefined);
-	return run;
 }
 
 /** Headers for a protected request: empty when the check is off, otherwise a fresh token. */

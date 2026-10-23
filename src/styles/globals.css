@@ -7363,10 +7363,6 @@ body:has(.tab-bar) .contact-actions {
 	transform-origin: left;
 	animation: added-toast-timer 5s linear forwards;
 }
-.added-toast:hover .added-toast-timer,
-.added-toast:focus-within .added-toast-timer {
-	animation-play-state: paused;
-}
 @keyframes added-toast-in {
 	from {
 		opacity: 0;
@@ -7378,18 +7374,9 @@ body:has(.tab-bar) .contact-actions {
 		transform: scaleX(0);
 	}
 }
-@keyframes added-toast-hold {
-	to {
-		opacity: 1;
-	}
-}
 @media (prefers-reduced-motion: reduce) {
 	.added-toast {
 		animation: none;
-	}
-	/* Still 5 s (it closes on animationend), but the bar does not move. */
-	.added-toast-timer {
-		animation-name: added-toast-hold;
 	}
 }
 @media (min-width: 640px) {
@@ -7484,6 +7471,8 @@ body:has(.tab-bar) .contact-actions {
 	position: fixed;
 	inset: 0;
 	z-index: 90;
+	/* Usable even while a modal makes the rest of the page inert. */
+	pointer-events: auto;
 	display: grid;
 	place-items: center;
 	padding: 16px;
@@ -7523,14 +7512,27 @@ body:has(.tab-bar) .contact-actions {
 	width: 100%;
 	margin-top: 16px;
 	padding: 14px 16px;
-	border: 0;
 	background: var(--surface);
-	text-align: left;
 	font: 13px / 1.45 var(--font-body);
 	color: var(--ink);
+}
+/* The button is the top line (dates); the list of promises sits under it, outside the button. */
+.delivery-estimate-open {
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-items: start;
+	gap: 4px 12px;
+	padding: 0;
+	border: 0;
+	background: none;
+	text-align: left;
+	font: inherit;
+	color: inherit;
 	cursor: pointer;
 }
-.delivery-estimate > svg:first-child {
+.delivery-estimate > svg:first-child,
+.delivery-estimate-open > svg:first-child {
 	width: 22px;
 	height: 22px;
 	margin-top: 1px;
@@ -7576,9 +7578,6 @@ body:has(.tab-bar) .contact-actions {
 	height: 14px;
 	color: var(--success);
 }
-.delivery-estimate:hover .delivery-estimate-more {
+.delivery-estimate-open:hover .delivery-estimate-more {
 	color: var(--brown);
-}
-.shipping-section .delivery-estimate {
-	cursor: default;
 }

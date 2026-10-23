@@ -413,7 +413,10 @@ export function deliveryTimes(orders: unknown[]): DeliveryTimes {
 			})
 			.nullish(),
 		shippingAddress: z
-			.object({ cityId: z.coerce.number().nullish() })
+			.object({
+				cityId: z.coerce.number().nullish(),
+				districtId: z.coerce.number().nullish(),
+			})
 			.nullish(),
 	});
 	const all: number[] = [];
@@ -428,7 +431,11 @@ export function deliveryTimes(orders: unknown[]): DeliveryTimes {
 		const days = (delivered - created) / 86400;
 		if (days > 30) continue;
 		all.push(days);
-		const city = r.data.shippingAddress?.cityId;
+		// Province figures use the 2-level (v2) ids the checkout sends; an older 3-level address (with a district)
+		// has v1 ids, so it only counts towards the overall figure.
+		const city = r.data.shippingAddress?.districtId
+			? undefined
+			: r.data.shippingAddress?.cityId;
 		if (city) byCity.set(city, [...(byCity.get(city) ?? []), days]);
 	}
 	const window = (days: number[], min: number): DeliveryWindow | undefined => {

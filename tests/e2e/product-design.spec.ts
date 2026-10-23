@@ -86,7 +86,7 @@ for (const width of [390, 1440])
 			page.getByRole("button", { name: "Hướng dẫn chọn size", exact: true }),
 		).toBeFocused();
 		// "Giao hàng" is now the approved "Dự kiến nhận hàng" block; it still opens the shipping information.
-		await page.locator(".delivery-estimate").click();
+		await page.locator(".delivery-estimate-open").click();
 		const policy = page.getByRole("dialog", { name: "Thông tin giao hàng" });
 		if (width === 390) {
 			const rect = await policy.boundingBox();

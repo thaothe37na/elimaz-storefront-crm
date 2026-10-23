@@ -37,21 +37,13 @@ export function Header({
 		input = useRef<HTMLInputElement>(null);
 	const router = useRouter();
 	const path = usePathname();
-	// Main shopping pages (header and tab-bar destinations) are prefetched in full once the browser is idle, and again
-	// after each navigation (a no-op while the copy is fresh), so a menu or tab tap opens without a loading screen.
-	// A plain router.prefetch() stops at loading.tsx for these per-request pages; "full" fetches the whole page.
+	// The pages shoppers open most (home, all products, cart) are prefetched in full once the browser is idle, once
+	// per visit: a plain router.prefetch() stops at loading.tsx for these per-request pages. Other links prefetch on
+	// touch/hover (SmartLink). Re-running this after every navigation re-downloaded whole pages on phone data.
 	useEffect(() => {
 		const warm = () => {
-			for (const href of [
-				"/",
-				"/san-pham",
-				"/danh-muc",
-				"/bo-suu-tap",
-				"/gio-hang",
-				"/tra-cuu",
-				"/yeu-thich",
-			])
-				if (href !== path) router.prefetch(href, FULL_PREFETCH);
+			for (const href of ["/", "/san-pham", "/gio-hang"])
+				router.prefetch(href, FULL_PREFETCH);
 		};
 		const idle =
 			window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1200));
@@ -60,7 +52,7 @@ export function Header({
 			if (window.cancelIdleCallback && typeof id === "number")
 				window.cancelIdleCallback(id);
 		};
-	}, [router, path]);
+	}, [router]);
 	// A new page closes the suggestions.
 	useEffect(() => {
 		setOpen(false);

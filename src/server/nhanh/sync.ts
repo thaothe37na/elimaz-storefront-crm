@@ -39,12 +39,19 @@ const rawProduct = z
 			.optional()
 			.nullable(),
 		createdAt: int.positive().optional().nullable(),
-		// The live API may send arrays as JSON strings ("[12,15]"), like depotIds.
+		// The live API may send arrays as JSON strings ("[12,15]") or plain lists ("12,15"), like depotIds;
+		// anything unreadable becomes null (never an exception that would stop the whole sync).
 		tagIds: z
-			.preprocess(
-				(v) => (typeof v === "string" && v.startsWith("[") ? JSON.parse(v) : v),
-				z.array(int.positive()),
-			)
+			.preprocess((v) => {
+				if (typeof v !== "string") return v;
+				try {
+					return v.trim().startsWith("[")
+						? JSON.parse(v)
+						: v.split(",").filter((x) => x.trim());
+				} catch {
+					return null;
+				}
+			}, z.array(int.positive()))
 			.optional()
 			.nullable()
 			.catch(null),
@@ -52,7 +59,12 @@ const rawProduct = z
 	.passthrough();
 
 // parentId: -2 = parent (model), -1/empty = standalone product (model and its own only variant), > 0 = child SKU.
-export function splitProducts(rows: unknown[], depotId: number) {
+export function splitProducts(
+	rows: unknown[],
+	depotId: number,
+	/** product/list rows always describe the labels: no tagIds there means "no labels" (webhooks may omit it). */
+	fullRows = true,
+) {
 	const models: ModelRow[] = [];
 	const variants: { modelId: number; variant: SourceVariant }[] = [];
 	const review: { id: number; code: string }[] = [];
@@ -71,7 +83,7 @@ export function splitProducts(rows: unknown[], depotId: number) {
 			categoryId: p.categoryId ?? p.category?.id ?? null,
 			images,
 			createdAt: p.createdAt ?? null,
-			tagIds: p.tagIds ?? null,
+			tagIds: p.tagIds ?? (fullRows ? [] : null),
 		};
 		if (parentId === -2) {
 			models.push(model);
@@ -245,13 +257,17 @@ const inventoryRow = z.object({
 /** Label names by id ("nhãn sản phẩm" created by staff in Nhanh), kept in nhanh_state as JSON. */
 export async function syncTags(client: Client, store: NhanhStore) {
 	const tags: { id: number; name: string }[] = [];
+	let rows = 0;
 	for await (const page of client.pages<unknown>("product/tags", {}, 100))
 		for (const raw of page) {
+			rows++;
 			const r = z
 				.object({ id: int.positive(), name: z.string() })
 				.safeParse(raw);
 			if (r.success) tags.push({ id: r.data.id, name: r.data.name.trim() });
 		}
+	// Rows we cannot read (unexpected shape) must not empty the shelves: keep the previous list then.
+	if (rows > 0 && !tags.length) return;
 	store.setState("productTags", JSON.stringify(tags));
 }
 
@@ -365,7 +381,7 @@ export function processWebhooks(store: NhanhStore, settings: NhanhSettings) {
 		try {
 			const body = JSON.parse(row.payload) as { data?: unknown };
 			if (row.event === "productAdd" || row.event === "productUpdate") {
-				const split = splitProducts([body.data], settings.depotId);
+				const split = splitProducts([body.data], settings.depotId, false);
 				store.upsertCatalog(split.models, split.variants, now());
 				// Content may have changed: refetch descriptions on the next sync.
 				for (const m of split.models)
@@ -436,8 +452,15 @@ export async function syncDeliveryTimes(
 		if (orders.length >= maxOrders) break;
 	}
 	const times = deliveryTimes(orders);
-	// Too few delivered orders this month: keep the previous figures rather than show none.
-	if (!times.overall && prev) return;
+	// Too few delivered orders this month: keep the previous figures rather than show none, but mark them checked
+	// so the next catalog sync does not pull the orders again.
+	if (!times.overall && prev) {
+		store.setState(
+			"deliveryTimes",
+			JSON.stringify({ ...JSON.parse(prev), at: now() }),
+		);
+		return;
+	}
 	store.setState("deliveryTimes", JSON.stringify({ at: now(), ...times }));
 }
 export function refreshInBackground(

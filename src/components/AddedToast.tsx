@@ -1,7 +1,7 @@
 "use client";
 import { CircleCheck, X } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
 import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
@@ -53,6 +53,19 @@ export function AddedToast({
 			?.getBoundingClientRect().bottom;
 		setTop(Math.max(8, (bottom ?? 0) + 8));
 	}, []);
+	// Closes after 5 s of not being looked at: pointer or focus inside pauses the countdown (the bar along the bottom
+	// only shows it; reduced-motion settings that stop animations must not keep the card open forever).
+	const [paused, setPaused] = useState(false);
+	const left = useRef(5000);
+	useEffect(() => {
+		if (paused) return;
+		const started = Date.now();
+		const timer = setTimeout(onClose, left.current);
+		return () => {
+			clearTimeout(timer);
+			left.current = Math.max(0, left.current - (Date.now() - started));
+		};
+	}, [paused, onClose]);
 	useEffect(() => {
 		const key = (e: KeyboardEvent) => {
 			if (e.key === "Escape") onClose();
@@ -64,6 +77,13 @@ export function AddedToast({
 		<section
 			className="added-toast"
 			style={{ top }}
+			onPointerEnter={() => setPaused(true)}
+			onPointerLeave={() => setPaused(false)}
+			onFocus={() => setPaused(true)}
+			onBlur={(e) => {
+				if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+					setPaused(false);
+			}}
 			role="status"
 			aria-label="Đã thêm vào giỏ hàng"
 		>
@@ -113,7 +133,7 @@ export function AddedToast({
 			<span
 				className="added-toast-timer"
 				aria-hidden="true"
-				onAnimationEnd={onClose}
+				style={{ animationPlayState: paused ? "paused" : "running" }}
 			/>
 		</section>
 	);

@@ -37,7 +37,7 @@ test("product policy dialog returns keyboard focus to the button that opened it"
 }) => {
 	await page.goto("/san-pham/chan-vay-chu-a-xoe");
 	// The "Dự kiến nhận hàng" block opens the shipping information.
-	const trigger = page.locator(".delivery-estimate");
+	const trigger = page.locator(".delivery-estimate-open");
 	await trigger.click();
 	await expect(
 		page.getByRole("dialog", { name: "Thông tin giao hàng" }),

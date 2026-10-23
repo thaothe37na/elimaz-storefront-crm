@@ -52,6 +52,15 @@ test("checkout keeps what was typed after a trip back to the cart", async ({
 	await page.goto("/dat-hang");
 	await page.getByLabel("Họ và tên", { exact: true }).fill("Nguyễn Thị Lan");
 	await page.getByLabel("Số điện thoại", { exact: true }).fill("0912345678");
+	await page
+		.getByRole("button", { name: "Tỉnh / thành phố", exact: true })
+		.click();
+	await page
+		.getByRole("option", { name: "Tỉnh/thành thử nghiệm A", exact: true })
+		.click();
+	await page
+		.getByRole("option", { name: "Phường thử nghiệm A", exact: true })
+		.click();
 	await page.goto("/gio-hang");
 	await page.getByRole("link", { name: "Tiếp tục đặt hàng" }).click();
 	await expect(page.getByLabel("Họ và tên", { exact: true })).toHaveValue(
@@ -60,4 +69,12 @@ test("checkout keeps what was typed after a trip back to the cart", async ({
 	await expect(page.getByLabel("Số điện thoại", { exact: true })).toHaveValue(
 		"0912345678",
 	);
+	// The restored province and ward show their names (not "Chọn tỉnh/thành") and the fee loads for them.
+	await expect(page.locator("#checkout-form")).toContainText(
+		"Tỉnh/thành thử nghiệm A",
+	);
+	await expect(page.locator("#checkout-form")).toContainText(
+		"Phường thử nghiệm A",
+	);
+	await expect(page.locator(".shipping-option").first()).toBeVisible();
 });
