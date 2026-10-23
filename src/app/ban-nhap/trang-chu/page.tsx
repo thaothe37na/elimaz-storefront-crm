@@ -3,10 +3,6 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ProductCard } from "../../../components/ProductCard";
 import Link from "../../../components/SmartLink";
-import {
-	editorialSort,
-	NEW_ARRIVALS,
-} from "../../../features/catalog/editorial";
 import { colorLabel, swatchStyle } from "../../../features/catalog/swatch";
 import type { PublicProduct } from "../../../features/commerce/contracts";
 import { readCommerce } from "../../../server/commerce/read";
@@ -29,12 +25,9 @@ export default function Page() {
 	// Draft layouts are for review on staging only, never on the public live site.
 	if (process.env.DEPLOYMENT_STAGE === "live") notFound();
 	const api = readCommerce();
-	const items = editorialSort(
-		api
-			.catalog({ size: 100 })
-			.items.filter((p) => p.mediaStatus === "AVAILABLE"),
-		NEW_ARRIVALS,
-	);
+	const items = api
+		.catalog({ size: 100 })
+		.items.filter((p) => p.mediaStatus === "AVAILABLE");
 	const categories = api
 		.categories()
 		.map((c) => ({

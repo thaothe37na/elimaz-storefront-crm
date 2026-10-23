@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { z } from "zod";
+import { shelve } from "../../features/catalog/departments";
 import {
 	type CatalogFilter,
 	catalogFilterSchema,
@@ -1476,10 +1477,13 @@ export function createCommerce(config: Config) {
 		return new CommerceError("INTEGRATION_REVIEW", 503);
 	}
 	return {
+		// Shown under the brief's department names and order (features/catalog/departments).
 		categories: () =>
-			nhanh
-				? sourceRead(() => nhanh.catalog().categories)
-				: structuredClone(categories),
+			shelve(
+				nhanh
+					? sourceRead(() => nhanh.catalog().categories)
+					: structuredClone(categories),
+			),
 		addresses: (parentId?: number) =>
 			nhanh
 				? sourceAsync(() => nhanh.addresses(parentId))

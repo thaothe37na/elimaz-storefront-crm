@@ -13,6 +13,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { authRequest } from "../features/account/client";
 import { useCart } from "../features/cart/store";
+import { comingSoon, departmentOf } from "../features/catalog/departments";
 import type { Category } from "../features/commerce/contracts";
 import { Dialog } from "./Dialog";
 import { SearchField } from "./SearchField";
@@ -25,16 +26,6 @@ const nav = [
 	["Danh mục", "/danh-muc"],
 	["Bộ sưu tập", "/bo-suu-tap"],
 ];
-const categoryNote: Record<string, string> = {
-	Áo: "Sơ mi mỗi ngày",
-	"Chân váy": "Điểm nhấn thanh lịch",
-	Quần: "Lựa chọn chỉn chu",
-	"Đồ ngủ cao cấp": "Thiết kế cho tủ đồ ở nhà",
-};
-const menuOrder = (name: string) => {
-	const at = ["Áo", "Chân váy", "Quần"].indexOf(name);
-	return at < 0 ? 9 : at;
-};
 export function Header({
 	categories,
 	categoryImages = {},
@@ -136,36 +127,44 @@ export function Header({
 									))}
 							</nav>
 							<nav className="menu-categories" aria-label="Danh mục sản phẩm">
-								{[...categories]
-									.sort((a, b) => menuOrder(a.name) - menuOrder(b.name))
-									.map((c) => (
-										<Link
-											key={c.id}
-											href={"/san-pham?categoryId=" + c.id}
-											onClick={() => setMenu(false)}
-										>
-											<div className="menu-category-image">
-												{categoryImages[c.id] ? (
-													<Image
-														src={categoryImages[c.id].url}
-														alt=""
-														fill
-														sizes="88px"
-													/>
-												) : (
-													<span aria-hidden="true">ELIMAZ</span>
-												)}
-											</div>
-											<div>
-												<strong>{c.name}</strong>
-												<span>
-													{categoryNote[c.name] ?? "Khám phá sản phẩm"}
-												</span>
-											</div>
-											<ChevronRight aria-hidden="true" size={18} />
-										</Link>
-									))}
+								{categories.map((c) => (
+									<Link
+										key={c.id}
+										href={"/san-pham?categoryId=" + c.id}
+										onClick={() => setMenu(false)}
+									>
+										<div className="menu-category-image">
+											{categoryImages[c.id] ? (
+												<Image
+													src={categoryImages[c.id].url}
+													alt=""
+													fill
+													sizes="88px"
+												/>
+											) : (
+												<span aria-hidden="true">ELIMAZ</span>
+											)}
+										</div>
+										<div>
+											<strong>{c.name}</strong>
+											<span>
+												{departmentOf(c.name)?.note ?? "Khám phá sản phẩm"}
+											</span>
+										</div>
+										<ChevronRight aria-hidden="true" size={18} />
+									</Link>
+								))}
 							</nav>
+							{comingSoon(categories).length > 0 && (
+								<div className="menu-soon">
+									<p className="kicker">SẮP RA MẮT</p>
+									<ul>
+										{comingSoon(categories).map((d) => (
+											<li key={d.key}>{d.label}</li>
+										))}
+									</ul>
+								</div>
+							)}
 							<Link
 								href="/san-pham"
 								className="button secondary menu-all"

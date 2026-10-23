@@ -131,7 +131,7 @@ export function CatalogControls({
 												value={c.id}
 												defaultChecked={(filters.categoryId ?? "") === c.id}
 											/>
-											{c.name === "Đồ ngủ cao cấp" ? "Đồ ngủ" : c.name}
+											{c.name}
 										</label>
 									))}
 								</div>

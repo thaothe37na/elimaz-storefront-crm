@@ -1,44 +1,5 @@
 import { test, expect } from "@playwright/test";
 // Task 13: behaviours taken from the approved prototype (design-v2/prototype).
-test("home hero has three banners, follows swipe and never autoplays", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto("/");
-	const hero = page.getByRole("region", { name: "À découvrir · ELIMAZ" });
-	await expect(hero.locator(".home-campaign-slide")).toHaveCount(3);
-	await expect(hero.locator(".home-campaign-index").first()).toHaveText(
-		"01 / 03",
-	);
-	await page.waitForTimeout(4500);
-	expect(
-		await hero.locator(".home-campaign-track").evaluate((el) => el.scrollLeft),
-	).toBe(0);
-	// A horizontal swipe is a native scroll of the snap track.
-	await hero
-		.locator(".home-campaign-track")
-		.evaluate((el) =>
-			el.scrollTo({ left: el.clientWidth, behavior: "instant" }),
-		);
-	await expect(
-		hero.getByRole("button", { name: "Xem banner 2" }),
-	).toHaveAttribute("aria-current", "true");
-	await expect(
-		hero.getByRole("link", { name: "Khám phá chân váy" }),
-	).toBeVisible();
-	await hero.getByRole("button", { name: "Banner tiếp theo" }).click();
-	await expect(
-		hero.getByRole("button", { name: "Xem banner 3" }),
-	).toHaveAttribute("aria-current", "true");
-	await hero.getByRole("button", { name: "Banner tiếp theo" }).click();
-	await expect(
-		hero.getByRole("button", { name: "Xem banner 1" }),
-	).toHaveAttribute("aria-current", "true");
-	await hero.getByRole("button", { name: "Banner trước" }).click();
-	await expect(
-		hero.getByRole("button", { name: "Xem banner 3" }),
-	).toHaveAttribute("aria-current", "true");
-});
 test("search clear uses one custom control and keeps focus in the field", async ({
 	page,
 }) => {

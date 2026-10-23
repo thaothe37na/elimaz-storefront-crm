@@ -64,7 +64,7 @@ export function Footer({
 					<Link className="wordmark" href="/">
 						ELIMAZ
 					</Link>
-					<p>Thanh lịch trong từng lựa chọn.</p>
+					<p>Feel free to buy · Thoải mái mua sắm.</p>
 					{site.social.length > 0 && (
 						<nav className="footer-social" aria-label="Mạng xã hội ELIMAZ">
 							{site.social.map((s) => (

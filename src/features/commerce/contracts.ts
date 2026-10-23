@@ -21,6 +21,8 @@ export const productSchema = z.strictObject({
 	mediaStatus: z.enum(["AVAILABLE", "MISSING"]),
 	/** Plain-text paragraphs from Nhanh product/detail (description, else content). */
 	description: z.array(z.string().max(1000)).max(20).optional(),
+	/** When the model was created in Nhanh; newer than NEW_DAYS shows the "Mới" label. */
+	listedAt: z.iso.datetime().optional(),
 	galleryByColor: z.record(
 		z.string(),
 		z.array(z.strictObject({ url: z.string(), alt: z.string() })),

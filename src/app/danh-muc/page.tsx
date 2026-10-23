@@ -1,32 +1,26 @@
 import { ArrowRight } from "lucide-react";
 import { ProductCard } from "../../components/ProductCard";
 import Link from "../../components/SmartLink";
-import { editorialSort, NEW_ARRIVALS } from "../../features/catalog/editorial";
+import { comingSoon } from "../../features/catalog/departments";
 import { readCommerce } from "../../server/commerce/read";
 export const metadata = { title: "Khám phá theo danh mục" };
 export const dynamic = "force-dynamic";
-const order = (name: string) => {
-	const at = ["Áo", "Chân váy", "Quần"].indexOf(name);
-	return at < 0 ? 9 : at;
-};
 /** CatalogOverview (approved design): every category that has products on sale, four each (one full row on desktop,
- * two full rows on mobile, no empty column). Empty ones stay hidden. */
+ * two full rows on mobile, no empty column), newest first in the brief's department order; departments without
+ * products yet are listed as "Sắp ra mắt". */
 export default function Page() {
 	const api = readCommerce();
-	const items = editorialSort(
-		api
-			.catalog({ size: 100 })
-			.items.filter((p) => p.mediaStatus === "AVAILABLE"),
-		NEW_ARRIVALS,
-	);
-	const sections = api
-		.categories()
+	const items = api
+		.catalog({ size: 100 })
+		.items.filter((p) => p.mediaStatus === "AVAILABLE");
+	const categories = api.categories();
+	const sections = categories
 		.map((c) => ({
 			...c,
 			products: items.filter((p) => p.categoryId === c.id),
 		}))
-		.filter((c) => c.products.length)
-		.sort((a, b) => order(a.name) - order(b.name));
+		.filter((c) => c.products.length);
+	const soon = comingSoon(categories);
 	return (
 		<div className="shell-container catalog-overview">
 			<div className="page-heading">
@@ -54,6 +48,21 @@ export default function Page() {
 				))
 			) : (
 				<p className="muted">Sản phẩm đang được cập nhật.</p>
+			)}
+			{soon.length > 0 && (
+				<section className="catalog-soon" aria-labelledby="soon-heading">
+					<div className="section-head">
+						<h2 id="soon-heading">Sắp ra mắt</h2>
+					</div>
+					<ul>
+						{soon.map((d) => (
+							<li key={d.key}>
+								<strong>{d.label}</strong>
+								{d.note !== "Sắp ra mắt" && <span>{d.note}</span>}
+							</li>
+						))}
+					</ul>
+				</section>
 			)}
 		</div>
 	);

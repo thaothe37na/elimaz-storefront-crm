@@ -43,6 +43,7 @@ function fakeNhanh(overrides: Partial<Record<string, Handler>> = {}) {
 					code: "ECV26.002",
 					categoryId: 10,
 					status: 2,
+					createdAt: 1792589446,
 					images: { avatar: "https://pos.nvncdn.com/a.jpg" },
 					prices: { retail: 0 },
 					inventory: { depots: [] },
@@ -227,7 +228,7 @@ async function setup(
 			nhanh: settings,
 			nhanhFetch: fake.fetch,
 		});
-	return { api, fake, dataDir };
+	return { api, fake, dataDir, settings };
 }
 const recipient = {
 	name: "Khách thử",
@@ -260,6 +261,7 @@ describe("COMMERCE_MODE=nhanh", () => {
 			code: "ECV26.002",
 			categoryId: "nhanh-cat-10",
 			mediaStatus: "AVAILABLE",
+			listedAt: new Date(1792589446000).toISOString(),
 		});
 		expect(p.variants).toEqual([
 			{
@@ -277,9 +279,30 @@ describe("COMMERCE_MODE=nhanh", () => {
 				available: 0,
 			},
 		]);
-		expect(c.categories()).toEqual([{ id: "nhanh-cat-10", name: "Chân váy" }]);
+		// Shown under the brief's department name; Nhanh keeps its own.
+		expect(c.categories()).toEqual([
+			{ id: "nhanh-cat-10", name: "Chân váy nữ" },
+		]);
 		expect(c.product(p.slug).id).toBe(p.id);
 		expect(JSON.stringify(c.catalog())).not.toMatch(/avgCost|150000|462037/);
+	});
+	it("rescans the whole catalog once after an upgrade so older models get their creation date, then goes incremental", async () => {
+		const { fake, dataDir, settings } = await setup();
+		const store = createNhanhStore(dataDir);
+		const client = createNhanhClient({
+			appId: 1,
+			businessId: 220244,
+			accessToken: "a".repeat(64),
+			fetch: fake.fetch,
+		});
+		const lastScan = () =>
+			fake.calls.filter((c) => c.path === "product/list").at(-1)?.body
+				.filters as Record<string, unknown> | undefined;
+		await syncCatalog(client, settings, store);
+		expect(lastScan()).toHaveProperty("updatedAtFrom");
+		store.setState("catalogSchema", "1");
+		await syncCatalog(client, settings, store);
+		expect(lastScan()?.updatedAtFrom).toBeUndefined();
 	});
 	it("is unavailable without a token or before the first sync, and never falls back to fixture data", async () => {
 		const { api } = await setup({}, { token: false });

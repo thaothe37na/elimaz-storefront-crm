@@ -37,6 +37,7 @@ const rawProduct = z
 			})
 			.optional()
 			.nullable(),
+		createdAt: int.positive().optional().nullable(),
 	})
 	.passthrough();
 
@@ -59,6 +60,7 @@ export function splitProducts(rows: unknown[], depotId: number) {
 			code: p.code,
 			categoryId: p.categoryId ?? p.category?.id ?? null,
 			images,
+			createdAt: p.createdAt ?? null,
 		};
 		if (parentId === -2) {
 			models.push(model);
@@ -80,6 +82,8 @@ export function splitProducts(rows: unknown[], depotId: number) {
 }
 
 const now = () => Date.now();
+// Bump when ModelRow gains a field that only a full product scan can fill (2: createdAt for "Mới").
+const CATALOG_SCHEMA = "2";
 
 export async function syncCatalog(
 	client: Client,
@@ -87,7 +91,10 @@ export async function syncCatalog(
 	store: NhanhStore,
 ) {
 	const startedAt = now();
-	const last = Number(store.getState("catalogSyncedAt") ?? 0);
+	const last =
+		store.getState("catalogSchema") === CATALOG_SCHEMA
+			? Number(store.getState("catalogSyncedAt") ?? 0)
+			: 0;
 	// Incremental by updatedAt after the first full scan (docs: product updatedAt excludes stock).
 	const filters = last ? { updatedAtFrom: Math.floor(last / 1000) - 300 } : {};
 	const categories: { id: number; name: string; parentId: number | null }[] =
@@ -177,6 +184,7 @@ export async function syncCatalog(
 	}
 	await syncInventory(client, settings, store);
 	store.setState("catalogSyncedAt", String(startedAt));
+	store.setState("catalogSchema", CATALOG_SCHEMA);
 	// Descriptions are optional content: a failure here never fails the catalog sync.
 	await syncDescriptions(client, store).catch((e) =>
 		console.error(
@@ -383,7 +391,8 @@ export function refreshInBackground(
 		processWebhooks(store, settings);
 	}
 	const last = Number(store.getState("catalogSyncedAt") ?? 0);
-	if (running || now() - last < maxAgeMs) return running;
+	const current = store.getState("catalogSchema") === CATALOG_SCHEMA;
+	if (running || (current && now() - last < maxAgeMs)) return running;
 	running = syncCatalog(client, settings, store)
 		.catch((e) =>
 			store.setState(

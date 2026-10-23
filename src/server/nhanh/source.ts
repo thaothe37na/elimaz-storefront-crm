@@ -53,6 +53,7 @@ export type WebProduct = {
 	variants: WebVariant[];
 	mediaStatus: "AVAILABLE" | "MISSING";
 	description?: string[];
+	listedAt?: string;
 	galleryByColor: Record<string, { url: string; alt: string }[]>;
 };
 
@@ -152,6 +153,9 @@ export function createNhanhSource(
 					? "AVAILABLE"
 					: "MISSING",
 				...descriptionOf(descriptions.get(m.id)),
+				...(m.createdAt
+					? { listedAt: new Date(m.createdAt * 1000).toISOString() }
+					: {}),
 				galleryByColor,
 				variants: visible.map((v) => ({
 					id: VARIANT_PREFIX + v.sourceVariantId,

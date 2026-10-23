@@ -17,7 +17,7 @@ import { siteConfig } from "../server/site/config";
 export const dynamic = "force-dynamic";
 const live = () => process.env.DEPLOYMENT_STAGE === "live";
 const description =
-	"ELIMAZ – thời trang công sở nữ: sơ mi, chân váy, quần thanh lịch mỗi ngày. Đặt hàng online, giao toàn quốc.";
+	"ELIMAZ – Feel free to buy, thoải mái mua sắm. Thời trang công sở nữ cho dân văn phòng và giáo viên: sơ mi mẫu mới mỗi tuần, quần, chân váy giá dễ chọn. Giao toàn quốc.";
 // Runtime metadata: the public origin and stage come from env (staging stays out of search results).
 // Self-hosted at build time (no request to Google), preloaded, Latin + Vietnamese only, one variable file per
 // subset instead of a file per weight; metric-matched fallbacks avoid text reflow while they load.
@@ -39,7 +39,7 @@ export function generateMetadata(): Metadata {
 			process.env.SITE_URL || process.env.APP_ORIGIN || "https://elimaz.com",
 		),
 		title: {
-			default: "ELIMAZ · Thời trang công sở nữ thanh lịch",
+			default: "ELIMAZ · Thoải mái mua sắm · Thời trang công sở nữ",
 			template: "%s · ELIMAZ",
 		},
 		description,
@@ -49,7 +49,7 @@ export function generateMetadata(): Metadata {
 			siteName: "ELIMAZ",
 			locale: "vi_VN",
 			url: "/",
-			title: "ELIMAZ · Thời trang công sở nữ thanh lịch",
+			title: "ELIMAZ · Thoải mái mua sắm · Thời trang công sở nữ",
 			description,
 		},
 		twitter: { card: "summary_large_image" },

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 // Share card for links pasted into Zalo/Facebook/Messenger. Generated at build time (static), so it costs nothing per request.
-export const alt = "ELIMAZ · Thời trang công sở nữ thanh lịch";
+export const alt = "ELIMAZ · Feel free to buy · Thoải mái mua sắm";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -102,7 +102,7 @@ export default async function Image() {
 							lineHeight: 1.25,
 						}}
 					>
-						Thanh lịch mỗi ngày
+						Thoải mái mua sắm
 					</div>
 				</div>
 				<div
@@ -113,7 +113,7 @@ export default async function Image() {
 						color: "#70665f",
 					}}
 				>
-					elimaz.com · Giao hàng toàn quốc
+					Feel free to buy · elimaz.com
 				</div>
 			</div>
 			{tile(left)}

@@ -3,13 +3,15 @@ import Image from "next/image";
 import { useState } from "react";
 import { sortSizes } from "../features/catalog/sizes";
 import type { PublicProduct } from "../features/commerce/contracts";
+import { departmentOf } from "../features/catalog/departments";
 import { contentFor } from "../features/content/products";
 export function measurementSteps(category: string) {
+	const kind = departmentOf(category)?.key;
 	const rows =
-		category === "Áo"
+		kind === "shirts" || kind === "vest"
 			? ["Dài áo", "Ngang vai", "Vòng ngực", "Dài tay"]
-			: category === "Quần" || category === "Chân váy"
-				? ["Vòng eo", "Vòng hông", category === "Quần" ? "Dài quần" : "Dài váy"]
+			: kind === "trousers" || kind === "shorts" || kind === "skirts"
+				? ["Vòng eo", "Vòng hông", kind === "skirts" ? "Dài váy" : "Dài quần"]
 				: ["Vòng ngực", "Vòng eo", "Vòng hông"];
 	return rows.map((title) => ({
 		title,

@@ -24,8 +24,14 @@ export const attributeLabels = {
 } as const;
 export type AttributeKey = keyof typeof attributeLabels;
 export const NEW_DAYS = 30;
-export function isNew(code: string | undefined, now = Date.now()) {
-	const date = Date.parse(contentFor(code)?.publishedAt ?? "");
+/** "Mới": created in Nhanh (listedAt) or published here (publishedAt) within the last NEW_DAYS days. */
+export function isNew(
+	product: { code?: string; listedAt?: string },
+	now = Date.now(),
+) {
+	const date = Date.parse(
+		product.listedAt ?? contentFor(product.code)?.publishedAt ?? "",
+	);
 	return (
 		Number.isFinite(date) && now - date >= 0 && now - date < NEW_DAYS * 864e5
 	);

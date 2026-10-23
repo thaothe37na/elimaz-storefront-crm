@@ -146,13 +146,13 @@ export default async function Page({
 				<section className="about-hero">
 					<div>
 						<h1>
-							Thanh lịch mỗi ngày.
+							Feel free to buy.
 							<br />
-							Tự tin theo cách riêng.
+							Thoải mái mua sắm.
 						</h1>
 						<p>
-							ELIMAZ hướng đến những lựa chọn công sở hiện đại: thanh lịch, tinh
-							tế và basic nhưng có điểm nhấn.
+							ELIMAZ làm thời trang công sở cho chị em văn phòng và giáo viên:
+							giá dễ chọn, chất liệu dễ mặc, sơ mi mẫu mới mỗi tuần.
 						</p>
 						<Link className="button" href="/san-pham">
 							Khám phá sản phẩm

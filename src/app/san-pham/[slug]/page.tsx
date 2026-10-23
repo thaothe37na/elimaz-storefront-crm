@@ -6,10 +6,6 @@ import { ProductReviews } from "../../../components/ProductReviews";
 import { RecentlyViewed } from "../../../components/RecentlyViewed";
 import Link from "../../../components/SmartLink";
 import {
-	editorialSort,
-	NEW_ARRIVALS,
-} from "../../../features/catalog/editorial";
-import {
 	collectionProducts,
 	collections,
 } from "../../../features/content/collections";
@@ -89,7 +85,7 @@ export default async function Page({
 					</Link>
 				</div>
 				<div className="product-grid">
-					{editorialSort(all, NEW_ARRIVALS)
+					{all
 						.filter(
 							(p) =>
 								p.id !== product.id &&

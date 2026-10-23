@@ -1,219 +1,186 @@
 import {
 	ArrowRight,
 	Clock,
-	Info,
+	MessageCircle,
 	RefreshCw,
-	ShoppingBag,
 	Truck,
 } from "lucide-react";
 import Image from "next/image";
 import { HomeFlash } from "../components/HomeFlash";
-import {
-	HomeHero,
-	HomeProducts,
-	type HomeSlide,
-} from "../components/HomeShowcase";
 import { ProductCard } from "../components/ProductCard";
 import { SearchForm } from "../components/SearchField";
 import Link from "../components/SmartLink";
-import {
-	CURATED,
-	editorialSort,
-	NEW_ARRIVALS,
-} from "../features/catalog/editorial";
+import { comingSoon, departmentOf } from "../features/catalog/departments";
+import { support } from "../features/content/config";
 import { readCommerce } from "../server/commerce/read";
 export const dynamic = "force-dynamic";
+// Words that appear in product names, so every chip finds products.
+const quickSearches = [
+	"Cổ sen",
+	"Cổ đức",
+	"Cộc tay",
+	"Dài tay",
+	"Sơ mi kẻ",
+	"Chấm bi",
+	"Quần suông",
+	"Chân váy bút chì",
+];
+/** Search-first home (owner brief 2026-10-23): find box on top, then shelves of products, newest first, no storytelling. */
 export default function Page() {
-	// The whole catalogue (not the default first page of 20): category tiles, banners and story photos must find a
-	// photographed product in every category, not only in the newest twenty.
+	// Catalog is newest first (Nhanh creation order), so every shelf below is too.
 	const api = readCommerce(),
-		items = api.catalog({ size: 100 }).items,
 		categories = api.categories();
-	const available = items.filter((p) => p.mediaStatus === "AVAILABLE");
-	const slides: HomeSlide[] = [
-		{
-			category: "Áo",
-			eyebrow: "ELIMAZ · THE WORKDAY EDIT",
-			title: ["Thanh lịch mỗi ngày.", "Tự tin theo cách riêng."],
-			copy: "Sơ mi công sở với những lựa chọn màu sắc và điểm nhấn riêng.",
-			cta: "Khám phá áo",
-			tone: "rose",
-		},
-		{
-			category: "Chân váy",
-			eyebrow: "ELIMAZ · EVERYDAY ELEGANCE",
-			title: ["Thanh lịch,", "trong từng bước."],
-			copy: "Chân váy chữ A và các lựa chọn cho tủ đồ mỗi ngày.",
-			cta: "Khám phá chân váy",
-			tone: "navy",
-		},
-		{
-			category: "Quần",
-			eyebrow: "ELIMAZ · THE DAILY WARDROBE",
-			title: ["Chỉn chu,", "theo cách riêng."],
-			copy: "Khám phá quần suông và các màu đang có.",
-			cta: "Khám phá quần",
-			tone: "sand",
-		},
-	].flatMap((slide) => {
-		const category = categories.find((c) => c.name === slide.category);
-		const product = available.find((p) => p.categoryId === category?.id);
-		const image = product
-			? Object.values(product.galleryByColor)[0]?.[0]
-			: undefined;
-		return image && category
-			? [{ ...slide, image, href: "/san-pham?categoryId=" + category.id }]
-			: [];
-	});
-	const latest = editorialSort(items, NEW_ARRIVALS);
-	const curated = editorialSort(available, CURATED).slice(0, 4);
-	const categoryRail = ["Áo", "Quần", "Chân váy"]
-		.map((name) => categories.find((c) => c.name === name))
-		.concat(
-			categories.filter((c) => !["Áo", "Quần", "Chân váy"].includes(c.name)),
-		)
-		.filter((c): c is NonNullable<typeof c> => Boolean(c));
-	const photoFor = (name: string) => {
-		const category = categories.find((c) => c.name === name);
-		const product = available.find((p) => p.categoryId === category?.id);
-		return product ? Object.values(product.galleryByColor)[0]?.[0] : undefined;
-	};
-	const photoOf = (code: string, fallback: string) => {
-		const product = available.find((p) => p.code === code);
-		return product
-			? Object.values(product.galleryByColor)[0]?.[0]
-			: photoFor(fallback);
-	};
-	const storyPhotos = [
-		photoOf("EA26.148", "Áo"),
-		photoOf("EQ26.002", "Quần"),
-	].filter((p): p is NonNullable<typeof p> => Boolean(p));
+	const onSale = (categoryId?: string) =>
+		api
+			.catalog({ size: 24, ...(categoryId ? { categoryId } : {}) })
+			.items.filter((p) => p.mediaStatus === "AVAILABLE");
+	const newest = onSale().slice(0, 6);
+	const seen = new Set(newest.map((p) => p.id));
+	// Each shelf prefers models not already in "Mới về"; while more remain behind "Xem tất cả" it keeps an even
+	// count, so the 2-column grid ends on a full row.
+	const shelves = categories
+		.map((c) => {
+			const all = onSale(c.id),
+				count = departmentOf(c.name)?.key === "shirts" ? 6 : 4;
+			const list = [
+				...all.filter((p) => !seen.has(p.id)),
+				...all.filter((p) => seen.has(p.id)),
+			].slice(0, count);
+			return {
+				...c,
+				note: departmentOf(c.name)?.note,
+				photo: Object.values(all[0]?.galleryByColor ?? {})[0]?.[0],
+				products:
+					all.length > list.length && list.length % 2
+						? list.slice(0, -1)
+						: list,
+			};
+		})
+		.filter((c) => c.products.length);
+	const soon = comingSoon(categories);
 	return (
 		<>
-			<SearchForm label="Tìm sản phẩm tại trang chủ" className="home-search" />
-			{slides.length > 0 && <HomeHero slides={slides} />}
-			<nav className="home-promises" aria-label="Thông tin mua sắm">
-				<Link href="/thong-tin/giao-hang">
-					<Truck size={20} />
-					<span>
-						Miễn phí giao hàng<small>Đơn từ 500.000đ</small>
-					</span>
-				</Link>
-				<Link href="/thong-tin/doi-san-pham">
-					<RefreshCw size={20} />
-					<span>
-						7 ngày đổi sản phẩm<small>Xem thông tin đổi hàng</small>
-					</span>
-				</Link>
-				<Link href="/thong-tin/lien-he">
-					<Clock size={20} />
-					<span>
-						Hỗ trợ 8:30–17:30<small>Thứ Hai đến Chủ nhật</small>
-					</span>
-				</Link>
-			</nav>
+			<section className="home-finder" aria-labelledby="home-title">
+				<div className="shell-container">
+					<p className="kicker">FEEL FREE TO BUY</p>
+					<h1 id="home-title">Thoải mái mua sắm</h1>
+					<SearchForm label="Tìm sản phẩm" className="home-finder-search" />
+					<nav className="home-finder-chips" aria-label="Tìm nhanh">
+						{quickSearches.map((q) => (
+							<Link key={q} href={`/tim-kiem?q=${encodeURIComponent(q)}`}>
+								{q}
+							</Link>
+						))}
+					</nav>
+				</div>
+			</section>
 			<div className="shell-container home-sections">
-				<section className="home-categories" aria-label="Khám phá danh mục">
-					{categoryRail.map((c) => {
-						const p = available.find((x) => x.categoryId === c.id),
-							photo = p ? Object.values(p.galleryByColor)[0]?.[0] : undefined,
-							label = c.name === "Đồ ngủ cao cấp" ? "Đồ ngủ" : c.name;
+				<section className="home-categories" aria-label="Danh mục">
+					{categories.map((c, i) => {
+						const photo = shelves.find((x) => x.id === c.id)?.photo;
 						return (
 							<Link href={"/san-pham?categoryId=" + c.id} key={c.id}>
 								<div className="category-photo">
 									{photo ? (
 										<Image
 											src={photo.url}
-											alt={c.name}
+											alt=""
 											fill
-											sizes={`(min-width:1000px) ${Math.round(100 / Math.max(categoryRail.length, 3))}vw, 34vw`}
+											priority={i < 3}
+											sizes="(min-width:1000px) 12vw, 30vw"
 										/>
 									) : (
 										<span className="category-type" aria-hidden="true">
-											<span>{label}</span>
-											<small>ELIMAZ</small>
+											<span>{c.name}</span>
 										</span>
 									)}
 								</div>
-								<h2>{label}</h2>
+								<h2>{c.name}</h2>
 							</Link>
 						);
 					})}
-				</section>
-				<HomeFlash />
-				<HomeProducts items={latest} categories={categories} />
-				<section className="home-story">
-					<div className="home-story-images">
-						{storyPhotos.map((photo) => (
-							<div key={photo.url}>
-								<Image
-									src={photo.url}
-									alt={photo.alt}
-									fill
-									sizes="(min-width:1000px) 25vw, 50vw"
-								/>
+					{soon.map((d) => (
+						<div className="category-soon" key={d.key}>
+							<div className="category-photo">
+								<span className="category-type">
+									<span>{d.label}</span>
+									<small>SẮP RA MẮT</small>
+								</span>
 							</div>
-						))}
-					</div>
-					<div className="home-story-copy">
-						<p className="kicker">ELIMAZ / STYLE NOTES</p>
-						<h2>
-							Chỉn chu mỗi ngày,
-							<br />
-							theo cách riêng.
-						</h2>
-						<p>
-							Khám phá những lựa chọn áo, quần và chân váy để tự kết hợp tủ đồ
-							của mình.
-						</p>
-						<Link className="button secondary" href="/bo-suu-tap/cong-so">
-							Tìm cảm hứng phối đồ <ArrowRight size={18} />
-						</Link>
-					</div>
+							<h2>{d.label}</h2>
+						</div>
+					))}
 				</section>
-				<section aria-labelledby="home-curated-heading">
-					<div className="section-head">
-						<h2 id="home-curated-heading">ELIMAZ tuyển chọn</h2>
-						<Link href="/bo-suu-tap/cong-so" className="text-link">
-							Xem tất cả <ArrowRight size={16} />
-						</Link>
-					</div>
-					<div className="product-grid">
-						{curated.map((p) => (
-							<ProductCard key={p.id} product={p} />
-						))}
-					</div>
-				</section>
-				<section className="home-brand">
-					<p className="kicker">ELIMAZ</p>
-					<h2>
-						Thanh lịch trong
-						<br />
-						từng lựa chọn.
-					</h2>
-					<Link className="text-link" href="/thong-tin/ve-elimaz">
-						Khám phá câu chuyện
+				<nav className="home-promises" aria-label="Thông tin mua sắm">
+					<Link href="/thong-tin/giao-hang">
+						<Truck size={20} />
+						<span>
+							Miễn phí giao hàng<small>Đơn từ 500.000đ</small>
+						</span>
 					</Link>
-				</section>
-				<section className="home-shopping-help" aria-label="Hỗ trợ mua sắm">
+					<Link href="/thong-tin/doi-san-pham">
+						<RefreshCw size={20} />
+						<span>
+							7 ngày đổi sản phẩm<small>Xem thông tin đổi hàng</small>
+						</span>
+					</Link>
+					<Link href="/tra-cuu">
+						<Clock size={20} />
+						<span>
+							Theo dõi đơn hàng<small>Mã đơn + số điện thoại</small>
+						</span>
+					</Link>
+				</nav>
+				<HomeFlash />
+				{newest.length > 0 && (
+					<section aria-labelledby="home-new-heading">
+						<div className="section-head">
+							<div>
+								<p className="kicker">MUST TRY</p>
+								<h2 id="home-new-heading">Mới về</h2>
+							</div>
+							<Link href="/san-pham" className="text-link">
+								Xem tất cả <ArrowRight size={16} aria-hidden="true" />
+							</Link>
+						</div>
+						<div className="product-grid">
+							{newest.map((p, i) => (
+								<ProductCard key={p.id} product={p} priority={i < 2} />
+							))}
+						</div>
+					</section>
+				)}
+				{shelves.map((c) => (
+					<section key={c.id} aria-labelledby={"shelf-" + c.id}>
+						<div className="section-head">
+							<div>
+								{c.note && <p className="kicker">{c.note.toUpperCase()}</p>}
+								<h2 id={"shelf-" + c.id}>{c.name}</h2>
+							</div>
+							<Link href={"/san-pham?categoryId=" + c.id} className="text-link">
+								Xem tất cả <ArrowRight size={16} aria-hidden="true" />
+							</Link>
+						</div>
+						<div className="product-grid">
+							{c.products.map((p) => (
+								<ProductCard key={p.id} product={p} />
+							))}
+						</div>
+					</section>
+				))}
+				<section className="home-help" aria-label="Tư vấn">
+					<MessageCircle size={22} aria-hidden="true" />
 					<div>
-						<ShoppingBag size={24} />
-						<h3>Mua sắm không cần tài khoản</h3>
-						<p>Chọn màu, size và gửi thông tin nhận hàng.</p>
-					</div>
-					<div>
-						<Truck size={24} />
-						<h3>Xác nhận trước khi giao</h3>
-						<p>Chọn dịch vụ và kiểm tra phí ở bước đặt hàng.</p>
+						<h2>Cần tư vấn size, màu hoặc đơn hàng?</h2>
+						<p>Nhắn ELIMAZ qua Zalo, {support.hours}.</p>
 					</div>
 					<a
-						href="https://zalo.me/0868009696"
+						className="button secondary"
+						href={support.zalo}
 						target="_blank"
 						rel="noopener noreferrer"
 					>
-						<Info size={24} />
-						<h3>Tư vấn cùng ELIMAZ</h3>
-						<p>Zalo / Hotline · 0868 009 696</p>
+						Chat Zalo
 					</a>
 				</section>
 			</div>

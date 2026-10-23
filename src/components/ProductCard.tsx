@@ -65,6 +65,7 @@ export function ProductCard({
 						</span>
 					)}
 				</Link>
+				{isNew(product) && <span className="badge-new">MỚI</span>}
 				<WishlistButton
 					slug={product.slug}
 					variantId={product.variants[0]?.id}

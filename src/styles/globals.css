@@ -1313,8 +1313,8 @@ textarea:focus-visible {
 		right: 24px;
 	}
 	.home-categories {
-		grid-auto-columns: minmax(160px, 1fr);
-		gap: 22px;
+		grid-auto-columns: minmax(118px, 1fr);
+		gap: 16px;
 	}
 	.category-photo {
 		aspect-ratio: 4 / 3;
@@ -5279,6 +5279,7 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	position: absolute;
 	top: 8px;
 	left: 8px;
+	pointer-events: none;
 	padding: 3px 8px;
 	background: var(--paper);
 	color: var(--brown);
@@ -6530,5 +6531,187 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 @media (prefers-reduced-motion: no-preference) {
 	.page-skeleton span {
 		animation: skeleton-pulse 1.4s ease-in-out infinite;
+	}
+}
+/* Search-first home (owner brief 2026-10-23): slogan, a large find box and quick searches above the shelves. */
+.home-finder {
+	background: var(--surface);
+	border-bottom: 1px solid var(--rule);
+}
+.home-finder .shell-container {
+	display: grid;
+	gap: 12px;
+	padding-block: 20px 16px;
+}
+.home-finder h1 {
+	font: 28px / 1.15 var(--font-display);
+	color: var(--brown);
+	text-wrap: balance;
+}
+.home-finder-search .search-field {
+	background: var(--paper);
+	box-shadow: inset 0 0 0 1px var(--rule);
+	min-height: 52px;
+}
+.home-finder-search .search-field:focus-within {
+	box-shadow: inset 0 0 0 1px var(--brown);
+}
+.home-finder-search input {
+	font-size: 16px;
+}
+.home-finder-chips {
+	display: flex;
+	gap: 8px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	margin-inline: -16px;
+	padding-inline: 16px;
+}
+.home-finder-chips::-webkit-scrollbar {
+	display: none;
+}
+.home-finder-chips a {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	min-height: 36px;
+	padding: 0 14px;
+	background: var(--paper);
+	border: 1px solid var(--rule);
+	font-size: 12px;
+	white-space: nowrap;
+}
+.home-finder-chips a:hover {
+	border-color: var(--brown);
+	color: var(--brown);
+}
+@media (min-width: 1000px) {
+	.home-finder .shell-container {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+		align-items: end;
+		column-gap: 40px;
+		padding-block: 32px 24px;
+	}
+	.home-finder .kicker,
+	.home-finder h1 {
+		grid-column: 1;
+	}
+	.home-finder h1 {
+		font-size: 40px;
+	}
+	.home-finder-search {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		align-self: end;
+	}
+	.home-finder-chips {
+		grid-column: 1 / -1;
+		margin-inline: 0;
+		padding-inline: 0;
+		flex-wrap: wrap;
+	}
+}
+.category-soon .category-type {
+	background: var(--surface);
+	color: var(--muted);
+}
+.category-soon .category-type > span {
+	font-size: 14px;
+}
+.category-soon h2 {
+	color: var(--muted);
+}
+.home-categories h2 {
+	white-space: normal;
+	line-height: 1.35;
+	text-wrap: balance;
+}
+.home-help {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	gap: 12px 14px;
+	padding: 18px 16px;
+	background: var(--surface);
+	color: var(--brown);
+}
+.home-help h2 {
+	font: 500 14px / 1.4 var(--font-body);
+	color: var(--ink);
+}
+.home-help p {
+	margin-top: 4px;
+	font-size: 12px;
+	color: var(--muted);
+}
+.home-help .button {
+	grid-column: 1 / -1;
+}
+@media (min-width: 640px) {
+	.home-help {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+	}
+	.home-help .button {
+		grid-column: auto;
+	}
+}
+.menu-soon {
+	display: grid;
+	gap: 10px;
+	padding: 14px 16px;
+	border: 1px dashed var(--rule);
+}
+.menu-soon ul,
+.catalog-soon ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+.menu-soon li {
+	font-size: 12px;
+	color: var(--muted);
+}
+.menu-soon li:not(:last-child)::after {
+	content: "·";
+	margin-left: 8px;
+}
+.catalog-soon {
+	margin-top: 40px;
+}
+.catalog-soon ul {
+	margin-top: 16px;
+}
+.catalog-soon li {
+	display: grid;
+	gap: 4px;
+	padding: 14px 16px;
+	background: var(--surface);
+	min-width: 150px;
+	flex: 1 1 150px;
+}
+.catalog-soon strong {
+	font: 17px / 1.3 var(--font-display);
+	color: var(--brown);
+}
+.catalog-soon span {
+	font-size: 11px;
+	color: var(--muted);
+}
+/* Desktop: every department fits on one row, no sideways scrolling. */
+@media (min-width: 1000px) {
+	.home-categories {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+		gap: 14px;
+		overflow: visible;
+	}
+	.home-categories .category-photo {
+		aspect-ratio: 3 / 4;
+	}
+	.home-categories .category-type > span {
+		font-size: 16px;
 	}
 }

@@ -35,11 +35,13 @@ test("mobile menu has the approved search, image categories and support navigati
 		path: "docs/release/screenshots/menu-design-390.png",
 	});
 	await menu
-		.getByRole("link", { name: "Chân váy Điểm nhấn thanh lịch" })
+		.getByRole("link", { name: "Chân váy nữ Chất liệu dễ mặc mỗi ngày" })
 		.click();
 	await expect(page).toHaveURL(/categoryId=test-skirts/);
 	await expect(menu).not.toBeVisible();
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chân váy");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Chân váy nữ",
+	);
 });
 for (const width of [390, 1440])
 	test(`collection entry and editorial detail at ${width}`, async ({
