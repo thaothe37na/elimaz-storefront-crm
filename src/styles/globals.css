@@ -6578,3 +6578,256 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	font-size: 11px;
 	color: var(--muted);
 }
+
+/* Approved header (2026-10-23): phones show the wordmark and the shop's search field, and the wordmark scrolls away
+   while the search stays pinned; from 1000px one row holds wordmark · wide search · "Đơn hàng" · heart · bag with the
+   three menu links underneath. Phones get the rest from the TabBar. */
+.site-header {
+	position: sticky;
+	top: -58px;
+	z-index: 30;
+}
+/* Anything scrolled into view (focused fields, anchors) lands below the pinned header, not under it. */
+:root {
+	scroll-padding-top: 80px;
+}
+@media (min-width: 1000px) {
+	:root {
+		scroll-padding-top: 150px;
+	}
+}
+.header-inner {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	justify-items: center;
+	height: auto;
+	gap: 0;
+	padding: 0 14px 12px;
+}
+.site-header .wordmark {
+	display: flex;
+	align-items: center;
+	height: 58px;
+	font-size: 28px;
+	letter-spacing: 0.06em;
+}
+.header-search {
+	position: relative;
+	width: 100%;
+}
+.site-header .header-actions,
+.site-header .desktop-nav {
+	display: none;
+}
+.header-search-panel {
+	position: absolute;
+	top: calc(100% + 8px);
+	left: 0;
+	right: 0;
+	z-index: 40;
+	max-height: min(70vh, 560px);
+	overflow-y: auto;
+	padding: 18px 20px;
+	background: var(--paper);
+	border: 1px solid var(--rule);
+	box-shadow: 0 18px 40px rgb(43 33 27 / 0.12);
+}
+@media (min-width: 1000px) {
+	.site-header {
+		top: 0;
+	}
+	.header-inner {
+		grid-template-columns: 220px minmax(0, 1fr) 220px;
+		justify-items: stretch;
+		align-items: center;
+		gap: 40px;
+		height: 88px;
+		max-width: 1280px;
+		padding: 0;
+	}
+	.site-header .wordmark {
+		height: auto;
+		font-size: 36px;
+	}
+	.header-search {
+		justify-self: center;
+		max-width: 680px;
+	}
+	.site-header .header-actions {
+		display: flex;
+		justify-self: end;
+		align-items: center;
+		gap: 18px;
+	}
+	.header-orders {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		font-size: 13px;
+		white-space: nowrap;
+	}
+	.header-orders svg,
+	.site-header .header-actions .icon-button svg {
+		width: 22px;
+		height: 22px;
+		stroke-width: 1.5;
+	}
+	.site-header .desktop-nav {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		gap: 44px;
+		height: 46px;
+		margin: 0;
+		border-top: 1px solid #f3eee9;
+		font-size: 13px;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+}
+
+/* Phone tab bar (approved header option B). */
+.tab-bar {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 34;
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	height: calc(64px + env(safe-area-inset-bottom));
+	padding-bottom: env(safe-area-inset-bottom);
+	background: var(--paper);
+	border-top: 1px solid var(--rule);
+	box-shadow: 0 -4px 16px rgb(43 33 27 / 0.06);
+}
+.tab-bar > a,
+.tab-bar > button {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 3px;
+	min-width: 0;
+	border: 0;
+	background: none;
+	color: #5f554e;
+	font: 500 10.5px / 1.2 var(--font-body);
+}
+.tab-bar svg {
+	width: 23px;
+	height: 23px;
+	stroke-width: 1.5;
+}
+.tab-bar [aria-current="page"] {
+	color: var(--brown);
+	font-weight: 600;
+}
+.tab-bar [aria-current="page"] svg {
+	stroke-width: 1.8;
+}
+.tab-count {
+	position: absolute;
+	top: 7px;
+	left: calc(50% + 6px);
+	min-width: 16px;
+	height: 16px;
+	padding: 0 4px;
+	border-radius: 8px;
+	background: var(--brown);
+	color: var(--paper);
+	font-size: 9px;
+	line-height: 16px;
+	text-align: center;
+}
+body:has(.tab-bar) {
+	padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+body:has(.tab-bar) .contact-actions {
+	bottom: calc(80px + env(safe-area-inset-bottom));
+}
+@media (min-width: 1000px) {
+	.tab-bar {
+		display: none;
+	}
+	body:has(.tab-bar) {
+		padding-bottom: 0;
+	}
+	body:has(.tab-bar) .contact-actions {
+		bottom: calc(20px + env(safe-area-inset-bottom));
+	}
+}
+
+/* Zalo button: just the Zalo icon, no white disc, ringing every few seconds with ripples. */
+.contact-actions .contact-zalo {
+	width: 54px;
+	height: 54px;
+	background: transparent;
+	border: 0;
+	border-radius: 14px;
+	box-shadow: none;
+}
+.contact-actions .contact-zalo img {
+	width: 54px;
+	height: 54px;
+	border-radius: 14px;
+	filter: drop-shadow(0 4px 10px rgb(0 104 255 / 0.28));
+	transform-origin: 50% 60%;
+	animation: zalo-ring 2.6s ease-in-out infinite;
+}
+.contact-actions .contact-zalo::before,
+.contact-actions .contact-zalo::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border: 2px solid #0068ff;
+	border-radius: 16px;
+	opacity: 0;
+	pointer-events: none;
+	animation: zalo-ripple 2.6s ease-out infinite;
+}
+.contact-actions .contact-zalo::after {
+	animation-delay: 0.45s;
+}
+@keyframes zalo-ring {
+	0%,
+	36%,
+	100% {
+		transform: rotate(0) scale(1);
+	}
+	4% {
+		transform: rotate(-14deg) scale(1.06);
+	}
+	8% {
+		transform: rotate(14deg) scale(1.06);
+	}
+	12% {
+		transform: rotate(-12deg) scale(1.06);
+	}
+	16% {
+		transform: rotate(12deg) scale(1.04);
+	}
+	20% {
+		transform: rotate(-7deg) scale(1.02);
+	}
+	24% {
+		transform: rotate(7deg);
+	}
+	28% {
+		transform: rotate(-3deg);
+	}
+}
+@keyframes zalo-ripple {
+	0% {
+		transform: scale(0.9);
+		opacity: 0.55;
+	}
+	45%,
+	100% {
+		transform: scale(1.55);
+		opacity: 0;
+	}
+}

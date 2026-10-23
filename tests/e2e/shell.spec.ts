@@ -5,13 +5,16 @@ test("mobile navigation closes and returns focus; support links use confirmed co
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/");
-	const menu = page.getByRole("button", { name: "Mở danh mục" });
+	// Phone navigation lives in the bottom tab bar; "Danh mục" opens the category menu.
+	const menu = page
+		.getByRole("navigation", { name: "Điều hướng nhanh" })
+		.getByRole("button", { name: "Danh mục" });
 	await menu.click();
-	await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+	await expect(page.getByRole("dialog", { name: "Danh mục" })).toBeVisible();
 	await page.keyboard.press("Escape");
 	await expect(menu).toBeFocused();
 	// The rest of the page is aria-hidden until the close animation finishes (Radix); wait for it in every engine.
-	await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
+	await expect(page.getByRole("dialog", { name: "Danh mục" })).toBeHidden();
 	await expect(page.getByRole("link", { name: "Gọi ELIMAZ" })).toHaveCount(0);
 	await expect(page.getByLabel("Zalo ELIMAZ")).toHaveAttribute(
 		"href",
@@ -22,9 +25,11 @@ test("search stays usable without overlapping input or horizontal scroll", async
 	page,
 }) => {
 	await page.goto("/");
-	await page.getByRole("button", { name: "Tìm kiếm sản phẩm" }).click();
-	await expect(page.getByRole("dialog", { name: "Tìm kiếm" })).toBeVisible();
-	await page.getByRole("searchbox", { name: "Tìm sản phẩm" }).fill("chan vay");
-	await page.getByRole("button", { name: "Xem kết quả" }).click();
+	// The search field sits in the header on every page.
+	const search = page.getByRole("search", { name: "Tìm sản phẩm" });
+	await search
+		.getByRole("searchbox", { name: "Tìm sản phẩm" })
+		.fill("chan vay");
+	await search.getByRole("button", { name: "Tìm kiếm" }).click();
 	await expect(page).toHaveURL(/tim-kiem\?q=chan/);
 });

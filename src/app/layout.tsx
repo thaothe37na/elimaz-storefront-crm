@@ -5,6 +5,7 @@ import "../styles/globals.css";
 import { ContactActions } from "../components/ContactActions";
 import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
+import { TabBar } from "../components/TabBar";
 import { MotionProvider } from "../components/MotionProvider";
 import { NetworkStatus } from "../components/NetworkStatus";
 import { PageTransition } from "../components/PageTransition";
@@ -94,13 +95,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 							Môi trường thử nghiệm — không tiếp nhận đơn hàng thật
 						</div>
 					)}
-					<Header
-						categories={categories}
-						upcoming={upcoming}
-						categoryImages={categoryImages}
-						offers={promoFlags().flash}
-						accounts={customerAuthAvailable()}
-					/>
+					<Header categories={categories} offers={promoFlags().flash} />
 					<main id="main" tabIndex={-1}>
 						<PageTransition>{children}</PageTransition>
 					</main>
@@ -110,6 +105,13 @@ export default function Layout({ children }: { children: ReactNode }) {
 							offers: promoFlags().flash,
 							loyalty: promoFlags().loyalty,
 						}}
+					/>
+					<TabBar
+						categories={categories}
+						upcoming={upcoming}
+						categoryImages={categoryImages}
+						offers={promoFlags().flash}
+						accounts={customerAuthAvailable()}
 					/>
 					<ContactActions />
 					<NetworkStatus />

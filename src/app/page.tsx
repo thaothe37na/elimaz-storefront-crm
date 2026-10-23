@@ -14,7 +14,6 @@ import {
 	type HomeSlide,
 } from "../components/HomeShowcase";
 import { ProductCard } from "../components/ProductCard";
-import { SearchForm } from "../components/SearchField";
 import Link from "../components/SmartLink";
 import { departmentOf } from "../features/catalog/departments";
 import { CURATED, editorialSort } from "../features/catalog/editorial";
@@ -87,7 +86,6 @@ export default function Page() {
 	].filter((p): p is NonNullable<typeof p> => Boolean(p));
 	return (
 		<>
-			<SearchForm label="Tìm sản phẩm tại trang chủ" className="home-search" />
 			{slides.length > 0 && <HomeHero slides={slides} />}
 			<nav className="home-promises" aria-label="Thông tin mua sắm">
 				<Link href="/thong-tin/giao-hang">

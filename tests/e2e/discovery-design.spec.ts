@@ -1,16 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("mobile menu has the approved search, image categories and support navigation", async ({
+test("mobile category menu has image categories and support navigation", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/");
-	await page.getByRole("button", { name: "Mở danh mục" }).click();
-	const menu = page.getByRole("dialog", { name: "Menu" });
-	await expect(
-		menu.getByRole("searchbox", { name: "Tìm sản phẩm trong danh mục" }),
-	).toBeVisible();
+	await page
+		.getByRole("navigation", { name: "Điều hướng nhanh" })
+		.getByRole("button", { name: "Danh mục" })
+		.click();
+	const menu = page.getByRole("dialog", { name: "Danh mục" });
 	await expect(
 		menu
 			.getByRole("navigation", { name: "Danh mục sản phẩm" })
@@ -77,8 +77,10 @@ test("search preview follows the query and recovers from a read error", async ({
 	page,
 }) => {
 	await page.goto("/");
-	await page.getByRole("button", { name: "Tìm kiếm sản phẩm" }).click();
-	const dialog = page.getByRole("dialog", { name: "Tìm kiếm" });
+	const dialog = page.getByRole("search", { name: "Tìm sản phẩm" });
+	await dialog
+		.getByRole("searchbox", { name: "Tìm sản phẩm", exact: true })
+		.click();
 	await dialog
 		.getByRole("searchbox", { name: "Tìm sản phẩm", exact: true })
 		.fill("chan vay");
@@ -110,5 +112,6 @@ test("search preview follows the query and recovers from a read error", async ({
 	await expect(dialog.locator(".search-preview-item")).toHaveCount(4);
 	await dialog.locator(".search-preview-item").first().click();
 	await expect(page).toHaveURL(/san-pham\/so-mi/);
-	await expect(dialog).not.toBeVisible();
+	// The header field stays; its suggestions close on the new page.
+	await expect(page.locator(".header-search-panel")).toHaveCount(0);
 });

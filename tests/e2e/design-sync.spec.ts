@@ -45,8 +45,7 @@ test("search clear uses one custom control and keeps focus in the field", async 
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/");
-	await page.getByRole("button", { name: "Tìm kiếm sản phẩm" }).click();
-	const dialog = page.getByRole("dialog", { name: "Tìm kiếm" });
+	const dialog = page.getByRole("search", { name: "Tìm sản phẩm" });
 	const input = dialog.getByRole("searchbox", {
 		name: "Tìm sản phẩm",
 		exact: true,
@@ -54,6 +53,7 @@ test("search clear uses one custom control and keeps focus in the field", async 
 	await expect(dialog.getByRole("button", { name: "Xóa từ khóa" })).toHaveCount(
 		0,
 	);
+	await input.click();
 	await input.fill("sơ mi");
 	await expect(dialog.locator(".search-preview-item").first()).toBeVisible();
 	await dialog.getByRole("button", { name: "Xóa từ khóa" }).click();
