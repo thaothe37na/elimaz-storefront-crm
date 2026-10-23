@@ -23,10 +23,20 @@ test("mobile category menu has image categories and support navigation", async (
 	);
 	const box = await menu.boundingBox();
 	expect(box?.width).toBe(390);
-	// The sheet stops above the tab bar, which stays visible and usable while the menu is open.
+	// The sheet sits between the header (wordmark and search stay visible) and the tab bar (stays usable).
 	const tabBar = page.getByRole("navigation", { name: "Điều hướng nhanh" });
 	const bar = await tabBar.boundingBox();
-	expect(box?.height).toBeCloseTo(844 - (bar?.height ?? 0), 0);
+	const header = await page.locator(".site-header").boundingBox();
+	// Within a pixel: the menu top is the header bottom rounded to whole pixels.
+	expect(
+		Math.abs((box?.y ?? 0) - ((header?.y ?? 0) + (header?.height ?? 0))),
+	).toBeLessThanOrEqual(1);
+	expect(
+		Math.abs((box?.y ?? 0) + (box?.height ?? 0) - (bar?.y ?? 0)),
+	).toBeLessThanOrEqual(1);
+	await expect(
+		page.getByRole("search", { name: "Tìm sản phẩm" }),
+	).toBeVisible();
 	await expect(tabBar.getByRole("link", { name: "Giỏ hàng" })).toBeVisible();
 	const axe = await new AxeBuilder({ page })
 		.withTags(["wcag2a", "wcag2aa", "wcag21aa"])

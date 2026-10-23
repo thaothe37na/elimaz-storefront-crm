@@ -67,6 +67,31 @@ export function TabBar({
 			live = false;
 		};
 	}, [menu, accounts, account]);
+	// The menu sheet starts under the header (wordmark + search stay visible, as on every other screen). Its top
+	// follows the header while the page behind moves; tapping the search closes the menu so the suggestions show.
+	useEffect(() => {
+		if (!menu) return;
+		const root = document.documentElement;
+		const header = document.querySelector(".site-header");
+		const place = () =>
+			root.style.setProperty(
+				"--menu-top",
+				`${Math.max(0, Math.round(header?.getBoundingClientRect().bottom ?? 0))}px`,
+			);
+		const search = (e: FocusEvent) => {
+			if ((e.target as Element | null)?.closest?.(".header-search"))
+				setMenu(false);
+		};
+		place();
+		window.addEventListener("scroll", place, { passive: true });
+		window.addEventListener("resize", place);
+		document.addEventListener("focusin", search);
+		return () => {
+			window.removeEventListener("scroll", place);
+			window.removeEventListener("resize", place);
+			document.removeEventListener("focusin", search);
+		};
+	}, [menu]);
 	// Signing in or out happens on another page: ask again after a navigation.
 	useEffect(() => setAccount(undefined), [path]);
 	if (hiddenOn(path)) return null;

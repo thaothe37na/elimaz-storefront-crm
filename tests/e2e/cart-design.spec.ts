@@ -57,15 +57,24 @@ test("removal is immediate, can be undone in place, and keeps the cart on screen
 		{ variantId: "test-shirt-pink-m", quantity: 1 },
 		{ variantId: "test-skirt-black-m", quantity: 1 },
 	]);
-	await page
-		.getByRole("button", { name: "Bỏ Sơ mi cổ đức dài tay", exact: true })
-		.click();
+	const removeShirt = page.getByRole("button", {
+		name: "Bỏ Sơ mi cổ đức dài tay",
+		exact: true,
+	});
+	await removeShirt.scrollIntoViewIfNeeded();
+	const scrolled = await page.evaluate(() => scrollY);
+	await removeShirt.click();
 	// No confirm panel and no "Đang kiểm tra giỏ hàng…" flash: the row goes, the rest stays.
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 	await expect(page.locator(".cart-item")).toHaveCount(1);
 	await expect(page.getByText("Đang kiểm tra giỏ hàng…")).toHaveCount(0);
-	await expect(page.locator(".cart-focus-anchor")).toBeFocused();
+	// The undo strip sits where the row was (first), focused, and the page did not scroll.
 	const undo = page.locator(".cart-undo");
+	await expect(page.locator(".cart-items > *").first()).toHaveClass(
+		/cart-undo/,
+	);
+	await expect(undo.getByRole("button", { name: "Hoàn tác" })).toBeFocused();
+	expect(await page.evaluate(() => scrollY)).toBe(scrolled);
 	await expect(undo).toContainText("Đã xóa Sơ mi cổ đức dài tay");
 	await undo.getByRole("button", { name: "Hoàn tác" }).click();
 	await expect(page.locator(".cart-item")).toHaveCount(2);

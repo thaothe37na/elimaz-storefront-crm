@@ -2,7 +2,7 @@
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { CartLine } from "../features/cart/model";
 import {
 	cartWriteMessage,
@@ -27,7 +27,14 @@ type Action = {
 	product?: PublicProduct;
 };
 /** The line just removed, kept for "Hoàn tác" (approved 2026-10-24: remove at once, undo for 6 seconds). */
-type Removed = { line: CartLine; index: number; name: string };
+type Removed = {
+	line: CartLine;
+	index: number;
+	name: string;
+	/** Height of the removed row: the undo strip takes its place and shrinks from it, so nothing below jumps. */
+	height: number;
+	leaving?: boolean;
+};
 const UNDO_MS = 6000;
 function message(error: unknown) {
 	const browserMessage = cartWriteMessage(error);
@@ -108,25 +115,36 @@ export function CartContents({
 			setBusy(false);
 		}
 	}
-	const [removed, setRemoved] = useState<Removed | null>(null);
+	const [removed, setRemoved] = useState<Removed | null>(null),
+		undoButton = useRef<HTMLButtonElement>(null);
+	// 6 s to change one's mind, then the strip folds away (220 ms) instead of vanishing in one frame.
 	useEffect(() => {
 		if (!removed) return;
-		const timer = setTimeout(() => setRemoved(null), UNDO_MS);
+		const timer = setTimeout(
+			() =>
+				removed.leaving
+					? setRemoved(null)
+					: setRemoved({ ...removed, leaving: true }),
+			removed.leaving ? 220 : UNDO_MS,
+		);
 		return () => clearTimeout(timer);
 	}, [removed]);
-	function remove(line: CartLine, product?: PublicProduct) {
+	// The pressed "Xóa" is gone: keyboard focus moves to "Hoàn tác" in the same spot, without scrolling the page.
+	const removedId = removed && !removed.leaving ? removed.line.variantId : "";
+	useEffect(() => {
+		if (removedId) undoButton.current?.focus({ preventScroll: true });
+	}, [removedId]);
+	function remove(line: CartLine, product?: PublicProduct, height = 0) {
 		const index = lines.findIndex((l) => l.variantId === line.variantId);
 		void mutate(
 			() => confirmRemoveFromCart(line),
-			() => {
+			() =>
 				setRemoved({
 					line: { ...line },
 					index,
 					name: product?.name ?? "sản phẩm",
-				});
-				// The pressed "Xóa" is gone: keep keyboard focus at the top of the list.
-				heading.current?.focus();
-			},
+					height,
+				}),
 		);
 	}
 	function undo() {
@@ -163,13 +181,18 @@ export function CartContents({
 		? (items.find((p) => p.id === action.product?.id) ?? action.product)
 		: undefined;
 	const undoBar = removed && (
-		<div className="cart-undo" role="status">
+		<div
+			className={"cart-undo" + (removed.leaving ? " is-leaving" : "")}
+			role="status"
+			style={{ "--from-h": `${removed.height}px` } as React.CSSProperties}
+		>
 			<span>
 				Đã xóa <strong>{removed.name}</strong>
 			</span>
 			<button
 				type="button"
 				className="text-link"
+				ref={undoButton}
 				disabled={busy}
 				onClick={undo}
 			>
@@ -229,9 +252,8 @@ export function CartContents({
 					) : (
 						<>
 							<p className="cart-item-count">{lines.length} sản phẩm</p>
-							{undoBar}
 							<div className="cart-items">
-								{resolved.map(({ line, product, variant }) => {
+								{resolved.map(({ line, product, variant }, i) => {
 									const image =
 										product && variant
 											? product.galleryByColor[variant.color]?.[0]
@@ -244,150 +266,168 @@ export function CartContents({
 												: "")
 										: "/san-pham";
 									return (
-										<article key={line.variantId} className="cart-item">
-											{image ? (
-												<Link href={href} onClick={onNavigate}>
-													<Image
-														src={image.url}
-														alt={image.alt}
-														width={100}
-														height={150}
-													/>
-												</Link>
-											) : (
-												<div
-													className="cart-image-placeholder"
-													aria-hidden="true"
-												>
-													ELIMAZ
-												</div>
-											)}
-											<div className="cart-item-info">
-												<h3>
-													{product ? (
-														<Link href={href} onClick={onNavigate}>
-															{product.name}
-														</Link>
-													) : (
-														"Sản phẩm không còn khả dụng"
-													)}
-												</h3>
-												{variant && (
-													<>
-														<p className="muted">
-															{variant.color} / {variant.size}
-														</p>
-														<strong>
-															{money(priceOf(variant))}
-															{priceOf(variant) < variant.unitPrice && (
-																<s className="price-list">
-																	{money(variant.unitPrice)}
-																</s>
-															)}
-														</strong>
-														<button
-															type="button"
-															className="text-link cart-edit-link"
-															aria-label={"Đổi màu/size " + product?.name}
-															disabled={busy}
-															onClick={() => open("edit", line, product)}
-														>
-															Đổi màu / kích cỡ
-														</button>
-													</>
+										<Fragment key={line.variantId}>
+											{removed?.index === i && undoBar}
+											<article className="cart-item">
+												{image ? (
+													<Link href={href} onClick={onNavigate}>
+														<Image
+															src={image.url}
+															alt={image.alt}
+															width={100}
+															height={150}
+														/>
+													</Link>
+												) : (
+													<div
+														className="cart-image-placeholder"
+														aria-hidden="true"
+													>
+														ELIMAZ
+													</div>
 												)}
-												{!variant ? (
-													<p className="field-error">
-														Sản phẩm không còn khả dụng. Vui lòng bỏ khỏi giỏ
-														trước khi đặt. Các món khác vẫn được giữ.
-													</p>
-												) : line.quantity > variant.available ? (
-													<div className="cart-stock-warning">
-														<p className="kicker">Kiểm tra trước khi đặt</p>
-														<p className="field-error">
-															<strong>Số lượng khả dụng đã thay đổi.</strong>{" "}
-															Chỉ còn {variant.available} sản phẩm; bạn đang
-															chọn {line.quantity}. Bạn có thể giảm số lượng
-															hoặc bỏ món này. Thêm giỏ trước đó không giữ hàng.
-														</p>
-														{variant.available > 0 && (
+												<div className="cart-item-info">
+													<h3>
+														{product ? (
+															<Link href={href} onClick={onNavigate}>
+																{product.name}
+															</Link>
+														) : (
+															"Sản phẩm không còn khả dụng"
+														)}
+													</h3>
+													{variant && (
+														<>
+															<p className="muted">
+																{variant.color} / {variant.size}
+															</p>
+															<strong>
+																{money(priceOf(variant))}
+																{priceOf(variant) < variant.unitPrice && (
+																	<s className="price-list">
+																		{money(variant.unitPrice)}
+																	</s>
+																)}
+															</strong>
 															<button
 																type="button"
-																className="text-link"
+																className="text-link cart-edit-link"
+																aria-label={"Đổi màu/size " + product?.name}
+																disabled={busy}
+																onClick={() => open("edit", line, product)}
+															>
+																Đổi màu / kích cỡ
+															</button>
+														</>
+													)}
+													{!variant ? (
+														<p className="field-error">
+															Sản phẩm không còn khả dụng. Vui lòng bỏ khỏi giỏ
+															trước khi đặt. Các món khác vẫn được giữ.
+														</p>
+													) : line.quantity > variant.available ? (
+														<div className="cart-stock-warning">
+															<p className="kicker">Kiểm tra trước khi đặt</p>
+															<p className="field-error">
+																<strong>Số lượng khả dụng đã thay đổi.</strong>{" "}
+																Chỉ còn {variant.available} sản phẩm; bạn đang
+																chọn {line.quantity}. Bạn có thể giảm số lượng
+																hoặc bỏ món này. Thêm giỏ trước đó không giữ
+																hàng.
+															</p>
+															{variant.available > 0 && (
+																<button
+																	type="button"
+																	className="text-link"
+																	onClick={() =>
+																		update(
+																			line,
+																			Math.min(20, variant.available),
+																			variant.available,
+																		)
+																	}
+																>
+																	Cập nhật còn {Math.min(20, variant.available)}
+																</button>
+															)}
+														</div>
+													) : null}
+													<div className="cart-item-actions">
+														<div className="quantity-control">
+															<button
+																type="button"
+																className="icon-button"
+																aria-label={
+																	"Giảm số lượng " +
+																	(product?.name ?? "sản phẩm")
+																}
+																disabled={
+																	busy || line.quantity <= 1 || !variant
+																}
+																onClick={() => {
+																	void mutate(() => reduceInCart(line));
+																}}
+															>
+																<Minus size={16} />
+															</button>
+															<span aria-label="Số lượng">{line.quantity}</span>
+															<button
+																type="button"
+																className="icon-button"
+																aria-label={
+																	"Tăng số lượng " +
+																	(product?.name ?? "sản phẩm")
+																}
+																disabled={
+																	busy ||
+																	!variant ||
+																	line.quantity >=
+																		Math.min(20, variant.available)
+																}
 																onClick={() =>
+																	variant &&
 																	update(
 																		line,
-																		Math.min(20, variant.available),
+																		line.quantity + 1,
 																		variant.available,
 																	)
 																}
 															>
-																Cập nhật còn {Math.min(20, variant.available)}
+																<Plus size={16} />
 															</button>
-														)}
-													</div>
-												) : null}
-												<div className="cart-item-actions">
-													<div className="quantity-control">
+														</div>
 														<button
 															type="button"
-															className="icon-button"
-															aria-label={
-																"Giảm số lượng " + (product?.name ?? "sản phẩm")
-															}
-															disabled={busy || line.quantity <= 1 || !variant}
-															onClick={() => {
-																void mutate(() => reduceInCart(line));
-															}}
-														>
-															<Minus size={16} />
-														</button>
-														<span aria-label="Số lượng">{line.quantity}</span>
-														<button
-															type="button"
-															className="icon-button"
-															aria-label={
-																"Tăng số lượng " + (product?.name ?? "sản phẩm")
-															}
-															disabled={
-																busy ||
-																!variant ||
-																line.quantity >= Math.min(20, variant.available)
-															}
-															onClick={() =>
-																variant &&
-																update(
+															className="text-link cart-remove-link"
+															aria-label={"Bỏ " + (product?.name ?? "sản phẩm")}
+															disabled={busy}
+															onClick={(e) =>
+																remove(
 																	line,
-																	line.quantity + 1,
-																	variant.available,
+																	product,
+																	e.currentTarget.closest<HTMLElement>(
+																		".cart-item",
+																	)?.offsetHeight,
 																)
 															}
 														>
-															<Plus size={16} />
+															Xóa
 														</button>
 													</div>
-													<button
-														type="button"
-														className="text-link cart-remove-link"
-														aria-label={"Bỏ " + (product?.name ?? "sản phẩm")}
-														disabled={busy}
-														onClick={() => remove(line, product)}
-													>
-														Xóa
-													</button>
+													{variant && line.quantity > 1 && (
+														<p className="cart-line-total">
+															Thành tiền{" "}
+															<strong>
+																{money(priceOf(variant) * line.quantity)}
+															</strong>
+														</p>
+													)}
 												</div>
-												{variant && line.quantity > 1 && (
-													<p className="cart-line-total">
-														Thành tiền{" "}
-														<strong>
-															{money(priceOf(variant) * line.quantity)}
-														</strong>
-													</p>
-												)}
-											</div>
-										</article>
+											</article>
+										</Fragment>
 									);
 								})}
+								{removed && removed.index >= resolved.length && undoBar}
 							</div>
 							{!drawer && (
 								<Link href="/san-pham" className="text-link cart-continue">

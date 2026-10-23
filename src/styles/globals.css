@@ -5867,14 +5867,16 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 /* Approved header (2026-10-23): phones show the wordmark and the shop's search field, and the wordmark scrolls away
    while the search stays pinned; from 1000px one row holds wordmark · wide search · "Đơn hàng" · heart · bag with the
    three menu links underneath. Phones get the rest from the TabBar. */
+/* -48px, not the wordmark's full 58px: 10px of the white band stays above the pinned search (owner 2026-10-24: it
+   sat flush against the top edge). */
 .site-header {
 	position: sticky;
-	top: -58px;
+	top: calc(-48px + env(safe-area-inset-top, 0px));
 	z-index: 30;
 }
 /* Anything scrolled into view (focused fields, anchors) lands below the pinned header, not under it. */
 :root {
-	scroll-padding-top: 80px;
+	scroll-padding-top: 90px;
 }
 @media (min-width: 1000px) {
 	:root {
@@ -6115,8 +6117,10 @@ body:has(.tab-bar) .contact-actions {
 	}
 }
 /* Category menu from the tab bar: fills the screen above the bar, which stays visible and usable. */
+/* Between the header and the tab bar: the wordmark/search stay visible and usable, like every other screen
+   (--menu-top is the header's bottom edge, measured by TabBar while the menu is open). */
 .dialog-menu {
-	inset: 0 0 calc(64px + env(safe-area-inset-bottom));
+	inset: var(--menu-top, 0px) 0 calc(64px + env(safe-area-inset-bottom));
 	max-height: none;
 	box-shadow: none;
 	border-bottom: 1px solid var(--rule);
@@ -7153,17 +7157,21 @@ body:has(.tab-bar) .contact-actions {
 .checkout-freeship strong {
 	color: var(--brown);
 }
-/* Cart: a removed line can be brought back for 6 seconds (approved 2026-10-24). */
+/* Cart: the removed row turns into "Đã xóa … · Hoàn tác" in the same place, shrinking from the row's height so
+   the rows below glide up instead of jumping; after 6 seconds the strip folds away. */
 .cart-undo {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
 	gap: 12px;
-	margin-bottom: 8px;
 	padding: 12px 14px;
 	background: var(--surface);
 	font-size: 13px;
-	animation: cart-undo-in 180ms var(--ease-out);
+	overflow: hidden;
+	animation: cart-undo-in 260ms var(--ease-out);
+}
+.cart-items .cart-undo {
+	margin-block: 8px;
 }
 .cart-undo strong {
 	font-weight: 600;
@@ -7172,6 +7180,10 @@ body:has(.tab-bar) .contact-actions {
 	min-height: 32px;
 	font-weight: 600;
 	color: var(--brown);
+	white-space: nowrap;
+}
+.cart-undo.is-leaving {
+	animation: cart-undo-out 220ms ease-in forwards;
 }
 .state-page .cart-undo {
 	width: 100%;
@@ -7181,13 +7193,25 @@ body:has(.tab-bar) .contact-actions {
 }
 @keyframes cart-undo-in {
 	from {
+		min-height: var(--from-h, 0px);
+		opacity: 0.4;
+	}
+}
+@keyframes cart-undo-out {
+	from {
+		max-height: 96px;
+	}
+	to {
+		max-height: 0;
+		padding-block: 0;
+		margin-block: 0;
 		opacity: 0;
-		transform: translateY(-4px);
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.cart-undo {
-		animation: none;
+	.cart-undo,
+	.cart-undo.is-leaving {
+		animation-duration: 1ms;
 	}
 }
 /* Add-to-cart toast (approved 2026-10-24): no overlay, no scroll lock; closes when its bottom bar runs out. */
