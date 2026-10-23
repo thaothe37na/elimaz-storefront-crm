@@ -12,6 +12,7 @@ import {
 import { customerAuthAvailable } from "../../../server/auth/config";
 import { readCommerce } from "../../../server/commerce/read";
 import { CommerceError } from "../../../server/commerce/service";
+import { siteConfig } from "../../../server/site/config";
 export const dynamic = "force-dynamic";
 export default async function Page({
 	params,
@@ -47,6 +48,7 @@ export default async function Page({
 			<ProductDetails
 				key={product.id}
 				product={product}
+				freeShipThreshold={siteConfig().freeShipThreshold}
 				categoryName={
 					api.categories().find((c) => c.id === product.categoryId)?.name ??
 					"Sản phẩm"

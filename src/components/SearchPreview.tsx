@@ -98,11 +98,11 @@ export function SearchPreview({
 						Thử lại
 					</button>
 				</div>
-			) : !ready ? (
+			) : !result ? (
 				<p className="search-label" role="status">
 					Đang tìm sản phẩm…
 				</p>
-			) : !result.items.length ? (
+			) : ready && !result.items.length ? (
 				<div className="inline-state" role="status">
 					<h3>Chưa tìm thấy “{term}”</h3>
 					<p>Thử tên ngắn hơn, mã sản phẩm hoặc một danh mục.</p>
@@ -116,10 +116,11 @@ export function SearchPreview({
 				</div>
 			) : (
 				<>
+					{/* While the next term loads, the previous matches stay (dimmed) so the panel does not jump. */}
 					<p className="search-label" role="status">
-						{result.total} sản phẩm phù hợp
+						{ready ? `${result.total} sản phẩm phù hợp` : "Đang tìm sản phẩm…"}
 					</p>
-					<div className="search-matches">
+					<div className={"search-matches" + (ready ? "" : " is-stale")}>
 						{result.items.map((product) => {
 							const photo = Object.values(product.galleryByColor)[0]?.[0];
 							const price = product.variants[0]?.unitPrice;

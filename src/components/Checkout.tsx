@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import { useCart } from "../features/cart/store";
 import { useProducts } from "../features/catalog/use-products";
 import {
@@ -49,6 +50,20 @@ const couponMessages: Record<string, string> = {
 };
 const couponMessage = (code: string) =>
 	couponMessages[code] ?? couponMessages.NOT_FOUND;
+const DRAFT_KEY = "elimaz-checkout-draft-v1";
+const draftSchema = z.object({
+	recipient: z
+		.object({
+			name: z.string().max(100),
+			mobile: z.string().max(14),
+			address: z.string().max(250),
+			email: z.string().max(200),
+			cityId: z.number().int().nonnegative(),
+			wardId: z.number().int().nonnegative(),
+		})
+		.partial(),
+	note: z.string().max(500).optional(),
+});
 export function Checkout({
 	freeShipThreshold,
 }: {
@@ -98,15 +113,38 @@ export function Checkout({
 			{ variantId: string; unitPrice: number }[] | null
 		>(null),
 		submitButton = useRef<HTMLButtonElement>(null);
-	const selectionRun = useRef(0),
+	const lastBody = useRef(""),
+		selectionRun = useRef(0),
 		shippingRun = useRef(0),
 		submitting = useRef(false);
 	useEffect(() => {
 		setHydrated(true);
 		setPending(pendingCheckout());
-		const timer = setInterval(() => setTime(Date.now()), 1000);
-		return () => clearInterval(timer);
+		// The draft of this tab (name, phone, address, note) survives a trip back to the cart.
+		try {
+			const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null");
+			const parsed = draftSchema.safeParse(draft);
+			if (parsed.success) {
+				setRecipient((r) => ({ ...r, ...parsed.data.recipient }));
+				setNote(parsed.data.note ?? "");
+			}
+		} catch {
+			/* No usable draft: start empty. */
+		}
 	}, []);
+	useEffect(() => {
+		if (!hydrated) return;
+		try {
+			sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ recipient, note }));
+		} catch {
+			/* Storage blocked: the form still works, it just is not kept. */
+		}
+	}, [hydrated, recipient, note]);
+	// The clock only matters while a confirmed price can expire; no per-second re-render otherwise.
+	useEffect(() => {
+		const timer = setInterval(() => setTime(Date.now()), quote ? 1000 : 30000);
+		return () => clearInterval(timer);
+	}, [quote]);
 	useEffect(() => {
 		const media = matchMedia("(min-width:1000px)");
 		const sync = () => setDesktop(media.matches);
@@ -170,7 +208,8 @@ export function Checkout({
 				.catch(() => {
 					if (run === shippingRun.current) setShippingState("error");
 				});
-		}, 350);
+			// Short pause only to merge a quick province → ward change into one request.
+		}, 120);
 		return () => clearTimeout(timer);
 	}, [shippingKey, retryShipping]);
 	// The quote needs the full recipient: confirm the chosen service once name, phone and street are valid, and again
@@ -181,7 +220,10 @@ export function Checkout({
 		setQuote(null);
 		const option = options.find((o) => o.ref === selected);
 		if (!option || !recipientValid) return;
-		const timer = setTimeout(() => void choose(option), 400);
+		// Wait for a pause only while the shopper is typing; a chosen service is confirmed at once.
+		const typing = lastBody.current !== bodyKey;
+		lastBody.current = bodyKey;
+		const timer = setTimeout(() => void choose(option), typing ? 300 : 0);
 		return () => clearTimeout(timer);
 		// choose reads the latest recipient, note and coupon; rerun only when the request itself would change.
 	}, [bodyKey, selected, options, recipientValid]);
@@ -309,6 +351,11 @@ export function Checkout({
 			const result = await commerceRequest("checkouts", checkoutResultSchema, {
 				body: saved,
 			});
+			try {
+				sessionStorage.removeItem(DRAFT_KEY);
+			} catch {
+				/* Nothing to clear. */
+			}
 			router.push(
 				"/ket-qua-dat-hang?intent=" + encodeURIComponent(result.intentRef),
 			);
@@ -913,9 +960,12 @@ export function Checkout({
 									</label>
 								))
 							)}
-							{selected && !quote && !expired && recipientValid && (
+							{/* The line keeps its height so the form does not jump when the price is confirmed. */}
+							{options.length > 0 && !expired && (
 								<p className="shipping-status" role="status">
-									Đang xác nhận phí…
+									{selected && !quote && recipientValid
+										? "Đang xác nhận phí…"
+										: ""}
 								</p>
 							)}
 							{shippingMissing && !selected && (

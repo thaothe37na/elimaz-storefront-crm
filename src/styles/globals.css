@@ -3,9 +3,11 @@
 * {
 	box-sizing: border-box;
 }
-html,
 body {
 	margin: 0;
+	/* Only body clips sideways overflow. Clipping html as well stops body overflow from reaching the window, so the
+	   dialog scroll lock (overflow: hidden on body) turned body into a scroll box: every sticky element (header,
+	   product panel) lost its stuck position and the page shifted by the scrollbar width while a dialog was open. */
 	overflow-x: clip;
 }
 body {
@@ -1218,67 +1220,6 @@ textarea:focus-visible {
 }
 .policy-sheet .text-link {
 	align-self: flex-start;
-}
-/* CartDrawer: "Thêm giỏ thành công". */
-.added-sheet {
-	display: flex;
-	flex-direction: column;
-	gap: 22px;
-}
-.added-check {
-	width: 22px;
-	height: 22px;
-	color: var(--success);
-}
-.added-line {
-	display: grid;
-	grid-template-columns: 95px minmax(0, 1fr);
-	gap: 16px;
-	padding-bottom: 22px;
-	border-bottom: 1px solid var(--rule);
-}
-.added-photo {
-	position: relative;
-	aspect-ratio: 2 / 3;
-	overflow: hidden;
-	background: var(--surface);
-	display: grid;
-	place-items: center;
-	font: 10px var(--font-display);
-	color: var(--brown);
-}
-.added-photo img {
-	object-fit: cover;
-}
-.added-line strong {
-	display: block;
-	font: 500 12px / 1.6 var(--font-body);
-}
-.added-line p {
-	font-size: 12px;
-	color: var(--muted);
-	margin-top: 8px;
-}
-.added-line span {
-	display: block;
-	margin-top: 8px;
-	font-size: 13px;
-	font-weight: 600;
-}
-.added-total {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	padding-top: 20px;
-	border-top: 1px solid var(--rule);
-	font-size: 16px;
-}
-.added-total span {
-	color: var(--muted);
-	font-weight: 500;
-}
-.added-total strong {
-	font-weight: 600;
 }
 .cart-layout {
 	display: grid;
@@ -3343,6 +3284,7 @@ input[type="search"]::-webkit-search-results-button {
 	color: var(--muted);
 }
 .shipping-status {
+	min-height: 1.7em;
 	font-size: 12px;
 	color: var(--muted);
 }
@@ -5773,7 +5715,8 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	}
 }
 /* Route transitions (PageTransition: React <ViewTransition> + View Transitions API; other browsers swap instantly).
-   One quiet opacity cross-fade of the page body, 140ms, nothing moves or resizes. The page body has the page
+   The old page fades out quickly and the new one fades in while rising 8px (owner 2026-10-24: a light, smooth
+   feel); nothing resizes. The page body has the page
    background so the incoming page covers the outgoing one (no washed-out middle frame). The header stays crisp on
    top and the rest of the shell (footer, banners) swaps instantly underneath. */
 .page-view {
@@ -5798,10 +5741,10 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	display: none;
 }
 ::view-transition-old(.page-fade) {
-	animation: 140ms ease-in both vt-fade-out;
+	animation: 110ms ease-in both vt-fade-out;
 }
 ::view-transition-new(.page-fade) {
-	animation: 140ms ease-out both vt-fade-in;
+	animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 40ms both vt-fade-in;
 }
 @keyframes vt-fade-out {
 	to {
@@ -5811,6 +5754,7 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 @keyframes vt-fade-in {
 	from {
 		opacity: 0;
+		transform: translateY(8px);
 	}
 }
 @media (prefers-reduced-motion: reduce) {
@@ -5819,47 +5763,34 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 		animation: none;
 	}
 }
-/* Navigation feedback: a thin progress bar and the skeleton, shown only when the next page takes longer than
-   ~180ms (prefetched pages arrive before that, so nothing flashes). The skeleton holds the page height so the
-   footer does not jump up while it waits. */
+/* Navigation feedback while the next page streams in: the skeleton (holding the page height so the footer does not
+   jump up) and a thin progress bar drawn by its ::before. The bar must not be a separate first element of the
+   loading screen: a fixed element at top 0 sits above scroll-padding-top, so Next scrolled the page down to it and
+   the announcement bar and wordmark slid off on every navigation. Shown at once (a hidden delay left a blank gap
+   after the old page faded out); pages prefetched in full never show it. */
 .page-skeleton,
 .loading-page {
 	min-height: 100vh;
 }
-@media (prefers-reduced-motion: no-preference) {
-	.route-progress,
-	.page-skeleton,
-	.loading-page {
-		animation: route-wait-reveal 160ms ease-out 180ms both;
-	}
-}
-@keyframes route-wait-reveal {
-	from {
-		opacity: 0;
-	}
-}
-.route-progress {
+.page-skeleton::before,
+.loading-page::before {
+	content: "";
 	position: fixed;
 	inset: env(safe-area-inset-top, 0px) 0 auto;
-	height: 2px;
 	z-index: 60;
-	overflow: hidden;
+	height: 2px;
 	pointer-events: none;
-}
-.route-progress::before {
-	content: "";
-	position: absolute;
-	inset: 0;
-	width: 40%;
-	background: var(--brown);
+	background:
+		linear-gradient(90deg, transparent, var(--brown), transparent) 0 0 / 40%
+		100% no-repeat;
 	animation: route-progress 0.9s ease-in-out infinite;
 }
 @keyframes route-progress {
 	from {
-		transform: translateX(-100%);
+		background-position: -60% 0;
 	}
 	to {
-		transform: translateX(250%);
+		background-position: 160% 0;
 	}
 }
 .page-skeleton {
@@ -6689,21 +6620,32 @@ body:has(.tab-bar) .contact-actions {
 	display: flex;
 	gap: 10px;
 }
+.footer-social {
+	gap: 6px;
+}
+/* 32px marks inside 40px tap targets. */
 .footer-social a {
 	display: grid;
 	place-items: center;
-	width: 44px;
-	height: 44px;
+	width: 40px;
+	height: 40px;
+	margin: -4px;
 	border-radius: 50%;
 }
 .footer-social svg,
 .footer-social img {
 	display: block;
-	width: 40px;
-	height: 40px;
+	width: 30px;
+	height: 30px;
 }
 .footer-social img {
-	border-radius: 10px;
+	border-radius: 8px;
+}
+.footer-side-row {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 24px 32px;
+	align-items: start;
 }
 .footer-zalo-follow {
 	display: flex;
@@ -6742,10 +6684,8 @@ body:has(.tab-bar) .contact-actions {
 .footer-payments li {
 	display: flex;
 	align-items: center;
-	gap: 10px;
-	padding: 9px 12px;
-	background: var(--paper);
-	border: 1px solid var(--rule);
+	gap: 8px;
+	min-height: 30px;
 	font-size: 12px;
 }
 .footer-payments svg {
@@ -6843,9 +6783,6 @@ body:has(.tab-bar) .contact-actions {
 		gap: 26px;
 		padding: 0 0 0 40px;
 		border-left: 1px solid var(--rule);
-	}
-	.footer-payments {
-		grid-template-columns: 1fr 1fr;
 	}
 	.footer-main {
 		display: grid;
@@ -7215,4 +7152,191 @@ body:has(.tab-bar) .contact-actions {
 }
 .checkout-freeship strong {
 	color: var(--brown);
+}
+/* Cart: a removed line can be brought back for 6 seconds (approved 2026-10-24). */
+.cart-undo {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 8px;
+	padding: 12px 14px;
+	background: var(--surface);
+	font-size: 13px;
+	animation: cart-undo-in 180ms var(--ease-out);
+}
+.cart-undo strong {
+	font-weight: 600;
+}
+.cart-undo .text-link {
+	min-height: 32px;
+	font-weight: 600;
+	color: var(--brown);
+}
+.state-page .cart-undo {
+	width: 100%;
+	max-width: 420px;
+	margin-bottom: 20px;
+	text-align: left;
+}
+@keyframes cart-undo-in {
+	from {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.cart-undo {
+		animation: none;
+	}
+}
+/* Add-to-cart toast (approved 2026-10-24): no overlay, no scroll lock; closes when its bottom bar runs out. */
+.added-toast {
+	position: fixed;
+	z-index: 55;
+	top: 72px;
+	left: 10px;
+	right: 10px;
+	display: grid;
+	gap: 12px;
+	padding: 14px 16px 18px;
+	background: var(--paper);
+	border: 1px solid var(--rule);
+	box-shadow: 0 18px 50px rgb(34 24 18 / 0.22);
+	overflow: hidden;
+	animation: added-toast-in 200ms var(--ease-out);
+}
+.added-toast-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+}
+.added-toast-head > svg {
+	width: 20px;
+	height: 20px;
+	color: var(--success);
+}
+.added-toast-head button {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	margin: -6px -8px -6px auto;
+	color: var(--muted);
+}
+.added-toast-head button svg {
+	width: 18px;
+	height: 18px;
+}
+.added-toast-item {
+	display: grid;
+	grid-template-columns: 62px 1fr;
+	gap: 12px;
+	align-items: start;
+}
+.added-toast-photo {
+	position: relative;
+	display: block;
+	aspect-ratio: 3 / 4;
+	overflow: hidden;
+	background: var(--surface);
+}
+.added-toast-photo img {
+	object-fit: cover;
+}
+.added-toast-item div {
+	display: grid;
+	gap: 2px;
+	font-size: 12px;
+}
+.added-toast-item strong {
+	font-size: 13px;
+	font-weight: 600;
+}
+.added-toast-item span {
+	color: var(--muted);
+}
+.added-toast-item b {
+	margin-top: 2px;
+	font-size: 13px;
+	font-weight: 600;
+}
+.added-toast-ship {
+	margin: 0;
+	padding: 8px 10px;
+	background: var(--surface);
+	font-size: 12px;
+}
+.added-toast-ship strong {
+	color: var(--brown);
+}
+.added-toast-ship > span {
+	display: block;
+	height: 3px;
+	margin-top: 6px;
+	background: var(--rule);
+}
+.added-toast-ship > span > span {
+	display: block;
+	height: 100%;
+	background: var(--brown);
+}
+.added-toast-timer {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 3px;
+	background: var(--brown);
+	transform-origin: left;
+	animation: added-toast-timer 5s linear forwards;
+}
+.added-toast:hover .added-toast-timer,
+.added-toast:focus-within .added-toast-timer {
+	animation-play-state: paused;
+}
+@keyframes added-toast-in {
+	from {
+		opacity: 0;
+		transform: translateY(-8px);
+	}
+}
+@keyframes added-toast-timer {
+	to {
+		transform: scaleX(0);
+	}
+}
+@keyframes added-toast-hold {
+	to {
+		opacity: 1;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.added-toast {
+		animation: none;
+	}
+	/* Still 5 s (it closes on animationend), but the bar does not move. */
+	.added-toast-timer {
+		animation-name: added-toast-hold;
+	}
+}
+@media (min-width: 640px) {
+	.added-toast {
+		left: auto;
+		right: 24px;
+		width: 380px;
+	}
+}
+.search-matches.is-stale {
+	opacity: 0.5;
+	transition: opacity 120ms;
+}
+/* Filter/sort applied: the current grid dims until the new results arrive. */
+:has(> .catalog-toolbar[aria-busy="true"]) > .product-grid {
+	opacity: 0.45;
+	transition: opacity 120ms;
+	pointer-events: none;
 }

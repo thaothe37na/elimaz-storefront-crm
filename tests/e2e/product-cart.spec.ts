@@ -22,7 +22,7 @@ test("color changes clear incompatible size; adding keeps exact SKU through relo
 		.first()
 		.click();
 	await expect(
-		page.getByRole("dialog", { name: "Thêm giỏ thành công" }),
+		page.getByRole("status", { name: "Đã thêm vào giỏ hàng" }),
 	).toBeVisible();
 	await page.getByRole("link", { name: "Xem giỏ hàng" }).click();
 	await expect(page).toHaveURL(/\/gio-hang$/);

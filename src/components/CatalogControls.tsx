@@ -1,7 +1,7 @@
 "use client";
 import { Check, ListFilter } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import type { CatalogFilter } from "../features/catalog/filters";
 import { sortSizes } from "../features/catalog/sizes";
 import type { Category } from "../features/commerce/contracts";
@@ -39,7 +39,10 @@ export function CatalogControls({
 	const [open, setOpen] = useState(false),
 		[sortOpen, setSortOpen] = useState(false),
 		[error, setError] = useState(""),
-		[formKey, setFormKey] = useState(0);
+		[formKey, setFormKey] = useState(0),
+		// While the filtered/sorted page loads, the toolbar is marked busy and the grid dims (CSS :has), so a tap is
+		// acknowledged at once instead of nothing happening for up to a few hundred ms.
+		[pending, startTransition] = useTransition();
 	const active = (
 		["variantSize", "color", "minPrice", "maxPrice"] as const
 	).filter((k) => filters[k] !== undefined);
@@ -57,7 +60,7 @@ export function CatalogControls({
 	function go(next: URLSearchParams) {
 		next.delete("cursor");
 		const search = next.toString();
-		router.push(path + (search ? "?" + search : ""));
+		startTransition(() => router.push(path + (search ? "?" + search : "")));
 	}
 	function change(key: string, value: string) {
 		const next = new URLSearchParams(query.toString());
@@ -69,7 +72,7 @@ export function CatalogControls({
 	const sort = filters.sort ?? "newest";
 	return (
 		<>
-			<div className="catalog-toolbar">
+			<div className="catalog-toolbar" aria-busy={pending || undefined}>
 				<span>{total} sản phẩm</span>
 				<Dialog
 					title="Bộ lọc"

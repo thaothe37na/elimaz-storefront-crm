@@ -8,6 +8,10 @@ import { SearchField } from "./SearchField";
 import { SearchPreview } from "./SearchPreview";
 import Link from "./SmartLink";
 
+// router.prefetch's "full" kind (PrefetchKind.FULL); the enum itself is not exported from a public entry point.
+const FULL_PREFETCH = { kind: "full" } as unknown as Parameters<
+	ReturnType<typeof useRouter>["prefetch"]
+>[1];
 // "Sản phẩm" is already newest first, so there is no separate "Hàng mới" entry (old /san-pham?sort=newest links still work).
 const nav = [
 	["Sản phẩm", "/san-pham"],
@@ -33,11 +37,21 @@ export function Header({
 		input = useRef<HTMLInputElement>(null);
 	const router = useRouter();
 	const path = usePathname();
-	// Main shopping pages are prefetched in full once the browser is idle, so the first menu tap is instant.
+	// Main shopping pages (header and tab-bar destinations) are prefetched in full once the browser is idle, and again
+	// after each navigation (a no-op while the copy is fresh), so a menu or tab tap opens without a loading screen.
+	// A plain router.prefetch() stops at loading.tsx for these per-request pages; "full" fetches the whole page.
 	useEffect(() => {
 		const warm = () => {
-			for (const href of ["/san-pham", "/danh-muc", "/bo-suu-tap", "/gio-hang"])
-				router.prefetch(href);
+			for (const href of [
+				"/",
+				"/san-pham",
+				"/danh-muc",
+				"/bo-suu-tap",
+				"/gio-hang",
+				"/tra-cuu",
+				"/yeu-thich",
+			])
+				if (href !== path) router.prefetch(href, FULL_PREFETCH);
 		};
 		const idle =
 			window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1200));
@@ -46,7 +60,7 @@ export function Header({
 			if (window.cancelIdleCallback && typeof id === "number")
 				window.cancelIdleCallback(id);
 		};
-	}, [router]);
+	}, [router, path]);
 	// A new page closes the suggestions.
 	useEffect(() => {
 		setOpen(false);

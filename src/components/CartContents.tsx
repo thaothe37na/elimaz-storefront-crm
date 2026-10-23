@@ -2,13 +2,14 @@
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CartLine } from "../features/cart/model";
 import {
 	cartWriteMessage,
 	confirmRemoveFromCart,
 	reduceInCart,
 	replaceInCart,
+	restoreToCart,
 	useCart,
 } from "../features/cart/store";
 import { useProducts } from "../features/catalog/use-products";
@@ -21,10 +22,13 @@ import { money } from "./ProductCard";
 import Link from "./SmartLink";
 
 type Action = {
-	kind: "edit" | "remove";
+	kind: "edit";
 	line: CartLine;
 	product?: PublicProduct;
 };
+/** The line just removed, kept for "Hoàn tác" (approved 2026-10-24: remove at once, undo for 6 seconds). */
+type Removed = { line: CartLine; index: number; name: string };
+const UNDO_MS = 6000;
 function message(error: unknown) {
 	const browserMessage = cartWriteMessage(error);
 	if (browserMessage) return browserMessage;
@@ -104,6 +108,35 @@ export function CartContents({
 			setBusy(false);
 		}
 	}
+	const [removed, setRemoved] = useState<Removed | null>(null);
+	useEffect(() => {
+		if (!removed) return;
+		const timer = setTimeout(() => setRemoved(null), UNDO_MS);
+		return () => clearTimeout(timer);
+	}, [removed]);
+	function remove(line: CartLine, product?: PublicProduct) {
+		const index = lines.findIndex((l) => l.variantId === line.variantId);
+		void mutate(
+			() => confirmRemoveFromCart(line),
+			() => {
+				setRemoved({
+					line: { ...line },
+					index,
+					name: product?.name ?? "sản phẩm",
+				});
+				// The pressed "Xóa" is gone: keep keyboard focus at the top of the list.
+				heading.current?.focus();
+			},
+		);
+	}
+	function undo() {
+		if (!removed) return;
+		const { line, index } = removed;
+		void mutate(
+			() => restoreToCart(line, index),
+			() => setRemoved(null),
+		);
+	}
 	function update(line: CartLine, quantity: number, available: number) {
 		void mutate(() => replaceInCart(line, { ...line, quantity }, available));
 	}
@@ -112,15 +145,13 @@ export function CartContents({
 		const current = action;
 		void mutate(
 			() =>
-				current.kind === "remove"
-					? confirmRemoveFromCart(current.line)
-					: variantId
-						? replaceInCart(
-								current.line,
-								{ variantId, quantity: current.line.quantity },
-								available,
-							)
-						: Promise.resolve(),
+				variantId
+					? replaceInCart(
+							current.line,
+							{ variantId, quantity: current.line.quantity },
+							available,
+						)
+					: Promise.resolve(),
 			() => {
 				returnFocus.current = heading.current;
 				setAction(null);
@@ -131,9 +162,25 @@ export function CartContents({
 	const editing = action?.product
 		? (items.find((p) => p.id === action.product?.id) ?? action.product)
 		: undefined;
+	const undoBar = removed && (
+		<div className="cart-undo" role="status">
+			<span>
+				Đã xóa <strong>{removed.name}</strong>
+			</span>
+			<button
+				type="button"
+				className="text-link"
+				disabled={busy}
+				onClick={undo}
+			>
+				Hoàn tác
+			</button>
+		</div>
+	);
 	if (!lines.length && !drawer)
 		return (
 			<div className="state-page">
+				{undoBar}
 				<ShoppingBag aria-hidden="true" className="state-icon" />
 				<h1>Giỏ hàng còn trống</h1>
 				<p>Khám phá sản phẩm mới và chọn món bạn yêu thích.</p>
@@ -182,6 +229,7 @@ export function CartContents({
 					) : (
 						<>
 							<p className="cart-item-count">{lines.length} sản phẩm</p>
+							{undoBar}
 							<div className="cart-items">
 								{resolved.map(({ line, product, variant }) => {
 									const image =
@@ -323,7 +371,7 @@ export function CartContents({
 														className="text-link cart-remove-link"
 														aria-label={"Bỏ " + (product?.name ?? "sản phẩm")}
 														disabled={busy}
-														onClick={() => open("remove", line, product)}
+														onClick={() => remove(line, product)}
 													>
 														Xóa
 													</button>
@@ -409,7 +457,14 @@ export function CartContents({
 								Xem giỏ hàng
 							</Link>
 						) : busy ? (
-							<p role="status">Đang cập nhật giỏ…</p>
+							// Same size as the button it stands in for, so the summary does not shrink.
+							<span
+								className="button w-full"
+								aria-disabled="true"
+								role="status"
+							>
+								Đang cập nhật…
+							</span>
 						) : invalid ? (
 							<p className="field-error" role="alert">
 								Vui lòng cập nhật các sản phẩm chưa khả dụng trước khi đặt.
@@ -438,9 +493,7 @@ export function CartContents({
 				)}
 				<Dialog
 					variant="standard"
-					title={
-						action?.kind === "edit" ? "Đổi màu và kích cỡ" : "Xác nhận xóa"
-					}
+					title="Đổi màu và kích cỡ"
 					open={action !== null}
 					onOpenChange={(open) => {
 						if (!open) setAction(null);
@@ -462,31 +515,6 @@ export function CartContents({
 							onSave={commit}
 							onCancel={() => setAction(null)}
 						/>
-					) : action?.kind === "remove" ? (
-						<div className="cart-remove-confirm" aria-busy={busy}>
-							<p>Xóa sản phẩm này khỏi giỏ hàng?</p>
-							{actionError && (
-								<p className="field-error" role="alert">
-									{actionError}
-								</p>
-							)}
-							<button
-								className="button"
-								type="button"
-								disabled={busy}
-								onClick={() => commit()}
-							>
-								{busy ? "Đang xóa…" : "Xóa khỏi giỏ"}
-							</button>
-							<button
-								className="button secondary"
-								type="button"
-								disabled={busy}
-								onClick={() => setAction(null)}
-							>
-								Giữ lại sản phẩm
-							</button>
-						</div>
 					) : null}
 				</Dialog>
 			</div>

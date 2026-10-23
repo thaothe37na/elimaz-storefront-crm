@@ -81,7 +81,7 @@ test("checkout shows what is still missing for free shipping; the homepage only 
 		.first()
 		.click();
 	await expect(
-		page.getByRole("dialog", { name: "Thêm giỏ thành công" }),
+		page.getByRole("status", { name: "Đã thêm vào giỏ hàng" }),
 	).toBeVisible();
 	await page.goto("/");
 	await expect(page.locator(".home-shipping")).toContainText(

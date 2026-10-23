@@ -90,10 +90,10 @@ test("all cart writers wait for the same origin lock and queued additions preser
 		await release(page);
 	}
 	await expect(
-		page.getByRole("dialog", { name: "Thêm giỏ thành công", exact: true }),
+		page.getByRole("status", { name: "Đã thêm vào giỏ hàng" }),
 	).toBeVisible();
 	await expect(
-		other.getByRole("dialog", { name: "Thêm giỏ thành công", exact: true }),
+		other.getByRole("status", { name: "Đã thêm vào giỏ hàng" }),
 	).toBeVisible();
 	const lines = await page.evaluate(
 		() => JSON.parse(localStorage.getItem("elimaz-cart-v1")!).lines,
@@ -276,7 +276,7 @@ test("a blocked lock times out without a late cart write, and the next attempt s
 		.getByRole("button", { name: "Thêm vào giỏ hàng", exact: true })
 		.click();
 	await expect(
-		page.getByRole("dialog", { name: "Thêm giỏ thành công" }),
+		page.getByRole("status", { name: "Đã thêm vào giỏ hàng" }),
 	).toBeVisible();
 	expect(
 		await page.evaluate(

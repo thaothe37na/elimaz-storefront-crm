@@ -86,6 +86,17 @@ export function confirmRemoveFromCart(expected: CartLine) {
 		lines: removeCartLineChecked(state.lines, expected),
 	}));
 }
+/** "Hoàn tác" after a remove: the line goes back where it was (merged if the same SKU was added again meanwhile). */
+export function restoreToCart(line: CartLine, index: number) {
+	return changeCart((state) => {
+		const merged = addCartLine(state.lines, line);
+		if (state.lines.some((l) => l.variantId === line.variantId))
+			return { ...state, lines: merged };
+		const restored = merged.filter((l) => l.variantId !== line.variantId);
+		restored.splice(Math.min(index, restored.length), 0, line);
+		return { ...state, lines: restored };
+	});
+}
 // A draft decrement may remain above stock; checkout stays blocked until resolved.
 export function reduceInCart(expected: CartLine) {
 	return changeCart((state) => ({

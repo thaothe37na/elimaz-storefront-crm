@@ -32,12 +32,12 @@ test("mobile product dock returns missing-size focus and cannot add an unavailab
 	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight / 2));
 	await dock.getByRole("button", { name: "Thêm vào giỏ", exact: true }).click();
 	await expect(
-		page.getByRole("dialog", { name: "Thêm giỏ thành công" }),
+		page.getByRole("status", { name: "Đã thêm vào giỏ hàng" }),
 	).toBeVisible();
 	await expect(
 		page
-			.getByRole("dialog", { name: "Thêm giỏ thành công" })
-			.getByText("Xanh than / XL", { exact: true }),
+			.getByRole("status", { name: "Đã thêm vào giỏ hàng" })
+			.getByText(/Xanh than · Size XL/),
 	).toBeVisible();
 });
 for (const width of [390, 1440])

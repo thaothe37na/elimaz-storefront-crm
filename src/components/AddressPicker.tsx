@@ -7,6 +7,7 @@ import {
 	Search,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import type { z } from "zod";
 import { addressSchema } from "../features/checkout/contracts";
 import { commerceRequest } from "../features/commerce/client";
 import { Dialog } from "./Dialog";
@@ -19,6 +20,8 @@ function normalized(value: string) {
 		.replace(/đ/g, "d")
 		.toLowerCase();
 }
+/** Provinces and wards rarely change: one fetch per list per visit, so reopening the picker is instant. */
+const addressCache = new Map<string, z.infer<typeof addressSchema>>();
 export function AddressPicker({
 	cityId,
 	wardId,
@@ -54,9 +57,17 @@ export function AddressPicker({
 		setLoading(true);
 		setError("");
 		const path = step === "city" ? "addresses" : `addresses?parentId=${cityId}`;
+		const cached = addressCache.get(path);
+		if (cached) {
+			if (step === "city") setCities(cached);
+			else setWards(cached);
+			setLoading(false);
+			return;
+		}
 		commerceRequest(path, addressSchema)
 			.then((rows) => {
 				if (abort.signal.aborted) return;
+				addressCache.set(path, rows);
 				if (step === "city") setCities(rows);
 				else setWards(rows);
 				setLoading(false);

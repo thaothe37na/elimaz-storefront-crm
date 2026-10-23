@@ -55,6 +55,8 @@ export function TabBar({
 			setAccount(null);
 			return;
 		}
+		// Asked once per page; reopening the menu on the same page does not ask again.
+		if (account !== undefined) return;
 		let live = true;
 		authRequest<{ user?: { name?: string } } | null>("get-session")
 			.then(
@@ -64,7 +66,9 @@ export function TabBar({
 		return () => {
 			live = false;
 		};
-	}, [menu, accounts]);
+	}, [menu, accounts, account]);
+	// Signing in or out happens on another page: ask again after a navigation.
+	useEffect(() => setAccount(undefined), [path]);
 	if (hiddenOn(path)) return null;
 	const shortcuts = [
 		["Bộ sưu tập", "/bo-suu-tap"],

@@ -215,31 +215,6 @@ export function Footer({
 					</div>
 					<div className="footer-side">
 						<div>
-							<p className="footer-title">Tìm ELIMAZ trên</p>
-							<nav className="footer-social" aria-label="Mạng xã hội ELIMAZ">
-								{site.social.map((s) => (
-									<a
-										key={s.label}
-										href={s.href}
-										target="_blank"
-										rel="noopener noreferrer"
-										aria-label={s.label + " ELIMAZ"}
-									>
-										{socialIcon[s.label]}
-									</a>
-								))}
-								<a
-									className="footer-zalo"
-									href={support.zalo}
-									target="_blank"
-									rel="noopener noreferrer"
-									aria-label="Zalo ELIMAZ"
-								>
-									{zaloMark}
-								</a>
-							</nav>
-						</div>
-						<div>
 							<p className="footer-title">Nhận tin hàng mới</p>
 							<a
 								className="footer-zalo-follow"
@@ -255,19 +230,47 @@ export function Footer({
 							</a>
 							<NewsletterForm compact beside />
 						</div>
-						<div>
-							<p className="footer-title">Chúng tôi chấp nhận</p>
-							<ul className="footer-payments">
-								{acceptedPayments.map((p) => {
-									const Icon = paymentIcon[p.icon];
-									return (
-										<li key={p.label}>
-											<Icon aria-hidden="true" />
-											{p.label}
-										</li>
-									);
-								})}
-							</ul>
+						{/* Social links and payment side by side under the newsletter (owner, 2026-10-24: smaller icons, tidier). */}
+						<div className="footer-side-row">
+							<div>
+								<p className="footer-title">Tìm ELIMAZ trên</p>
+								<nav className="footer-social" aria-label="Mạng xã hội ELIMAZ">
+									{site.social.map((s) => (
+										<a
+											key={s.label}
+											href={s.href}
+											target="_blank"
+											rel="noopener noreferrer"
+											aria-label={s.label + " ELIMAZ"}
+										>
+											{socialIcon[s.label]}
+										</a>
+									))}
+									<a
+										className="footer-zalo"
+										href={support.zalo}
+										target="_blank"
+										rel="noopener noreferrer"
+										aria-label="Zalo ELIMAZ"
+									>
+										{zaloMark}
+									</a>
+								</nav>
+							</div>
+							<div>
+								<p className="footer-title">Chúng tôi chấp nhận</p>
+								<ul className="footer-payments">
+									{acceptedPayments.map((p) => {
+										const Icon = paymentIcon[p.icon];
+										return (
+											<li key={p.label}>
+												<Icon aria-hidden="true" />
+												{p.label}
+											</li>
+										);
+									})}
+								</ul>
+							</div>
 						</div>
 					</div>
 				</div>

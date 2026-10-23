@@ -50,7 +50,7 @@ test("editing color/size merges the target SKU and retains only IDs and quantiti
 	await page.reload();
 	await expect(page.getByText("Đen / M", { exact: true })).toBeVisible();
 });
-test("removal is confirmed, cancellation preserves cart and deletion restores focus", async ({
+test("removal is immediate, can be undone in place, and keeps the cart on screen", async ({
 	page,
 }) => {
 	await cart(page, [
@@ -60,17 +60,27 @@ test("removal is confirmed, cancellation preserves cart and deletion restores fo
 	await page
 		.getByRole("button", { name: "Bỏ Sơ mi cổ đức dài tay", exact: true })
 		.click();
-	const dialog = page.getByRole("dialog", { name: "Xác nhận xóa" });
-	await dialog.getByRole("button", { name: "Giữ lại sản phẩm" }).click();
+	// No confirm panel and no "Đang kiểm tra giỏ hàng…" flash: the row goes, the rest stays.
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(page.locator(".cart-item")).toHaveCount(1);
+	await expect(page.getByText("Đang kiểm tra giỏ hàng…")).toHaveCount(0);
+	await expect(page.locator(".cart-focus-anchor")).toBeFocused();
+	const undo = page.locator(".cart-undo");
+	await expect(undo).toContainText("Đã xóa Sơ mi cổ đức dài tay");
+	await undo.getByRole("button", { name: "Hoàn tác" }).click();
 	await expect(page.locator(".cart-item")).toHaveCount(2);
+	// Back in its old place, above the skirt.
+	await expect(page.locator(".cart-item h3").first()).toContainText(
+		"Sơ mi cổ đức dài tay",
+	);
+	await expect(undo).toHaveCount(0);
 	await page
 		.getByRole("button", { name: "Bỏ Sơ mi cổ đức dài tay", exact: true })
 		.click();
-	await dialog
-		.getByRole("button", { name: "Xóa khỏi giỏ", exact: true })
-		.click();
 	await expect(page.locator(".cart-item")).toHaveCount(1);
-	await expect(page.locator(".cart-focus-anchor")).toBeFocused();
+	// The undo offer disappears by itself after 6 seconds.
+	await expect(undo).toHaveCount(0, { timeout: 8000 });
+	await expect(page.locator(".cart-item")).toHaveCount(1);
 });
 test("a stale edit cannot overwrite a quantity changed in another tab", async ({
 	page,
@@ -114,10 +124,6 @@ test("short stock can be corrected explicitly and unavailable lines block checko
 		page.getByRole("link", { name: "Tiếp tục đặt hàng" }),
 	).toHaveCount(0);
 	await page.getByRole("button", { name: "Bỏ sản phẩm", exact: true }).click();
-	await page
-		.getByRole("dialog", { name: "Xác nhận xóa" })
-		.getByRole("button", { name: "Xóa khỏi giỏ", exact: true })
-		.click();
 	await expect(
 		page.getByRole("link", { name: "Tiếp tục đặt hàng" }),
 	).toBeVisible();

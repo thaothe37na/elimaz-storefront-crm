@@ -5,7 +5,6 @@ import "../styles/globals.css";
 import { ContactActions } from "../components/ContactActions";
 import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
-import { MotionProvider } from "../components/MotionProvider";
 import { NetworkStatus } from "../components/NetworkStatus";
 import { PageTransition } from "../components/PageTransition";
 import { TabBar } from "../components/TabBar";
@@ -86,36 +85,34 @@ export default function Layout({ children }: { children: ReactNode }) {
 	return (
 		<html lang="vi" className={`${bodyFont.variable} ${displayFont.variable}`}>
 			<body>
-				<MotionProvider>
-					<a className="skip-link" href="#main">
-						Đến nội dung chính
-					</a>
-					{live() ? null : (
-						<div className="stage-banner" role="note">
-							Môi trường thử nghiệm — không tiếp nhận đơn hàng thật
-						</div>
-					)}
-					<Header categories={categories} offers={promoFlags().flash} />
-					<main id="main" tabIndex={-1}>
-						<PageTransition>{children}</PageTransition>
-					</main>
-					<Footer
-						site={siteConfig()}
-						programs={{
-							offers: promoFlags().flash,
-							loyalty: promoFlags().loyalty,
-						}}
-					/>
-					<TabBar
-						categories={categories}
-						upcoming={upcoming}
-						categoryImages={categoryImages}
-						offers={promoFlags().flash}
-						accounts={customerAuthAvailable()}
-					/>
-					<ContactActions />
-					<NetworkStatus />
-				</MotionProvider>
+				<a className="skip-link" href="#main">
+					Đến nội dung chính
+				</a>
+				{live() ? null : (
+					<div className="stage-banner" role="note">
+						Môi trường thử nghiệm — không tiếp nhận đơn hàng thật
+					</div>
+				)}
+				<Header categories={categories} offers={promoFlags().flash} />
+				<main id="main" tabIndex={-1}>
+					<PageTransition>{children}</PageTransition>
+				</main>
+				<Footer
+					site={siteConfig()}
+					programs={{
+						offers: promoFlags().flash,
+						loyalty: promoFlags().loyalty,
+					}}
+				/>
+				<TabBar
+					categories={categories}
+					upcoming={upcoming}
+					categoryImages={categoryImages}
+					offers={promoFlags().flash}
+					accounts={customerAuthAvailable()}
+				/>
+				<ContactActions />
+				<NetworkStatus />
 			</body>
 		</html>
 	);

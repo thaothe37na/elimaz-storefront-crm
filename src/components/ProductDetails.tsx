@@ -1,6 +1,5 @@
 "use client";
 import {
-	Check,
 	ChevronRight,
 	ExternalLink,
 	Minus,
@@ -10,12 +9,10 @@ import {
 	Truck,
 	Undo2,
 } from "lucide-react";
-import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
-import { addToCart, cartWriteMessage, useCart } from "../features/cart/store";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { addToCart, cartWriteMessage } from "../features/cart/store";
 import { sortSizes } from "../features/catalog/sizes";
 import { colorLabel, swatchStyle } from "../features/catalog/swatch";
-import { useProducts } from "../features/catalog/use-products";
 import {
 	chooseColor,
 	resolveVariant,
@@ -29,6 +26,7 @@ import {
 	useCountdown,
 	usePromotions,
 } from "../features/promotions/client";
+import { AddedToast } from "./AddedToast";
 import { Dialog } from "./Dialog";
 import { money } from "./ProductCard";
 import { ProductGallery } from "./ProductGallery";
@@ -42,10 +40,13 @@ export function ProductDetails({
 	product,
 	categoryName,
 	initialColor,
+	freeShipThreshold,
 }: {
 	product: PublicProduct;
 	categoryName: string;
 	initialColor?: string;
+	/** Same threshold the server quote applies; the add-to-cart toast shows what is still missing. */
+	freeShipThreshold?: number;
 }) {
 	const returnFocus = useRef<HTMLElement | null>(null);
 	const sizeChoices = useRef<HTMLDivElement>(null),
@@ -55,8 +56,11 @@ export function ProductDetails({
 		[added, setAdded] = useState<{
 			variantId: string;
 			quantity: number;
+			/** Each add restarts the toast (and its 5 s bar). */
+			at: number;
 		} | null>(null);
 	const addingRef = useRef(false);
+	const closeAdded = useCallback(() => setCart(false), []);
 	useEffect(() => {
 		const button = buyButton.current;
 		if (!button) return;
@@ -127,17 +131,12 @@ export function ProductDetails({
 			setError("Sản phẩm chưa đủ số lượng đã chọn.");
 			return;
 		}
-		const trigger =
-			document.activeElement instanceof HTMLElement
-				? document.activeElement
-				: null;
 		addingRef.current = true;
 		setAdding(true);
 		try {
 			await addToCart({ variantId: variant.id, quantity });
-			setAdded({ variantId: variant.id, quantity });
+			setAdded({ variantId: variant.id, quantity, at: Date.now() });
 			setError("");
-			returnFocus.current = trigger;
 			setCart(true);
 		} catch (error) {
 			setError(
@@ -477,20 +476,15 @@ export function ProductDetails({
 					</button>
 				</aside>
 			)}
-			<Dialog
-				title="Thêm giỏ thành công"
-				returnFocusRef={returnFocus}
-				open={cart}
-				onOpenChange={setCart}
-			>
-				{added && (
-					<AddedToCart
-						product={product}
-						added={added}
-						onNavigate={() => setCart(false)}
-					/>
-				)}
-			</Dialog>
+			{cart && added && (
+				<AddedToast
+					key={added.at}
+					product={product}
+					added={added}
+					freeShipThreshold={freeShipThreshold}
+					onClose={closeAdded}
+				/>
+			)}
 			<Dialog
 				title={
 					info === "size"
@@ -595,82 +589,6 @@ function PolicySheet({
 			</Link>
 			<button type="button" className="button full" onClick={onClose}>
 				Tiếp tục xem sản phẩm
-			</button>
-		</div>
-	);
-}
-function AddedToCart({
-	product,
-	added,
-	onNavigate,
-}: {
-	product: PublicProduct;
-	added: { variantId: string; quantity: number };
-	onNavigate: () => void;
-}) {
-	const lines = useCart();
-	const { items, status } = useProducts(lines.map((l) => l.variantId));
-	const promotions = usePromotions();
-	const variant = product.variants.find((v) => v.id === added.variantId);
-	const photo = variant
-		? product.galleryByColor[variant.color]?.[0]
-		: undefined;
-	const subtotal = lines.reduce((sum, line) => {
-		const listed = items
-			.flatMap((p) => p.variants)
-			.find((v) => v.id === line.variantId)?.unitPrice;
-		const price =
-			listed === undefined
-				? undefined
-				: (salePrice(promotions, line.variantId)?.price ?? listed);
-		return price === undefined ? sum : sum + price * line.quantity;
-	}, 0);
-	const complete =
-		status === "ready" &&
-		lines.every((line) =>
-			items.some((p) => p.variants.some((v) => v.id === line.variantId)),
-		);
-	return (
-		<div className="added-sheet">
-			<Check aria-hidden="true" className="added-check" />
-			<div className="added-line">
-				<div className="added-photo">
-					{photo ? (
-						<Image src={photo.url} alt="" fill sizes="95px" />
-					) : (
-						<span>ELIMAZ</span>
-					)}
-				</div>
-				<div>
-					<strong>{product.name}</strong>
-					{variant && (
-						<p>
-							{variant.color} / {variant.size}
-						</p>
-					)}
-					{variant && (
-						<span>
-							{money(
-								salePrice(promotions, variant.id)?.price ?? variant.unitPrice,
-							)}
-						</span>
-					)}
-					<p>Số lượng: {added.quantity}</p>
-				</div>
-			</div>
-			<div className="added-total">
-				<span>Tạm tính</span>
-				<strong>{complete ? money(subtotal) : "Đang cập nhật…"}</strong>
-			</div>
-			<Link href="/gio-hang" className="button full" onClick={onNavigate}>
-				Xem giỏ hàng
-			</Link>
-			<button
-				type="button"
-				className="button secondary full"
-				onClick={onNavigate}
-			>
-				Tiếp tục mua sắm
 			</button>
 		</div>
 	);
