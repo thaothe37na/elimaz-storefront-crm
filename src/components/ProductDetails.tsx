@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addToCart, cartWriteMessage } from "../features/cart/store";
+import type { DeliveryEstimate as DeliveryEstimateValue } from "../features/catalog/delivery";
 import { sizeChartFor, sizeHint } from "../features/catalog/size-charts";
 import { sortSizes } from "../features/catalog/sizes";
 import { colorLabel, swatchStyle } from "../features/catalog/swatch";
@@ -31,6 +32,7 @@ import {
 import { trueFitShare, useReviewSummary } from "../features/reviews/summary";
 import { AddedToast } from "./AddedToast";
 import { CopyCode } from "./CopyCode";
+import { DeliveryEstimate } from "./DeliveryEstimate";
 import { Dialog } from "./Dialog";
 import { money } from "./ProductCard";
 import { ProductGallery } from "./ProductGallery";
@@ -46,12 +48,15 @@ export function ProductDetails({
 	categoryName,
 	initialColor,
 	freeShipThreshold,
+	deliveryEstimate = null,
 }: {
 	product: PublicProduct;
 	categoryName: string;
 	initialColor?: string;
 	/** Same threshold the server quote applies; the add-to-cart toast shows what is still missing. */
 	freeShipThreshold?: number;
+	/** Days from order to delivery from the shop's delivered orders (null until known). */
+	deliveryEstimate?: DeliveryEstimateValue;
 }) {
 	const returnFocus = useRef<HTMLElement | null>(null);
 	const sizeChoices = useRef<HTMLDivElement>(null),
@@ -345,14 +350,12 @@ export function ProductDetails({
 								className="pdp-wishlist"
 							/>
 						</div>
+						<DeliveryEstimate
+							estimate={deliveryEstimate}
+							freeShipThreshold={freeShipThreshold}
+							onOpen={(trigger) => showInfo("shipping", trigger)}
+						/>
 						<div className="product-services">
-							<button onClick={(e) => showInfo("shipping", e.currentTarget)}>
-								<Truck size={21} />
-								<span>
-									Giao hàng<small>Miễn phí cho đơn từ 500.000đ</small>
-								</span>
-								<ChevronRight aria-hidden="true" />
-							</button>
 							<button onClick={(e) => showInfo("returns", e.currentTarget)}>
 								<Undo2 size={21} />
 								<span>

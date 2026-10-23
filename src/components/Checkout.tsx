@@ -1,10 +1,14 @@
 "use client";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Truck } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useCart } from "../features/cart/store";
+import {
+	type DeliveryEstimate as DeliveryEstimateValue,
+	deliveryEstimateSchema,
+} from "../features/catalog/delivery";
 import { useProducts } from "../features/catalog/use-products";
 import {
 	checkoutResultSchema,
@@ -28,7 +32,8 @@ import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { salePrice, usePromotions } from "../features/promotions/client";
-import { AddressPicker } from "./AddressPicker";
+import { AddressPicker, cityName } from "./AddressPicker";
+import { useDeliveryRange } from "./DeliveryEstimate";
 import { FormField } from "./FormField";
 import { PriceReview } from "./PriceReview";
 import { money } from "./ProductCard";
@@ -140,6 +145,26 @@ export function Checkout({
 			/* Storage blocked: the form still works, it just is not kept. */
 		}
 	}, [hydrated, recipient, note]);
+	// "Dự kiến nhận hàng" for the chosen province (approved 2026-10-24), from the shop's real delivery times.
+	const [estimate, setEstimate] = useState<DeliveryEstimateValue>(null);
+	useEffect(() => {
+		if (!recipient.cityId) {
+			setEstimate(null);
+			return;
+		}
+		const controller = new AbortController();
+		commerceRequest(
+			`delivery-estimate?cityId=${recipient.cityId}`,
+			deliveryEstimateSchema,
+			{ method: "GET", signal: controller.signal },
+		)
+			.then(setEstimate)
+			.catch(() => {
+				/* Optional information: no line rather than an error. */
+			});
+		return () => controller.abort();
+	}, [recipient.cityId]);
+	const eta = useDeliveryRange(estimate);
 	// The clock only matters while a confirmed price can expire; no per-second re-render otherwise.
 	useEffect(() => {
 		const timer = setInterval(() => setTime(Date.now()), quote ? 1000 : 30000);
@@ -969,6 +994,24 @@ export function Checkout({
 										<b>{money(option.customerFee)}</b>
 									</label>
 								))
+							)}
+							{eta && options.length > 0 && !expired && (
+								<div className="delivery-estimate">
+									<Truck aria-hidden="true" />
+									<span className="delivery-estimate-main">
+										<b>
+											Dự kiến nhận hàng
+											{cityName(recipient.cityId)
+												? ` tại ${cityName(recipient.cityId)}`
+												: ""}
+											:
+										</b>{" "}
+										<strong>{eta}</strong>
+										<small>
+											Theo thời gian giao thực tế của các đơn gần đây
+										</small>
+									</span>
+								</div>
 							)}
 							{/* The line keeps its height so the form does not jump when the price is confirmed. */}
 							{options.length > 0 && !expired && (

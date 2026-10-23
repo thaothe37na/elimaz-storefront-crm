@@ -22,6 +22,9 @@ function normalized(value: string) {
 }
 /** Provinces and wards rarely change: one fetch per list per visit, so reopening the picker is instant. */
 const addressCache = new Map<string, z.infer<typeof addressSchema>>();
+/** Province name from the list already loaded by the picker (checkout's delivery estimate line). */
+export const cityName = (id: number) =>
+	addressCache.get("addresses")?.find((c) => c.id === id)?.name;
 export function AddressPicker({
 	cityId,
 	wardId,

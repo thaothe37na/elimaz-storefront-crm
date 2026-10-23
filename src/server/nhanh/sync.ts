@@ -3,6 +3,7 @@ import { createNhanhClient, NhanhError } from "./client";
 import type { NhanhSettings } from "./config";
 import {
 	carrierUsage,
+	deliveryTimes,
 	descriptionParagraphs,
 	mapOrderProjection,
 	mapProduct,
@@ -216,6 +217,13 @@ export async function syncCatalog(
 				e instanceof NhanhError ? e.code : String(e),
 			),
 		);
+	// "Dự kiến nhận hàng" is optional content: a failure keeps the previous figures.
+	await syncDeliveryTimes(client, settings, store).catch((e) =>
+		console.error(
+			"[nhanh] delivery times",
+			e instanceof NhanhError ? e.code : String(e),
+		),
+	);
 	store.setState("catalogReview", String(reviewCount));
 	return { categories: categories.length, review: reviewCount };
 }
@@ -403,6 +411,35 @@ export function processWebhooks(store: NhanhStore, settings: NhanhSettings) {
 const lastWebhookRun = new Map<string, number>();
 // Single-flight background refresh: pages render from the snapshot while a sync runs.
 let running: Promise<unknown> | null = null;
+/** Delivery times for "Dự kiến nhận hàng": orders created 35–5 days ago (most are delivered by then), daily. */
+export async function syncDeliveryTimes(
+	client: Client,
+	settings: NhanhSettings,
+	store: NhanhStore,
+	maxAgeMs = 24 * 3600_000,
+	maxOrders = 2000,
+) {
+	const prev = store.getState("deliveryTimes");
+	if (prev && now() - Number(JSON.parse(prev).at ?? 0) < maxAgeMs) return;
+	const to = Math.floor(now() / 1000) - 5 * 86400;
+	const orders: unknown[] = [];
+	for await (const page of client.pages<unknown>(
+		"order/list",
+		{
+			createdAtFrom: to - 30 * 86400,
+			createdAtTo: to,
+			depotIds: [settings.depotId],
+		},
+		100,
+	)) {
+		orders.push(...page);
+		if (orders.length >= maxOrders) break;
+	}
+	const times = deliveryTimes(orders);
+	// Too few delivered orders this month: keep the previous figures rather than show none.
+	if (!times.overall && prev) return;
+	store.setState("deliveryTimes", JSON.stringify({ at: now(), ...times }));
+}
 export function refreshInBackground(
 	client: Client,
 	settings: NhanhSettings,

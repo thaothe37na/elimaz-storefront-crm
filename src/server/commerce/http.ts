@@ -281,7 +281,14 @@ export function createHandler(
 					data = api.cartProducts(ids);
 				} else if (path.length === 1 && resource === "categories")
 					data = api.categories();
-				else if (path.length === 1 && resource === "addresses") {
+				else if (path.length === 1 && resource === "delivery-estimate") {
+					const city = url.searchParams.has("cityId")
+						? Number(url.searchParams.get("cityId"))
+						: undefined;
+					if (city !== undefined && (!Number.isSafeInteger(city) || city <= 0))
+						throw new CommerceError("INVALID_INPUT");
+					data = api.deliveryEstimate(city);
+				} else if (path.length === 1 && resource === "addresses") {
 					const parent = url.searchParams.has("parentId")
 						? Number(url.searchParams.get("parentId"))
 						: undefined;

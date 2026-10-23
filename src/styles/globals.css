@@ -7508,3 +7508,71 @@ body:has(.tab-bar) .contact-actions {
 .human-check-widget {
 	min-height: 65px;
 }
+/* "Dự kiến nhận hàng" (approved 2026-10-24), merged with the old "Giao hàng" row on the product page. */
+.delivery-estimate {
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-items: start;
+	gap: 4px 12px;
+	width: 100%;
+	margin-top: 16px;
+	padding: 14px 16px;
+	border: 0;
+	background: var(--surface);
+	text-align: left;
+	font: 13px / 1.45 var(--font-body);
+	color: var(--ink);
+	cursor: pointer;
+}
+.delivery-estimate > svg:first-child {
+	width: 22px;
+	height: 22px;
+	margin-top: 1px;
+	color: var(--brown);
+}
+.delivery-estimate b {
+	font-weight: 600;
+}
+.delivery-estimate strong {
+	font-weight: 600;
+	color: var(--brown);
+}
+.delivery-estimate-main small {
+	display: block;
+	margin-top: 2px;
+	font-size: 12px;
+	color: var(--muted);
+}
+.delivery-estimate-more {
+	width: 18px;
+	height: 18px;
+	margin-top: 2px;
+	color: var(--muted);
+}
+.delivery-estimate ul {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	margin: 6px 0 0;
+	padding: 10px 0 0;
+	border-top: 1px solid var(--rule);
+	list-style: none;
+	font-size: 12px;
+}
+.delivery-estimate li {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.delivery-estimate li svg {
+	width: 14px;
+	height: 14px;
+	color: var(--success);
+}
+.delivery-estimate:hover .delivery-estimate-more {
+	color: var(--brown);
+}
+.shipping-section .delivery-estimate {
+	cursor: default;
+}

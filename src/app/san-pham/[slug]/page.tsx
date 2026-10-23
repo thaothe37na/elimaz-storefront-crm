@@ -49,6 +49,13 @@ export default async function Page({
 				key={product.id}
 				product={product}
 				freeShipThreshold={siteConfig().freeShipThreshold}
+				deliveryEstimate={(() => {
+					try {
+						return api.deliveryEstimate();
+					} catch {
+						return null;
+					}
+				})()}
 				categoryName={
 					api.categories().find((c) => c.id === product.categoryId)?.name ??
 					"Sản phẩm"

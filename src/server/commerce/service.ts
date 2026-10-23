@@ -1507,6 +1507,14 @@ export function createCommerce(config: Config) {
 			nhanh
 				? sourceRead(() => nhanh.catalog().upcoming)
 				: structuredClone(upcomingCategories),
+		/** "Dự kiến nhận hàng": days from order to delivery, from the shop's delivered orders (fixture: 3–5). */
+		deliveryEstimate: (
+			cityId?: number,
+		): { minDays: number; maxDays: number } | null => {
+			if (!nhanh) return { minDays: 3, maxDays: 5 };
+			const w = sourceRead(() => nhanh.deliveryEstimate(cityId));
+			return w ? { minDays: w.minDays, maxDays: w.maxDays } : null;
+		},
 		addresses: (parentId?: number) =>
 			nhanh
 				? sourceAsync(() => nhanh.addresses(parentId))

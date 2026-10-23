@@ -85,9 +85,8 @@ for (const width of [390, 1440])
 		await expect(
 			page.getByRole("button", { name: "Hướng dẫn chọn size", exact: true }),
 		).toBeFocused();
-		await page
-			.getByRole("button", { name: "Giao hàng Miễn phí cho đơn từ 500.000đ" })
-			.click();
+		// "Giao hàng" is now the approved "Dự kiến nhận hàng" block; it still opens the shipping information.
+		await page.locator(".delivery-estimate").click();
 		const policy = page.getByRole("dialog", { name: "Thông tin giao hàng" });
 		if (width === 390) {
 			const rect = await policy.boundingBox();

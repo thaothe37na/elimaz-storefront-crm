@@ -388,3 +388,67 @@ export function pickByUsage<T extends { carrier: CarrierChoice["carrier"] }>(
 	}
 	return [];
 }
+
+export type DeliveryWindow = {
+	minDays: number;
+	maxDays: number;
+	orders: number;
+};
+export type DeliveryTimes = {
+	overall?: DeliveryWindow;
+	byCity: Record<string, DeliveryWindow>;
+};
+/**
+ * "Dự kiến nhận hàng" from the shop's own delivered orders (order/list, read-only): days from order to delivery,
+ * typical (median) to most (80th percentile). Only orders handed to a carrier and delivered after that count; a
+ * province needs 15 such orders, the overall figure 30, otherwise it is left out rather than guessed.
+ */
+export function deliveryTimes(orders: unknown[]): DeliveryTimes {
+	const row = z.object({
+		info: z.object({ createdAt: z.coerce.number() }),
+		carrier: z
+			.object({
+				sendCarrierAt: z.coerce.number().nullish(),
+				deliveryAt: z.coerce.number().nullish(),
+			})
+			.nullish(),
+		shippingAddress: z
+			.object({ cityId: z.coerce.number().nullish() })
+			.nullish(),
+	});
+	const all: number[] = [];
+	const byCity = new Map<number, number[]>();
+	for (const raw of orders) {
+		const r = row.safeParse(raw);
+		if (!r.success) continue;
+		const created = r.data.info.createdAt,
+			sent = r.data.carrier?.sendCarrierAt ?? 0,
+			delivered = r.data.carrier?.deliveryAt ?? 0;
+		if (!sent || delivered <= sent || delivered <= created) continue;
+		const days = (delivered - created) / 86400;
+		if (days > 30) continue;
+		all.push(days);
+		const city = r.data.shippingAddress?.cityId;
+		if (city) byCity.set(city, [...(byCity.get(city) ?? []), days]);
+	}
+	const window = (days: number[], min: number): DeliveryWindow | undefined => {
+		if (days.length < min) return undefined;
+		const sorted = [...days].sort((a, b) => a - b);
+		const at = (p: number) =>
+			sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+		const minDays = Math.max(1, Math.round(at(0.5)));
+		return {
+			minDays,
+			maxDays: Math.max(minDays + 1, Math.ceil(at(0.8))),
+			orders: days.length,
+		};
+	};
+	const result: DeliveryTimes = { byCity: {} };
+	const overall = window(all, 30);
+	if (overall) result.overall = overall;
+	for (const [city, days] of byCity) {
+		const w = window(days, 15);
+		if (w) result.byCity[String(city)] = w;
+	}
+	return result;
+}

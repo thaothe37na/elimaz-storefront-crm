@@ -5,6 +5,7 @@ import {
 	type CarrierUsage,
 	carrierChoices,
 	carrierNames,
+	type DeliveryTimes,
 	mapOrderProjection,
 	parseOrderAdd,
 	pickByUsage,
@@ -413,8 +414,19 @@ export function createNhanhSource(
 		return new Map(variantIds.map((id) => [id, live.get(id) ?? 0]));
 	}
 
+	/** Delivery days for a province (falls back to all provinces); undefined until enough orders were delivered. */
+	function deliveryEstimate(cityId?: number) {
+		const raw = store.getState("deliveryTimes");
+		if (!raw) return undefined;
+		const times = JSON.parse(raw) as DeliveryTimes;
+		return (
+			(cityId ? times.byCity?.[String(cityId)] : undefined) ?? times.overall
+		);
+	}
+
 	return {
 		catalog,
+		deliveryEstimate,
 		liveAvailable,
 		sourceVariant,
 		addresses,
