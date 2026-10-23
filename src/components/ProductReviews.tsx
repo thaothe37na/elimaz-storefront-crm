@@ -6,6 +6,7 @@ import {
 	type ReviewSummary,
 	useReviewSummary,
 } from "../features/reviews/summary";
+import { humanHeaders } from "../features/security/human-check";
 import { Dialog } from "./Dialog";
 import Link from "./SmartLink";
 
@@ -203,10 +204,17 @@ export function ProductReviews({
 								return v ? v : undefined;
 							};
 							setState("sending");
+							const human = await humanHeaders().catch(() => null);
+							if (!human) {
+								setState(
+									"Chưa xác minh được bạn là người thật. Vui lòng thử lại.",
+								);
+								return;
+							}
 							const response = await fetch("/api/engagement/reviews", {
 								method: "POST",
 								credentials: "same-origin",
-								headers: { "Content-Type": "application/json" },
+								headers: { "Content-Type": "application/json", ...human },
 								body: JSON.stringify({
 									slug,
 									variantId: String(data.get("variantId")),

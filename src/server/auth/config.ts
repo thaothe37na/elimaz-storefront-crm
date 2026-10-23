@@ -10,9 +10,11 @@ import { join, resolve } from "node:path";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { getMigrations } from "better-auth/db/migration";
+import { captcha } from "better-auth/plugins/captcha";
 import Database from "better-sqlite3";
 import { z } from "zod";
 import { createMailSender, readMailSettings } from "../mail/transport";
+import { turnstileSecret } from "../security/human-check";
 
 const phone = z.string().regex(/^0\d{9}$/);
 const name = z.string().trim().min(2).max(100);
@@ -174,6 +176,22 @@ export async function createCustomerAuth(config: Config) {
 			},
 		},
 		socialProviders,
+		// "Tôi là con người" on sign-in, sign-up and password e-mails (Cloudflare Turnstile, x-captcha-response
+		// header); off until TURNSTILE_SECRET_KEY is configured.
+		plugins: turnstileSecret()
+			? [
+					captcha({
+						provider: "cloudflare-turnstile",
+						secretKey: turnstileSecret() as string,
+						endpoints: [
+							"/sign-up/email",
+							"/sign-in/email",
+							"/request-password-reset",
+							"/send-verification-email",
+						],
+					}),
+				]
+			: [],
 		hooks: {
 			before: createAuthMiddleware(async (ctx) => {
 				for (const key of [

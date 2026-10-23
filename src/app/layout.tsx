@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Montserrat, Playfair_Display } from "next/font/google";
 import type { ReactNode } from "react";
+import { turnstileSiteKey } from "../server/security/human-check";
 import "../styles/globals.css";
 import { ContactActions } from "../components/ContactActions";
 import { Footer } from "../components/Footer";
@@ -83,7 +84,12 @@ export default function Layout({ children }: { children: ReactNode }) {
 		/* Fail closed: no fixture fallback in live mode. */
 	}
 	return (
-		<html lang="vi" className={`${bodyFont.variable} ${displayFont.variable}`}>
+		<html
+			lang="vi"
+			className={`${bodyFont.variable} ${displayFont.variable}`}
+			// Public Turnstile site key for the "Tôi là con người" check; absent = check off.
+			data-turnstile={turnstileSiteKey()}
+		>
 			<body>
 				<a className="skip-link" href="#main">
 					Đến nội dung chính

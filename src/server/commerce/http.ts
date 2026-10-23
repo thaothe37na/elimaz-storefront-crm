@@ -3,6 +3,7 @@ import { catalogFiltersFromSearch } from "../../features/catalog/filters";
 import { reasons } from "../../features/support/client";
 import { contactInput, createContactRequest } from "../contact/service";
 import { notifyStaff } from "../notify/telegram";
+import { verifyHuman } from "../security/human-check";
 import { createSupport } from "../support/service";
 import { CommerceError, type Config, createCommerce } from "./service";
 
@@ -98,6 +99,22 @@ export function createHandler(
 				throw new CommerceError("ORIGIN_NOT_ALLOWED", 403);
 			let data: unknown;
 			const resource = path[0];
+			// Requests that create something or try a phone number need the "Tôi là con người" check.
+			if (
+				request.method === "POST" &&
+				((path.length === 1 &&
+					[
+						"checkouts",
+						"order-lookups",
+						"contact-requests",
+						"service-requests",
+					].includes(resource)) ||
+					(resource === "orders" &&
+						path.length === 3 &&
+						path[2] === "service-requests")) &&
+				!(await verifyHuman(request))
+			)
+				throw new CommerceError("HUMAN_CHECK_FAILED", 403);
 			const url = new URL(request.url);
 			const supportRoute =
 				(resource === "orders" &&

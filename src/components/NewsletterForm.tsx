@@ -1,5 +1,6 @@
 "use client";
 import { useId, useState } from "react";
+import { humanHeaders } from "../features/security/human-check";
 import Link from "./SmartLink";
 /** Newsletter sign-up (spec 22/Q02): email + explicit consent; nothing is sent until a provider is chosen. */
 export function NewsletterForm({
@@ -28,10 +29,15 @@ export function NewsletterForm({
 				e.preventDefault();
 				const data = new FormData(e.currentTarget);
 				setState("sending");
+				const human = await humanHeaders().catch(() => null);
+				if (!human) {
+					setState("error");
+					return;
+				}
 				const response = await fetch("/api/engagement/newsletter", {
 					method: "POST",
 					credentials: "same-origin",
-					headers: { "Content-Type": "application/json" },
+					headers: { "Content-Type": "application/json", ...human },
 					body: JSON.stringify({
 						email: String(data.get("email") ?? ""),
 						consent: data.get("consent") === "on",

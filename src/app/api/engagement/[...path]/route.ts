@@ -7,6 +7,7 @@ import {
 } from "../../../../server/engagement/store";
 import { applyPromotions } from "../../../../server/promotions/engine";
 import { promoFlags } from "../../../../server/promotions/source";
+import { verifyHuman } from "../../../../server/security/human-check";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const origin = () => process.env.APP_ORIGIN ?? "http://127.0.0.1:4175";
@@ -55,6 +56,14 @@ async function handle(request: Request, path: string[]) {
 		throw new EngagementError("FORBIDDEN_ORIGIN", 403);
 	const store = readEngagement();
 	const [resource, id] = path;
+	// Newsletter sign-ups and new reviews need the "Tôi là con người" check.
+	if (
+		method === "POST" &&
+		!id &&
+		(resource === "newsletter" || resource === "reviews") &&
+		!(await verifyHuman(request))
+	)
+		throw new EngagementError("HUMAN_CHECK_FAILED", 403);
 	if (resource === "newsletter") {
 		if (method === "POST" && !id)
 			return json({ data: store.subscribe(await readBody(request)) });

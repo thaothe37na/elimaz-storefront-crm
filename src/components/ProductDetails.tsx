@@ -30,6 +30,7 @@ import {
 } from "../features/promotions/client";
 import { trueFitShare, useReviewSummary } from "../features/reviews/summary";
 import { AddedToast } from "./AddedToast";
+import { CopyCode } from "./CopyCode";
 import { Dialog } from "./Dialog";
 import { money } from "./ProductCard";
 import { ProductGallery } from "./ProductGallery";
@@ -174,9 +175,10 @@ export function ProductDetails({
 						onColor={changeColor}
 					/>
 					<section className="product-panel">
-						<p className="product-code">
-							ELIMAZ{product.code ? " · " + product.code : ""}
-						</p>
+						<div className="product-code">
+							<span>ELIMAZ</span>
+							{product.code && <CopyCode code={product.code} />}
+						</div>
 						<h1>{product.name}</h1>
 						{reviews.summary && reviews.summary.count > 0 && (
 							<a className="product-rating" href="#danh-gia">

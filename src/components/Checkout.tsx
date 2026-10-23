@@ -332,6 +332,8 @@ export function Checkout({
 	}
 	function message(e: unknown) {
 		const code = e instanceof PublicApiError ? e.code : "";
+		if (code.startsWith("HUMAN_CHECK"))
+			return "Chưa xác minh được bạn là người thật nên đơn chưa được gửi. Vui lòng bấm Đặt hàng lại.";
 		if (code === "NOT_FOUND")
 			return "Chưa thể xác minh yêu cầu này. Vui lòng đăng nhập đúng tài khoản hoặc liên hệ ELIMAZ; không cần đặt thêm đơn.";
 		if (code === "REQUOTE_REQUIRED" || code === "SHIPPING_OPTION_INVALID")
@@ -377,6 +379,14 @@ export function Checkout({
 				setSourceNotice(message(e));
 				setError("");
 				setRetryShipping((x) => x + 1);
+			} else if (
+				e instanceof PublicApiError &&
+				e.code.startsWith("HUMAN_CHECK")
+			) {
+				// Stopped before (or at) the server's check: no order exists, so the shopper can simply try again.
+				clearPending();
+				setPending(null);
+				setError(message(e));
 			} else setError(message(e));
 		} finally {
 			submitting.current = false;
