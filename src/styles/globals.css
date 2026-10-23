@@ -6363,33 +6363,18 @@ body:has(.tab-bar) .contact-actions {
 	grid-template-columns: auto 1fr;
 	align-items: center;
 	gap: 10px;
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.35;
 }
 .home-shipping-text > svg {
 	width: 22px;
 	height: 22px;
 	color: var(--brown);
 }
-.home-shipping-text p {
-	margin: 0;
-	font-size: 12px;
-	line-height: 1.35;
-}
 .home-shipping-text strong {
 	font-weight: 600;
 	color: var(--brown);
-}
-.home-shipping-bar {
-	display: block;
-	height: 3px;
-	margin-top: 6px;
-	background: var(--rule);
-	border-radius: 2px;
-	overflow: hidden;
-}
-.home-shipping-bar > span {
-	display: block;
-	height: 100%;
-	background: var(--brown);
 }
 .home-shipping-swap {
 	display: inline-flex;
@@ -6710,17 +6695,15 @@ body:has(.tab-bar) .contact-actions {
 	width: 44px;
 	height: 44px;
 	border-radius: 50%;
-	background: var(--paper);
-	border: 1px solid var(--rule);
-	color: var(--ink);
 }
-.footer-social svg {
-	width: 20px;
-	height: 20px;
+.footer-social svg,
+.footer-social img {
+	display: block;
+	width: 40px;
+	height: 40px;
 }
-.footer-social .footer-zalo,
-.footer-zalo-follow {
-	color: #0068ff;
+.footer-social img {
+	border-radius: 10px;
 }
 .footer-zalo-follow {
 	display: flex;
@@ -6731,10 +6714,11 @@ body:has(.tab-bar) .contact-actions {
 	background: var(--paper);
 	border: 1px solid var(--rule);
 }
-.footer-zalo-follow svg {
+.footer-zalo-follow img {
 	width: 34px;
 	height: 34px;
 	flex: none;
+	border-radius: 8px;
 }
 .footer-zalo-follow span {
 	display: grid;
@@ -6770,10 +6754,15 @@ body:has(.tab-bar) .contact-actions {
 	flex: none;
 	color: var(--brown);
 }
+/* Phones: company details come after the newsletter and payments; desktop keeps them under the link columns. */
+.footer-main {
+	display: contents;
+}
 .footer-company {
+	order: 1;
 	display: grid;
 	gap: 16px;
-	margin-top: 26px;
+	margin-top: 18px;
 	padding-top: 22px;
 	border-top: 1px solid var(--rule);
 }
@@ -6858,13 +6847,15 @@ body:has(.tab-bar) .contact-actions {
 	.footer-payments {
 		grid-template-columns: 1fr 1fr;
 	}
-	.footer-payments li:last-child:nth-child(odd) {
-		grid-column: span 2;
+	.footer-main {
+		display: grid;
+		align-content: space-between;
+		gap: 40px;
 	}
 	.footer-company {
 		grid-template-columns: 1fr auto;
-		align-items: center;
-		margin-top: 40px;
+		align-items: end;
+		margin-top: 0;
 	}
 	.footer-bottom {
 		grid-template-columns: auto 1fr;
@@ -7215,4 +7206,13 @@ body:has(.tab-bar) .contact-actions {
 	.careers-cta h2 {
 		font-size: 32px;
 	}
+}
+/* Checkout: what is still missing for free shipping, visible even while the phone summary is folded. */
+.checkout-freeship {
+	margin-top: 10px;
+	padding: 10px 12px;
+	background: var(--surface);
+}
+.checkout-freeship strong {
+	color: var(--brown);
 }

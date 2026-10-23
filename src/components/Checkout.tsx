@@ -49,7 +49,12 @@ const couponMessages: Record<string, string> = {
 };
 const couponMessage = (code: string) =>
 	couponMessages[code] ?? couponMessages.NOT_FOUND;
-export function Checkout() {
+export function Checkout({
+	freeShipThreshold,
+}: {
+	/** Same threshold the server quote applies (site config); unset shows nothing. */
+	freeShipThreshold?: number;
+} = {}) {
 	const cart = useCart(),
 		{ items, status, retry } = useProducts(cart.map((l) => l.variantId)),
 		router = useRouter();
@@ -360,6 +365,9 @@ export function Checkout() {
 		? (quote.promotion?.coupon?.amount ?? null)
 		: couponPreview;
 	const count = cart.reduce((s, l) => s + l.quantity, 0);
+	// The server compares the merchandise total after flash prices and the coupon with the threshold.
+	const forFreeShip =
+		quote?.merchandiseTotal ?? merchandise - (couponAmount ?? 0);
 	// Before the quote confirms it, the chosen service's fee is shown as an estimate.
 	const optionFee = options.find((o) => o.ref === selected)?.customerFee;
 	const fee =
@@ -521,6 +529,34 @@ export function Checkout() {
 							</div>
 						</div>
 					</details>
+					{freeShipThreshold && valid && !pending && (
+						<div className="freeship-progress checkout-freeship">
+							<p>
+								{forFreeShip >= freeShipThreshold ? (
+									"Đơn đủ điều kiện miễn phí giao hàng."
+								) : (
+									<>
+										Mua thêm{" "}
+										<strong>{money(freeShipThreshold - forFreeShip)}</strong> để
+										được miễn phí giao hàng.
+									</>
+								)}
+							</p>
+							<span
+								role="progressbar"
+								aria-label="Tiến độ miễn phí giao hàng"
+								aria-valuemin={0}
+								aria-valuemax={freeShipThreshold}
+								aria-valuenow={Math.min(forFreeShip, freeShipThreshold)}
+							>
+								<span
+									style={{
+										width: `${Math.min(100, (forFreeShip / freeShipThreshold) * 100)}%`,
+									}}
+								/>
+							</span>
+						</div>
+					)}
 					{!pending && (
 						<div className={"order-dock " + (keyboard ? "keyboard-open" : "")}>
 							<div className="dock-total">

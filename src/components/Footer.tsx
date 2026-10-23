@@ -1,5 +1,5 @@
 "use client";
-import { Banknote, Landmark, PackageCheck } from "lucide-react";
+import { Banknote, Landmark } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { acceptedPayments, support } from "../features/content/config";
 import type { SiteConfig } from "../server/site/config";
@@ -45,47 +45,65 @@ const legal = [
 	["Quyền sở hữu trí tuệ", "/thong-tin/so-huu-tri-tue"],
 	["Sơ đồ trang", "/so-do-trang"],
 ];
-const paymentIcon = { cash: Banknote, bank: Landmark, check: PackageCheck };
+const paymentIcon = { cash: Banknote, bank: Landmark };
+// Official brand marks in their own colours (owner: "icon chuẩn"); Zalo uses the same file as the contact button.
+const tiktokNote =
+	"M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z";
 const socialIcon: Record<string, React.ReactNode> = {
 	Facebook: (
-		<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-			<path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21h3.1Z" />
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<circle cx="12" cy="12" r="12" fill="#0866FF" />
+			<path
+				fill="#fff"
+				d="M15.12 15.47l.53-3.47h-3.33V9.75c0-.95.47-1.88 1.96-1.88h1.51V4.92s-1.37-.23-2.68-.23c-2.74 0-4.53 1.66-4.53 4.66V12H5.53v3.47h3.05v8.39a12 12 0 0 0 3.75 0v-8.39h2.79Z"
+			/>
 		</svg>
 	),
 	TikTok: (
-		<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-			<path d="M16.6 3h-3v12.2a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.6a5.7 5.7 0 1 0 4.8 5.6V9.1a7.3 7.3 0 0 0 4.2 1.3V7.4a4.2 4.2 0 0 1-4.2-4.4Z" />
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<circle cx="12" cy="12" r="12" fill="#000" />
+			<g transform="translate(5.6 5.4) scale(.54)">
+				<path d={tiktokNote} fill="#25F4EE" transform="translate(-.9 -.7)" />
+				<path d={tiktokNote} fill="#FE2C55" transform="translate(.9 .7)" />
+				<path d={tiktokNote} fill="#fff" />
+			</g>
 		</svg>
 	),
 	Instagram: (
-		<svg
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="1.8"
-			aria-hidden="true"
-		>
-			<rect x="3" y="3" width="18" height="18" rx="5" />
-			<circle cx="12" cy="12" r="4" />
-			<circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<defs>
+				<radialGradient id="footer-ig" cx="30%" cy="107%" r="150%">
+					<stop offset="0" stopColor="#fdf497" />
+					<stop offset=".45" stopColor="#fd5949" />
+					<stop offset=".6" stopColor="#d6249f" />
+					<stop offset=".9" stopColor="#285AEB" />
+				</radialGradient>
+			</defs>
+			<circle cx="12" cy="12" r="12" fill="url(#footer-ig)" />
+			<rect
+				x="6"
+				y="6"
+				width="12"
+				height="12"
+				rx="3.6"
+				fill="none"
+				stroke="#fff"
+				strokeWidth="1.5"
+			/>
+			<circle
+				cx="12"
+				cy="12"
+				r="2.9"
+				fill="none"
+				stroke="#fff"
+				strokeWidth="1.5"
+			/>
+			<circle cx="15.6" cy="8.4" r=".9" fill="#fff" />
 		</svg>
 	),
 };
 const zaloMark = (
-	<svg viewBox="0 0 24 24" aria-hidden="true">
-		<rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="currentColor" />
-		<text
-			x="12"
-			y="15.6"
-			textAnchor="middle"
-			fontFamily="Arial, sans-serif"
-			fontWeight="700"
-			fontSize="7.6"
-			fill="#fff"
-		>
-			Zalo
-		</text>
-	</svg>
+	<img src="/media/contact/zalo.webp" alt="" width={40} height={40} />
 );
 
 export function Footer({
@@ -121,29 +139,79 @@ export function Footer({
 					<p>Feel free to buy · Thoải mái mua sắm.</p>
 				</div>
 				<div className="footer-top">
-					<div className="footer-links">
-						{groups.map((g) => (
-							<details key={g.title} className="footer-group">
-								<summary>{g.title}</summary>
-								<nav aria-label={g.title}>
-									{[
-										...g.links,
-										...(g.title === "Về ELIMAZ"
-											? [
-													...(programs.offers ? [["Ưu đãi", "/uu-dai"]] : []),
-													...(programs.loyalty
-														? [["Thành viên", "/thanh-vien"]]
-														: []),
-												]
-											: []),
-									].map(([name, url]) => (
-										<Link key={name} href={url}>
-											{name}
-										</Link>
-									))}
-								</nav>
-							</details>
-						))}
+					<div className="footer-main">
+						<div className="footer-links">
+							{groups.map((g) => (
+								<details key={g.title} className="footer-group">
+									<summary>{g.title}</summary>
+									<nav aria-label={g.title}>
+										{[
+											...g.links,
+											...(g.title === "Về ELIMAZ"
+												? [
+														...(programs.offers ? [["Ưu đãi", "/uu-dai"]] : []),
+														...(programs.loyalty
+															? [["Thành viên", "/thanh-vien"]]
+															: []),
+													]
+												: []),
+										].map(([name, url]) => (
+											<Link key={name} href={url}>
+												{name}
+											</Link>
+										))}
+									</nav>
+								</details>
+							))}
+						</div>
+						<div className="footer-company">
+							<address className="footer-business">
+								<strong>{b.name ?? "Tên doanh nghiệp " + pending}</strong>
+								<span>
+									Mã số doanh nghiệp: {b.taxCode ?? pending}
+									{b.registrationDate || b.registrationPlace
+										? ` · Cấp ngày ${b.registrationDate ?? pending}${b.registrationPlace ? ` tại ${b.registrationPlace}` : ""}`
+										: ""}
+								</span>
+								{b.legalRepresentative && (
+									<span>Người đại diện: {b.legalRepresentative}</span>
+								)}
+								<span>Địa chỉ: {b.address ?? pending}</span>
+								<span>
+									Tư vấn và chăm sóc khách hàng:{" "}
+									<a
+										href={support.zalo}
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										{support.label}
+									</a>{" "}
+									· {support.hours}
+									{b.email && (
+										<>
+											{" · "}
+											<a href={"mailto:" + b.email}>{b.email}</a>
+										</>
+									)}
+								</span>
+							</address>
+							{site.moitUrl && (
+								<a
+									className="footer-moit"
+									href={site.moitUrl}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									{/* The badge file online.gov.vn issues on registration, served from /public (their old hotlink is 404). */}
+									<img
+										src="/icons/da-thong-bao-bct.png"
+										alt="Đã thông báo Bộ Công Thương"
+										width={130}
+										height={49}
+									/>
+								</a>
+							)}
+						</div>
 					</div>
 					<div className="footer-side">
 						<div>
@@ -202,50 +270,6 @@ export function Footer({
 							</ul>
 						</div>
 					</div>
-				</div>
-				<div className="footer-company">
-					<address className="footer-business">
-						<strong>{b.name ?? "Tên doanh nghiệp " + pending}</strong>
-						<span>
-							Mã số doanh nghiệp: {b.taxCode ?? pending}
-							{b.registrationDate || b.registrationPlace
-								? ` · Cấp ngày ${b.registrationDate ?? pending}${b.registrationPlace ? ` tại ${b.registrationPlace}` : ""}`
-								: ""}
-						</span>
-						{b.legalRepresentative && (
-							<span>Người đại diện: {b.legalRepresentative}</span>
-						)}
-						<span>Địa chỉ: {b.address ?? pending}</span>
-						<span>
-							Tư vấn và chăm sóc khách hàng:{" "}
-							<a href={support.zalo} target="_blank" rel="noopener noreferrer">
-								{support.label}
-							</a>{" "}
-							· {support.hours}
-							{b.email && (
-								<>
-									{" · "}
-									<a href={"mailto:" + b.email}>{b.email}</a>
-								</>
-							)}
-						</span>
-					</address>
-					{site.moitUrl && (
-						<a
-							className="footer-moit"
-							href={site.moitUrl}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							{/* The badge file online.gov.vn issues on registration, served from /public (their old hotlink is 404). */}
-							<img
-								src="/icons/da-thong-bao-bct.png"
-								alt="Đã thông báo Bộ Công Thương"
-								width={130}
-								height={49}
-							/>
-						</a>
-					)}
 				</div>
 				<div className="footer-bottom">
 					<span>

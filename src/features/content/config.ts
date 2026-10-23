@@ -5,13 +5,12 @@ export const support = {
 	hours: "8:30–17:30, thứ Hai–Chủ nhật",
 };
 /**
- * Footer "Chúng tôi chấp nhận" (approved footer 2026-10-23). The owner still has to confirm bank transfer and
- * checking goods before paying; drop any line that is not true before going live.
+ * Footer "Chúng tôi chấp nhận": only methods the shop really uses, read from Nhanh orders (2026-10-23, last 30 days,
+ * 1000 orders: COD on 900, bank transfer on 76, no card payments). Add a method here only once it shows up in the CRM.
  */
 export const acceptedPayments = [
 	{ icon: "cash", label: "Thanh toán khi nhận hàng (COD)" },
 	{ icon: "bank", label: "Chuyển khoản ngân hàng" },
-	{ icon: "check", label: "Được kiểm hàng trước khi trả tiền" },
 ] as const;
 type Section = { title: string; paragraphs: string[] };
 /** Policy pages: copy from the approved prototype (design.js `policy`, approved-updates u-policy-layout). */

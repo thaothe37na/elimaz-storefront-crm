@@ -70,7 +70,7 @@ for (const width of [390, 1440])
 		});
 	});
 
-test("free shipping line counts what is already in the cart", async ({
+test("checkout shows what is still missing for free shipping; the homepage only states the rule", async ({
 	page,
 }) => {
 	await page.goto("/san-pham/chan-vay-chu-a-xoe");
@@ -85,6 +85,11 @@ test("free shipping line counts what is already in the cart", async ({
 	).toBeVisible();
 	await page.goto("/");
 	await expect(page.locator(".home-shipping")).toContainText(
+		/Miễn phí giao hàng cho đơn từ 500\.000/,
+	);
+	await expect(page.locator(".home-shipping")).not.toContainText("Mua thêm");
+	await page.goto("/dat-hang");
+	await expect(page.locator(".checkout-freeship")).toContainText(
 		/Mua thêm .+ để được miễn phí giao hàng/,
 	);
 	await expect(

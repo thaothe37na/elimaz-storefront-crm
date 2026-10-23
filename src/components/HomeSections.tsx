@@ -2,9 +2,7 @@
 import { ArrowRight, Repeat, Truck } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { useCart } from "../features/cart/store";
 import { rankForYou } from "../features/catalog/for-you";
-import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { salePrice, usePromotions } from "../features/promotions/client";
 import { useWishlist } from "../features/wishlist/store";
@@ -178,67 +176,17 @@ export function HomeHero({
 	);
 }
 
-/** Free shipping counted from this shopper's cart, like the cart page; "Đổi size 7 ngày" beside it. */
+/** The shop's free-shipping rule and "Đổi size 7 ngày". The amount still missing is shown in the cart and at checkout. */
 export function HomeShipping({ threshold }: { threshold?: number }) {
-	const cart = useCart();
-	const { items, status } = useProducts(cart.map((l) => l.variantId));
-	const promotions = usePromotions();
-	const [hydrated, setHydrated] = useState(false);
-	useEffect(() => setHydrated(true), []);
-	let total = 0,
-		missing = false;
-	for (const line of cart) {
-		const variant = items
-			.flatMap((p) => p.variants)
-			.find((v) => v.id === line.variantId);
-		if (!variant) missing = true;
-		else
-			total +=
-				(salePrice(promotions, variant.id)?.price ?? variant.unitPrice) *
-				line.quantity;
-	}
-	const counted = hydrated && cart.length > 0 && status === "ready" && !missing;
 	return (
 		<div className="home-shipping">
 			{threshold ? (
-				<div className="home-shipping-text">
+				<p className="home-shipping-text">
 					<Truck aria-hidden="true" />
-					<div>
-						<p>
-							{!counted ? (
-								<>
-									<strong>Miễn phí giao hàng</strong> cho đơn từ{" "}
-									{money(threshold)}
-								</>
-							) : total >= threshold ? (
-								<>
-									Đơn của bạn được <strong>miễn phí giao hàng</strong>
-								</>
-							) : (
-								<>
-									Mua thêm <strong>{money(threshold - total)}</strong> để được{" "}
-									<strong>miễn phí giao hàng</strong>
-								</>
-							)}
-						</p>
-						{counted && (
-							<span
-								className="home-shipping-bar"
-								role="progressbar"
-								aria-label="Tiến độ miễn phí giao hàng"
-								aria-valuemin={0}
-								aria-valuemax={threshold}
-								aria-valuenow={Math.min(total, threshold)}
-							>
-								<span
-									style={{
-										width: `${Math.min(100, (total / threshold) * 100)}%`,
-									}}
-								/>
-							</span>
-						)}
-					</div>
-				</div>
+					<span>
+						<strong>Miễn phí giao hàng</strong> cho đơn từ {money(threshold)}
+					</span>
+				</p>
 			) : (
 				<span />
 			)}
