@@ -1,5 +1,6 @@
-import { it, expect } from "vitest";
+import { expect, it } from "vitest";
 import { priceDifferences } from "../src/features/checkout/price-review";
+
 it("compares server snapshots for existing SKUs, at current quantities, without pricing a quote", () => {
 	const before = [
 		{ variantId: "a", unitPrice: 399000 },

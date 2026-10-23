@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createCommerce } from "../src/server/commerce/service";
+
 const api = createCommerce({
 	mode: "fixture",
 	deployment: "staging",

@@ -18,6 +18,7 @@ import { SearchForm } from "../components/SearchField";
 import Link from "../components/SmartLink";
 import { departmentOf } from "../features/catalog/departments";
 import { CURATED, editorialSort } from "../features/catalog/editorial";
+import { support } from "../features/content/config";
 import { readCommerce } from "../server/commerce/read";
 export const dynamic = "force-dynamic";
 export default function Page() {
@@ -202,14 +203,12 @@ export default function Page() {
 						<h3>Xác nhận trước khi giao</h3>
 						<p>Chọn dịch vụ và kiểm tra phí ở bước đặt hàng.</p>
 					</div>
-					<a
-						href="https://zalo.me/0868009696"
-						target="_blank"
-						rel="noopener noreferrer"
-					>
+					<a href={support.zalo} target="_blank" rel="noopener noreferrer">
 						<Info size={24} />
 						<h3>Tư vấn cùng ELIMAZ</h3>
-						<p>Zalo / Hotline · 0868 009 696</p>
+						<p>
+							{support.label} · {support.hours}
+						</p>
 					</a>
 				</section>
 			</div>

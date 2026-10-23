@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { siteConfig } from "../src/server/site/config";
 import { modelNote } from "../src/features/content/products";
+import { siteConfig } from "../src/server/site/config";
+
 describe("site config (footer, legal, freeship)", () => {
 	it("shows nothing invented when the company has not provided values", () => {
 		const site = siteConfig({});

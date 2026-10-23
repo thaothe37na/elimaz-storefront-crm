@@ -44,7 +44,6 @@ export function searchMatcher(query: string) {
 				product.name,
 				product.code ?? "",
 				categoryName,
-				department?.label ?? "",
 				department?.aliases ?? "",
 				...product.variants.map((v) => v.color),
 			].join(" "),

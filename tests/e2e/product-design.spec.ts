@@ -1,5 +1,6 @@
-import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
 test("mobile product dock returns missing-size focus and cannot add an unavailable size", async ({
 	page,
 }) => {

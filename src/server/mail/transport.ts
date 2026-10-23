@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { support } from "../../features/content/config";
 
 // Transactional email over an HTTPS provider API (no SMTP library): account verification and password reset.
 // Configured by MAIL_PROVIDER=resend|postmark, MAIL_API_KEY, MAIL_FROM. Without it, live auth refuses to start.
@@ -41,13 +42,13 @@ export function renderAuthMail(mail: AuthMail) {
 	const action = verify ? "Xác minh email" : "Đặt lại mật khẩu";
 	const ignore =
 		"Nếu bạn không yêu cầu, hãy bỏ qua email này. Tài khoản sẽ không thay đổi.";
-	const text = `${lead}\n\n${action}: ${mail.url}\n\n${ignore}\n\nELIMAZ · Hotline/Zalo 0868 009 696`;
+	const text = `${lead}\n\n${action}: ${mail.url}\n\n${ignore}\n\nELIMAZ · ${support.label}: ${support.zalo}`;
 	const html = `<!doctype html><html lang="vi"><body style="font-family:Arial,sans-serif;color:#222;line-height:1.6;max-width:560px;margin:0 auto;padding:24px">
 <p style="font-family:Georgia,serif;font-size:22px;color:#6B4F3F;margin:0 0 16px">ELIMAZ</p>
 <p>${escape(lead)}</p>
 <p><a href="${escape(mail.url)}" style="display:inline-block;background:#6B4F3F;color:#fff;padding:12px 20px;text-decoration:none">${escape(action)}</a></p>
 <p style="font-size:13px;color:#70665F">${escape(ignore)}</p>
-<p style="font-size:13px;color:#70665F">ELIMAZ · Hotline/Zalo 0868 009 696</p></body></html>`;
+<p style="font-size:13px;color:#70665F">ELIMAZ · <a href="${support.zalo}" style="color:#6B4F3F">${support.label}</a></p></body></html>`;
 	return { subject, text, html };
 }
 

@@ -56,7 +56,7 @@ export default function Page() {
 				<p>
 					Để bảo vệ điểm thành viên, website chỉ hiện điểm khi tài khoản đã xác
 					minh số điện thoại. Tính năng xác minh đang được hoàn thiện; trong lúc
-					chờ, bạn có thể hỏi điểm qua hotline {support.displayPhone} hoặc Zalo.
+					chờ, bạn có thể hỏi điểm qua {support.label}.
 				</p>
 			</section>
 			<div className="help-panel">

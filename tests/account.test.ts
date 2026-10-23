@@ -1,9 +1,10 @@
-import { describe, it, expect } from "vitest";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
+import { describe, expect, it } from "vitest";
 import { createCustomerAuth } from "../src/server/auth/config";
+
 const origin = "http://127.0.0.1:4176",
 	password = "OnlyForTest!4729";
 async function setup() {

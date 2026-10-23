@@ -21,7 +21,10 @@ function fakeNhanh(overrides: Partial<Record<string, Handler>> = {}) {
 	const routes: Record<string, Handler> = {
 		"product/category": () => ({
 			code: 1,
-			data: [{ id: 10, parentId: 0, name: "Chân váy", status: 1 }],
+			data: [
+				{ id: 10, parentId: 0, name: "Chân váy nữ", status: 1 },
+				{ id: 11, parentId: 0, name: "Áo vest nữ", status: 2 },
+			],
 		}),
 		"business/depot": () => ({
 			code: 1,
@@ -279,9 +282,12 @@ describe("COMMERCE_MODE=nhanh", () => {
 				available: 0,
 			},
 		]);
-		// Shown under the brief's department name; Nhanh keeps its own.
+		// Names come from Nhanh; a category with nothing on sale (even a paused one) is "Sắp ra mắt".
 		expect(c.categories()).toEqual([
 			{ id: "nhanh-cat-10", name: "Chân váy nữ" },
+		]);
+		expect(c.upcomingCategories()).toEqual([
+			{ id: "nhanh-cat-11", name: "Áo vest nữ" },
 		]);
 		expect(c.product(p.slug).id).toBe(p.id);
 		expect(JSON.stringify(c.catalog())).not.toMatch(/avgCost|150000|462037/);

@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { ProductCard } from "../../components/ProductCard";
 import Link from "../../components/SmartLink";
-import { comingSoon } from "../../features/catalog/departments";
+import { departmentOf } from "../../features/catalog/departments";
 import { readCommerce } from "../../server/commerce/read";
 export const metadata = { title: "Khám phá theo danh mục" };
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ export default function Page() {
 			products: items.filter((p) => p.categoryId === c.id),
 		}))
 		.filter((c) => c.products.length);
-	const soon = comingSoon(categories);
+	const soon = api.upcomingCategories();
 	return (
 		<div className="shell-container catalog-overview">
 			<div className="page-heading">
@@ -55,10 +55,12 @@ export default function Page() {
 						<h2 id="soon-heading">Sắp ra mắt</h2>
 					</div>
 					<ul>
-						{soon.map((d) => (
-							<li key={d.key}>
-								<strong>{d.label}</strong>
-								{d.note !== "Sắp ra mắt" && <span>{d.note}</span>}
+						{soon.map((c) => (
+							<li key={c.id}>
+								<strong>{c.name}</strong>
+								{departmentOf(c.name)?.note && (
+									<span>{departmentOf(c.name)?.note}</span>
+								)}
 							</li>
 						))}
 					</ul>

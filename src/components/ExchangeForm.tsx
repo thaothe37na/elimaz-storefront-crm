@@ -7,6 +7,7 @@ import { useProducts } from "../features/catalog/use-products";
 import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
+import { support } from "../features/content/config";
 import {
 	type ExchangeReason,
 	exchangeReasons,
@@ -133,7 +134,12 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 				>
 					Thử lại
 				</button>
-				<a className="text-link" href="tel:0868009696">
+				<a
+					className="text-link"
+					href={support.zalo}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
 					Liên hệ ELIMAZ
 				</a>
 			</div>
@@ -157,9 +163,7 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 							? "Tất cả sản phẩm trong đơn đã có yêu cầu đổi đang xử lý."
 							: "Đơn chưa được giao thành công nên chưa thể gửi yêu cầu đổi."}
 				</p>
-				<p className="muted">
-					Cần hỗ trợ thêm, liên hệ ELIMAZ qua Zalo hoặc hotline 0868 009 696.
-				</p>
+				<p className="muted">Cần hỗ trợ thêm, nhắn {support.label}.</p>
 				<Link className="button secondary" href="/thong-tin/doi-san-pham">
 					Xem chính sách đổi sản phẩm
 				</Link>

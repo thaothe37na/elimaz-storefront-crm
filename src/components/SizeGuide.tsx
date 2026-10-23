@@ -1,9 +1,10 @@
 "use client";
 import Image from "next/image";
 import { useState } from "react";
+import { departmentOf } from "../features/catalog/departments";
 import { sortSizes } from "../features/catalog/sizes";
 import type { PublicProduct } from "../features/commerce/contracts";
-import { departmentOf } from "../features/catalog/departments";
+import { support } from "../features/content/config";
 import { contentFor } from "../features/content/products";
 export function measurementSteps(category: string) {
 	const kind = departmentOf(category)?.key;
@@ -142,7 +143,7 @@ export function SizeGuide({
 			)}
 			<a
 				className="button secondary"
-				href="https://zalo.me/0868009696"
+				href={support.zalo}
 				target="_blank"
 				rel="noopener noreferrer"
 			>

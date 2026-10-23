@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
 test("filter and sort change source results and persist in URL", async ({
 	page,
 }) => {

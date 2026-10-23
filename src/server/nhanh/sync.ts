@@ -82,8 +82,8 @@ export function splitProducts(rows: unknown[], depotId: number) {
 }
 
 const now = () => Date.now();
-// Bump when ModelRow gains a field that only a full product scan can fill (2: createdAt for "Mới").
-const CATALOG_SCHEMA = "2";
+// Bump to force one full rescan after an upgrade (2: createdAt for "Mới"; 3: every category, incl. paused ones).
+const CATALOG_SCHEMA = "3";
 
 export async function syncCatalog(
 	client: Client,
@@ -101,7 +101,8 @@ export async function syncCatalog(
 		[];
 	for await (const page of client.pages<Record<string, unknown>>(
 		"product/category",
-		{ status: 1 },
+		// Every category, active or paused: one without products yet is shown as "Sắp ra mắt".
+		{},
 		100,
 	)) {
 		for (const c of page) {

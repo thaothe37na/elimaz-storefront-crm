@@ -1,9 +1,10 @@
-import { it, expect } from "vitest";
+import { expect, it } from "vitest";
 import {
-	replaceCartLine,
-	removeCartLineChecked,
 	reduceCartLine,
+	removeCartLineChecked,
+	replaceCartLine,
 } from "../src/features/cart/model";
+
 it("replaces only the expected line and merges an existing target SKU", () => {
 	const lines = [
 		{ variantId: "navy", quantity: 2 },

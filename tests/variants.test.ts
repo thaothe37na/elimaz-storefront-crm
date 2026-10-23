@@ -1,14 +1,15 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
-	chooseColor,
-	resolveVariant,
-	galleryFrames,
-} from "../src/features/catalog/variant-selection";
-import {
-	parseCart,
 	addCartLine,
+	parseCart,
 	removeCartLine,
 } from "../src/features/cart/model";
+import {
+	chooseColor,
+	galleryFrames,
+	resolveVariant,
+} from "../src/features/catalog/variant-selection";
+
 const variants = [
 	{
 		id: "navy-xl",

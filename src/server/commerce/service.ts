@@ -3,7 +3,6 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { z } from "zod";
-import { shelve } from "../../features/catalog/departments";
 import {
 	type CatalogFilter,
 	catalogFilterSchema,
@@ -145,10 +144,15 @@ type Product = {
 	mediaStatus: "AVAILABLE" | "MISSING";
 };
 const categories = [
-	{ id: "test-shirts", name: "Áo" },
-	{ id: "test-pants", name: "Quần" },
-	{ id: "test-skirts", name: "Chân váy" },
-	{ id: "test-nightwear", name: "Đồ ngủ cao cấp" },
+	{ id: "test-shirts", name: "Sơ mi nữ" },
+	{ id: "test-pants", name: "Quần dài nữ" },
+	{ id: "test-skirts", name: "Chân váy nữ" },
+	{ id: "test-nightwear", name: "Đồ mặc nhà và đồ ngủ nữ" },
+];
+// Categories that exist in the CRM but have nothing on sale yet.
+const upcomingCategories = [
+	{ id: "test-dresses", name: "Đầm công sở nữ" },
+	{ id: "test-vests", name: "Áo vest nữ" },
 ];
 // Fixture-only IDs, prices, stock and address codes. Not live source mappings.
 const products: Product[] = [
@@ -1493,13 +1497,14 @@ export function createCommerce(config: Config) {
 		return new CommerceError("INTEGRATION_REVIEW", 503);
 	}
 	return {
-		// Shown under the brief's department names and order (features/catalog/departments).
 		categories: () =>
-			shelve(
-				nhanh
-					? sourceRead(() => nhanh.catalog().categories)
-					: structuredClone(categories),
-			),
+			nhanh
+				? sourceRead(() => nhanh.catalog().categories)
+				: structuredClone(categories),
+		upcomingCategories: () =>
+			nhanh
+				? sourceRead(() => nhanh.catalog().upcoming)
+				: structuredClone(upcomingCategories),
 		addresses: (parentId?: number) =>
 			nhanh
 				? sourceAsync(() => nhanh.addresses(parentId))

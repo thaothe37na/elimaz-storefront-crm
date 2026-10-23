@@ -1,5 +1,6 @@
-import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
 async function cart(page: import("@playwright/test").Page) {
 	await page.goto("/");
 	await page.evaluate(() =>

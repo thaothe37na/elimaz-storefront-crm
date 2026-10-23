@@ -5,6 +5,7 @@ import { z } from "zod";
 import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
+import { support } from "../features/content/config";
 import { reasons, uploadEvidence } from "../features/support/client";
 import {
 	attachmentSchema,
@@ -114,7 +115,12 @@ export function SupportForm({
 				>
 					Thử lại
 				</button>
-				<a className="text-link" href="tel:0868009696">
+				<a
+					className="text-link"
+					href={support.zalo}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
 					Liên hệ ELIMAZ
 				</a>
 			</div>

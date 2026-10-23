@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createCommerce } from "../src/server/commerce/service";
 import {
 	catalogSchema,
-	productSchema,
 	categoriesSchema,
-	parseCommerceResponse,
 	PublicApiError,
+	parseCommerceResponse,
+	productSchema,
 } from "../src/features/commerce/contracts";
+import { createCommerce } from "../src/server/commerce/service";
 
 const api = createCommerce({
 	mode: "fixture",

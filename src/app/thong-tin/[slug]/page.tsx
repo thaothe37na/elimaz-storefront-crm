@@ -32,7 +32,7 @@ function HelpPanel() {
 		<div className="help-panel">
 			<h3>Cần tư vấn về đơn hàng?</h3>
 			<p>
-				Liên hệ {support.displayPhone} · {support.hours}.
+				Nhắn {support.label} · {support.hours}.
 			</p>
 			<Link className="text-link" href="/thong-tin/lien-he">
 				Liên hệ ELIMAZ
@@ -84,11 +84,6 @@ export default async function Page({
 				<p className="kicker">ELIMAZ · LIÊN HỆ</p>
 				<h1>ELIMAZ luôn lắng nghe</h1>
 				<div className="contact-options">
-					<a href={"tel:" + support.phone}>
-						<strong>Gọi ELIMAZ</strong>
-						<span>{support.displayPhone}</span>
-						<small>8:30–17:30 · Thứ Hai–Chủ nhật</small>
-					</a>
 					<a href={support.zalo} target="_blank" rel="noopener noreferrer">
 						<strong>Trò chuyện qua Zalo</strong>
 						<span>Tư vấn sản phẩm và đơn hàng</span>
@@ -192,7 +187,7 @@ export default async function Page({
 						],
 						[
 							"Đồng hành",
-							"Cần tư vấn màu, kích cỡ hoặc đơn hàng? ELIMAZ hỗ trợ qua hotline và Zalo.",
+							"Cần tư vấn màu, kích cỡ hoặc đơn hàng? ELIMAZ hỗ trợ qua Zalo.",
 						],
 					].map(([h, p]) => (
 						<section key={h}>
@@ -229,7 +224,7 @@ export default async function Page({
 				<div className="help-panel">
 					<h3>Liên hệ ELIMAZ</h3>
 					<p>
-						{support.displayPhone} · {support.hours}.
+						{support.label} · {support.hours}.
 					</p>
 					<Link className="text-link" href="/thong-tin/giao-hang">
 						Thông tin giao hàng

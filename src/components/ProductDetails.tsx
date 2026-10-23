@@ -21,6 +21,7 @@ import {
 	resolveVariant,
 } from "../features/catalog/variant-selection";
 import type { PublicProduct } from "../features/commerce/contracts";
+import { support } from "../features/content/config";
 import { contentFor, modelNote } from "../features/content/products";
 import {
 	percentOff,
@@ -254,7 +255,7 @@ export function ProductDetails({
 							)}
 							<a
 								className="size-help"
-								href="https://zalo.me/0868009696"
+								href={support.zalo}
 								target="_blank"
 								rel="noopener noreferrer"
 							>
@@ -332,13 +333,12 @@ export function ProductDetails({
 							<p>Chọn màu, chọn size hoặc cần hỗ trợ về sản phẩm?</p>
 							<div>
 								<a
-									href="https://zalo.me/0868009696"
+									href={support.zalo}
 									target="_blank"
 									rel="noopener noreferrer"
 								>
 									Chat Zalo
 								</a>
-								<a href="tel:0868009696">0868 009 696</a>
 							</div>
 						</div>
 					</section>
@@ -428,7 +428,7 @@ export function ProductDetails({
 								<summary>Theo dõi đơn hàng</summary>
 								<p>
 									Dùng liên kết được cấp sau khi tiếp nhận đơn. Nếu cần hỗ trợ,
-									liên hệ Zalo hoặc hotline 0868 009 696.
+									nhắn {support.label}.
 								</p>
 							</details>
 							<details>
@@ -534,10 +534,7 @@ const policies = {
 				"Chuẩn bị đơn",
 				"Sau khi tiếp nhận, ELIMAZ kiểm tra hàng và liên hệ xác nhận. Tiến độ được cập nhật tại trang theo dõi đơn.",
 			],
-			[
-				"Cần tư vấn?",
-				"Liên hệ 0868 009 696 hoặc Zalo, 8:30–17:30 từ thứ Hai đến Chủ nhật.",
-			],
+			["Cần tư vấn?", "Nhắn Zalo ELIMAZ, 8:30–17:30 từ thứ Hai đến Chủ nhật."],
 		],
 	},
 	returns: {

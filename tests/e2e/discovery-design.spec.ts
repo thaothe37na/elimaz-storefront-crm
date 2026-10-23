@@ -1,5 +1,6 @@
-import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
 test("mobile menu has the approved search, image categories and support navigation", async ({
 	page,
 }) => {

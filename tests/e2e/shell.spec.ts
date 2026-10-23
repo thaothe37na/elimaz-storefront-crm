@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
 test("mobile navigation closes and returns focus; support links use confirmed contact", async ({
 	page,
 }) => {
@@ -11,13 +12,10 @@ test("mobile navigation closes and returns focus; support links use confirmed co
 	await expect(menu).toBeFocused();
 	// The rest of the page is aria-hidden until the close animation finishes (Radix); wait for it in every engine.
 	await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
-	await expect(page.getByRole("link", { name: "Gọi ELIMAZ" })).toHaveAttribute(
+	await expect(page.getByRole("link", { name: "Gọi ELIMAZ" })).toHaveCount(0);
+	await expect(page.getByLabel("Zalo ELIMAZ")).toHaveAttribute(
 		"href",
-		"tel:0868009696",
-	);
-	await expect(page.getByRole("link", { name: "Zalo ELIMAZ" })).toHaveAttribute(
-		"href",
-		"https://zalo.me/0868009696",
+		"https://zalo.me/0966866262",
 	);
 });
 test("search stays usable without overlapping input or horizontal scroll", async ({

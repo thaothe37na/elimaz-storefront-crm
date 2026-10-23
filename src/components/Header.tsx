@@ -13,8 +13,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { authRequest } from "../features/account/client";
 import { useCart } from "../features/cart/store";
-import { comingSoon, departmentOf } from "../features/catalog/departments";
+import { departmentOf } from "../features/catalog/departments";
 import type { Category } from "../features/commerce/contracts";
+import { support } from "../features/content/config";
 import { Dialog } from "./Dialog";
 import { SearchField } from "./SearchField";
 import { SearchPreview } from "./SearchPreview";
@@ -28,11 +29,14 @@ const nav = [
 ];
 export function Header({
 	categories,
+	upcoming = [],
 	categoryImages = {},
 	offers = false,
 	accounts = true,
 }: {
 	categories: Category[];
+	/** Categories created in Nhanh with nothing on sale yet ("Sắp ra mắt"). */
+	upcoming?: Category[];
 	categoryImages?: Record<string, { url: string; alt: string }>;
 	offers?: boolean;
 	/** Customer accounts enabled; when off the menu never asks for a session. */
@@ -155,12 +159,12 @@ export function Header({
 									</Link>
 								))}
 							</nav>
-							{comingSoon(categories).length > 0 && (
+							{upcoming.length > 0 && (
 								<div className="menu-soon">
 									<p className="kicker">SẮP RA MẮT</p>
 									<ul>
-										{comingSoon(categories).map((d) => (
-											<li key={d.key}>{d.label}</li>
+										{upcoming.map((c) => (
+											<li key={c.id}>{c.name}</li>
 										))}
 									</ul>
 								</div>
@@ -185,9 +189,8 @@ export function Header({
 								>
 									Hướng dẫn chọn size
 								</Link>
-								<a href="tel:0868009696">Hotline · 0868 009 696</a>
 								<a
-									href="https://zalo.me/0868009696"
+									href={support.zalo}
 									target="_blank"
 									rel="noopener noreferrer"
 								>

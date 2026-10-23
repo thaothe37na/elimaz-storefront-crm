@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
 async function accepted(page: Page) {
 	const origin = "http://127.0.0.1:4176";
 	const data = {

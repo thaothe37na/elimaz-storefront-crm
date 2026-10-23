@@ -1,7 +1,8 @@
-import { test, expect } from "@playwright/test";
-import Database from "better-sqlite3";
-import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import { expect, test } from "@playwright/test";
+import Database from "better-sqlite3";
+
 function testMail(email: string, kind: string) {
 	const db = new Database(
 		resolve(process.env.E2E_DATA_DIR!, "customers.sqlite"),

@@ -2,56 +2,22 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-	comingSoon,
-	departmentOf,
-	shelve,
-} from "../src/features/catalog/departments";
+import { departmentOf } from "../src/features/catalog/departments";
 import { isNew } from "../src/features/content/products";
 import { createNhanhStore } from "../src/server/nhanh/store";
 
-describe("departments from the owner's brief", () => {
-	it("maps today's Nhanh names and the renamed ones to the same department", () => {
-		expect(departmentOf("Áo")?.label).toBe("Sơ mi nữ");
+describe("garment hints matched on Nhanh category names", () => {
+	it("recognises the names staff use, old or new", () => {
+		expect(departmentOf("Áo")?.key).toBe("shirts");
 		expect(departmentOf("Sơ mi nữ")?.key).toBe("shirts");
-		expect(departmentOf("Quần")?.label).toBe("Quần dài nữ");
+		expect(departmentOf("Quần dài nữ")?.key).toBe("trousers");
 		expect(departmentOf("Quần short nữ")?.key).toBe("shorts");
 		expect(departmentOf("Áo vest nữ")?.key).toBe("vest");
-		expect(departmentOf("BỘ ĐỒ NGỦ CAO CẤP")?.label).toBe(
-			"Đồ mặc nhà & đồ ngủ",
+		expect(departmentOf("Đồ mặc nhà và đồ ngủ nữ")?.key).toBe("homewear");
+		expect(departmentOf("Phụ kiện thời trang")?.note).toBe(
+			"Thắt lưng · Giày · Dép",
 		);
 		expect(departmentOf("Túi xách")).toBeUndefined();
-	});
-	it("orders categories like the brief and keeps unknown ones last under their own name", () => {
-		const shelf = shelve([
-			{ id: "c", name: "Chân váy" },
-			{ id: "x", name: "Túi xách" },
-			{ id: "a", name: "Áo" },
-			{ id: "q", name: "Quần" },
-		]);
-		expect(shelf.map((c) => c.name)).toEqual([
-			"Sơ mi nữ",
-			"Quần dài nữ",
-			"Chân váy nữ",
-			"Túi xách",
-		]);
-	});
-	it("lists every department without a category on sale as coming soon", () => {
-		const soon = comingSoon(
-			shelve([
-				{ id: "a", name: "Áo" },
-				{ id: "q", name: "Quần" },
-				{ id: "c", name: "Chân váy" },
-				{ id: "n", name: "BỘ ĐỒ NGỦ CAO CẤP" },
-			]),
-		);
-		expect(soon.map((d) => d.key)).toEqual([
-			"dresses",
-			"underwear",
-			"shorts",
-			"vest",
-			"accessories",
-		]);
 	});
 });
 

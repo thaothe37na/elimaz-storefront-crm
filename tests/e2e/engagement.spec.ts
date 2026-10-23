@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
 // Task 14 (spec 22): engagement flows that are always on, and flagged programmes that stay hidden by default.
 test("guest wishlist: save from product, list on /yeu-thich, remove", async ({
 	page,

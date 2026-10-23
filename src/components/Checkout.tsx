@@ -25,6 +25,7 @@ import {
 } from "../features/checkout/recovery";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
+import { support } from "../features/content/config";
 import { salePrice, usePromotions } from "../features/promotions/client";
 import { AddressPicker } from "./AddressPicker";
 import { FormField } from "./FormField";
@@ -803,8 +804,13 @@ export function Checkout() {
 										Chưa có dịch vụ giao phù hợp địa chỉ này. Kiểm tra lại địa
 										chỉ hoặc liên hệ ELIMAZ.
 									</p>
-									<a className="text-link" href="tel:0868009696">
-										Gọi 0868009696
+									<a
+										className="text-link"
+										href={support.zalo}
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										Nhắn {support.label}
 									</a>
 								</div>
 							)}

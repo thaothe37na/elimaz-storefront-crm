@@ -1,7 +1,7 @@
 export const support = {
-	phone: "0868009696",
-	displayPhone: "0868 009 696",
-	zalo: "https://zalo.me/0868009696",
+	// One contact point for advice, care and complaints (owner brief): Zalo, no phone line.
+	zalo: "https://zalo.me/0966866262",
+	label: "Zalo ELIMAZ",
 	hours: "8:30–17:30, thứ Hai–Chủ nhật",
 };
 type Section = { title: string; paragraphs: string[] };
@@ -52,7 +52,7 @@ export const pages: Record<string, { title: string; sections: Section[] }> = {
 			{
 				title: "Liên hệ trước khi gửi hàng",
 				paragraphs: [
-					"Chuẩn bị mã đơn, mẫu cần đổi, màu/size mong muốn và ảnh sản phẩm nếu cần. Liên hệ Zalo hoặc hotline 0868 009 696 để ELIMAZ kiểm tra và hướng dẫn gửi.",
+					"Chuẩn bị mã đơn, mẫu cần đổi, màu/size mong muốn và ảnh sản phẩm nếu cần. Nhắn Zalo ELIMAZ để được kiểm tra và hướng dẫn gửi.",
 				],
 			},
 			{
@@ -129,7 +129,7 @@ export const pages: Record<string, { title: string; sections: Section[] }> = {
 			{
 				title: "Lưu trữ và liên hệ",
 				paragraphs: [
-					"Thời hạn lưu trữ cụ thể và thông tin bộ phận phụ trách dữ liệu được ELIMAZ công bố khi hoàn tất chính sách. Mọi yêu cầu về dữ liệu cá nhân, liên hệ hotline 0868 009 696 (8:30–17:30, thứ Hai–Chủ nhật).",
+					"Thời hạn lưu trữ cụ thể và thông tin bộ phận phụ trách dữ liệu được ELIMAZ công bố khi hoàn tất chính sách. Mọi yêu cầu về dữ liệu cá nhân, nhắn Zalo ELIMAZ (8:30–17:30, thứ Hai–Chủ nhật).",
 				],
 			},
 		],
@@ -207,10 +207,7 @@ export const faq: Record<string, [string, string][]> = {
 			"Làm sao chọn size đúng mẫu?",
 			"Xem thông số của mẫu nếu đã có, kết hợp cách đo. Chưa có thông số thì nhờ ELIMAZ tư vấn, không áp bảng của mẫu khác.",
 		],
-		[
-			"Hỗ trợ lúc nào?",
-			"8:30–17:30 từ thứ Hai đến Chủ nhật qua 0868 009 696 hoặc Zalo.",
-		],
+		["Hỗ trợ lúc nào?", "8:30–17:30 từ thứ Hai đến Chủ nhật qua Zalo ELIMAZ."],
 		[
 			"Cần bổ sung ảnh cho hồ sơ ở đâu?",
 			"Mở hồ sơ hỗ trợ được cấp cho bạn, xem yêu cầu bổ sung rồi gửi nội dung hoặc ảnh theo hướng dẫn.",
@@ -234,7 +231,7 @@ export const pendingPages: Record<
 		title: "Tiếp nhận và giải quyết khiếu nại",
 		lead: "Quy trình và thời hạn phản hồi chi tiết đang được ELIMAZ hoàn thiện. Bạn vẫn có thể gửi khiếu nại qua các kênh dưới đây.",
 		known: [
-			"Hotline / Zalo 0868 009 696, 8:30–17:30 từ thứ Hai đến Chủ nhật.",
+			"Zalo ELIMAZ, 8:30–17:30 từ thứ Hai đến Chủ nhật.",
 			"Với đơn đã đặt trên website: mở đơn hàng và chọn “Liên hệ về đơn” để gửi nội dung kèm ảnh; mỗi yêu cầu có mã hồ sơ để theo dõi.",
 			"Gửi yêu cầu chưa đồng nghĩa yêu cầu đã được chấp nhận; ELIMAZ kiểm tra và phản hồi phương án.",
 		],

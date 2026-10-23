@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { productCode, productDisplayName } from "../src/server/nhanh/naming";
+
 it("turns Nhanh's internal names into customer names and keeps the code apart", () => {
 	expect(productDisplayName("EA26.150 SM DÀI TAY CỔ ĐỨC")).toBe(
 		"Sơ mi dài tay cổ đức",

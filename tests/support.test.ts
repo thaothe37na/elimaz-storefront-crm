@@ -1,10 +1,11 @@
-import { it, expect } from "vitest";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import sharp from "sharp";
 import Database from "better-sqlite3";
+import sharp from "sharp";
+import { expect, it } from "vitest";
 import { createSupport } from "../src/server/support/service";
+
 const ref = "TEST-order-example",
 	line = { variantId: "sku-a", quantity: 2 };
 async function setup() {

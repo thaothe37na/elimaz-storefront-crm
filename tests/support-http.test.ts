@@ -1,9 +1,10 @@
-import { it, expect } from "vitest";
 import { mkdtemp } from "node:fs/promises";
-import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import sharp from "sharp";
+import { expect, it } from "vitest";
 import { createHandler } from "../src/server/commerce/http";
+
 const origin = "http://127.0.0.1:4175";
 it("protects request intake and reencoded evidence over HTTP without changing source order", async () => {
 	const handle = createHandler({

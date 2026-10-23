@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import { safeReturnPath } from "../src/features/account/paths";
+
 describe("account return paths", () => {
 	it("retains internal checkout path and rejects scheme-relative, backslash and external destinations", () => {
 		expect(safeReturnPath("/dat-hang")).toBe("/dat-hang");

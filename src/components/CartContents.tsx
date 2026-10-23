@@ -13,6 +13,7 @@ import {
 } from "../features/cart/store";
 import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
+import { support } from "../features/content/config";
 import { salePrice, usePromotions } from "../features/promotions/client";
 import { CartItemEditor } from "./CartItemEditor";
 import { Dialog } from "./Dialog";
@@ -420,7 +421,7 @@ export function CartContents({
 						)}
 						{!drawer && (
 							<a
-								href="https://zalo.me/0868009696"
+								href={support.zalo}
 								target="_blank"
 								rel="noopener noreferrer"
 								className="text-link cart-support-link"

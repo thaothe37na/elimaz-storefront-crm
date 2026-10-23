@@ -4,6 +4,7 @@ import {
 	parseColorName,
 	swatchStyle,
 } from "../src/features/catalog/swatch";
+
 it("reads Nhanh colour names: single, compound, two-tone, shade, pattern, multi", () => {
 	expect(parseColorName("ĐỎ").colors).toEqual(["#b8302f"]);
 	expect(parseColorName("XANH THAN").colors).toEqual(["#1f2a44"]);

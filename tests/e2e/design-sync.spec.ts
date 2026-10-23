@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
 // Task 13: behaviours taken from the approved prototype (design-v2/prototype).
 test("home hero has three banners, follows swipe and never autoplays", async ({
 	page,
@@ -163,9 +164,11 @@ test("footer identifies the business without inventing values and links legal pa
 	await expect(business).toContainText(
 		/Mã số doanh nghiệp: (0107813664|đang cập nhật)/,
 	);
+	// One contact point (owner brief): the Zalo OA, no phone line.
 	await expect(
-		business.getByRole("link", { name: "0868 009 696" }),
-	).toHaveAttribute("href", "tel:0868009696");
+		business.getByRole("link", { name: "Zalo ELIMAZ" }),
+	).toHaveAttribute("href", "https://zalo.me/0966866262");
+	await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
 	// No Bộ Công Thương badge until a verified notification link is configured.
 	await expect(page.getByAltText("Đã thông báo Bộ Công Thương")).toHaveCount(0);
 	await page.locator("footer").getByRole("link", { name: "Khiếu nại" }).click();

@@ -3,6 +3,7 @@ import { Check, Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
 import { commerceRequest } from "../features/commerce/client";
+import { support } from "../features/content/config";
 import { cancelServiceRequest } from "../features/support/cancel";
 import { exchangeReasons, reasons } from "../features/support/client";
 import {
@@ -77,7 +78,12 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 				>
 					Thử lại
 				</button>
-				<a href="tel:0868009696" className="text-link">
+				<a
+					href={support.zalo}
+					className="text-link"
+					target="_blank"
+					rel="noopener noreferrer"
+				>
 					Liên hệ ELIMAZ
 				</a>
 			</div>
@@ -366,14 +372,11 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 				<p>Gửi kèm mã {request.ref} để ELIMAZ tìm đúng yêu cầu.</p>
 				<a
 					className="button secondary full"
-					href="https://zalo.me/0868009696"
+					href={support.zalo}
 					target="_blank"
 					rel="noopener noreferrer"
 				>
 					Chat Zalo
-				</a>
-				<a className="text-link" href="tel:0868009696">
-					0868 009 696
 				</a>
 				<Link
 					className="text-link"

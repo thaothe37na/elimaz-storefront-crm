@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { support } from "../features/content/config";
 import type { SiteConfig } from "../server/site/config";
 import { NewsletterForm } from "./NewsletterForm";
 import Link from "./SmartLink";
@@ -77,11 +78,7 @@ export function Footer({
 									{s.label}
 								</a>
 							))}
-							<a
-								href="https://zalo.me/0868009696"
-								target="_blank"
-								rel="noopener noreferrer"
-							>
+							<a href={support.zalo} target="_blank" rel="noopener noreferrer">
 								Zalo
 							</a>
 						</nav>
@@ -132,7 +129,10 @@ export function Footer({
 					)}
 					<span>Địa chỉ: {b.address ?? pending}</span>
 					<span>
-						Hotline <a href="tel:0868009696">0868 009 696</a>
+						Tư vấn{" "}
+						<a href={support.zalo} target="_blank" rel="noopener noreferrer">
+							{support.label}
+						</a>
 						{b.email && (
 							<>
 								{" · "}

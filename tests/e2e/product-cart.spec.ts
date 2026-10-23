@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
 test("color changes clear incompatible size; adding keeps exact SKU through reload", async ({
 	page,
 }) => {

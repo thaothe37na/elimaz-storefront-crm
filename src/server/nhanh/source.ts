@@ -18,6 +18,7 @@ import { inventoryUpdates, refreshInBackground } from "./sync";
 type BuiltCatalog = {
 	products: (WebProduct & { sourceModelId: number })[];
 	categories: { id: string; name: string }[];
+	upcoming: { id: string; name: string }[];
 };
 const catalogCache = new Map<
 	string,
@@ -166,12 +167,17 @@ export function createNhanhSource(
 				})),
 			});
 		}
+		// Names and order come straight from Nhanh (CRM is the source of truth); a category that has no product on
+		// sale yet is listed as upcoming ("Sắp ra mắt") until staff add one.
 		const used = new Set(products.map((p) => p.categoryId));
+		const all = categories.map((c) => ({
+			id: `nhanh-cat-${c.id}`,
+			name: c.name.trim(),
+		}));
 		return {
 			products,
-			categories: categories
-				.map((c) => ({ id: `nhanh-cat-${c.id}`, name: c.name }))
-				.filter((c) => used.has(c.id)),
+			categories: all.filter((c) => used.has(c.id)),
+			upcoming: all.filter((c) => !used.has(c.id)),
 		};
 	}
 

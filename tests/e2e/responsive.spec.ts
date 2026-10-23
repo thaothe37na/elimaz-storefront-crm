@@ -1,5 +1,6 @@
-import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
 for (const width of [320, 375, 390, 414, 768, 1440])
 	test("no horizontal overflow at " + width, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });

@@ -37,7 +37,7 @@ export const guides: Guide[] = [
 			{
 				title: "Chưa chắc size?",
 				paragraphs: [
-					"Mỗi mẫu có phom riêng, không dùng bảng của mẫu khác. Nhắn ELIMAZ qua Zalo hoặc gọi 0868 009 696 để được tư vấn theo đúng sản phẩm.",
+					"Mỗi mẫu có phom riêng, không dùng bảng của mẫu khác. Nhắn Zalo ELIMAZ để được tư vấn theo đúng sản phẩm.",
 				],
 			},
 		],

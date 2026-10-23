@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
 for (const width of [390, 1440])
 	test(`home follows approved discovery layout at ${width}`, async ({
 		page,

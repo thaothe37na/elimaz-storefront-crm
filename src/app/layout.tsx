@@ -61,10 +61,12 @@ export function generateMetadata(): Metadata {
 export default function Layout({ children }: { children: ReactNode }) {
 	let categories: ReturnType<ReturnType<typeof readCommerce>["categories"]> =
 		[];
+	let upcoming: typeof categories = [];
 	let categoryImages: Record<string, { url: string; alt: string }> = {};
 	try {
 		const api = readCommerce();
 		categories = api.categories();
+		upcoming = api.upcomingCategories();
 		const items: PublicProduct[] = api.catalog({ size: 100 }).items;
 		categoryImages = Object.fromEntries(
 			categories.flatMap((c) => {
@@ -94,6 +96,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 					)}
 					<Header
 						categories={categories}
+						upcoming={upcoming}
 						categoryImages={categoryImages}
 						offers={promoFlags().flash}
 						accounts={customerAuthAvailable()}
