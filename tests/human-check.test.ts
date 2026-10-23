@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { verifyHuman } from "../src/server/security/human-check";
+import {
+	turnstileSecret,
+	turnstileSiteKey,
+	verifyHuman,
+} from "../src/server/security/human-check";
 
 const req = (token?: string) =>
 	new Request("https://elimaz.com/commerce/v1/checkouts", {
@@ -39,5 +43,20 @@ describe("Tôi là con người (Cloudflare Turnstile)", () => {
 			throw new Error("offline");
 		};
 		expect(await verifyHuman(req("tok"), down, "secret")).toBe(false);
+	});
+	it("stays off unless both keys are set and differ", () => {
+		const env = { ...process.env };
+		try {
+			process.env.TURNSTILE_SITE_KEY = "";
+			process.env.TURNSTILE_SECRET_KEY = "0x4secret";
+			expect(turnstileSecret()).toBeUndefined();
+			process.env.TURNSTILE_SITE_KEY = "0x4secret";
+			expect(turnstileSiteKey()).toBeUndefined();
+			process.env.TURNSTILE_SITE_KEY = "0x4site";
+			expect(turnstileSecret()).toBe("0x4secret");
+			expect(turnstileSiteKey()).toBe("0x4site");
+		} finally {
+			process.env = env;
+		}
 	});
 });

@@ -56,7 +56,7 @@ for (const width of [390, 1440])
 			await care.evaluate((el) => getComputedStyle(el, "::after").content),
 		).toBe('"−"');
 		await care.click();
-		await expect(page.locator(".product-panel .product-code")).toContainText(
+		await expect(page.locator(".product-panel .product-meta")).toContainText(
 			"ECV26.002",
 		);
 		await page

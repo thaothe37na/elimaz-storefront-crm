@@ -2460,46 +2460,53 @@ input[type="search"]::-webkit-search-results-button {
 }
 /* PDP size/policy/dock composition from the approved product and density layers. */
 .product-code {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 10px;
 	font-size: 11px;
 	color: var(--muted);
 	letter-spacing: 0.06em;
 }
-/* Product code chip: tap to copy (owner 2026-10-24). */
+/* Meta line under the product title: "Mã: ECV26.002 ⧉ · ★ 4,8 (12 đánh giá)" (SHEIN-style, 2026-10-24). */
+.product-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 14px;
+	/* Sits right under the title, inside the panel's 22px grid gap. */
+	margin-top: -18px;
+	font-size: 12px;
+	color: var(--muted);
+}
 .copy-code {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	gap: 5px;
 	min-height: 32px;
-	padding: 4px 10px;
-	border: 1px solid var(--rule);
-	background: var(--surface);
-	color: var(--ink);
-	font: 600 12px var(--font-body);
-	letter-spacing: 0.04em;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--muted);
+	font: 12px var(--font-body);
 	cursor: pointer;
 }
-.copy-code small {
-	font-weight: 400;
-	color: var(--muted);
+.copy-code b {
+	font-weight: 500;
+	color: var(--ink);
+	letter-spacing: 0.02em;
 }
 .copy-code svg {
 	width: 14px;
 	height: 14px;
+	color: var(--muted);
+	transition: color 120ms;
+}
+.copy-code:hover svg,
+.copy-code:focus-visible svg {
 	color: var(--brown);
 }
-.copy-code:hover {
-	border-color: var(--brown);
-}
-.copy-code em {
-	font-style: normal;
-	font-weight: 500;
+.copy-code span {
 	color: var(--success);
+	font-weight: 500;
 }
-.copy-code em:empty {
+.copy-code span:empty {
 	display: none;
 }
 .product-sticky-buy {
@@ -7406,10 +7413,9 @@ body:has(.tab-bar) .contact-actions {
 .product-rating {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	gap: 5px;
 	min-height: 32px;
-	margin-top: 4px;
-	font-size: 13px;
+	font-size: 12px;
 }
 .product-rating svg {
 	width: 16px;

@@ -180,22 +180,23 @@ export function ProductDetails({
 						onColor={changeColor}
 					/>
 					<section className="product-panel">
-						<div className="product-code">
-							<span>ELIMAZ</span>
-							{product.code && <CopyCode code={product.code} />}
-						</div>
+						<p className="product-code">ELIMAZ</p>
 						<h1>{product.name}</h1>
-						{reviews.summary && reviews.summary.count > 0 && (
-							<a className="product-rating" href="#danh-gia">
-								<Star aria-hidden="true" fill="currentColor" />
-								<strong>
-									{reviews.summary.average?.toLocaleString("vi-VN", {
-										maximumFractionDigits: 1,
-									})}
-								</strong>
-								<span>{reviews.summary.count} đánh giá</span>
-							</a>
-						)}
+						{/* SHEIN-style meta line under the title: product code (tap to copy) · rating. */}
+						<div className="product-meta">
+							{product.code && <CopyCode code={product.code} />}
+							{reviews.summary && reviews.summary.count > 0 && (
+								<a className="product-rating" href="#danh-gia">
+									<Star aria-hidden="true" fill="currentColor" />
+									<strong>
+										{reviews.summary.average?.toLocaleString("vi-VN", {
+											maximumFractionDigits: 1,
+										})}
+									</strong>
+									<span>({reviews.summary.count} đánh giá)</span>
+								</a>
+							)}
+						</div>
 						{price !== undefined &&
 							(sale ? (
 								<>

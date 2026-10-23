@@ -1,15 +1,20 @@
 /**
  * "Tôi là con người" check (Cloudflare Turnstile, owner request 2026-10-24). The browser gets a token from the
  * Turnstile widget — shown only when Cloudflare is unsure about the visitor — and sends it in the
- * x-captcha-response header (the same header the better-auth captcha plugin reads). Off while
- * TURNSTILE_SECRET_KEY is unset (local, e2e), so nothing changes until the keys are configured.
+ * x-captcha-response header (the same header the better-auth captcha plugin reads). Off until both
+ * TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are configured (local, e2e), so nothing changes before that.
  */
 const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
-export const turnstileSecret = () =>
-	process.env.TURNSTILE_SECRET_KEY?.trim() || undefined;
-export const turnstileSiteKey = () =>
-	process.env.TURNSTILE_SITE_KEY?.trim() || undefined;
+const configured = () => {
+	const site = process.env.TURNSTILE_SITE_KEY?.trim(),
+		secret = process.env.TURNSTILE_SECRET_KEY?.trim();
+	// Both keys or neither: with only the secret the server would demand tokens the page cannot produce (every
+	// order blocked); a "site key" equal to the secret would publish the secret in the HTML.
+	return site && secret && site !== secret ? { site, secret } : undefined;
+};
+export const turnstileSecret = () => configured()?.secret;
+export const turnstileSiteKey = () => configured()?.site;
 
 export async function verifyHuman(
 	request: Request,
