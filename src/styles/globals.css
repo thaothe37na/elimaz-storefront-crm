@@ -6831,3 +6831,18 @@ body:has(.tab-bar) .contact-actions {
 		opacity: 0;
 	}
 }
+
+/* Category menu from the tab bar: fills the screen above the bar, which stays visible and usable. */
+.dialog-menu {
+	inset: 0 0 calc(64px + env(safe-area-inset-bottom));
+	max-height: none;
+	box-shadow: none;
+	border-bottom: 1px solid var(--rule);
+}
+.dialog-menu .dialog-header {
+	position: sticky;
+	top: -20px;
+	padding-top: 4px;
+	background: var(--paper);
+	z-index: 1;
+}

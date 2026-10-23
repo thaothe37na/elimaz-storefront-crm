@@ -23,7 +23,11 @@ test("mobile category menu has image categories and support navigation", async (
 	);
 	const box = await menu.boundingBox();
 	expect(box?.width).toBe(390);
-	expect(box?.height).toBeCloseTo(844, 0);
+	// The sheet stops above the tab bar, which stays visible and usable while the menu is open.
+	const tabBar = page.getByRole("navigation", { name: "Điều hướng nhanh" });
+	const bar = await tabBar.boundingBox();
+	expect(box?.height).toBeCloseTo(844 - (bar?.height ?? 0), 0);
+	await expect(tabBar.getByRole("link", { name: "Giỏ hàng" })).toBeVisible();
 	const axe = await new AxeBuilder({ page })
 		.withTags(["wcag2a", "wcag2aa", "wcag21aa"])
 		.analyze();

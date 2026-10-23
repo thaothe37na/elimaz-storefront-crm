@@ -80,7 +80,8 @@ export function TabBar({
 			</Link>
 			<Dialog
 				title="Danh mục"
-				variant="navigation"
+				variant="menu"
+				modal={false}
 				open={menu}
 				onOpenChange={setMenu}
 				trigger={

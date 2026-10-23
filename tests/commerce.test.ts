@@ -258,6 +258,28 @@ describe("fixture API contract", () => {
 		expect(mapped).not.toHaveProperty("payment");
 		expect(mapped).not.toHaveProperty("carrier");
 		expect(mapped.shippingAddress.locationVersion).toBe("v2");
+		expect(mapped.shippingAddress).not.toHaveProperty("email");
+	});
+	it("passes the shopper's optional email to Nhanh as shippingAddress.email", () => {
+		const mapped = toNhanhOrder(
+			{
+				externalRef: "TEST-example",
+				recipient: { ...recipient, email: "lan@example.com" },
+				lines: [{ sourceVariantId: 2175, quantity: 1, unitPrice: 499000 }],
+			},
+			{ depotId: 7, sourceName: "Website" },
+		);
+		expect(mapped.shippingAddress.email).toBe("lan@example.com");
+		expect(() =>
+			toNhanhOrder(
+				{
+					externalRef: "TEST-example",
+					recipient: { ...recipient, email: "khong-phai-email" },
+					lines: [{ sourceVariantId: 2175, quantity: 1, unitPrice: 499000 }],
+				},
+				{ depotId: 7, sourceName: "Website" },
+			),
+		).toThrow();
 	});
 	it("puts the test-order notice first in the CRM note during the order trial", () => {
 		const mapped = toNhanhOrder(

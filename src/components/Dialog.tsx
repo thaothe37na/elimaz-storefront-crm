@@ -10,6 +10,7 @@ export function Dialog({
 	onOpenChange,
 	returnFocusRef,
 	variant = "standard",
+	modal = true,
 }: {
 	title: string;
 	trigger?: ReactNode;
@@ -17,13 +18,21 @@ export function Dialog({
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	returnFocusRef?: RefObject<HTMLElement | null>;
-	variant?: "standard" | "navigation" | "search" | "gallery" | "policy";
+	variant?:
+		| "standard"
+		| "navigation"
+		| "search"
+		| "gallery"
+		| "policy"
+		| "menu";
+	/** false: the rest of the page stays usable (the phone tab bar under the category menu). */
+	modal?: boolean;
 }) {
 	return (
-		<Primitive.Root open={open} onOpenChange={onOpenChange}>
+		<Primitive.Root open={open} onOpenChange={onOpenChange} modal={modal}>
 			{trigger && <Primitive.Trigger asChild>{trigger}</Primitive.Trigger>}
 			<Primitive.Portal>
-				<Primitive.Overlay className="dialog-overlay" />
+				{modal && <Primitive.Overlay className="dialog-overlay" />}
 				<Primitive.Content
 					className={`dialog-content dialog-${variant}`}
 					aria-describedby={undefined}

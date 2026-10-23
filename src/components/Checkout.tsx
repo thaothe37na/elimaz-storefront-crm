@@ -58,6 +58,7 @@ export function Checkout() {
 			name: "",
 			mobile: "",
 			address: "",
+			email: "",
 			cityId: 0,
 			wardId: 0,
 			locationVersion: "v2" as const,
@@ -115,8 +116,11 @@ export function Checkout() {
 		viewport.addEventListener("resize", update);
 		return () => viewport.removeEventListener("resize", update);
 	}, []);
-	const bodyKey = JSON.stringify({ lines: cart, recipient });
-	const recipientValid = recipientSchema.safeParse(recipient).success;
+	// Email is optional: an empty box is left out of the request.
+	const { email, ...required } = recipient;
+	const sent = email.trim() ? { ...required, email: email.trim() } : required;
+	const bodyKey = JSON.stringify({ lines: cart, recipient: sent });
+	const recipientValid = recipientSchema.safeParse(sent).success;
 	// The fee depends only on the cart and the destination: options load as soon as city and ward are chosen,
 	// before the shopper types a name or phone number.
 	const shippingKey = JSON.stringify({
@@ -176,7 +180,7 @@ export function Checkout() {
 		return () => clearTimeout(timer);
 		// choose reads the latest recipient, note and coupon; rerun only when the request itself would change.
 	}, [bodyKey, selected, options, recipientValid]);
-	function change(key: "name" | "mobile" | "address", value: string) {
+	function change(key: "name" | "mobile" | "address" | "email", value: string) {
 		setRecipient((r) => ({
 			...r,
 			[key]:
@@ -206,7 +210,8 @@ export function Checkout() {
 		setShippingMissing(false);
 		setQuote(null);
 		setError("");
-		if (!recipientSchema.safeParse(recipient).success) return;
+		if (!recipientSchema.safeParse(JSON.parse(bodyKey).recipient).success)
+			return;
 		try {
 			const next = await commerceRequest("quotes", quoteSchema, {
 				body: {
@@ -379,6 +384,11 @@ export function Checkout() {
 		address:
 			recipient.address.trim().length < 5
 				? "Nhập số nhà, tên đường."
+				: undefined,
+		email:
+			email.trim() &&
+			!recipientSchema.shape.email.safeParse(email.trim()).success
+				? "Email chưa đúng định dạng."
 				: undefined,
 	};
 	const addressReady = recipient.cityId > 0 && recipient.wardId > 0;
@@ -641,6 +651,18 @@ export function Checkout() {
 								error={showErrors ? fieldErrors.mobile : undefined}
 							/>
 						</div>
+						<FormField
+							id="recipientEmail"
+							label="Email (không bắt buộc)"
+							placeholder="Email nhận thông tin đơn hàng"
+							type="email"
+							value={recipient.email}
+							onChange={(e) => change("email", e.target.value)}
+							inputMode="email"
+							autoComplete="email"
+							maxLength={200}
+							error={showErrors ? fieldErrors.email : undefined}
+						/>
 						<div className="form-section-title">
 							<span>02</span>
 							<h2>Địa chỉ giao hàng</h2>

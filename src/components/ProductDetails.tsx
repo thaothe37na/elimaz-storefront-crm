@@ -355,6 +355,10 @@ export function ProductDetails({
 								</div>
 							) : null}
 							<dl>
+								<div>
+									<dt>Thương hiệu</dt>
+									<dd>ELIMAZ</dd>
+								</div>
 								{product.code && (
 									<div>
 										<dt>Mã sản phẩm</dt>

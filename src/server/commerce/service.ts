@@ -40,6 +40,8 @@ const recipientSchema = z.strictObject({
 	cityId: positive,
 	wardId: positive,
 	locationVersion: z.literal("v2"),
+	/** Optional; Nhanh order/add takes it as shippingAddress.email. */
+	email: z.email().max(200).optional(),
 });
 // Shipping fee depends only on where the parcel goes (Nhanh shipping/fee: city + ward), so shoppers see it before
 // typing their name and phone; the quote still requires the full recipient.

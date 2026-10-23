@@ -26,6 +26,7 @@ export const recipientSchema = z.strictObject({
 	cityId: z.number().int().positive(),
 	wardId: z.number().int().positive(),
 	locationVersion: z.literal("v2"),
+	email: z.email().max(200).optional(),
 });
 export const pricedLineSchema = z.strictObject({
 	variantId: z.string(),
