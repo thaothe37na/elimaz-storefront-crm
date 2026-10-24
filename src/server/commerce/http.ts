@@ -60,6 +60,7 @@ export function createHandler(
 		};
 		try {
 			const api = createCommerce(config);
+			void api.recoverStuck().catch(() => {});
 			const token = request.headers
 				.get("cookie")
 				?.split(";")

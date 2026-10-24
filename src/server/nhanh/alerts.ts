@@ -38,3 +38,18 @@ export function tokenCheck(
 			: `⏳ Kết nối Nhanh còn ${days} ngày. Chủ doanh nghiệp mở /integrations/nhanh/oauth để cấp quyền lại trước hạn.`,
 	);
 }
+
+// A Nhanh event the site could not apply (kept with its error in the inbox): at most one alert a day.
+export function webhookFailed(
+	store: NhanhStore,
+	event: string,
+	now = Date.now(),
+	notify: Notify = notifyStaff,
+) {
+	const today = new Date(now).toISOString().slice(0, 10);
+	if (store.getState("webhookAlertDay") === today) return;
+	store.setState("webhookAlertDay", today);
+	void notify(
+		`⚠️ Web chưa áp dụng được một cập nhật từ Nhanh (${event}). Dữ liệu sẽ tự khớp ở lần đồng bộ sau; nếu lặp lại, xem /quan-tri → Webhook lỗi.`,
+	);
+}

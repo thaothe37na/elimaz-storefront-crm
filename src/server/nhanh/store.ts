@@ -105,7 +105,9 @@ export function createNhanhStore(dataDir: string) {
 					);
 					for (const row of models) m.run(row.id, JSON.stringify(row));
 					const v = db.prepare(
-						"INSERT INTO nhanh_variants(id,model_id,payload) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET model_id=excluded.model_id,payload=excluded.payload",
+						// Older news never overwrites newer: a sync that started before a webhook, a live stock check
+						// or a delete keeps the newer row (stock, hidden) until a later sync.
+						"INSERT INTO nhanh_variants(id,model_id,payload) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET model_id=excluded.model_id,payload=excluded.payload WHERE coalesce(json_extract(nhanh_variants.payload,'$.syncedAt'),0)<=json_extract(excluded.payload,'$.syncedAt')",
 					);
 					for (const row of variants)
 						v.run(
@@ -116,7 +118,7 @@ export function createNhanhStore(dataDir: string) {
 				})(),
 			);
 		},
-		hideVariants(ids: number[]) {
+		hideVariants(ids: number[], at: number) {
 			bump();
 			use((db) =>
 				db.transaction(() => {
@@ -133,6 +135,7 @@ export function createNhanhStore(dataDir: string) {
 								JSON.stringify({
 									...JSON.parse(row.payload),
 									publication: "HIDDEN",
+									syncedAt: Math.max(JSON.parse(row.payload).syncedAt ?? 0, at),
 								}),
 								id,
 							);

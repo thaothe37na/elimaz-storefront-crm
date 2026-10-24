@@ -2,7 +2,11 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { syncOutcome, tokenCheck } from "../src/server/nhanh/alerts";
+import {
+	syncOutcome,
+	tokenCheck,
+	webhookFailed,
+} from "../src/server/nhanh/alerts";
 import { createNhanhStore } from "../src/server/nhanh/store";
 
 const store = async () =>
@@ -39,4 +43,16 @@ it("warns about the Nhanh token under 30 days and when expired, at most once a d
 	tokenCheck(s, inDays(-1), now + 86400000, notify);
 	expect(sent).toHaveLength(2);
 	expect(sent[1]).toContain("hết hạn");
+});
+
+it("tells staff about failed Nhanh events at most once a day", async () => {
+	const s = await store();
+	const sent: string[] = [];
+	const notify = async (t: string) => sent.push(t);
+	const now = Date.parse("2026-10-24T03:00:00Z");
+	webhookFailed(s, "inventoryChange", now, notify);
+	webhookFailed(s, "productUpdate", now + 3600000, notify);
+	expect(sent).toEqual([expect.stringContaining("inventoryChange")]);
+	webhookFailed(s, "productUpdate", now + 86400000, notify);
+	expect(sent).toHaveLength(2);
 });

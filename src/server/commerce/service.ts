@@ -502,6 +502,10 @@ type Store = {
 				createdAt: number;
 				payload: unknown;
 				failed?: string;
+				/** When the single resend after a lost response went out; never resent twice. */
+				resentAt?: number;
+				/** When staff were told this order is still unsettled. */
+				alertedAt?: number;
 				/** Dry run: payload saved to nhanh-dry-run/, nothing sent to Nhanh. */
 				dryRun?: boolean;
 			};
@@ -550,6 +554,10 @@ function sqliteStore(directory: string) {
 				value: string,
 			): Store["intents"][string] | undefined;
 			intentKey(owner: string, intentRef: string): string | undefined;
+			stuckIntents(
+				sentBefore: number,
+				limit: number,
+			): { key: string; row: Store["intents"][string] }[];
 		}) => T,
 	): T {
 		mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -668,6 +676,15 @@ function sqliteStore(directory: string) {
 								)
 								.all(customerId) as { publicRef: string }[];
 						},
+						stuckIntents(sentBefore, limit) {
+							return (
+								db
+									.prepare(
+										"SELECT id, payload FROM intents WHERE json_extract(payload,'$.result.status')='PROCESSING' AND json_extract(payload,'$.nhanh.failed') IS NULL AND json_extract(payload,'$.nhanh.createdAt')<? ORDER BY json_extract(payload,'$.nhanh.createdAt') LIMIT ?",
+									)
+									.all(sentBefore, limit) as { id: string; payload: string }[]
+							).map((r) => ({ key: r.id, row: JSON.parse(r.payload) }));
+						},
 						intentKey(owner, intentRef) {
 							const row = db
 								.prepare(
@@ -764,6 +781,7 @@ let flashSnapshot: {
 } | null = null;
 let flashLoading: Promise<void> | null = null;
 // Live source: settings + stored token + synced catalog must all be present; otherwise unavailable, never fixture.
+const lastRecovery = new Map<string, number>();
 function openNhanh(config: Config) {
 	const read = config.nhanh
 		? { ok: true as const, settings: config.nhanh }
@@ -1485,8 +1503,14 @@ export function createCommerce(config: Config) {
 				source.findOrder(row.nhanh!.appOrderId, row.nhanh!.createdAt),
 			).catch(() => null));
 		if (found) return accept(row, key, { sourceOrderId: found.sourceOrderId });
-		// Not visible yet: resend with the SAME appOrderId (Nhanh blocks duplicates by appId + appOrderId).
-		if (Date.now() - row.nhanh.createdAt < 120000) return row.result;
+		// Not visible yet: resend ONCE with the SAME appOrderId (Nhanh blocks duplicates by appId + appOrderId).
+		// After that only order/list or staff review settle it, so a flaky Nhanh is never hammered with copies.
+		if (Date.now() - row.nhanh.createdAt < 120000 || row.nhanh.resentAt)
+			return row.result;
+		store.transaction((repo) => {
+			if (row.nhanh) row.nhanh.resentAt = Date.now();
+			repo.put("intents", key, row);
+		});
 		try {
 			return accept(row, key, await source.createOrder(row.nhanh.payload));
 		} catch {
@@ -1501,6 +1525,40 @@ export function createCommerce(config: Config) {
 		return new CommerceError("ORDER_NOT_CREATED", 503);
 	}
 	return {
+		/**
+		 * Settles orders whose order/add answer was lost, even when the shopper closed the page: at most once a
+		 * minute per data folder, up to 20 orders sent over two minutes ago (order/list first, then the single
+		 * resend). One staff alert per order still unsettled after 10 minutes.
+		 */
+		async recoverStuck(now = Date.now()) {
+			if (!nhanh) return 0;
+			if (now - (lastRecovery.get(config.dataDir) ?? 0) < 60_000) return 0;
+			lastRecovery.set(config.dataDir, now);
+			const stuck = store.transaction((repo) =>
+				repo.stuckIntents(now - 120_000, 20),
+			);
+			let settled = 0;
+			for (const { key, row } of stuck) {
+				const result = await recoverNhanh(nhanh, row, key).catch(
+					() => row.result,
+				);
+				if (result.status === "ACCEPTED") settled++;
+				else if (
+					row.nhanh &&
+					!row.nhanh.alertedAt &&
+					now - row.nhanh.createdAt > 600_000
+				) {
+					store.transaction((repo) => {
+						if (row.nhanh) row.nhanh.alertedAt = now;
+						repo.put("intents", key, row);
+					});
+					void notifyStaff(
+						`⚠️ Đơn web ${row.nhanh.appOrderId} chưa xác nhận được với Nhanh sau 10 phút. Kiểm tra trong Nhanh theo mã này (không tạo lại đơn); xem /quan-tri → Đơn cần kiểm tra.`,
+					);
+				}
+			}
+			return settled;
+		},
 		categories: () =>
 			nhanh
 				? sourceRead(() => nhanh.catalog().categories)

@@ -123,7 +123,12 @@ export function createNhanhClient(options: NhanhClientOptions) {
 				warning: r.warning,
 			};
 		const code = r.errorCode ?? "NHANH_ERROR";
-		if (code === "ERR_429" || code === "ERR_EXCEEDED_RATE_LIMIT") {
+		const limited = code === "ERR_429" || code === "ERR_EXCEEDED_RATE_LIMIT";
+		// Nhanh answers its own refusals with HTTP 200. A server error (5xx) during a write may have created the
+		// order before failing, so it is an unknown outcome, never a definite refusal the shopper may retry anew.
+		if (write && !limited && response.status >= 500)
+			throw new NhanhUnknownOutcome({ status: response.status, code });
+		if (limited) {
 			const info = z
 				.object({
 					unlockedAt: z.number().optional(),

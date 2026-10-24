@@ -837,6 +837,86 @@ describe("COMMERCE_MODE=nhanh", () => {
 		expect(ids[1]).toBe(ids[0]);
 		expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(2);
 	});
+	it("never resends a lost order a second time, even when the resend is lost too", async () => {
+		const { api, fake } = await setup({
+			"order/add": () => new Error("socket hang up"),
+		});
+		const c = api();
+		const q = await quoteFor(c);
+		const r = await c.checkout("owner", {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-checkout-key-resend-2",
+		});
+		const now = Date.now();
+		try {
+			for (const later of [121_000, 300_000, 3_600_000]) {
+				vi.spyOn(Date, "now").mockReturnValue(now + later);
+				expect((await c.intent("owner", r.intentRef)).status).toBe(
+					"PROCESSING",
+				);
+			}
+		} finally {
+			vi.restoreAllMocks();
+		}
+		expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(2);
+	});
+	it("settles a lost order in the background after the shopper left, and alerts staff once if it stays unsettled", async () => {
+		let appOrderId = "";
+		let listed = false;
+		const { api } = await setup({
+			"order/add": (b) => {
+				appOrderId = (b.channel as { appOrderId: string }).appOrderId;
+				return new Error("socket hang up");
+			},
+			"order/list": () => ({
+				code: 1,
+				data: listed
+					? [{ info: { id: 9005, status: 54 }, channel: { appOrderId } }]
+					: [],
+				paginator: { next: null },
+			}),
+		});
+		const c = api();
+		const q = await quoteFor(c);
+		const r = await c.checkout("owner", {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-checkout-key-sweep",
+		});
+		expect(r.status).toBe("PROCESSING");
+		const sent: string[] = [];
+		vi.stubEnv("TELEGRAM_BOT_TOKEN", "1:x");
+		vi.stubEnv("TELEGRAM_CHAT_ID", "-1");
+		vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => {
+			sent.push(JSON.parse(String(init.body)).text);
+			return new Response("{}");
+		});
+		const start = Date.now();
+		const at = (ms: number) =>
+			vi.spyOn(Date, "now").mockReturnValue(start + ms);
+		try {
+			// Too early: nothing to do yet.
+			at(30_000);
+			expect(await c.recoverStuck(start + 30_000)).toBe(0);
+			// Still not in Nhanh after 11 minutes (the one resend is lost too): one staff alert, not more.
+			at(660_000);
+			expect(await c.recoverStuck(start + 660_000)).toBe(0);
+			at(780_000);
+			expect(await c.recoverStuck(start + 780_000)).toBe(0);
+			expect(sent).toHaveLength(1);
+			expect(sent[0]).toContain(appOrderId);
+			// Nhanh lists it later: settled without the shopper.
+			listed = true;
+			at(900_000);
+			expect(await c.recoverStuck(start + 900_000)).toBe(1);
+			expect((await c.intent("owner", r.intentRef)).status).toBe("ACCEPTED");
+		} finally {
+			vi.restoreAllMocks();
+			vi.unstubAllGlobals();
+			vi.unstubAllEnvs();
+		}
+	});
 	it("keeps selling from the last catalog while a refresh fails, and clears the admin warning once a sync works", async () => {
 		let down = false;
 		const { api, fake, settings, dataDir } = await setup({
@@ -874,6 +954,41 @@ describe("COMMERCE_MODE=nhanh", () => {
 		expect(store.variant(2175)?.available).toBe(1);
 		store.setAvailable([{ id: 2175, available: 4 }], at + 1000);
 		expect(store.variant(2175)?.available).toBe(4);
+	});
+	it("a catalog sync that started before a delete or a newer stock count does not undo them", async () => {
+		const { dataDir } = await setup();
+		const store = createNhanhStore(dataDir);
+		const db = new Database(join(dataDir, "nhanh.sqlite"), { readonly: true });
+		const modelId = (
+			db
+				.prepare("SELECT model_id m FROM nhanh_variants WHERE id=2175")
+				.get() as {
+				m: number;
+			}
+		).m;
+		db.close();
+		const old = store.variant(2175)!;
+		const t = Date.now() + 60_000;
+		store.hideVariants([2175], t);
+		store.upsertCatalog(
+			[],
+			[
+				{
+					modelId,
+					variant: { ...old, publication: "SELLABLE", available: 50 },
+				},
+			],
+			t - 5_000,
+		);
+		expect(store.variant(2175)?.publication).toBe("HIDDEN");
+		expect(store.variant(2175)?.available).toBe(old.available);
+		// A later sync applies normally.
+		store.upsertCatalog(
+			[],
+			[{ modelId, variant: { ...old, available: 7 } }],
+			t + 5_000,
+		);
+		expect(store.variant(2175)?.available).toBe(7);
 	});
 	it("refuses broken webhooks, keeps unreadable data for review, and hides deleted products", async () => {
 		const { api, dataDir, settings } = await setup();

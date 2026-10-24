@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { syncOutcome } from "./alerts";
+import { syncOutcome, webhookFailed } from "./alerts";
 import { createNhanhClient, NhanhError } from "./client";
 import type { NhanhSettings } from "./config";
 import {
@@ -397,7 +397,7 @@ export function processWebhooks(store: NhanhStore, settings: NhanhSettings) {
 					if (store.getState(`desc:${m.id}`))
 						store.setState(`desc:${m.id}`, JSON.stringify({ at: 0 }));
 			} else if (row.event === "productDelete") {
-				store.hideVariants(z.array(int).parse(body.data));
+				store.hideVariants(z.array(int).parse(body.data), row.receivedAt);
 			} else if (row.event === "inventoryChange") {
 				store.setAvailable(
 					inventoryUpdates(
@@ -427,6 +427,7 @@ export function processWebhooks(store: NhanhStore, settings: NhanhSettings) {
 				row.id,
 				e instanceof Error ? e.message.slice(0, 200) : "ERROR",
 			);
+			webhookFailed(store, row.event);
 		}
 	}
 	if (done.length) purgeWebhooks(settings.dataDir);

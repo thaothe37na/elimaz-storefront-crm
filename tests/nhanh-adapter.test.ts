@@ -154,6 +154,35 @@ describe("Nhanh client", () => {
 		);
 		expect(Date.now() - started).toBeLessThan(2000);
 	});
+	it("treats a 5xx with an error body on order/add as unknown (it may have been created), but a 200 refusal as definite", async () => {
+		const answer = (status: number) =>
+			(async () =>
+				new Response(JSON.stringify({ code: 0, errorCode: "ERR_SERVER" }), {
+					status,
+					headers: { "Content-Type": "application/json" },
+				})) as unknown as typeof fetch;
+		const make = (status: number) =>
+			createNhanhClient({
+				appId: 1,
+				businessId: 220244,
+				accessToken: "a".repeat(64),
+				fetch: answer(status),
+			});
+		await expect(make(502).call("order/add", {})).rejects.toBeInstanceOf(
+			NhanhUnknownOutcome,
+		);
+		const refused = await make(200)
+			.call("order/add", {})
+			.catch((x) => x);
+		expect(refused).not.toBeInstanceOf(NhanhUnknownOutcome);
+		expect(refused.code).toBe("ERR_SERVER");
+		// Reads stay plain errors either way.
+		expect(
+			await make(502)
+				.call("product/list")
+				.catch((x) => x instanceof NhanhUnknownOutcome),
+		).toBe(false);
+	});
 	it("follows paginator.next exactly as returned and stops when it is absent", async () => {
 		const { api, calls } = client([
 			{ code: 1, data: [{ id: 3 }, { id: 2 }], paginator: { next: { id: 2 } } },

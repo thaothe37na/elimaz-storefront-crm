@@ -27,6 +27,15 @@ export async function GET(request: Request) {
 		} catch (e) {
 			checks.commerce = (e as { code?: string }).code ?? "UNAVAILABLE";
 		}
+	// The container check calls this every 30 s, so it doubles as the heartbeat for background work that must not
+	// wait for shoppers: catalog/stock sync and token alerts (started by a read), and settling lost orders.
+	// Never awaited and never part of the answer.
+	if (live)
+		void (async () => {
+			const api = readCommerce();
+			api.categories();
+			await api.recoverStuck();
+		})().catch(() => {});
 	const healthy = Object.values(checks).every((v) => v === "ok");
 	return Response.json(
 		{
