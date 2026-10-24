@@ -6090,49 +6090,90 @@ body:has(.tab-bar) .contact-actions {
 		bottom: calc(20px + env(safe-area-inset-bottom));
 	}
 }
-/* Zalo button (owner's pick, 2026-10-24): the real Zalo app icon, smaller, with a soft shadow, floating gently up
-   and down; still on hover and for reduced motion. */
+/* Zalo button (owner's pick, 2026-10-24): the real Zalo app icon at 42px with a soft shadow. Like a ringing phone,
+   every few seconds it rings (a short wiggle) while two soft blue rings spread out around it; still on hover and
+   for reduced motion. */
 .contact-actions .contact-zalo {
-	width: 48px;
-	height: 48px;
+	width: 42px;
+	height: 42px;
 	padding: 0;
 	background: transparent;
 	border: 0;
-	border-radius: 12px;
+	border-radius: 11px;
 	box-shadow: none;
-	animation: zalo-float 2.8s ease-in-out infinite;
-	will-change: transform;
 }
 .contact-actions .contact-zalo img {
+	position: relative;
 	width: 100%;
 	height: 100%;
-	border-radius: 12px;
-	filter: drop-shadow(0 5px 10px rgb(0 80 200 / 0.35))
+	border-radius: 11px;
+	filter: drop-shadow(0 4px 9px rgb(0 80 200 / 0.35))
 		drop-shadow(0 1px 2px rgb(0 0 0 / 0.15));
-	animation: none;
+	transform-origin: 50% 60%;
+	animation: zalo-ring 3s ease-in-out infinite;
 }
-/* The shared halo ring and hover lift would fight the float; the float is the only motion. */
-.contact-actions .contact-zalo::before {
-	display: none;
+.contact-actions .contact-zalo::before,
+.contact-actions .contact-zalo::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border: 0;
+	border-radius: 50%;
+	background: rgb(0 104 255 / 0.4);
+	opacity: 0;
+	pointer-events: none;
+	animation: zalo-wave 3s ease-out infinite;
+}
+.contact-actions .contact-zalo::after {
+	animation-delay: 0.35s;
 }
 .contact-actions .contact-zalo:hover {
 	transform: none;
 }
-@keyframes zalo-float {
+@keyframes zalo-ring {
 	0%,
+	34%,
 	100% {
-		transform: translateY(0);
+		transform: rotate(0);
 	}
-	50% {
-		transform: translateY(-6px);
+	4%,
+	12%,
+	20% {
+		transform: rotate(-12deg);
+	}
+	8%,
+	16%,
+	24% {
+		transform: rotate(12deg);
+	}
+	29% {
+		transform: rotate(-4deg);
 	}
 }
-.contact-actions .contact-zalo:hover,
-.contact-actions .contact-zalo:focus-visible {
+@keyframes zalo-wave {
+	0% {
+		transform: scale(0.95);
+		opacity: 0.9;
+	}
+	50%,
+	100% {
+		transform: scale(1.8);
+		opacity: 0;
+	}
+}
+.contact-actions .contact-zalo:hover img,
+.contact-actions .contact-zalo:hover::before,
+.contact-actions .contact-zalo:hover::after,
+.contact-actions .contact-zalo:focus-visible img,
+.contact-actions .contact-zalo:focus-visible::before,
+.contact-actions .contact-zalo:focus-visible::after {
 	animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
-	.contact-actions .contact-zalo {
+	.contact-actions .contact-zalo img,
+	.contact-actions .contact-zalo::before,
+	.contact-actions .contact-zalo::after {
 		animation: none;
 	}
 }
