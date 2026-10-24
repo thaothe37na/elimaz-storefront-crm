@@ -24,6 +24,12 @@ for (const width of [390, 1440])
 		await page.setViewportSize({ width, height: 900 });
 		await cart(page);
 		await page.goto("/san-pham");
+		// The last shopping page is stored after hydration; wait for it before leaving (slow CI machines).
+		await expect
+			.poll(() =>
+				page.evaluate(() => sessionStorage.getItem("elimaz-last-browse")),
+			)
+			.toBe("/san-pham");
 		await page.goto("/gio-hang");
 		await expect(page.locator(".cart-item")).toHaveCount(1);
 		const header = page.locator(".focus-header");

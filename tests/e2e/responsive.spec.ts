@@ -49,6 +49,7 @@ for (const width of [320, 375, 390, 414, 768, 1440])
 test("core shell and product page have no critical/serious automated accessibility violations", async ({
 	page,
 }) => {
+	test.setTimeout(180_000); // 13 pages, each compiled on first visit in dev mode
 	for (const route of [
 		"/",
 		"/san-pham/chan-vay-chu-a-xoe",

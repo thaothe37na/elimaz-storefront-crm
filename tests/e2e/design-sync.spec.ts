@@ -254,6 +254,10 @@ test("product page suggests pieces to pair and remembers recently viewed models"
 	await expect(
 		page.getByRole("region", { name: "Sản phẩm đã xem" }),
 	).toHaveCount(0);
+	// The visit is stored after hydration; on a slow machine wait for it before leaving the page.
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem("elimaz-recent-v1")))
+		.toContain("chan-vay-chu-a-xoe");
 	await page.goto("/san-pham/quan-suong-khoa-suon");
 	const recent = page.getByRole("region", { name: "Sản phẩm đã xem" });
 	await expect(recent.locator(".product-card")).toHaveCount(1);
