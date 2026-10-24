@@ -175,15 +175,64 @@ for (const [width, height] of widths)
 					.locator(".order-dock")
 					.getByRole("button", { name: "Đặt hàng" });
 				await expect(order).toBeInViewport();
+				if (width >= 1000) {
+					// Desktop: the list is open, and the whole summary stays on screen while the page scrolls (a long
+					// list scrolls inside it instead).
+					await expect(page.locator(".summary-toggle")).toHaveAttribute(
+						"open",
+						"",
+					);
+					await expect(page.locator(".checkout-products article")).toHaveCount(
+						lines.length,
+					);
+					const end = await page.evaluate(
+						() =>
+							document.querySelector(".checkout-form")!.getBoundingClientRect()
+								.bottom +
+							scrollY -
+							innerHeight,
+					);
+					// From the top to where the form ends (past it the footer comes in and the summary scrolls on, as usual).
+					for (const y of [
+						0,
+						Math.max(0, Math.min(300, Math.floor(end / 2))),
+						Math.max(0, Math.floor(end)),
+						100000,
+					]) {
+						await page.evaluate((y) => scrollTo(0, y), y);
+						await page.waitForTimeout(150);
+						const fit = await page.evaluate(() => {
+							const box = document
+								.querySelector(".checkout-summary")!
+								.getBoundingClientRect();
+							const head = document
+								.querySelector(".focus-header")!
+								.getBoundingClientRect();
+							return {
+								top: box.top - head.bottom,
+								bottom: innerHeight - box.bottom,
+							};
+						});
+						expect(
+							fit.bottom,
+							`${label} checkout: summary leaves the screen at scroll ${y}`,
+						).toBeGreaterThanOrEqual(-1);
+						if (y > 0)
+							expect(
+								fit.top,
+								`${label} checkout: summary under the header at scroll ${y}`,
+							).toBeGreaterThanOrEqual(-1);
+					}
+					await page.evaluate(() => scrollTo(0, 0));
+				}
 				if ((width === 390 || width === 1440) && lines.length === 8)
 					await page.screenshot({
 						path: `docs/release/screenshots/matrix-checkout-${width}-${name.includes("dài") ? "long" : "8"}.png`,
 						fullPage: false,
 					});
-				// Folded when the open list would push "Đặt hàng" off screen; the arrow opens every line.
-				const details = page.locator(".summary-toggle");
-				if ((await details.getAttribute("open")) === null) {
-					await details.locator("summary").click();
+				if (width < 1000) {
+					// Phones: the list opens from the arrow and shows every line.
+					await page.locator(".summary-toggle summary").click();
 					await expect(page.locator(".checkout-products article")).toHaveCount(
 						lines.length,
 					);

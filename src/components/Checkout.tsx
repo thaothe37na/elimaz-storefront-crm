@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { itemsLabel } from "../features/cart/model";
 import { useCart } from "../features/cart/store";
 import {
 	type DeliveryEstimate as DeliveryEstimateValue,
@@ -174,29 +175,52 @@ export function Checkout({
 	}, [quote]);
 	// Desktop opens the order list when it is short; from 4 lines it starts folded like on phones (owner
 	// 2026-10-24: a long list pushed the total and "Đặt hàng" off the screen), with the arrow to open it.
-	// Desktop opens the order list only when "Đặt hàng" still fits on the screen with it open; otherwise the list
-	// starts folded like on phones, with the arrow to open it (owner 2026-10-24; measured, so it holds for any
-	// number of lines, long names and window height).
+	// Desktop: the summary stays on screen (sticky under the header) with the order list open; when the list is
+	// long only the list scrolls inside, so the total and "Đặt hàng" are always visible (owner 2026-10-24).
 	const dock = useRef<HTMLDivElement>(null),
-		summaryBox = useRef<HTMLDetailsElement>(null);
-	const [folds, setFolds] = useState(false);
+		summaryColumn = useRef<HTMLDivElement>(null),
+		productList = useRef<HTMLDivElement>(null);
 	useBottomBarSpace(dock);
+	useEffect(() => {
+		setSummaryOpen(desktop);
+	}, [desktop]);
 	useLayoutEffect(() => {
-		if (!desktop) {
-			setFolds(true);
-			setSummaryOpen(false);
+		const column = summaryColumn.current,
+			list = productList.current;
+		if (!list) return;
+		if (!desktop || !column) {
+			list.style.maxHeight = "";
 			return;
 		}
-		const box = summaryBox.current,
-			button = submitButton.current;
-		if (!box || !button || status !== "ready") return;
-		box.open = true;
-		const fits = button.getBoundingClientRect().bottom <= innerHeight;
-		// Put the element back ourselves: React skips the update when the state value does not change.
-		box.open = fits;
-		setFolds(!fits);
-		setSummaryOpen(fits);
-	}, [desktop, cart.length, status, items.length]);
+		// The summary must fit (1) under the page top where it starts and (2) between the header and the footer once
+		// stuck, also at the very end of the page; the list takes what is left and scrolls inside.
+		const measure = () => {
+			list.style.maxHeight = "";
+			const box = column.getBoundingClientRect();
+			const rest = box.height - list.getBoundingClientRect().height;
+			const stuck = Number.parseFloat(getComputedStyle(column).top) || 0;
+			const start = box.top + scrollY;
+			const page = column.closest(".checkout-page");
+			const footer = document.querySelector(".focus-footer");
+			const end =
+				(page
+					? Number.parseFloat(getComputedStyle(page).paddingBottom) || 0
+					: 0) +
+				(footer
+					? footer.getBoundingClientRect().height +
+						(Number.parseFloat(getComputedStyle(footer).marginTop) || 0)
+					: 0);
+			const room = Math.min(
+				innerHeight - start - 24,
+				innerHeight - stuck - end - 16,
+			);
+			// Never shorter than one product row (short laptop screens).
+			list.style.maxHeight = `${Math.max(88, room - rest)}px`;
+		};
+		measure();
+		addEventListener("resize", measure);
+		return () => removeEventListener("resize", measure);
+	});
 	useEffect(() => {
 		const media = matchMedia("(min-width:1000px)");
 		const sync = () => setDesktop(media.matches);
@@ -626,16 +650,15 @@ export function Checkout({
 				<span>03 Hoàn tất</span>
 			</nav>
 			<div className="checkout-layout">
-				<div className="checkout-summary">
+				<div className="checkout-summary" ref={summaryColumn}>
 					<details
-						ref={summaryBox}
-						className={"summary-toggle" + (folds ? " is-long" : "")}
+						className="summary-toggle"
 						open={summaryOpen}
 						onToggle={(e) => setSummaryOpen(e.currentTarget.open)}
 					>
 						<summary>
 							<span>
-								Đơn hàng <small>({count} sản phẩm)</small>
+								Đơn hàng <small>({itemsLabel(cart)})</small>
 							</span>
 							<span>
 								{money(totalValue)}
@@ -644,7 +667,7 @@ export function Checkout({
 						</summary>
 						<div className="summary">
 							<h2 className="sr-only">Tóm tắt đơn hàng</h2>
-							<div className="checkout-products">
+							<div className="checkout-products" ref={productList}>
 								{resolved.map(({ line, product, variant }) => {
 									const photo =
 										product && variant

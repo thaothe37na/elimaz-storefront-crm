@@ -3436,15 +3436,18 @@ input[type="search"]::-webkit-search-results-button {
 		grid-row: 1;
 	}
 	.summary-toggle > summary {
+		pointer-events: none;
 		font-size: 13px;
 	}
-	/* A short list is always open on desktop; a long one keeps its arrow (folded by default). */
-	.summary-toggle:not(.is-long) > summary {
-		pointer-events: none;
-	}
-	.summary-toggle:not(.is-long) > summary svg,
+	.summary-toggle > summary svg,
 	.summary-toggle .total {
 		display: none;
+	}
+	/* A long order scrolls inside the list (its max-height is measured), so the summary fits the window. */
+	.checkout-products {
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
 	}
 	.order-dock {
 		position: static;
@@ -8220,4 +8223,32 @@ body:has(.tab-bar) .contact-actions {
 	margin: 10px 0 0;
 	color: var(--muted);
 	font-size: 11px;
+}
+@media (min-width: 1000px) {
+	/* The summary column starts level with the page title (as SHEIN's order summary), not under the title and
+	   steps: ~150px more room, so the whole summary fits on 768–800px-high screens (layout matrix 2026-10-24). */
+	.checkout-page {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 350px;
+		column-gap: 54px;
+		align-items: start;
+	}
+	.checkout-page > .checkout-trust {
+		grid-column: 1 / -1;
+	}
+	.checkout-page > h1,
+	.checkout-page > .steps {
+		grid-column: 1;
+	}
+	.checkout-page > .checkout-layout {
+		display: contents;
+	}
+	.checkout-page .checkout-form {
+		grid-column: 1;
+		grid-row: auto;
+	}
+	.checkout-page .checkout-summary {
+		grid-column: 2;
+		grid-row: 2 / span 3;
+	}
 }

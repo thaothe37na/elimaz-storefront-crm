@@ -3,7 +3,7 @@ import { Minus, Plus, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { Fragment, useEffect, useRef, useState } from "react";
-import type { CartLine } from "../features/cart/model";
+import { type CartLine, itemsLabel } from "../features/cart/model";
 import {
 	cartWriteMessage,
 	confirmRemoveFromCart,
@@ -277,7 +277,7 @@ export function CartContents({
 						</div>
 					) : (
 						<>
-							<p className="cart-item-count">{lines.length} sản phẩm</p>
+							<p className="cart-item-count">{itemsLabel(lines)}</p>
 							<div className="cart-items" id="cart-items">
 								{resolved.map(({ line, product, variant }, i) => {
 									const image =
@@ -565,7 +565,7 @@ export function CartContents({
 				{!drawer && lines.length > 0 && status === "ready" && (
 					<div className="cart-total-bar" ref={totalBar}>
 						<div className="cart-total-text">
-							<span>Tạm tính · {count} sản phẩm</span>
+							<span>Tạm tính · {itemsLabel(lines)}</span>
 							<strong>{missing ? "Chưa xác định" : money(total)}</strong>
 							{freeShipThreshold && !missing && (
 								<small
