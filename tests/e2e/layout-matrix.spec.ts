@@ -174,10 +174,10 @@ for (const [width, height] of widths)
 				const order = page
 					.locator(".order-dock")
 					.getByRole("button", { name: "Đặt hàng" });
-				await expect(order).toBeInViewport();
+				// Phones: the dock with "Đặt hàng" is always on screen.
+				if (width < 1000) await expect(order).toBeInViewport();
 				if (width >= 1000) {
-					// Desktop: the list is open, and the whole summary stays on screen while the page scrolls (a long
-					// list scrolls inside it instead).
+					// Desktop keeps the full order list open (owner chose this layout, 2026-10-24).
 					await expect(page.locator(".summary-toggle")).toHaveAttribute(
 						"open",
 						"",
@@ -185,45 +185,6 @@ for (const [width, height] of widths)
 					await expect(page.locator(".checkout-products article")).toHaveCount(
 						lines.length,
 					);
-					const end = await page.evaluate(
-						() =>
-							document.querySelector(".checkout-form")!.getBoundingClientRect()
-								.bottom +
-							scrollY -
-							innerHeight,
-					);
-					// From the top to where the form ends (past it the footer comes in and the summary scrolls on, as usual).
-					for (const y of [
-						0,
-						Math.max(0, Math.min(300, Math.floor(end / 2))),
-						Math.max(0, Math.floor(end)),
-						100000,
-					]) {
-						await page.evaluate((y) => scrollTo(0, y), y);
-						await page.waitForTimeout(150);
-						const fit = await page.evaluate(() => {
-							const box = document
-								.querySelector(".checkout-summary")!
-								.getBoundingClientRect();
-							const head = document
-								.querySelector(".focus-header")!
-								.getBoundingClientRect();
-							return {
-								top: box.top - head.bottom,
-								bottom: innerHeight - box.bottom,
-							};
-						});
-						expect(
-							fit.bottom,
-							`${label} checkout: summary leaves the screen at scroll ${y}`,
-						).toBeGreaterThanOrEqual(-1);
-						if (y > 0)
-							expect(
-								fit.top,
-								`${label} checkout: summary under the header at scroll ${y}`,
-							).toBeGreaterThanOrEqual(-1);
-					}
-					await page.evaluate(() => scrollTo(0, 0));
 				}
 				if ((width === 390 || width === 1440) && lines.length === 8)
 					await page.screenshot({

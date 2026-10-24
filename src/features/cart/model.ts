@@ -130,11 +130,7 @@ export function reduceCartLine(lines: CartLine[], expected: CartLine) {
 		),
 	}).lines;
 }
-/** "2 sản phẩm" or, when some line has more than one piece, "2 sản phẩm, 4 chiếc" (owner 2026-10-24: lines and
- * pieces were mixed up). */
-export function itemsLabel(lines: { quantity: number }[]) {
-	const pieces = lines.reduce((n, l) => n + l.quantity, 0);
-	return pieces > lines.length
-		? `${lines.length} sản phẩm, ${pieces} chiếc`
-		: `${lines.length} sản phẩm`;
+/** Products in the order, counted by model line ("2 sản phẩm" for 2 lines of 2 pieces each; owner 2026-10-24). */
+export function itemsLabel(lines: unknown[]) {
+	return `${lines.length} sản phẩm`;
 }
