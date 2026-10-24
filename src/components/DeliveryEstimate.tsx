@@ -46,7 +46,6 @@ export function DeliveryEstimate({
 					{range ? (
 						<>
 							<b>Dự kiến nhận hàng:</b> <strong>{range}</strong>
-							<small>Theo thời gian giao thực tế của các đơn gần đây</small>
 						</>
 					) : (
 						<b>Giao hàng toàn quốc</b>

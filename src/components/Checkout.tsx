@@ -1065,9 +1065,6 @@ export function Checkout({
 											:
 										</b>{" "}
 										<strong>{eta}</strong>
-										<small>
-											Theo thời gian giao thực tế của các đơn gần đây
-										</small>
 									</span>
 								</div>
 							)}

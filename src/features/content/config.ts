@@ -1,6 +1,6 @@
 export const support = {
 	// One contact point for advice, care and complaints (owner brief): Zalo, no phone line.
-	zalo: "https://zalo.me/0966866262",
+	zalo: "https://zalo.me/266922216953909495", // Zalo OA "Elimaz fashion" (owner, 2026-10-24)
 	label: "Zalo ELIMAZ",
 	hours: "8:30–17:30, thứ Hai–Chủ nhật",
 };

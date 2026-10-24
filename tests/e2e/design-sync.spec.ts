@@ -155,7 +155,7 @@ test("footer identifies the business without inventing values and links legal pa
 	// One contact point (owner brief): the Zalo OA, no phone line.
 	await expect(
 		business.getByRole("link", { name: "Zalo ELIMAZ" }),
-	).toHaveAttribute("href", "https://zalo.me/0966866262");
+	).toHaveAttribute("href", "https://zalo.me/266922216953909495");
 	await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
 	// No Bộ Công Thương badge until a verified notification link is configured.
 	await expect(page.getByAltText("Đã thông báo Bộ Công Thương")).toHaveCount(0);
@@ -242,7 +242,7 @@ test("careers page shows values, the open roles and how to apply", async ({
 	).toBeVisible();
 	await expect(
 		page.getByRole("link", { name: "Gửi CV qua Zalo" }).first(),
-	).toHaveAttribute("href", "https://zalo.me/0966866262");
+	).toHaveAttribute("href", "https://zalo.me/266922216953909495");
 });
 test("product page suggests pieces to pair and remembers recently viewed models", async ({
 	page,

@@ -20,7 +20,7 @@ test("mobile navigation closes and returns focus; support links use confirmed co
 		page
 			.getByRole("navigation", { name: "Liên hệ ELIMAZ" })
 			.getByLabel("Zalo ELIMAZ"),
-	).toHaveAttribute("href", "https://zalo.me/0966866262");
+	).toHaveAttribute("href", "https://zalo.me/266922216953909495");
 });
 test("search stays usable without overlapping input or horizontal scroll", async ({
 	page,
