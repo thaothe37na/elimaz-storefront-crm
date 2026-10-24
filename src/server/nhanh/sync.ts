@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { syncOutcome } from "./alerts";
 import { createNhanhClient, NhanhError } from "./client";
 import type { NhanhSettings } from "./config";
 import {
@@ -390,7 +391,7 @@ export function processWebhooks(store: NhanhStore, settings: NhanhSettings) {
 			const body = JSON.parse(row.payload) as { data?: unknown };
 			if (row.event === "productAdd" || row.event === "productUpdate") {
 				const split = splitProducts([body.data], settings.depotId, false);
-				store.upsertCatalog(split.models, split.variants, now());
+				store.upsertCatalog(split.models, split.variants, row.receivedAt);
 				// Content may have changed: refetch descriptions on the next sync.
 				for (const m of split.models)
 					if (store.getState(`desc:${m.id}`))
@@ -403,7 +404,7 @@ export function processWebhooks(store: NhanhStore, settings: NhanhSettings) {
 						z.array(z.unknown()).parse(body.data),
 						settings.depotId,
 					),
-					now(),
+					row.receivedAt,
 				);
 			} else if (row.event === "orderAdd" || row.event === "orderUpdate") {
 				const o = mapOrderProjection(body.data);
@@ -522,12 +523,9 @@ export function refreshInBackground(
 	if (running || (current && now() - last < maxAgeMs)) return running;
 	// The admin warning shows the latest run only: a later successful sync clears it.
 	running = syncCatalog(client, settings, store)
-		.then(() => store.setState("lastSyncError", ""))
+		.then(() => syncOutcome(store, ""))
 		.catch((e) =>
-			store.setState(
-				"lastSyncError",
-				e instanceof NhanhError ? e.code : "SYNC_FAILED",
-			),
+			syncOutcome(store, e instanceof NhanhError ? e.code : "SYNC_FAILED"),
 		)
 		.finally(() => {
 			running = null;

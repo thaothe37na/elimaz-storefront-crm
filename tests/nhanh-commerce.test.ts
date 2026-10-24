@@ -860,6 +860,17 @@ describe("COMMERCE_MODE=nhanh", () => {
 		await refreshInBackground(client, settings, store, 0);
 		expect(store.getState("lastSyncError")).toBeFalsy();
 	});
+	it("never lets an older stock update overwrite a newer one", async () => {
+		const { dataDir } = await setup();
+		const store = createNhanhStore(dataDir);
+		const at = Date.now() + 60_000;
+		store.setAvailable([{ id: 2175, available: 1 }], at);
+		// A webhook that arrived earlier but was applied later, or a sync that started before: ignored.
+		store.setAvailable([{ id: 2175, available: 9 }], at - 1000);
+		expect(store.variant(2175)?.available).toBe(1);
+		store.setAvailable([{ id: 2175, available: 4 }], at + 1000);
+		expect(store.variant(2175)?.available).toBe(4);
+	});
 	it("rejects an address that Nhanh did not list under the chosen city", async () => {
 		const { api } = await setup();
 		const c = api();

@@ -38,6 +38,16 @@ export function createContactRequest(
 	try {
 		return db
 			.transaction(() => {
+				// A retry after a lost response (same browser, same message) gets the first reference back, not a copy.
+				const same = db
+					.prepare(
+						"SELECT ref FROM contact_requests WHERE owner=? AND payload=? AND created_at>? ORDER BY created_at DESC LIMIT 1",
+					)
+					.get(owner, JSON.stringify(body), Date.now() - 600000) as
+					| { ref: string }
+					| undefined;
+				if (same)
+					return { ref: same.ref, state: "RECEIVED" as const, repeated: true };
 				const since = Date.now() - 86400000;
 				const byOwner = db
 					.prepare(
@@ -56,7 +66,7 @@ export function createContactRequest(
 					"INSERT INTO contact_requests(ref,owner,mobile,payload,created_at) VALUES(?,?,?,?,?)",
 				).run(ref, owner, body.mobile, JSON.stringify(body), Date.now());
 				// Only the reference goes back to the browser; the message stays server-side.
-				return { ref, state: "RECEIVED" as const };
+				return { ref, state: "RECEIVED" as const, repeated: false };
 			})
 			.immediate();
 	} finally {

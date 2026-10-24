@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tokenCheck } from "./alerts";
 import { createNhanhClient, NhanhError } from "./client";
 import { type NhanhSettings, readStoredToken } from "./config";
 import {
@@ -81,6 +82,12 @@ export function createNhanhSource(
 ) {
 	const store = createNhanhStore(settings.dataDir);
 	const token = readStoredToken(settings.dataDir);
+	// Never connected (local, tests) says nothing; a revoked app counts as expired.
+	if (token)
+		tokenCheck(
+			store,
+			store.getState("tokenRevoked") ? { expiredAt: 0 } : token,
+		);
 	// Fail closed: no token, expired token, revoked app or another business never falls back to fixture data.
 	if (
 		!token ||

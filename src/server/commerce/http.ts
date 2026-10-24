@@ -321,9 +321,15 @@ export function createHandler(
 				}
 				if (path.length === 1 && resource === "contact-requests") {
 					const body = await readJson(request);
-					data = createContactRequest(config.dataDir, owner, body);
+					const { repeated, ...created } = createContactRequest(
+						config.dataDir,
+						owner,
+						body,
+					);
+					data = created;
 					const contact = contactInput.safeParse(body);
-					if (contact.success)
+					// A repeated send is the same request: staff were told already.
+					if (contact.success && !repeated)
 						void notifyStaff(
 							[
 								`☎️ Yêu cầu liên hệ ${(data as { ref: string }).ref}`,

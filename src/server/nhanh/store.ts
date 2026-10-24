@@ -155,10 +155,12 @@ export function createNhanhStore(dataDir: string) {
 					);
 					for (const u of updates) {
 						const row = get.get(u.id) as { payload: string } | undefined;
-						if (row)
+						const prev = row ? JSON.parse(row.payload) : null;
+						// Older news never overwrites newer: a late webhook or a sync that started before it.
+						if (prev && (prev.syncedAt ?? 0) <= syncedAt)
 							put.run(
 								JSON.stringify({
-									...JSON.parse(row.payload),
+									...prev,
 									available: Math.max(0, Math.floor(u.available)),
 									syncedAt,
 								}),

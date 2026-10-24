@@ -53,9 +53,15 @@ it("accepts general contact requests, returns only a reference and throttles rep
 		state: "RECEIVED",
 	});
 	expect(JSON.stringify(data)).not.toContain("0900000000");
-	await post(valid);
-	await post(valid);
-	expect((await post(valid)).status).toBe(429);
+	// A retry of the same message (lost response) returns the same reference and stores nothing new.
+	const again = (await (await post({ ...valid, orderRef: "ELIMAZ-1" })).json())
+		.data;
+	expect(again).toEqual(data);
+	await post({ ...valid, message: valid.message + " Lần 2." });
+	await post({ ...valid, message: valid.message + " Lần 3." });
+	expect(
+		(await post({ ...valid, message: valid.message + " Lần 4." })).status,
+	).toBe(429);
 	const list = listContactRequests(dataDir);
 	expect(list).toHaveLength(3);
 	expect(list.find((c) => c.ref === data.ref)).toMatchObject({
