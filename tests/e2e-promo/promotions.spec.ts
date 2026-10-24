@@ -13,7 +13,7 @@ test("offers page shows the running programme with a countdown and its products"
 		page.locator("#san-pham-uu-dai .product-card").first(),
 	).toBeVisible();
 	await expect(
-		page.locator("footer").getByRole("link", { name: "Ưu đãi" }),
+		page.locator("footer").getByRole("link", { name: "Ưu đãi", exact: true }),
 	).toBeVisible();
 });
 test("PDP shows the flash price, the struck list price and the end time", async ({
