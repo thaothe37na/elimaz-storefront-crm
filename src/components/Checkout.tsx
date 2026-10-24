@@ -1,6 +1,5 @@
 "use client";
 import { Check, ChevronDown, Truck } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -38,6 +37,7 @@ import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { AddressPicker, cityName } from "./AddressPicker";
 import { useDeliveryRange } from "./DeliveryEstimate";
 import { FormField } from "./FormField";
+import Image from "./Photo";
 import { PriceReview } from "./PriceReview";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";

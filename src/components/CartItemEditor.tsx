@@ -1,5 +1,4 @@
 "use client";
-import Image from "next/image";
 import { useState } from "react";
 import type { CartLine } from "../features/cart/model";
 import { sortSizes } from "../features/catalog/sizes";
@@ -9,6 +8,7 @@ import {
 	resolveVariant,
 } from "../features/catalog/variant-selection";
 import type { PublicProduct } from "../features/commerce/contracts";
+import Image from "./Photo";
 import { money } from "./ProductCard";
 export function CartItemEditor({
 	product,

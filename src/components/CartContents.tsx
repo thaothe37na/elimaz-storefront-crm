@@ -1,6 +1,5 @@
 "use client";
 import { Minus, Plus, ShoppingBag } from "lucide-react";
-import Image from "next/image";
 import type { ReactNode } from "react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { type CartLine, itemsLabel } from "../features/cart/model";
@@ -19,6 +18,7 @@ import { salePrice, usePromotions } from "../features/promotions/client";
 import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { CartItemEditor } from "./CartItemEditor";
 import { Dialog } from "./Dialog";
+import Image from "./Photo";
 import { money } from "./ProductCard";
 import { QuickAdd } from "./QuickAdd";
 import Link from "./SmartLink";

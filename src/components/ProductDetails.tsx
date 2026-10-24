@@ -11,7 +11,6 @@ import {
 	Truck,
 	Undo2,
 } from "lucide-react";
-import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addToCart, cartWriteMessage } from "../features/cart/store";
 import type { DeliveryEstimate as DeliveryEstimateValue } from "../features/catalog/delivery";
@@ -36,6 +35,7 @@ import { AddedToast } from "./AddedToast";
 import { CopyCode } from "./CopyCode";
 import { DeliveryEstimate } from "./DeliveryEstimate";
 import { Dialog } from "./Dialog";
+import Image from "./Photo";
 import { money } from "./ProductCard";
 import { ProductGallery } from "./ProductGallery";
 import { SizeChartTable } from "./SizeChartTable";

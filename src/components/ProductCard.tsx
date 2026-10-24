@@ -1,5 +1,4 @@
 "use client";
-import Image from "next/image";
 import { useState } from "react";
 import { soldLabel } from "../features/catalog/sold";
 import { colorLabel, swatchStyle } from "../features/catalog/swatch";
@@ -10,6 +9,7 @@ import {
 	salePrice,
 	usePromotions,
 } from "../features/promotions/client";
+import Image from "./Photo";
 import { QuickAdd } from "./QuickAdd";
 import Link from "./SmartLink";
 import { WishlistButton } from "./WishlistButton";

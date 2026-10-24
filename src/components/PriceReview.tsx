@@ -1,8 +1,8 @@
 "use client";
-import Image from "next/image";
 import { useEffect, useRef } from "react";
 import type { PriceChange } from "../features/checkout/price-review";
 import type { PublicProduct } from "../features/commerce/contracts";
+import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
 export function PriceReview({

@@ -1,11 +1,11 @@
 "use client";
 import { CircleCheck, X } from "lucide-react";
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
 import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { salePrice, usePromotions } from "../features/promotions/client";
+import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
 

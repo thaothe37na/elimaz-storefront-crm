@@ -1,6 +1,5 @@
 "use client";
 import { ArrowRight, ChevronRight, Info } from "lucide-react";
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import { soldLabel } from "../features/catalog/sold";
 import { commerceRequest } from "../features/commerce/client";
@@ -10,6 +9,7 @@ import {
 	type PublicProduct,
 } from "../features/commerce/contracts";
 import { searchSuggestions } from "../features/content/config";
+import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
 

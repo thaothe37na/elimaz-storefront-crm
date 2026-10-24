@@ -1,5 +1,4 @@
 import { ArrowRight, LayoutGrid } from "lucide-react";
-import Image from "next/image";
 import { HomeFlash } from "../components/HomeFlash";
 import {
 	type HeroSlide,
@@ -9,6 +8,7 @@ import {
 	MiniProduct,
 } from "../components/HomeSections";
 import { HomeProducts } from "../components/HomeShowcase";
+import Image from "../components/Photo";
 import Link from "../components/SmartLink";
 import { departmentOf } from "../features/catalog/departments";
 import { shelfProducts, shelves } from "../features/catalog/shelves";

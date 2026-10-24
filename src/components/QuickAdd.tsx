@@ -1,7 +1,6 @@
 "use client";
 import * as Primitive from "@radix-ui/react-dialog";
 import { ShoppingBag, X } from "lucide-react";
-import Image from "next/image";
 import { useRef, useState } from "react";
 import { addToCart, cartWriteMessage } from "../features/cart/store";
 import { sizeChartFor, sizeHint } from "../features/catalog/size-charts";
@@ -11,6 +10,7 @@ import { resolveVariant } from "../features/catalog/variant-selection";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { salePrice, usePromotions } from "../features/promotions/client";
 import { AddedToast } from "./AddedToast";
+import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
 

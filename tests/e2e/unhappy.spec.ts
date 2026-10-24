@@ -173,3 +173,40 @@ test("a product photo that fails to load shows the placeholder", async ({
 	await expect(card.locator(".no-image")).toBeVisible();
 	await expect(card.locator(".product-picture img")).toHaveCount(0);
 });
+
+test("broken photos outside the product list fall back to the ELIMAZ placeholder", async ({
+	page,
+}) => {
+	await page.route("**/_next/image*", (route) => route.abort("failed"));
+	await page.route("**/*.{jpg,jpeg,png,webp,avif}", (route) =>
+		route.abort("failed"),
+	);
+	const allPhotosShown = () =>
+		expect
+			.poll(() =>
+				page.evaluate(() =>
+					[...document.images]
+						.filter((i) => i.getBoundingClientRect().width > 0)
+						// Brand icons (Zalo) are site assets, not product photos.
+						.filter(
+							(i) => !i.getAttribute("src")?.startsWith("/media/contact/"),
+						)
+						.filter((i) => !i.complete || i.naturalWidth === 0)
+						.map((i) => i.getAttribute("src")),
+				),
+			)
+			.toEqual([]);
+	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await allPhotosShown();
+	await page.goto("/san-pham?categoryId=test-skirts");
+	await page
+		.locator(".product-card")
+		.first()
+		.getByRole("button", { name: /^Thêm nhanh/ })
+		.click();
+	await page.locator(".dialog-quick").waitFor();
+	await allPhotosShown();
+	await page.keyboard.press("Escape");
+	await page.goto("/");
+	await allPhotosShown();
+});

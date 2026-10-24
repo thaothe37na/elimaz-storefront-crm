@@ -9,7 +9,6 @@ import {
 	Truck,
 	User,
 } from "lucide-react";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { authRequest } from "../features/account/client";
@@ -19,6 +18,7 @@ import type { Category } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { Dialog } from "./Dialog";
 import { focusedPath } from "./FocusedChrome";
+import Image from "./Photo";
 import Link from "./SmartLink";
 
 /** Pages with their own bottom action bar (product "Thêm vào giỏ", checkout "Đặt hàng") hide the tab bar. */

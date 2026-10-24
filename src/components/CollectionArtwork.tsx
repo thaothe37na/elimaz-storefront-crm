@@ -1,5 +1,5 @@
-import Image from "next/image";
 import type { PublicProduct } from "../features/commerce/contracts";
+import Image from "./Photo";
 export function CollectionArtwork({
 	products,
 	priority = false,

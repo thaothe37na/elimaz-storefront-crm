@@ -1,5 +1,4 @@
 "use client";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -24,6 +23,7 @@ import {
 	exchangeEligibilitySchema,
 	serviceRequestSchema,
 } from "../features/support/contracts";
+import Image from "./Photo";
 import Link from "./SmartLink";
 
 type Choice = {

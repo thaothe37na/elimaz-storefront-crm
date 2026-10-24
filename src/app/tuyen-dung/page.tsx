@@ -1,5 +1,5 @@
-import Image from "next/image";
 import { CareerOpenings } from "../../components/CareerOpenings";
+import Image from "../../components/Photo";
 import Link from "../../components/SmartLink";
 import { openings } from "../../features/content/careers";
 import { support } from "../../features/content/config";

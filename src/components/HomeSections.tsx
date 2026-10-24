@@ -1,11 +1,11 @@
 "use client";
 import { ArrowRight, Repeat, Truck } from "lucide-react";
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { rankForYou } from "../features/catalog/for-you";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { salePrice, usePromotions } from "../features/promotions/client";
 import { useWishlist } from "../features/wishlist/store";
+import Image from "./Photo";
 import { money, ProductCard } from "./ProductCard";
 import Link from "./SmartLink";
 

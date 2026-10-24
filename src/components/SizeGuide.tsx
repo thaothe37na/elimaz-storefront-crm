@@ -1,5 +1,4 @@
 "use client";
-import Image from "next/image";
 import { useState } from "react";
 import { departmentOf } from "../features/catalog/departments";
 import { sizeChartFor } from "../features/catalog/size-charts";
@@ -7,6 +6,7 @@ import { sortSizes } from "../features/catalog/sizes";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { contentFor } from "../features/content/products";
+import Image from "./Photo";
 import { SizeChartTable } from "./SizeChartTable";
 export function measurementSteps(category: string) {
 	const kind = departmentOf(category)?.key;

@@ -1,6 +1,5 @@
 "use client";
 import { Lock } from "lucide-react";
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
 import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
@@ -9,6 +8,7 @@ import {
 	type ExchangeEligibility,
 	exchangeEligibilitySchema,
 } from "../features/support/contracts";
+import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
 export function OrderDetails({ publicRef }: { publicRef: string }) {

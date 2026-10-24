@@ -1,6 +1,6 @@
 import { ArrowRight, MessageCircle, RefreshCw, Truck } from "lucide-react";
-import Image from "next/image";
 import { notFound } from "next/navigation";
+import Image from "../../../components/Photo";
 import { ProductCard } from "../../../components/ProductCard";
 import Link from "../../../components/SmartLink";
 import { colorLabel, swatchStyle } from "../../../features/catalog/swatch";
