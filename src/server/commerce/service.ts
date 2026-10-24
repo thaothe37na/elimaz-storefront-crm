@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
 	type CatalogFilter,
 	catalogFilterSchema,
+	filterValues,
 } from "../../features/catalog/filters";
 import { checkoutPause, hiddenSlugs } from "../admin/store";
 import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
@@ -350,6 +351,8 @@ export type ShippingOption = {
 	carrierName: string;
 	serviceName: string;
 	customerFee: number;
+	/** Carrier fee before free shipping, when free shipping lowered customerFee. */
+	fullFee?: number;
 	expiresAt: string;
 };
 const packageSchema = z.strictObject({
@@ -1582,6 +1585,8 @@ export function createCommerce(config: Config) {
 				filter.minPrice !== undefined ||
 				filter.maxPrice !== undefined;
 			const matches = filter.q ? searchMatcher(filter.q) : null;
+			const colors = filterValues(filter.color),
+				sizes = filterValues(filter.variantSize);
 			const categoryNames = new Map(
 				(nhanh ? sourceRead(() => nhanh.catalog().categories) : categories).map(
 					(c) => [c.id, c.name],
@@ -1594,8 +1599,10 @@ export function createCommerce(config: Config) {
 					(!constrained ||
 						p.variants.some(
 							(v) =>
-								(!filter.color || v.color === filter.color) &&
-								(!filter.variantSize || v.size === filter.variantSize) &&
+								// Colour/size filters mean "in stock in that colour/size" (approved quick filters 2026-10-24).
+								(!(colors.length || sizes.length) || v.available > 0) &&
+								(!colors.length || colors.includes(v.color)) &&
+								(!sizes.length || sizes.includes(v.size)) &&
 								(filter.minPrice === undefined ||
 									v.unitPrice >= filter.minPrice) &&
 								(filter.maxPrice === undefined ||
@@ -1612,6 +1619,9 @@ export function createCommerce(config: Config) {
 				const order = new Map(rows.map((p, i) => [p.id, rank(p, i)]));
 				rows.sort((a, b) => (order.get(b.id) ?? 0) - (order.get(a.id) ?? 0));
 			}
+			// Units sold in the last 30 days (all channels), for the search panel's best sellers.
+			if (filter.sort === "best-selling")
+				rows.sort((a, b) => (b.soldRecently ?? 0) - (a.soldRecently ?? 0));
 			if (filter.sort === "name-asc")
 				rows.sort((a, b) => a.name.localeCompare(b.name, "vi"));
 			if (filter.sort === "price-asc" || filter.sort === "price-desc")
@@ -1689,6 +1699,9 @@ export function createCommerce(config: Config) {
 						carrierName: c.carrierName,
 						serviceName: c.serviceName,
 						customerFee: applyFree(c.customerFee, shown),
+						...(applyFree(c.customerFee, shown) < c.customerFee
+							? { fullFee: c.customerFee }
+							: {}),
 						expiresAt,
 					},
 					fullFee: c.customerFee,
@@ -1727,6 +1740,7 @@ export function createCommerce(config: Config) {
 					carrierName: c.name,
 					serviceName: c.service,
 					customerFee: fixtureFee(c.fee),
+					...(fixtureFee(c.fee) < c.fee ? { fullFee: c.fee } : {}),
 					expiresAt,
 				},
 				fullFee: c.fee,

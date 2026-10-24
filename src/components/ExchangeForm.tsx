@@ -600,6 +600,7 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 					Thông tin thêm (không bắt buộc)
 					<textarea
 						id="exchangeMessage"
+						placeholder="Ví dụ: Mình muốn đổi sang size lớn hơn vì vòng eo hơi chật"
 						value={message}
 						maxLength={1000}
 						disabled={disabled}

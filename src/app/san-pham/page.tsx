@@ -1,4 +1,5 @@
 import { Catalog } from "../../components/Catalog";
+import { facetRows } from "../../features/catalog/facets";
 import { catalogFiltersFromSearch } from "../../features/catalog/filters";
 import {
 	type AttributeKey,
@@ -51,8 +52,19 @@ export default async function Page({
 			filters={filters}
 			next={page.next}
 			total={page.total}
-			colors={[...new Set(all.flatMap((p) => p.variants.map((v) => v.color)))]}
-			sizes={[...new Set(all.flatMap((p) => p.variants.map((v) => v.size)))]}
+			facets={facetRows(
+				api
+					.catalog({
+						q: filters.q,
+						categoryId: filters.categoryId,
+						minPrice: filters.minPrice,
+						maxPrice: filters.maxPrice,
+						size: 100,
+					})
+					.items.filter(
+						(p) => !attributeFiltered || matchesAttributes(p.code, attributes),
+					),
+			)}
 			attributeOptions={attributeOptions(all.map((p) => p.code))}
 			attributes={attributes}
 		/>

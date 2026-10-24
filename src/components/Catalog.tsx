@@ -1,6 +1,9 @@
 import { Info } from "lucide-react";
-import type { CatalogFilter } from "../features/catalog/filters";
+import type { FacetRow } from "../features/catalog/facets";
+import { type CatalogFilter, filterValues } from "../features/catalog/filters";
+import { colorLabel } from "../features/catalog/swatch";
 import type { Category, PublicProduct } from "../features/commerce/contracts";
+import { support } from "../features/content/config";
 import type { AttributeKey } from "../features/content/products";
 import { CatalogControls } from "./CatalogControls";
 import { CatalogGrid } from "./CatalogGrid";
@@ -15,8 +18,7 @@ export function Catalog({
 	filters = {},
 	next = null,
 	total = items.length,
-	colors = [],
-	sizes = [],
+	facets = [],
 	description,
 	attributeOptions = {},
 	attributes = {},
@@ -29,13 +31,55 @@ export function Catalog({
 	filters?: CatalogFilter;
 	next?: string | null;
 	total?: number;
-	colors?: string[];
-	sizes?: string[];
+	/** In-stock colour/size pairs per product of this category/search (Size / Màu chips, empty-result help). */
+	facets?: FacetRow[];
 	description?: string;
 	attributeOptions?: Partial<Record<AttributeKey, string[]>>;
 	attributes?: Partial<Record<AttributeKey, string>>;
 }) {
 	const category = categories.find((c) => c.id === categoryId);
+	const chosenSizes = filterValues(filters.variantSize),
+		chosenColors = filterValues(filters.color);
+	// Nothing in this colour at this size: say so, and name the colours that size does have (real stock).
+	const otherColors =
+		chosenSizes.length && chosenColors.length
+			? [
+					...new Set(
+						facets
+							.flat()
+							.map((p) => p.split("|"))
+							.filter(([, s]) => chosenSizes.includes(s))
+							.map(([c]) => c),
+					),
+				]
+			: [];
+	const emptyTitle =
+		chosenSizes.length && chosenColors.length
+			? `Chưa có mẫu màu ${chosenColors.map(colorLabel).join(", ")} ở size ${chosenSizes.join(", ")}`
+			: chosenSizes.length
+				? `Chưa có mẫu còn size ${chosenSizes.join(", ")}`
+				: `Chưa có mẫu màu ${chosenColors.map(colorLabel).join(", ")} còn hàng`;
+	const without = (...keys: string[]) => {
+		const next = new URLSearchParams();
+		for (const [k, v] of Object.entries({
+			...filters,
+			...attributes,
+			q: query,
+		}))
+			if (
+				v !== undefined &&
+				v !== "" &&
+				!keys.includes(k) &&
+				k !== "cursor" &&
+				k !== "size"
+			)
+				next.set(k, String(v));
+		const search = next.toString();
+		return (
+			(query !== undefined ? "/tim-kiem" : "/san-pham") +
+			(search ? "?" + search : "")
+		);
+	};
 	if (query && !items.length)
 		return (
 			<div className="shell-container">
@@ -94,8 +138,7 @@ export function Catalog({
 			</nav>
 			<CatalogControls
 				filters={filters}
-				colors={colors}
-				sizes={sizes}
+				facets={facets}
 				total={total}
 				categories={categories}
 				attributeOptions={attributeOptions}
@@ -107,6 +150,37 @@ export function Catalog({
 					initial={{ items, next, total }}
 					filters={filters}
 				/>
+			) : chosenSizes.length || chosenColors.length ? (
+				<div className="empty-state filter-empty">
+					<h2>{emptyTitle}</h2>
+					{otherColors.length > 0 && (
+						<p className="muted">
+							Size {chosenSizes.join(", ")} đang có màu{" "}
+							{otherColors.map(colorLabel).join(", ")}.
+						</p>
+					)}
+					<div className="filter-empty-actions">
+						{chosenColors.length > 0 && chosenSizes.length > 0 && (
+							<Link className="button secondary" href={without("color")}>
+								Bỏ lọc màu
+							</Link>
+						)}
+						<Link
+							className="button secondary"
+							href={without("variantSize", "color")}
+						>
+							Bỏ lọc size và màu
+						</Link>
+						<a
+							className="text-link"
+							href={support.zalo}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							Nhờ ELIMAZ tư vấn size
+						</a>
+					</div>
+				</div>
 			) : (
 				<div className="empty-state">
 					<h2>Chưa tìm thấy sản phẩm</h2>

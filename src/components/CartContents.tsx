@@ -19,6 +19,7 @@ import { salePrice, usePromotions } from "../features/promotions/client";
 import { CartItemEditor } from "./CartItemEditor";
 import { Dialog } from "./Dialog";
 import { money } from "./ProductCard";
+import { QuickAdd } from "./QuickAdd";
 import Link from "./SmartLink";
 
 type Action = {
@@ -50,11 +51,14 @@ export function CartContents({
 	onNavigate,
 	intro,
 	freeShipThreshold,
+	addOns = [],
 }: {
 	drawer?: boolean;
 	onNavigate?: () => void;
 	intro?: ReactNode;
 	freeShipThreshold?: number;
+	/** Best sellers in stock; under the threshold the cart offers those not already in it. */
+	addOns?: PublicProduct[];
 }) {
 	const lines = useCart(),
 		{ items, status, retry } = useProducts(lines.map((l) => l.variantId));
@@ -84,6 +88,25 @@ export function CartContents({
 			0,
 		),
 		missing = resolved.some((x) => !x.variant),
+		count = lines.reduce((n, l) => n + l.quantity, 0),
+		gap =
+			freeShipThreshold && !missing
+				? Math.max(0, freeShipThreshold - total)
+				: 0,
+		inCart = new Set(resolved.map((x) => x.product?.id)),
+		pool = addOns.filter((p) => !inCart.has(p.id)),
+		lowest = (p: PublicProduct) =>
+			Math.min(
+				...p.variants.filter((v) => v.available > 0).map((v) => priceOf(v)),
+			),
+		// Prefer items that close the gap on their own; fill up with the next best sellers.
+		suggestions =
+			gap > 0 && !drawer
+				? [
+						...pool.filter((p) => lowest(p) >= gap),
+						...pool.filter((p) => lowest(p) < gap),
+					].slice(0, 4)
+				: [],
 		invalid = resolved.some(
 			(x) => !x.variant || x.line.quantity > x.variant.available,
 		);
@@ -252,7 +275,7 @@ export function CartContents({
 					) : (
 						<>
 							<p className="cart-item-count">{lines.length} sản phẩm</p>
-							<div className="cart-items">
+							<div className="cart-items" id="cart-items">
 								{resolved.map(({ line, product, variant }, i) => {
 									const image =
 										product && variant
@@ -471,6 +494,11 @@ export function CartContents({
 										}}
 									/>
 								</span>
+								{!drawer && gap > 0 && suggestions.length > 0 && (
+									<a className="freeship-gap-link" href="#mua-them">
+										Xem món giúp bạn được miễn phí giao
+									</a>
+								)}
 							</div>
 						)}
 						<div className="line-pair">
@@ -531,6 +559,36 @@ export function CartContents({
 						)}
 					</aside>
 				)}
+				{!drawer && lines.length > 0 && status === "ready" && (
+					<div className="cart-total-bar">
+						<div className="cart-total-text">
+							<span>Tạm tính · {count} sản phẩm</span>
+							<strong>{missing ? "Chưa xác định" : money(total)}</strong>
+							{freeShipThreshold && !missing && (
+								<small
+									className={gap > 0 ? "cart-total-gap" : "cart-total-free"}
+								>
+									{gap > 0
+										? `Mua thêm ${money(gap)} để được miễn phí giao`
+										: "Miễn phí giao hàng"}
+								</small>
+							)}
+						</div>
+						{busy ? (
+							<span className="button" aria-disabled="true">
+								Đang cập nhật…
+							</span>
+						) : invalid ? (
+							<a className="button secondary" href="#cart-items">
+								Kiểm tra giỏ
+							</a>
+						) : (
+							<Link className="button" href="/dat-hang">
+								Đặt hàng
+							</Link>
+						)}
+					</div>
+				)}
 				<Dialog
 					variant="standard"
 					title="Đổi màu và kích cỡ"
@@ -558,6 +616,43 @@ export function CartContents({
 					) : null}
 				</Dialog>
 			</div>
+			{suggestions.length > 0 && status === "ready" && (
+				<section
+					className="cart-addons"
+					id="mua-them"
+					aria-labelledby="addons-heading"
+				>
+					<h2 id="addons-heading">Mua thêm để được miễn phí giao</h2>
+					<p>
+						Còn thiếu {money(gap)}. Các mẫu bán chạy dưới đây giúp đơn đạt mức
+						miễn phí giao.
+					</p>
+					<div className="addon-grid">
+						{suggestions.map((p) => {
+							const photo = Object.values(p.galleryByColor)[0]?.[0];
+							return (
+								<article className="addon-card" key={p.id}>
+									<Link href={"/san-pham/" + p.slug} className="addon-photo">
+										{photo && (
+											<Image
+												src={photo.url}
+												alt={photo.alt}
+												fill
+												sizes="(min-width:1000px) 220px, 45vw"
+											/>
+										)}
+									</Link>
+									<p className="addon-name">
+										<Link href={"/san-pham/" + p.slug}>{p.name}</Link>
+									</p>
+									<strong>{money(lowest(p))}</strong>
+									<QuickAdd product={p} toast={false} className="addon-add" />
+								</article>
+							);
+						})}
+					</div>
+				</section>
+			)}
 		</>
 	);
 }

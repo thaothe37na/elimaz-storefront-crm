@@ -2,14 +2,15 @@
 import { Check, ListFilter } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
-import type { CatalogFilter } from "../features/catalog/filters";
-import { sortSizes } from "../features/catalog/sizes";
+import type { FacetRow } from "../features/catalog/facets";
+import { type CatalogFilter, filterValues } from "../features/catalog/filters";
 import type { Category } from "../features/commerce/contracts";
 import {
 	type AttributeKey,
 	attributeLabels,
 } from "../features/content/products";
 import { Dialog } from "./Dialog";
+import { QuickFilters } from "./QuickFilters";
 
 const sortOptions = [
 	["newest", "Mới nhất"],
@@ -18,17 +19,16 @@ const sortOptions = [
 ] as const;
 export function CatalogControls({
 	filters,
-	colors,
-	sizes,
 	total,
 	categories = [],
 	attributeOptions = {},
 	attributes = {},
+	facets = [],
 }: {
 	filters: CatalogFilter;
-	colors: string[];
-	sizes: string[];
 	total: number;
+	/** In-stock colour/size pairs per product of this category/search, for the Size / Màu chips. */
+	facets?: FacetRow[];
 	categories?: Category[];
 	attributeOptions?: Partial<Record<AttributeKey, string[]>>;
 	attributes?: Partial<Record<AttributeKey, string>>;
@@ -43,20 +43,17 @@ export function CatalogControls({
 		// While the filtered/sorted page loads, the toolbar is marked busy and the grid dims (CSS :has), so a tap is
 		// acknowledged at once instead of nothing happening for up to a few hundred ms.
 		[pending, startTransition] = useTransition();
-	const active = (
-		["variantSize", "color", "minPrice", "maxPrice"] as const
-	).filter((k) => filters[k] !== undefined);
+	// Size and colour live in the chips above the grid; the dialog keeps category, attributes and price.
+	const active = (["minPrice", "maxPrice"] as const).filter(
+		(k) => filters[k] !== undefined,
+	);
 	const activeAttributes = (Object.keys(attributes) as AttributeKey[]).filter(
 		(k) => attributes[k],
 	);
 	const label = (k: (typeof active)[number]) =>
-		k === "variantSize"
-			? "Size " + filters.variantSize
-			: k === "minPrice"
-				? "Từ " + Number(filters.minPrice).toLocaleString("vi-VN") + "đ"
-				: k === "maxPrice"
-					? "Đến " + Number(filters.maxPrice).toLocaleString("vi-VN") + "đ"
-					: String(filters.color);
+		k === "minPrice"
+			? "Từ " + Number(filters.minPrice).toLocaleString("vi-VN") + "đ"
+			: "Đến " + Number(filters.maxPrice).toLocaleString("vi-VN") + "đ";
 	function go(next: URLSearchParams) {
 		next.delete("cursor");
 		const search = next.toString();
@@ -68,10 +65,22 @@ export function CatalogControls({
 		else next.delete(key);
 		go(next);
 	}
-	const orderedSizes = sortSizes(sizes);
 	const sort = filters.sort ?? "newest";
 	return (
 		<>
+			<QuickFilters
+				facets={facets}
+				sizes={filterValues(filters.variantSize)}
+				colors={filterValues(filters.color)}
+				onApply={(sizes, colors) => {
+					const next = new URLSearchParams(query.toString());
+					if (sizes.length) next.set("variantSize", sizes.join(","));
+					else next.delete("variantSize");
+					if (colors.length) next.set("color", colors.join(","));
+					else next.delete("color");
+					go(next);
+				}}
+			/>
 			<div className="catalog-toolbar" aria-busy={pending || undefined}>
 				<span>{total} sản phẩm</span>
 				<Dialog
@@ -107,8 +116,6 @@ export function CatalogControls({
 							const next = new URLSearchParams(query.toString());
 							for (const key of [
 								"categoryId",
-								"variantSize",
-								"color",
 								"minPrice",
 								"maxPrice",
 								...Object.keys(attributeLabels),
@@ -140,33 +147,6 @@ export function CatalogControls({
 								</div>
 							</fieldset>
 						)}
-						<fieldset>
-							<legend>Kích cỡ</legend>
-							<div className="filter-chips-group">
-								{orderedSizes.map((s) => (
-									<label className="chip" key={s}>
-										<input
-											type="radio"
-											name="variantSize"
-											value={s}
-											defaultChecked={filters.variantSize === s}
-										/>
-										{s}
-									</label>
-								))}
-							</div>
-						</fieldset>
-						<label className="form-field">
-							Màu sắc
-							<select name="color" defaultValue={filters.color ?? ""}>
-								<option value="">Tất cả màu sắc</option>
-								{colors.map((c) => (
-									<option key={c} value={c}>
-										{c}
-									</option>
-								))}
-							</select>
-						</label>
 						{(Object.keys(attributeOptions) as AttributeKey[]).map((key) => (
 							<fieldset key={key}>
 								<legend>{attributeLabels[key]}</legend>
@@ -200,6 +180,7 @@ export function CatalogControls({
 								<input
 									type="number"
 									name="minPrice"
+									placeholder="Ví dụ: 200000"
 									min="0"
 									step="1000"
 									inputMode="numeric"
@@ -211,6 +192,7 @@ export function CatalogControls({
 								<input
 									type="number"
 									name="maxPrice"
+									placeholder="Ví dụ: 500000"
 									min="0"
 									step="1000"
 									inputMode="numeric"
@@ -230,13 +212,7 @@ export function CatalogControls({
 								onClick={() => {
 									setError("");
 									const next = new URLSearchParams(query.toString());
-									for (const k of [
-										"variantSize",
-										"color",
-										"minPrice",
-										"maxPrice",
-									])
-										next.delete(k);
+									for (const k of ["minPrice", "maxPrice"]) next.delete(k);
 									setFormKey((x) => x + 1);
 									setOpen(false);
 									go(next);

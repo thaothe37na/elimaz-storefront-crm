@@ -74,6 +74,7 @@ export function ContactForm() {
 				id="contact-name"
 				name="name"
 				label="Họ và tên"
+				placeholder="Ví dụ: Nguyễn Thị Lan"
 				autoComplete="name"
 				required
 				minLength={2}
@@ -83,12 +84,14 @@ export function ContactForm() {
 				id="contact-order"
 				name="orderRef"
 				label="Mã đơn (nếu có)"
+				placeholder="Ví dụ: ELIMAZ-23bb70b9"
 				maxLength={80}
 			/>
 			<FormField
 				id="contact-mobile"
 				name="mobile"
 				label="Số điện thoại liên hệ"
+				placeholder="Ví dụ: 0912 345 678"
 				type="tel"
 				inputMode="tel"
 				autoComplete="tel"
@@ -99,6 +102,7 @@ export function ContactForm() {
 				<textarea
 					id="contact-message"
 					name="message"
+					placeholder="Ví dụ: Mình cao 158 cm, nặng 52 kg, nên chọn size nào?"
 					required
 					minLength={10}
 					maxLength={1000}

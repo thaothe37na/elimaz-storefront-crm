@@ -70,6 +70,8 @@ export type WebProduct = {
 	listedAt?: string;
 	/** Nhanh label names (e.g. "Must have", "Must try"). */
 	labels?: string[];
+	/** Units sold in the last 30 days across every channel (all colours/sizes of the model). */
+	soldRecently?: number;
 	galleryByColor: Record<string, { url: string; alt: string }[]>;
 };
 
@@ -134,6 +136,17 @@ export function createNhanhSource(
 				.parse(JSON.parse(store.getState("productTags") ?? "[]"))
 				.map((t) => [t.id, t.name]),
 		);
+		const sold = z
+			.record(z.string(), z.number())
+			.catch({})
+			.parse(JSON.parse(store.getState("sales30") ?? "{}").byVariant ?? {});
+		const soldOf = (rows: typeof variants) => {
+			const n = rows.reduce(
+				(sum, x) => sum + (sold[x.variant.sourceVariantId] ?? 0),
+				0,
+			);
+			return n > 0 ? { soldRecently: n } : {};
+		};
 		const byModel = new Map<number, typeof variants>();
 		for (const v of variants) {
 			const list = byModel.get(v.modelId);
@@ -180,6 +193,7 @@ export function createNhanhSource(
 					? { listedAt: new Date(m.createdAt * 1000).toISOString() }
 					: {}),
 				...labelsOf(m.tagIds, tagNames),
+				...soldOf(byModel.get(m.id) ?? []),
 				galleryByColor,
 				variants: visible.map((v) => ({
 					id: VARIANT_PREFIX + v.sourceVariantId,

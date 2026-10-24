@@ -35,7 +35,7 @@ for (const width of [320, 375, 390, 414, 768, 1440])
 				),
 			).toBe(true);
 			expect(
-				await page.locator(".site-header").evaluate((header) =>
+				await page.locator(".site-header, .focus-header").evaluate((header) =>
 					[...header.querySelectorAll("a,button")]
 						.filter((x) => x.getClientRects().length)
 						.every((x) => {

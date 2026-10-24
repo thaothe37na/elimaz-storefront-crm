@@ -459,3 +459,30 @@ export function deliveryTimes(orders: unknown[]): DeliveryTimes {
 	}
 	return result;
 }
+
+// Orders that never became a sale: cancelled, carrier cancelled, stock issue, returns.
+const NOT_SOLD = new Set([58, 63, 64, 68, 71, 72, 74]);
+/**
+ * Units sold per Nhanh product (child SKU id) for "Đã bán …" and the best-seller lists (owner-approved 2026-10-24):
+ * every sales channel of the shop, minus cancelled/returned orders and the website's own test orders.
+ */
+export function unitsSold(orders: unknown[], testNote?: string) {
+	const row = z.object({
+		info: z.object({ status: int, description: z.string().nullish() }),
+		products: z
+			.array(
+				z.object({ id: z.coerce.number().int(), quantity: z.coerce.number() }),
+			)
+			.catch([]),
+	});
+	const sold: Record<string, number> = {};
+	for (const raw of orders) {
+		const r = row.safeParse(raw);
+		if (!r.success || NOT_SOLD.has(r.data.info.status)) continue;
+		if (testNote && r.data.info.description?.startsWith(testNote)) continue;
+		for (const p of r.data.products)
+			if (p.id > 0 && p.quantity > 0)
+				sold[p.id] = (sold[p.id] ?? 0) + Math.round(p.quantity);
+	}
+	return sold;
+}

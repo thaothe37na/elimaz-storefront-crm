@@ -7597,3 +7597,638 @@ body:has(.tab-bar) .contact-actions {
 .delivery-estimate-open:hover .delivery-estimate-more {
 	color: var(--brown);
 }
+/* Focused cart/checkout chrome (approved 2026-10-24): a way back · wordmark · "Thanh toán an toàn", one quiet line
+   of policies instead of the full footer. No search, menu or tab bar on these two pages. */
+.focus-header {
+	position: sticky;
+	top: 0;
+	z-index: 30;
+	padding-top: env(safe-area-inset-top, 0px);
+	border-bottom: 1px solid var(--rule);
+	background: var(--paper);
+	view-transition-name: site-header;
+}
+.focus-header-inner {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	gap: 12px;
+	max-width: 1440px;
+	height: 56px;
+	margin: 0 auto;
+	padding: 0 12px;
+}
+.focus-header .wordmark {
+	font-size: 24px;
+}
+.focus-back {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	justify-self: start;
+	min-height: 44px;
+	color: var(--ink);
+	font-size: 13px;
+	font-weight: 500;
+}
+.focus-back svg {
+	width: 18px;
+	height: 18px;
+}
+.focus-safe {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	justify-self: end;
+	color: var(--success);
+	font-size: 12px;
+	font-weight: 500;
+}
+.focus-safe svg {
+	width: 16px;
+	height: 16px;
+}
+.focus-long,
+.focus-safe span {
+	display: none;
+}
+@media (min-width: 1000px) {
+	.focus-header-inner {
+		height: 72px;
+		padding: 0 40px;
+	}
+	.focus-header .wordmark {
+		font-size: 30px;
+	}
+	.focus-long,
+	.focus-safe span {
+		display: inline;
+	}
+	.focus-short {
+		display: none;
+	}
+}
+.focus-footer {
+	margin-top: 48px;
+	border-top: 1px solid var(--rule);
+}
+.focus-footer-inner {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px 20px;
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 20px 16px 24px;
+	font-size: 12px;
+}
+.focus-footer a {
+	color: var(--muted);
+}
+.focus-footer a:hover {
+	color: var(--ink);
+}
+@media (max-width: 999px) {
+	/* The checkout dock and the cart total bar are fixed to the bottom: keep the policy line above them. */
+	body:has(.order-dock) .focus-footer,
+	body:has(.cart-total-bar) .focus-footer {
+		padding-bottom: calc(84px + env(safe-area-inset-bottom));
+	}
+}
+/* Quick add from a product card (approved 2026-10-24): bag button on the photo; bottom sheet on phones, a panel
+   over the card from 1000px. */
+.quick-add {
+	position: absolute;
+	right: 6px;
+	bottom: 6px;
+	z-index: 2;
+	display: grid;
+	place-items: center;
+	width: 38px;
+	height: 30px;
+	border: 1px solid rgb(34 34 34 / 0.14);
+	border-radius: 15px;
+	background: rgb(255 255 255 / 0.96);
+	color: var(--ink);
+	box-shadow: 0 2px 6px rgb(43 33 27 / 0.1);
+}
+.quick-add:hover {
+	border-color: var(--ink);
+}
+/* A 44px touch target around the 36px circle. */
+.quick-add::before {
+	content: "";
+	position: absolute;
+	inset: -7px -3px;
+}
+.quick-add svg {
+	width: 20px;
+	height: 20px;
+}
+.quick-add:disabled {
+	opacity: 0.6;
+}
+.dialog-quick {
+	border-radius: 14px 14px 0 0;
+	padding: 16px 16px max(20px, env(safe-area-inset-bottom));
+}
+.quick-head {
+	display: grid;
+	grid-template-columns: 64px minmax(0, 1fr) auto;
+	gap: 12px;
+	align-items: start;
+	margin-bottom: 6px;
+}
+.quick-head img {
+	width: 64px;
+	height: 86px;
+	object-fit: cover;
+	background: var(--surface);
+}
+.quick-title {
+	margin: 0 0 2px;
+	font: 600 14px / 1.4 var(--font-body);
+}
+.quick-price {
+	margin: 0 0 4px;
+	font-weight: 600;
+}
+.quick-label {
+	margin: 14px 0 8px;
+	font-size: 12px;
+}
+.quick-colors {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.quick-colors button,
+.color-photos button {
+	display: grid;
+	justify-items: center;
+	gap: 4px;
+	padding: 4px;
+	border: 1px solid var(--rule);
+	background: var(--paper);
+	font-size: 11px;
+	font-weight: 500;
+}
+.quick-colors img {
+	width: 44px;
+	height: 58px;
+	object-fit: cover;
+}
+.quick-colors button[aria-pressed="true"],
+.color-photos button[aria-pressed="true"] {
+	border-color: var(--ink);
+	box-shadow: inset 0 0 0 1px var(--ink);
+}
+.quick-colors button:disabled {
+	opacity: 0.4;
+}
+.quick-sizes {
+	margin-bottom: 16px;
+}
+.quick-sizes button:disabled {
+	color: var(--muted);
+	text-decoration: line-through;
+}
+.dialog-quick .button svg {
+	width: 18px;
+	height: 18px;
+	margin-right: 6px;
+	vertical-align: -3px;
+}
+@media (min-width: 1000px) {
+	.dialog-quick {
+		inset: auto;
+		width: 360px;
+		height: auto;
+		max-height: min(560px, 90dvh);
+		border: 1px solid var(--rule);
+		border-radius: 0;
+		box-shadow: 0 12px 32px rgb(43 33 27 / 0.14);
+	}
+	.quick-overlay {
+		background: transparent;
+	}
+}
+.card-sold {
+	margin: 2px 0 0;
+	color: var(--brown);
+	font-size: 11px;
+	font-weight: 600;
+}
+@media (min-width: 1000px) {
+	/* Opened without a card to sit on: centre it. */
+	.dialog-quick:not([style]) {
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+	}
+}
+/* Phone cart: the total and "Đặt hàng" stay at the bottom (approved 2026-10-24), like the checkout dock. */
+.cart-total-bar {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 50;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+	border-top: 1px solid var(--rule);
+	background: var(--paper);
+	box-shadow: 0 -4px 16px rgb(43 33 27 / 0.06);
+}
+.cart-total-text {
+	display: grid;
+	min-width: 0;
+	line-height: 1.35;
+}
+.cart-total-text span {
+	color: var(--muted);
+	font-size: 11px;
+}
+.cart-total-text strong {
+	font-size: 17px;
+	font-weight: 600;
+}
+.cart-total-text small {
+	font-size: 11px;
+}
+.cart-total-free {
+	color: var(--success);
+}
+.cart-total-gap {
+	color: var(--brown);
+}
+.cart-total-bar .button {
+	min-width: 132px;
+}
+@media (max-width: 999px) {
+	body:has(.cart-total-bar) {
+		padding-bottom: calc(76px + env(safe-area-inset-bottom));
+	}
+}
+@media (min-width: 1000px) {
+	.cart-total-bar {
+		display: none;
+	}
+}
+.freeship-gap-link {
+	display: inline-block;
+	margin-top: 10px;
+	color: var(--brown);
+	font-size: 12px;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.cart-addons {
+	margin-top: 48px;
+	scroll-margin-top: 80px;
+}
+.cart-addons h2 {
+	margin: 0 0 4px;
+	font: 400 24px / 1.25 var(--font-display);
+}
+.cart-addons > p {
+	margin: 0 0 16px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.addon-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 20px 12px;
+}
+.addon-card {
+	display: grid;
+	align-content: start;
+	gap: 4px;
+	font-size: 12px;
+}
+.addon-photo {
+	position: relative;
+	display: block;
+	aspect-ratio: 3 / 4;
+	background: var(--surface);
+}
+.addon-photo img {
+	object-fit: cover;
+}
+.addon-name {
+	margin: 6px 0 0;
+}
+.addon-name a {
+	color: var(--ink);
+}
+.addon-add {
+	display: inline-flex;
+	align-items: center;
+	justify-self: start;
+	gap: 6px;
+	min-height: 36px;
+	margin-top: 4px;
+	padding: 0 14px;
+	border: 1px solid var(--ink);
+	background: var(--paper);
+	color: var(--ink);
+	font-size: 12px;
+	font-weight: 600;
+}
+.addon-add svg {
+	width: 16px;
+	height: 16px;
+}
+@media (min-width: 1000px) {
+	.addon-grid {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+/* Size / Màu quick filters above the grid (approved 2026-10-24). */
+.quick-filters {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 4px 0 12px;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.qf-chip {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	min-height: 36px;
+	padding: 0 14px;
+	border: 1px solid var(--rule);
+	border-radius: 999px;
+	background: var(--paper);
+	color: var(--ink);
+	font-size: 12px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+.qf-chip svg {
+	width: 14px;
+	height: 14px;
+}
+.qf-chip[aria-expanded="true"] {
+	border-color: var(--ink);
+}
+.qf-chip.is-on {
+	gap: 0;
+	padding: 0;
+	border-color: var(--brown);
+	background: var(--brown);
+	color: var(--paper);
+}
+.qf-chip.is-on button {
+	min-height: 36px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+}
+.qf-chip.is-on button:first-child {
+	padding: 0 6px 0 14px;
+}
+.qf-clear-one {
+	display: grid;
+	place-items: center;
+	width: 34px;
+	padding: 0 10px 0 2px;
+}
+.qf-clear-one svg {
+	width: 13px;
+	height: 13px;
+}
+.qf-reset {
+	flex: none;
+	font-size: 12px;
+}
+.qf-sizes,
+.qf-colors {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px;
+}
+.qf-sizes button,
+.qf-colors button {
+	display: grid;
+	justify-items: center;
+	gap: 2px;
+	padding: 10px 4px;
+	border: 1px solid var(--rule);
+	background: var(--paper);
+	color: var(--ink);
+	font-size: 14px;
+	font-weight: 600;
+}
+.qf-colors button {
+	font-size: 12px;
+	font-weight: 500;
+}
+.qf-sizes small,
+.qf-colors small {
+	color: var(--muted);
+	font-size: 10px;
+	font-weight: 400;
+}
+.qf-sizes button[aria-pressed="true"],
+.qf-colors button[aria-pressed="true"] {
+	border-color: var(--brown);
+	background: var(--brown);
+	color: var(--paper);
+}
+.qf-sizes button[aria-pressed="true"] small,
+.qf-colors button[aria-pressed="true"] small {
+	color: var(--paper);
+}
+.qf-sizes button:disabled,
+.qf-colors button:disabled {
+	opacity: 0.4;
+}
+.qf-hint {
+	margin: 10px 0 0;
+	color: var(--muted);
+	font-size: 11px;
+}
+.qf-actions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-top: 16px;
+}
+.qf-actions .button {
+	flex: 1;
+}
+@media (min-width: 1000px) {
+	.dialog-filter {
+		width: 380px;
+	}
+	.qf-actions .button {
+		flex: none;
+		min-width: 200px;
+	}
+}
+.filter-empty {
+	border: 1px dashed var(--rule);
+	padding: 40px 16px;
+}
+.filter-empty-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: center;
+	gap: 12px 16px;
+	margin-top: 8px;
+}
+/* Search panel before typing (approved 2026-10-24): keyword chips, then real best sellers of the last 30 days. */
+.search-keywords {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 16px;
+}
+.search-keywords button {
+	min-height: 32px;
+	padding: 0 12px;
+	border: 1px solid var(--rule);
+	border-radius: 999px;
+	background: var(--paper);
+	color: var(--ink);
+	font-size: 12px;
+	font-weight: 500;
+}
+.search-best {
+	display: grid;
+	gap: 10px;
+	margin-bottom: 16px;
+}
+.search-best-item {
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr);
+	align-items: center;
+	gap: 10px;
+	color: var(--ink);
+	font-size: 13px;
+}
+.search-best-image {
+	position: relative;
+	display: block;
+	width: 40px;
+	height: 52px;
+	background: var(--surface);
+}
+.search-best-image img {
+	object-fit: cover;
+}
+.search-best-item small {
+	display: block;
+	color: var(--muted);
+	font-size: 11px;
+}
+/* "Đã thêm vào giỏ" for a moment after adding (approved 2026-10-24): the button turns the site's success green. */
+.button.is-added,
+.button.is-added:hover {
+	border-color: var(--success);
+	background: var(--success);
+	color: var(--paper);
+}
+/* Colours as their own photos when every colour has one. */
+.color-photos button {
+	min-height: 0;
+	padding: 4px 4px 6px;
+}
+.color-photos img {
+	width: 56px;
+	height: 74px;
+	object-fit: cover;
+	background: var(--surface);
+}
+/* Desktop: hovering a size shows its measurement from the shop's size chart. */
+@media (hover: hover) and (min-width: 1000px) {
+	.size-choices button[data-hint] {
+		position: relative;
+	}
+	.size-choices button[data-hint]:hover::after {
+		content: attr(data-hint);
+		position: absolute;
+		bottom: calc(100% + 8px);
+		left: 50%;
+		z-index: 5;
+		padding: 8px 10px;
+		transform: translateX(-50%);
+		background: var(--ink);
+		color: var(--paper);
+		font-size: 12px;
+		font-weight: 400;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+}
+.color-photos button {
+	display: grid;
+	justify-items: center;
+	gap: 4px;
+}
+/* Checkout, learnt from SHEIN (approved 2026-10-24): the shop's promises in one green strip, the carrier fee struck
+   through when shipping is free, the total stands out, how payment works, and the code box in the summary on
+   desktop. */
+.checkout-trust {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 20px;
+	margin: 0 0 16px;
+	padding: 10px 14px;
+	list-style: none;
+	background: #eef5f1;
+	color: var(--success);
+	font-size: 12px;
+	font-weight: 600;
+}
+.checkout-trust li {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.checkout-trust svg {
+	width: 15px;
+	height: 15px;
+}
+.fee-was {
+	color: var(--muted);
+	font-weight: 400;
+}
+.fee-free {
+	color: var(--success);
+	font-weight: 600;
+}
+.checkout-summary .line-pair.total span:last-child {
+	color: var(--brown);
+	font-size: 20px;
+	font-weight: 600;
+}
+.checkout-cod {
+	margin: 10px 0 0;
+	color: var(--muted);
+	font-size: 11px;
+}
+@media (min-width: 1000px) {
+	.checkout-summary .checkout-coupon {
+		margin-top: 16px;
+		padding: 14px 16px;
+		border: 1px solid var(--rule);
+		background: var(--paper);
+	}
+	.checkout-summary .checkout-coupon .coupon-applied {
+		background: #eef5f1;
+		color: var(--success);
+	}
+}

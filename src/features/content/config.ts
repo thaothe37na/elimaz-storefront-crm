@@ -264,3 +264,12 @@ export const pendingPages: Record<
 		],
 	},
 };
+/** Keywords offered when the search field is opened (owner-approved 2026-10-24; chosen by the shop until the site
+ * keeps an anonymous count of what shoppers search). */
+export const searchSuggestions = [
+	"Sơ mi cổ đức",
+	"Sơ mi cổ sen",
+	"Chân váy chữ A",
+	"Sơ mi trắng",
+	"Quần suông",
+];

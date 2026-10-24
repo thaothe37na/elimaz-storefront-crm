@@ -89,6 +89,8 @@ export default function Layout({ children }: { children: ReactNode }) {
 			className={`${bodyFont.variable} ${displayFont.variable}`}
 			// Public Turnstile site key for the "Tôi là con người" check; absent = check off.
 			data-turnstile={turnstileSiteKey()}
+			// Free-shipping threshold for client cards that add to the cart (QuickAdd → AddedToast).
+			data-free-ship={siteConfig().freeShipThreshold}
 		>
 			<body>
 				<a className="skip-link" href="#main">

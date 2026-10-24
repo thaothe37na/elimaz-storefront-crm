@@ -1,5 +1,6 @@
 "use client";
 import {
+	Check,
 	ChevronRight,
 	ExternalLink,
 	Minus,
@@ -10,6 +11,7 @@ import {
 	Truck,
 	Undo2,
 } from "lucide-react";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addToCart, cartWriteMessage } from "../features/cart/store";
 import type { DeliveryEstimate as DeliveryEstimateValue } from "../features/catalog/delivery";
@@ -68,8 +70,15 @@ export function ProductDetails({
 			quantity: number;
 			/** Each add restarts the toast (and its 5 s bar). */
 			at: number;
-		} | null>(null);
+		} | null>(null),
+		// "Đã thêm vào giỏ" on the button for a moment after each add (approved 2026-10-24).
+		[justAdded, setJustAdded] = useState(false);
 	const addingRef = useRef(false);
+	useEffect(() => {
+		if (!justAdded) return;
+		const timer = setTimeout(() => setJustAdded(false), 1200);
+		return () => clearTimeout(timer);
+	}, [justAdded]);
 	const closeAdded = useCallback(() => setCart(false), []);
 	const chart = sizeChartFor(categoryName);
 	const reviews = useReviewSummary(product.slug);
@@ -149,6 +158,7 @@ export function ProductDetails({
 		try {
 			await addToCart({ variantId: variant.id, quantity });
 			setAdded({ variantId: variant.id, quantity, at: Date.now() });
+			setJustAdded(true);
 			setError("");
 			setCart(true);
 		} catch (error) {
@@ -161,6 +171,13 @@ export function ProductDetails({
 			setAdding(false);
 		}
 	}
+	// Colours as photos when every colour has its own photo (otherwise the named swatches stay: a shared model photo
+	// would show the wrong colour).
+	const colorPhotos = colors.map((c) => product.galleryByColor[c]?.[0]);
+	const photoChoices =
+		colors.length > 1 &&
+		colorPhotos.every(Boolean) &&
+		new Set(colorPhotos.map((p) => p?.url)).size === colors.length;
 	return (
 		<>
 			<div className="shell-container product-page">
@@ -222,15 +239,28 @@ export function ProductDetails({
 							<p>
 								Màu sắc: <strong>{color || "Đang cập nhật"}</strong>
 							</p>
-							<div className="color-choices">
-								{colors.map((c) => (
+							<div
+								className={
+									"color-choices" + (photoChoices ? " color-photos" : "")
+								}
+							>
+								{colors.map((c, i) => (
 									<button
 										key={c}
 										aria-label={"Chọn màu " + colorLabel(c)}
 										aria-pressed={color === c}
 										onClick={() => changeColor(c)}
 									>
-										<span className="swatch-color" style={swatchStyle(c)} />
+										{photoChoices && colorPhotos[i] ? (
+											<Image
+												src={colorPhotos[i].url}
+												alt=""
+												width={56}
+												height={74}
+											/>
+										) : (
+											<span className="swatch-color" style={swatchStyle(c)} />
+										)}
 										{colorLabel(c)}
 									</button>
 								))}
@@ -263,6 +293,12 @@ export function ProductDetails({
 											disabled={!sku}
 											aria-label={"Chọn size " + s}
 											aria-pressed={size === s}
+											// Desktop: hovering a size shows its measurement before choosing.
+											data-hint={
+												sizeHint(chart, s)
+													? `Size ${s}: ${sizeHint(chart, s)}${chart?.hint ? " · " + chart.hint : ""}`
+													: undefined
+											}
 											className={sku?.available === 0 ? "sold-out" : ""}
 											onClick={() => {
 												setSize(s);
@@ -335,7 +371,7 @@ export function ProductDetails({
 						)}
 						<div className="buy-row">
 							<button
-								className="button w-full"
+								className={"button w-full" + (justAdded ? " is-added" : "")}
 								ref={buyButton}
 								aria-label="Thêm vào giỏ hàng"
 								disabled={
@@ -343,8 +379,12 @@ export function ProductDetails({
 								}
 								onClick={add}
 							>
-								<ShoppingBag size={18} />
-								{adding ? "Đang thêm…" : "Thêm vào giỏ hàng"}
+								{justAdded ? <Check size={18} /> : <ShoppingBag size={18} />}
+								{adding
+									? "Đang thêm…"
+									: justAdded
+										? "Đã thêm vào giỏ"
+										: "Thêm vào giỏ hàng"}
 							</button>
 							<WishlistButton
 								slug={product.slug}
@@ -505,19 +545,21 @@ export function ProductDetails({
 						)}
 					</div>
 					<button
-						className="button"
+						className={"button" + (justAdded ? " is-added" : "")}
 						type="button"
 						onClick={add}
 						disabled={
 							adding || !product.variants.length || variant?.available === 0
 						}
 					>
-						<ShoppingBag size={18} />
+						{justAdded ? <Check size={18} /> : <ShoppingBag size={18} />}
 						{adding
 							? "Đang thêm…"
-							: variant?.available === 0
-								? "Tạm hết size"
-								: "Thêm vào giỏ"}
+							: justAdded
+								? "Đã thêm"
+								: variant?.available === 0
+									? "Tạm hết size"
+									: "Thêm vào giỏ"}
 					</button>
 				</aside>
 			)}

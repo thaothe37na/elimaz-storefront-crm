@@ -1,29 +1,48 @@
 import { expect, test } from "@playwright/test";
 
-test("filter and sort change source results and persist in URL", async ({
+test("Size / Màu chips filter in-stock results, persist in URL and explain an empty result", async ({
 	page,
 }) => {
 	await page.goto("/san-pham");
-	await page.getByRole("button", { name: "Lọc sản phẩm", exact: true }).click();
-	const sheet = page.getByRole("dialog", { name: "Bộ lọc" });
-	await sheet.getByLabel("Màu sắc").selectOption("Đen");
-	await sheet.getByRole("radio", { name: "M", exact: true }).check();
-	await sheet.getByRole("button", { name: "Xem kết quả" }).click();
+	// Size: a sheet with in-stock counts, several sizes at once, the button says how many products will show.
+	await page.getByRole("button", { name: "Size", exact: true }).click();
+	const sizes = page.getByRole("dialog", { name: "Size" });
+	await sizes.getByRole("button", { name: /^Size M, \d+ mẫu$/ }).click();
+	const apply = sizes.getByRole("button", { name: /^Xem \d+ sản phẩm$/ });
+	const promised = Number((await apply.innerText()).match(/\d+/)?.[0]);
+	await apply.click();
+	await expect(page).toHaveURL(/variantSize=M/);
+	await expect(page.locator(".catalog-toolbar")).toContainText(
+		`${promised} sản phẩm`,
+	);
+	// Colour on top of size: the chip shows the choice and can be cleared on its own.
+	await page.getByRole("button", { name: "Màu sắc", exact: true }).click();
+	const colors = page.getByRole("dialog", { name: "Màu sắc" });
+	await colors.getByRole("button", { name: /^Đen, \d+ mẫu$/ }).click();
+	const both = colors.getByRole("button", { name: /^Xem \d+ sản phẩm$/ });
+	const promisedBoth = Number((await both.innerText()).match(/\d+/)?.[0]);
+	await both.click();
 	await expect(page).toHaveURL(/color=/);
-	await expect(
-		page.getByRole("button", { name: "Bỏ lọc Size M" }),
-	).toBeVisible();
-	await expect(page.locator(".product-card")).toHaveCount(3);
-	// Default order is newest first (design "Mới nhất").
-	await expect(page.locator(".product-card h3")).toHaveText([
-		"Chân váy dáng dài cạp cao",
-		"Quần suông trơn",
-		"Chân váy chữ A xòe",
-	]);
+	await expect(page.locator(".catalog-toolbar")).toContainText(
+		`${promisedBoth} sản phẩm`,
+	);
+	await expect(page.getByRole("button", { name: /^Size: M$/ })).toBeVisible();
 	await page.reload();
-	await expect(page.locator(".product-card")).toHaveCount(3);
-	await page.getByRole("button", { name: "Bỏ bộ lọc" }).click();
+	await expect(page.locator(".catalog-toolbar")).toContainText(
+		`${promisedBoth} sản phẩm`,
+	);
+	await page.getByRole("button", { name: "Bỏ lọc màu" }).click();
 	await expect(page).not.toHaveURL(/color=/);
+	await expect(page).toHaveURL(/variantSize=M/);
+	await page.getByRole("button", { name: "Xóa lọc" }).click();
+	await expect(page).not.toHaveURL(/variantSize=/);
+	// A combination with no stock says so and offers the way out.
+	await page.goto("/san-pham?variantSize=S&color=" + encodeURIComponent("Tím"));
+	await expect(page.getByRole("heading", { level: 2 })).toContainText(
+		"Chưa có mẫu màu",
+	);
+	await page.getByRole("link", { name: "Bỏ lọc size và màu" }).click();
+	await expect(page).toHaveURL(/\/san-pham$/);
 	await page.getByRole("button", { name: "Sắp xếp", exact: true }).click();
 	await page.getByRole("option", { name: "Giá tăng dần" }).click();
 	await expect(page).toHaveURL(/sort=price-asc/);

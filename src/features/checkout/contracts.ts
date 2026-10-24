@@ -13,6 +13,8 @@ export const shippingOptionSchema = z.strictObject({
 	carrierName: z.string(),
 	serviceName: z.string(),
 	customerFee: amount,
+	/** The carrier's fee when free shipping brought customerFee down (shown struck through). */
+	fullFee: amount.optional(),
 	expiresAt: z.iso.datetime(),
 });
 export const shippingOptionsSchema = z.strictObject({

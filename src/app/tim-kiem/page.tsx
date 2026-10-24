@@ -1,4 +1,5 @@
 import { Catalog } from "../../components/Catalog";
+import { facetRows } from "../../features/catalog/facets";
 import { catalogFiltersFromSearch } from "../../features/catalog/filters";
 import { readCommerce } from "../../server/commerce/read";
 export const metadata = { title: "Tìm kiếm" };
@@ -16,8 +17,7 @@ export default async function Page({
 	filters.size ??= 6;
 	const q = filters.q ?? "",
 		api = readCommerce(),
-		page = q ? api.catalog(filters) : { items: [], total: 0, next: null },
-		all = api.catalog({ size: 100 }).items;
+		page = q ? api.catalog(filters) : { items: [], total: 0, next: null };
 	return (
 		<Catalog
 			title={q ? "Kết quả cho “" + q + "”" : "Tìm sản phẩm"}
@@ -27,8 +27,19 @@ export default async function Page({
 			filters={filters}
 			next={page.next}
 			total={page.total}
-			colors={[...new Set(all.flatMap((p) => p.variants.map((v) => v.color)))]}
-			sizes={[...new Set(all.flatMap((p) => p.variants.map((v) => v.size)))]}
+			facets={
+				q
+					? facetRows(
+							api.catalog({
+								q,
+								categoryId: filters.categoryId,
+								minPrice: filters.minPrice,
+								maxPrice: filters.maxPrice,
+								size: 100,
+							}).items,
+						)
+					: []
+			}
 		/>
 	);
 }

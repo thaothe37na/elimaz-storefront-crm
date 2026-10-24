@@ -47,7 +47,7 @@ test("search clear uses one custom control and keeps focus in the field", async 
 	await expect(input).toHaveValue("");
 	await expect(input).toBeFocused();
 	await expect(dialog.getByText("Khám phá nhanh")).toBeVisible();
-	await dialog.getByRole("button", { name: "Chân váy" }).click();
+	await dialog.getByRole("button", { name: "Chân váy", exact: true }).click();
 	await expect(input).toHaveValue("Chân váy");
 });
 async function checkout(page: import("@playwright/test").Page) {

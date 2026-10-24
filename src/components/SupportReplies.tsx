@@ -76,6 +76,7 @@ export function SupportReplies({
 					<textarea
 						id="support-reply"
 						name="message"
+						placeholder="Gửi thêm thông tin ELIMAZ cần, ví dụ số đo hoặc mô tả lỗi"
 						required
 						minLength={5}
 						maxLength={1000}

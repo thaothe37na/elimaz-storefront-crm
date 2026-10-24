@@ -288,6 +288,7 @@ export function ProductReviews({
 								<input
 									id="reviewHeight"
 									name="heightCm"
+									placeholder="Ví dụ: 158"
 									type="number"
 									min={130}
 									max={200}
@@ -299,6 +300,7 @@ export function ProductReviews({
 								<input
 									id="reviewWeight"
 									name="weightKg"
+									placeholder="Ví dụ: 52"
 									type="number"
 									min={30}
 									max={150}
@@ -311,6 +313,7 @@ export function ProductReviews({
 							<textarea
 								id="reviewBody"
 								name="body"
+								placeholder="Chất liệu, độ vừa size, màu ngoài đời so với ảnh…"
 								minLength={10}
 								maxLength={1000}
 								required

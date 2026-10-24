@@ -8,6 +8,7 @@ import {
 	mapOrderProjection,
 	mapProduct,
 	type SourceVariant,
+	unitsSold,
 } from "./mapping";
 import type { ModelRow, NhanhStore } from "./store";
 import {
@@ -233,6 +234,13 @@ export async function syncCatalog(
 	await syncDeliveryTimes(client, settings, store).catch((e) =>
 		console.error(
 			"[nhanh] delivery times",
+			e instanceof NhanhError ? e.code : String(e),
+		),
+	);
+	// "Đã bán …" and best sellers are optional content: a failure keeps the previous figures.
+	await syncSales(client, settings, store).catch((e) =>
+		console.error(
+			"[nhanh] sales",
 			e instanceof NhanhError ? e.code : String(e),
 		),
 	);
@@ -462,6 +470,36 @@ export async function syncDeliveryTimes(
 		return;
 	}
 	store.setState("deliveryTimes", JSON.stringify({ at: now(), ...times }));
+}
+/** Units sold in the last 30 days per Nhanh SKU, every channel, daily (read-only order/list). */
+export async function syncSales(
+	client: Client,
+	settings: NhanhSettings,
+	store: NhanhStore,
+	maxAgeMs = 24 * 3600_000,
+	maxOrders = 20000,
+) {
+	const prev = store.getState("sales30");
+	if (prev && now() - Number(JSON.parse(prev).at ?? 0) < maxAgeMs) return;
+	const to = Math.floor(now() / 1000);
+	const orders: unknown[] = [];
+	// order/list spans at most a few weeks per call; walk the month in weekly windows.
+	for (let from = to - 30 * 86400; from < to; from += 7 * 86400)
+		for await (const page of client.pages<unknown>(
+			"order/list",
+			{ createdAtFrom: from, createdAtTo: Math.min(to, from + 7 * 86400 - 1) },
+			100,
+		)) {
+			orders.push(...page);
+			if (orders.length >= maxOrders) break;
+		}
+	store.setState(
+		"sales30",
+		JSON.stringify({
+			at: now(),
+			byVariant: unitsSold(orders, settings.testOrderNote),
+		}),
+	);
 }
 export function refreshInBackground(
 	client: Client,

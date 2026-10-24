@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import { useState } from "react";
+import { soldLabel } from "../features/catalog/sold";
 import { colorLabel, swatchStyle } from "../features/catalog/swatch";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { isNew } from "../features/content/products";
@@ -9,6 +10,7 @@ import {
 	salePrice,
 	usePromotions,
 } from "../features/promotions/client";
+import { QuickAdd } from "./QuickAdd";
 import Link from "./SmartLink";
 import { WishlistButton } from "./WishlistButton";
 export const money = (amount: number) =>
@@ -72,6 +74,7 @@ export function ProductCard({
 					name={product.name}
 					className="card-wishlist"
 				/>
+				<QuickAdd product={product} initialColor={color} />
 			</div>
 			<div
 				className="swatch-row"
@@ -97,7 +100,9 @@ export function ProductCard({
 			<h3>
 				<Link href={href}>{product.name}</Link>
 			</h3>
-			{product.code && <p className="card-code">{product.code}</p>}
+			{soldLabel(product.soldRecently) && (
+				<p className="card-sold">{soldLabel(product.soldRecently)}</p>
+			)}
 			{variant && sale ? (
 				<p className="price sale-price">
 					{money(sale.price)} <s>{money(variant.unitPrice)}</s>

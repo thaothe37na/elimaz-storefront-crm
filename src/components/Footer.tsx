@@ -1,8 +1,10 @@
 "use client";
 import { Banknote } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { acceptedPayments, support } from "../features/content/config";
 import type { SiteConfig } from "../server/site/config";
+import { FocusedFooter, focusedPath } from "./FocusedChrome";
 import { NewsletterForm } from "./NewsletterForm";
 import Link from "./SmartLink";
 
@@ -117,8 +119,11 @@ export function Footer({
 	const b = site.business;
 	const pending = "đang cập nhật";
 	const root = useRef<HTMLElement>(null);
-	// Link groups are open columns on desktop and folded sections on phones.
+	const focused = focusedPath(usePathname());
+	// Link groups are open columns on desktop and folded sections on phones (re-run when the full footer returns
+	// after the cart/checkout).
 	useEffect(() => {
+		if (focused) return;
 		const media = matchMedia("(min-width:1000px)");
 		const sync = () => {
 			root.current?.querySelectorAll("details").forEach((x) => {
@@ -128,7 +133,8 @@ export function Footer({
 		sync();
 		media.addEventListener("change", sync);
 		return () => media.removeEventListener("change", sync);
-	}, []);
+	}, [focused]);
+	if (focused) return <FocusedFooter />;
 	return (
 		<footer className="footer" ref={root}>
 			<div className="footer-inner">

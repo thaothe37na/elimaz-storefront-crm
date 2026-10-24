@@ -1,5 +1,5 @@
 "use client";
-import { ChevronDown, Truck } from "lucide-react";
+import { Check, ChevronDown, Truck } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -447,12 +447,18 @@ export function Checkout({
 	const forFreeShip =
 		quote?.merchandiseTotal ?? merchandise - (couponAmount ?? 0);
 	// Before the quote confirms it, the chosen service's fee is shown as an estimate.
-	const optionFee = options.find((o) => o.ref === selected)?.customerFee;
+	const option = options.find((o) => o.ref === selected),
+		optionFee = option?.customerFee;
 	const fee =
 		quote?.shippingFee.state === "QUOTED"
 			? quote.shippingFee.amount
 			: (optionFee ?? null);
 	const payable = quote?.payableTotal ?? null;
+	// Free shipping shows what it saved: the carrier's own fee struck through (approved 2026-10-24, as SHEIN).
+	const savedFee =
+		fee === 0
+			? (option?.fullFee ?? (optionFee ? optionFee : undefined))
+			: undefined;
 	const totalLabel =
 		payable != null
 			? "Tổng thanh toán"
@@ -505,11 +511,85 @@ export function Checkout({
 				</Link>
 			</div>
 		);
+	// Phones keep the code in the form; from 1000px it sits in the order summary (approved 2026-10-24, as SHEIN).
+	const couponBlock = promos?.flags.voucher ? (
+		<details
+			className="checkout-note checkout-coupon"
+			open={couponOpen}
+			onToggle={(e) => setCouponOpen(e.currentTarget.open)}
+		>
+			<summary>Nhập mã ưu đãi</summary>
+			{couponCode ? (
+				<div className="coupon-applied" role="status">
+					<span>
+						Đã áp dụng <strong>{couponCode}</strong>
+						{couponAmount != null && <> · −{money(couponAmount)}</>}
+					</span>
+					<button type="button" className="text-link" onClick={removeCoupon}>
+						Bỏ mã
+					</button>
+				</div>
+			) : (
+				<div className="coupon-row">
+					<input
+						id="couponCode"
+						aria-label="Mã ưu đãi"
+						placeholder="Mã ưu đãi"
+						value={couponInput}
+						onChange={(e) => {
+							setCouponInput(e.target.value);
+							setCouponError("");
+						}}
+						onKeyDown={(e) => {
+							if (e.key === "Enter") {
+								e.preventDefault();
+								void applyCoupon();
+							}
+						}}
+						maxLength={40}
+						autoComplete="off"
+						autoCapitalize="characters"
+						aria-invalid={couponError ? true : undefined}
+						aria-describedby={couponError ? "couponError" : undefined}
+					/>
+					<button
+						type="button"
+						className="button secondary"
+						disabled={!couponInput.trim() || couponBusy}
+						onClick={() => void applyCoupon()}
+					>
+						{couponBusy ? "Đang kiểm tra…" : "Áp dụng"}
+					</button>
+				</div>
+			)}
+			{couponError && (
+				<p className="field-error" id="couponError" role="alert">
+					{couponError}
+				</p>
+			)}
+			<p className="coupon-hint">
+				Mỗi đơn dùng một mã. Mức giảm cuối cùng được tính lại khi đặt hàng.
+			</p>
+		</details>
+	) : null;
 	return (
 		<div className="shell-container checkout-page">
-			<Link href="/gio-hang" className="text-link">
-				← Quay lại giỏ hàng
-			</Link>
+			<ul className="checkout-trust" aria-label="Cam kết của ELIMAZ">
+				{freeShipThreshold ? (
+					<li>
+						<Check aria-hidden="true" />
+						Miễn phí giao từ {money(freeShipThreshold)}
+					</li>
+				) : null}
+				<li>
+					<Check aria-hidden="true" />
+					Kiểm tra hàng khi nhận
+				</li>
+				<li>
+					<Check aria-hidden="true" />
+					Đổi size trong 7 ngày
+				</li>
+			</ul>
 			<h1>Thông tin đặt hàng</h1>
 			<nav className="steps" aria-label="Các bước đặt hàng">
 				<span>01 Giỏ hàng</span>
@@ -594,19 +674,31 @@ export function Checkout({
 							<div className="line-pair">
 								<span>Phí giao hàng</span>
 								<span>
-									{fee === null
-										? "Chọn dịch vụ"
-										: fee === 0
-											? "Miễn phí"
-											: money(fee)}
+									{fee === null ? (
+										"Chọn dịch vụ"
+									) : fee === 0 ? (
+										<>
+											{savedFee ? (
+												<s className="fee-was">{money(savedFee)}</s>
+											) : null}{" "}
+											<span className="fee-free">Miễn phí</span>
+										</>
+									) : (
+										money(fee)
+									)}
 								</span>
 							</div>
 							<div className="line-pair total">
 								<span>{payable != null ? "Tổng đơn hàng" : "Tiền hàng"}</span>
 								<span data-testid="checkout-total">{money(totalValue)}</span>
 							</div>
+							<p className="checkout-cod">
+								Thanh toán khi nhận hàng (COD) · được kiểm tra hàng trước khi
+								trả tiền
+							</p>
 						</div>
 					</details>
+					{desktop && couponBlock}
 					{freeShipThreshold && valid && !pending && (
 						<div className="freeship-progress checkout-freeship">
 							<p>
@@ -819,71 +911,7 @@ export function Checkout({
 								/>
 							</label>
 						</details>
-						{promos?.flags.voucher && (
-							<details
-								className="checkout-note checkout-coupon"
-								open={couponOpen}
-								onToggle={(e) => setCouponOpen(e.currentTarget.open)}
-							>
-								<summary>Nhập mã ưu đãi</summary>
-								{couponCode ? (
-									<div className="coupon-applied" role="status">
-										<span>
-											Đã áp dụng <strong>{couponCode}</strong>
-											{couponAmount != null && <> · −{money(couponAmount)}</>}
-										</span>
-										<button
-											type="button"
-											className="text-link"
-											onClick={removeCoupon}
-										>
-											Bỏ mã
-										</button>
-									</div>
-								) : (
-									<div className="coupon-row">
-										<input
-											id="couponCode"
-											aria-label="Mã ưu đãi"
-											placeholder="Mã ưu đãi"
-											value={couponInput}
-											onChange={(e) => {
-												setCouponInput(e.target.value);
-												setCouponError("");
-											}}
-											onKeyDown={(e) => {
-												if (e.key === "Enter") {
-													e.preventDefault();
-													void applyCoupon();
-												}
-											}}
-											maxLength={40}
-											autoComplete="off"
-											autoCapitalize="characters"
-											aria-invalid={couponError ? true : undefined}
-											aria-describedby={couponError ? "couponError" : undefined}
-										/>
-										<button
-											type="button"
-											className="button secondary"
-											disabled={!couponInput.trim() || couponBusy}
-											onClick={() => void applyCoupon()}
-										>
-											{couponBusy ? "Đang kiểm tra…" : "Áp dụng"}
-										</button>
-									</div>
-								)}
-								{couponError && (
-									<p className="field-error" id="couponError" role="alert">
-										{couponError}
-									</p>
-								)}
-								<p className="coupon-hint">
-									Mỗi đơn dùng một mã. Mức giảm cuối cùng được tính lại khi đặt
-									hàng.
-								</p>
-							</details>
-						)}
+						{!desktop && couponBlock}
 						{priceChanges.length > 0 && (
 							<PriceReview
 								changes={priceChanges}

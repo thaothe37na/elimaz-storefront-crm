@@ -4,6 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
 import type { Category } from "../features/commerce/contracts";
+import { searchSuggestions } from "../features/content/config";
+import { FocusedHeader, focusedPath, rememberBrowse } from "./FocusedChrome";
 import { SearchField } from "./SearchField";
 import { SearchPreview } from "./SearchPreview";
 import Link from "./SmartLink";
@@ -32,7 +34,9 @@ export function Header({
 	const links = offers ? [...nav, ["Ưu đãi", "/uu-dai"]] : nav;
 	const count = useCart().reduce((n, line) => n + line.quantity, 0);
 	const [query, setQuery] = useState(""),
-		[open, setOpen] = useState(false);
+		[open, setOpen] = useState(false),
+		// The empty field shows one suggested keyword at a time; submitting it empty searches that keyword.
+		[hint, setHint] = useState(0);
 	const box = useRef<HTMLFormElement>(null),
 		input = useRef<HTMLInputElement>(null);
 	const router = useRouter();
@@ -53,10 +57,22 @@ export function Header({
 				window.cancelIdleCallback(id);
 		};
 	}, [router]);
-	// A new page closes the suggestions.
+	useEffect(() => {
+		if (open || query || matchMedia("(prefers-reduced-motion: reduce)").matches)
+			return;
+		const timer = setInterval(
+			() => setHint((i) => (i + 1) % searchSuggestions.length),
+			4000,
+		);
+		return () => clearInterval(timer);
+	}, [open, query]);
+	// A new page closes the suggestions; shopping pages are remembered for the cart's back link.
 	useEffect(() => {
 		setOpen(false);
+		rememberBrowse(path);
 	}, [path]);
+	if (focusedPath(path))
+		return <FocusedHeader checkout={path.startsWith("/dat-hang")} />;
 	return (
 		<>
 			<div className="announcement">ELIMAZ · THỜI TRANG CÔNG SỞ NỮ</div>
@@ -72,8 +88,7 @@ export function Header({
 						className="header-search"
 						onSubmit={(e) => {
 							e.preventDefault();
-							const q = query.trim();
-							if (!q) return;
+							const q = query.trim() || searchSuggestions[hint];
 							setOpen(false);
 							input.current?.blur();
 							router.push("/tim-kiem?q=" + encodeURIComponent(q));
@@ -95,6 +110,7 @@ export function Header({
 							value={query}
 							onValueChange={setQuery}
 							inputRef={input}
+							placeholder={searchSuggestions[hint]}
 						/>
 						{open && (
 							<div className="header-search-panel">

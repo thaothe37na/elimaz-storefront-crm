@@ -18,12 +18,13 @@ import { departmentOf } from "../features/catalog/departments";
 import type { Category } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { Dialog } from "./Dialog";
+import { focusedPath } from "./FocusedChrome";
 import Link from "./SmartLink";
 
 /** Pages with their own bottom action bar (product "Thêm vào giỏ", checkout "Đặt hàng") hide the tab bar. */
 const hiddenOn = (path: string) =>
 	/^\/san-pham\/[^/]+/.test(path) ||
-	path.startsWith("/dat-hang") ||
+	focusedPath(path) ||
 	path.startsWith("/ket-qua-dat-hang");
 
 /**

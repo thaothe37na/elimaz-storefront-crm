@@ -42,7 +42,7 @@ export function CatalogGrid({
 					<ProductCard
 						key={p.id}
 						product={p}
-						preferredColor={filters.color}
+						preferredColor={filters.color?.split(",")[0]}
 						priority={i < 2}
 					/>
 				))}

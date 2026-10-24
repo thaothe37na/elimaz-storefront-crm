@@ -11,6 +11,7 @@ export function SearchField({
 	inputRef,
 	submitLabel = "Tìm kiếm",
 	className = "",
+	placeholder = "Tìm sản phẩm, mã sản phẩm…",
 }: {
 	label: string;
 	value: string;
@@ -18,6 +19,7 @@ export function SearchField({
 	inputRef?: RefObject<HTMLInputElement | null>;
 	submitLabel?: string;
 	className?: string;
+	placeholder?: string;
 }) {
 	const own = useRef<HTMLInputElement>(null);
 	const ref = inputRef ?? own;
@@ -30,7 +32,7 @@ export function SearchField({
 					type="search"
 					name="q"
 					aria-label={label}
-					placeholder="Tìm sản phẩm, mã sản phẩm…"
+					placeholder={placeholder}
 					value={value}
 					maxLength={100}
 					autoComplete="off"

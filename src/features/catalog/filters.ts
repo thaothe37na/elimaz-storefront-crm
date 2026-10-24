@@ -5,12 +5,21 @@ export const catalogFilterSchema = z
 		categoryId: z.string().max(80).optional(),
 		cursor: z.string().max(2048).optional(),
 		size: z.number().int().min(1).max(100).optional(),
-		color: z.string().max(60).optional(),
-		variantSize: z.string().max(20).optional(),
+		/** One colour, or several joined by "," (quick filter chips). */
+		color: z.string().max(240).optional(),
+		/** One size, or several joined by ",". */
+		variantSize: z.string().max(60).optional(),
 		minPrice: z.number().int().safe().nonnegative().optional(),
 		maxPrice: z.number().int().safe().nonnegative().optional(),
 		sort: z
-			.enum(["default", "newest", "price-asc", "price-desc", "name-asc"])
+			.enum([
+				"default",
+				"newest",
+				"price-asc",
+				"price-desc",
+				"name-asc",
+				"best-selling",
+			])
 			.optional(),
 	})
 	.refine(
@@ -46,3 +55,9 @@ export function catalogFiltersFromSearch(
 	}
 	return catalogFilterSchema.parse(raw);
 }
+/** "M,L" → ["M", "L"]; empty or absent → []. */
+export const filterValues = (value: string | undefined) =>
+	(value ?? "")
+		.split(",")
+		.map((x) => x.trim())
+		.filter(Boolean);

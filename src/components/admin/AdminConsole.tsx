@@ -220,6 +220,7 @@ export function AdminConsole() {
 						name="email"
 						type="text"
 						label="Tài khoản (email hoặc tên đăng nhập)"
+						placeholder="Ví dụ: kho@elimaz.com"
 						autoComplete="username"
 						required
 					/>
@@ -357,6 +358,7 @@ export function AdminConsole() {
 							id="pause-reason"
 							name="reason"
 							label="Lý do tạm dừng"
+							placeholder="Ví dụ: Nhanh đang bảo trì, kiểm kê kho"
 							required
 							maxLength={300}
 						/>
@@ -635,6 +637,7 @@ export function AdminConsole() {
 										<textarea
 											id={`msg-${c.ref}`}
 											name="message"
+											placeholder="Ví dụ: Bạn gửi giúp ảnh tem mác và đường may bị lỗi"
 											rows={2}
 											maxLength={1000}
 										/>
@@ -643,12 +646,14 @@ export function AdminConsole() {
 										id={`reason-${c.ref}`}
 										name="reason"
 										label="Lý do từ chối (khi từ chối)"
+										placeholder="Ví dụ: Sản phẩm đã qua sử dụng, mất tem"
 										maxLength={500}
 									/>
 									<FormField
 										id={`tracking-${c.ref}`}
 										name="tracking"
 										label="Mã vận đơn đơn đổi (khi hoàn tất)"
+										placeholder="Mã vận đơn của hãng giao"
 										maxLength={60}
 									/>
 									{c.type === "EXCHANGE" && (
@@ -658,12 +663,14 @@ export function AdminConsole() {
 												id={`addr-${c.ref}`}
 												name="address"
 												label="Địa chỉ nhận hàng gửi về"
+												placeholder="Số nhà, đường, phường/xã, tỉnh/thành"
 												maxLength={300}
 											/>
 											<FormField
 												id={`pkg-${c.ref}`}
 												name="packageCode"
 												label="Mã ghi trên gói hàng"
+												placeholder="Ví dụ: mã yêu cầu đổi"
 												maxLength={40}
 											/>
 											<FormField
