@@ -30,7 +30,7 @@ Một máy chủ (VPS Linux, ổ đĩa bền): container `app` (Next.js, cổng 
 
 ## Sao lưu và khôi phục
 
-- **Hiện trạng 24/10/2026 (đã kiểm trên VPS):** app Coolify "elimaz-web" chạy riêng, không có sidecar `backup` của `compose.production.yml`, và volume `vjei8prlpaea663dkdakpq1t-elimaz-data` **chưa có** trong `/usr/local/sbin/coolify-volumes-backup.sh` (cron 03:30). Cần chủ duyệt thêm vào.
+- **Trên Coolify (từ 24/10/2026):** `/usr/local/sbin/elimaz-backup-telegram.sh` (bản gốc: `scripts/vps/elimaz-backup-telegram.sh`), cron `/etc/cron.d/elimaz-backup` lúc 03:40. Script chụp SQLite bằng `.backup`, kiểm `integrity_check`, kèm ảnh hỗ trợ, giữ 14 ngày ở `/root/backups/elimaz-web-volume/` rồi gửi file vào Telegram (bot và chat ghi trong `/root/.elimaz-backup.env`). Không gửi `app.env` và `nhanh-token.json`. Log ở `/var/log/elimaz-backup.log`. Khôi phục: giải nén vào volume trống, `chown -R 10001`, rồi điền lại `app.env` và cấp lại quyền Nhanh.
 - Tự động mỗi 24 giờ vào `./backups/<thời điểm>/`, giữ 14 bản. **Chép thêm ra ngoài máy chủ** (bucket/ổ khác) hằng ngày.
 - Khôi phục: dừng app → đổi tên volume/thư mục data cũ → `node scripts/restore.mjs backups/<thời điểm> /data` (thư mục đích phải rỗng; sai checksum hoặc integrity → dừng) → khởi động lại → kiểm `/api/health` và một đơn cũ.
 - Diễn tập khôi phục trước mở bán và mỗi quý; ghi kết quả vào biên bản.
