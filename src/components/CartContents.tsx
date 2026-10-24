@@ -483,7 +483,7 @@ export function CartContents({
 						</div>
 						<div className="line-pair cart-subtotal">
 							<span>Tạm tính tiền hàng</span>
-							<strong>{missing ? "Chưa xác định" : money(total)}</strong>
+							<span>{missing ? "Chưa xác định" : money(total)}</span>
 						</div>
 						<p className="cart-summary-note">
 							Chọn địa chỉ và dịch vụ ở bước đặt hàng.
