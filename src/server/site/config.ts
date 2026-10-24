@@ -85,7 +85,7 @@ export function siteConfig(
 				v.SITE_FACEBOOK_URL ?? "https://www.facebook.com/ElimazFashion/",
 			],
 			["Instagram", v.SITE_INSTAGRAM_URL],
-			["TikTok", v.SITE_TIKTOK_URL ?? "https://www.tiktok.com/@elimazfashion"],
+			["TikTok", v.SITE_TIKTOK_URL ?? "https://www.tiktok.com/@elimaz.vn"],
 		].flatMap(([label, href]) => (href ? [{ label: label!, href }] : [])),
 		// Must equal the threshold the server quote applies; no default, so the cart never
 		// promises free shipping that checkout would then charge.

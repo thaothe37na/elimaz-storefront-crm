@@ -18,7 +18,7 @@ describe("site config (footer, legal, freeship)", () => {
 		// The only built-in values: the social pages the owner gave (2026-10-23).
 		expect(site.social).toEqual([
 			{ label: "Facebook", href: "https://www.facebook.com/ElimazFashion/" },
-			{ label: "TikTok", href: "https://www.tiktok.com/@elimazfashion" },
+			{ label: "TikTok", href: "https://www.tiktok.com/@elimaz.vn" },
 		]);
 		expect(site.freeShipThreshold).toBeUndefined();
 	});
@@ -34,7 +34,7 @@ describe("site config (footer, legal, freeship)", () => {
 		expect(site.business.email).toBeUndefined();
 		expect(site.social).toEqual([
 			{ label: "Facebook", href: "https://facebook.com/elimaz.test" },
-			{ label: "TikTok", href: "https://www.tiktok.com/@elimazfashion" },
+			{ label: "TikTok", href: "https://www.tiktok.com/@elimaz.vn" },
 		]);
 		expect(site.freeShipThreshold).toBe(500000);
 	});

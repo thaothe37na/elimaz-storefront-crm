@@ -165,7 +165,7 @@ test("footer identifies the business without inventing values and links legal pa
 	).toHaveAttribute("href", "https://www.facebook.com/ElimazFashion/");
 	await expect(
 		footer.getByRole("link", { name: "TikTok ELIMAZ" }),
-	).toHaveAttribute("href", "https://www.tiktok.com/@elimazfashion");
+	).toHaveAttribute("href", "https://www.tiktok.com/@elimaz.vn");
 	await expect(footer.getByText("Quan tâm Zalo OA ELIMAZ")).toBeVisible();
 	await expect(footer.getByText("Chúng tôi chấp nhận")).toBeVisible();
 	const legal = footer.getByRole("navigation", { name: "Pháp lý" });
