@@ -269,3 +269,29 @@ test("reduced motion: cart, checkout and quick add still work and fit", async ({
 	await expect(page.locator(".dialog-quick")).toBeVisible();
 	await noSidewaysOverflow(page, "reduced motion quick add");
 });
+
+// Owner 2026-10-25: on desktop the product details follow the photos in the left column; no empty band while the
+// longer buy panel runs down the right. Phones keep the single column.
+for (const [width, height] of [
+	[1024, 768],
+	[1440, 900],
+	[1920, 1080],
+] as const)
+	test(`product details follow the photos at ${width}`, async ({ page }) => {
+		await page.setViewportSize({ width, height });
+		for (const slug of ["chan-vay-chu-a-xoe", "quan-suong-khoa-suon"]) {
+			await page.goto(`/san-pham/${slug}`);
+			await page.waitForTimeout(500);
+			const gap = await page.evaluate(() => {
+				const gallery = document.querySelector(".product-gallery");
+				const info = document.querySelector(".product-information");
+				return gallery && info
+					? info.getBoundingClientRect().top -
+							gallery.getBoundingClientRect().bottom
+					: -1;
+			});
+			expect(gap, slug).toBeGreaterThanOrEqual(0);
+			expect(gap, slug).toBeLessThanOrEqual(60);
+			await noSidewaysOverflow(page, `${width}px ${slug}`);
+		}
+	});

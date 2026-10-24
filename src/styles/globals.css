@@ -1125,6 +1125,10 @@ textarea:focus-visible {
 .product-information {
 	margin-top: 36px;
 }
+/* Inside the layout grid (24px gap) on phones: same 36px as before the desktop change. */
+.product-detail-layout > .product-information {
+	margin-top: 12px;
+}
 .product-information .product-care-disclosure:last-child {
 	border-bottom: 0;
 }
@@ -1327,15 +1331,30 @@ textarea:focus-visible {
 		gap: 56px;
 		align-items: start;
 	}
+	/* Product details sit right under the photos in the left column while the buy panel runs down the right
+	   (owner 2026-10-25: with one photo the left side was left empty until the long panel ended). */
+	.product-detail-layout {
+		grid-template-areas:
+			"gallery panel"
+			"info panel";
+		grid-template-rows: auto 1fr;
+		row-gap: 40px;
+	}
+	.product-detail-layout > .product-gallery {
+		grid-area: gallery;
+	}
 	.product-panel {
+		grid-area: panel;
 		position: sticky;
 		top: 24px;
 	}
 	.product-panel h1 {
 		font-size: 28px;
 	}
-	.product-information {
-		margin-top: 48px;
+	.product-detail-layout > .product-information {
+		grid-area: info;
+		margin-top: 0;
+		align-self: start;
 	}
 	.cart-layout {
 		grid-template-columns: minmax(0, 1fr) 400px;

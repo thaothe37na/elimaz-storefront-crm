@@ -451,114 +451,114 @@ export function ProductDetails({
 							</div>
 						</div>
 					</section>
-				</div>
-				<section className="product-information">
-					<details className="disclosure" open>
-						<summary>Thông tin sản phẩm</summary>
-						<div>
-							{product.description?.length ? (
-								<div className="product-description">
-									{product.description.map((line, i) => (
-										<p key={`${i}-${line.slice(0, 16)}`}>{line}</p>
-									))}
-								</div>
-							) : null}
-							<dl>
-								<div>
-									<dt>Thương hiệu</dt>
-									<dd>ELIMAZ</dd>
-								</div>
-								{product.code && (
+					<section className="product-information">
+						<details className="disclosure" open>
+							<summary>Thông tin sản phẩm</summary>
+							<div>
+								{product.description?.length ? (
+									<div className="product-description">
+										{product.description.map((line, i) => (
+											<p key={`${i}-${line.slice(0, 16)}`}>{line}</p>
+										))}
+									</div>
+								) : null}
+								<dl>
 									<div>
-										<dt>Mã sản phẩm</dt>
-										<dd>{product.code}</dd>
+										<dt>Thương hiệu</dt>
+										<dd>ELIMAZ</dd>
 									</div>
-								)}
-								<div>
-									<dt>Danh mục</dt>
-									<dd>{categoryName}</dd>
-								</div>
-								<div>
-									<dt>Màu sắc</dt>
-									<dd>{colors.join(" / ") || "Đang cập nhật"}</dd>
-								</div>
-								<div>
-									<dt>Kích cỡ</dt>
-									<dd>{sizes.join(" / ") || "Đang cập nhật"}</dd>
-								</div>
-							</dl>
-							<details className="disclosure product-care-disclosure">
-								<summary>Chất liệu & hướng dẫn bảo quản</summary>
-								{content?.material || content?.care?.length ? (
-									<div className="product-care">
-										{content.material && (
-											<p>
-												<strong>Chất liệu:</strong> {content.material}
-											</p>
-										)}
-										{content.care?.length ? (
-											<ul>
-												{content.care.map((line) => (
-													<li key={line}>{line}</li>
-												))}
-											</ul>
-										) : null}
+									{product.code && (
+										<div>
+											<dt>Mã sản phẩm</dt>
+											<dd>{product.code}</dd>
+										</div>
+									)}
+									<div>
+										<dt>Danh mục</dt>
+										<dd>{categoryName}</dd>
 									</div>
+									<div>
+										<dt>Màu sắc</dt>
+										<dd>{colors.join(" / ") || "Đang cập nhật"}</dd>
+									</div>
+									<div>
+										<dt>Kích cỡ</dt>
+										<dd>{sizes.join(" / ") || "Đang cập nhật"}</dd>
+									</div>
+								</dl>
+								<details className="disclosure product-care-disclosure">
+									<summary>Chất liệu & hướng dẫn bảo quản</summary>
+									{content?.material || content?.care?.length ? (
+										<div className="product-care">
+											{content.material && (
+												<p>
+													<strong>Chất liệu:</strong> {content.material}
+												</p>
+											)}
+											{content.care?.length ? (
+												<ul>
+													{content.care.map((line) => (
+														<li key={line}>{line}</li>
+													))}
+												</ul>
+											) : null}
+										</div>
+									) : (
+										<p>
+											Thông tin chất liệu của mẫu đang được cập nhật. Liên hệ
+											ELIMAZ để được tư vấn chất liệu và bảo quản.
+										</p>
+									)}
+								</details>
+							</div>
+						</details>
+						<details className="disclosure">
+							<summary>Bảng size</summary>
+							<div>
+								{chart ? (
+									<SizeChartTable chart={chart} selected={size} />
 								) : (
 									<p>
-										Thông tin chất liệu của mẫu đang được cập nhật. Liên hệ
-										ELIMAZ để được tư vấn chất liệu và bảo quản.
+										Đối chiếu bảng của đúng mẫu; số đo cơ thể khác số đo trang
+										phục.
 									</p>
 								)}
-							</details>
-						</div>
-					</details>
-					<details className="disclosure">
-						<summary>Bảng size</summary>
-						<div>
-							{chart ? (
-								<SizeChartTable chart={chart} selected={size} />
-							) : (
-								<p>
-									Đối chiếu bảng của đúng mẫu; số đo cơ thể khác số đo trang
-									phục.
-								</p>
-							)}
-							<button
-								className="text-link"
-								onClick={(e) => showInfo("size", e.currentTarget)}
-							>
-								Xem cách đo
-							</button>
-						</div>
-					</details>
-					<details className="disclosure">
-						<summary>Hướng dẫn mua hàng và hỗ trợ</summary>
-						<div className="product-purchase-guide">
-							<details open>
-								<summary>Đặt hàng và xác nhận</summary>
-								<p>
-									Chọn màu, kích cỡ, thêm vào giỏ và gửi thông tin nhận hàng.
-									Kiểm tra phí theo địa chỉ và dịch vụ trước khi đặt.
-								</p>
-							</details>
-							<details>
-								<summary>Theo dõi đơn hàng</summary>
-								<p>
-									Dùng liên kết được cấp sau khi tiếp nhận đơn. Nếu cần hỗ trợ,
-									nhắn {support.label}.
-								</p>
-							</details>
-							<details>
-								<summary>Yêu cầu đổi sản phẩm</summary>
-								<p>
-									Gửi mã đơn, sản phẩm và nhu cầu hỗ trợ. Nhân viên kiểm tra
-									điều kiện trước khi xác nhận phương án.
-								</p>
-							</details>
-						</div>
-					</details>
-				</section>
+								<button
+									className="text-link"
+									onClick={(e) => showInfo("size", e.currentTarget)}
+								>
+									Xem cách đo
+								</button>
+							</div>
+						</details>
+						<details className="disclosure">
+							<summary>Hướng dẫn mua hàng và hỗ trợ</summary>
+							<div className="product-purchase-guide">
+								<details open>
+									<summary>Đặt hàng và xác nhận</summary>
+									<p>
+										Chọn màu, kích cỡ, thêm vào giỏ và gửi thông tin nhận hàng.
+										Kiểm tra phí theo địa chỉ và dịch vụ trước khi đặt.
+									</p>
+								</details>
+								<details>
+									<summary>Theo dõi đơn hàng</summary>
+									<p>
+										Dùng liên kết được cấp sau khi tiếp nhận đơn. Nếu cần hỗ
+										trợ, nhắn {support.label}.
+									</p>
+								</details>
+								<details>
+									<summary>Yêu cầu đổi sản phẩm</summary>
+									<p>
+										Gửi mã đơn, sản phẩm và nhu cầu hỗ trợ. Nhân viên kiểm tra
+										điều kiện trước khi xác nhận phương án.
+									</p>
+								</details>
+							</div>
+						</details>
+					</section>
+				</div>
 			</div>
 			{showDock && (
 				<aside
