@@ -189,10 +189,21 @@ export function createAdminHandler(config: Config) {
 					.safeParse(await body(request));
 				if (!input.success) return fail("INVALID_INPUT", 400);
 				const key = "email:" + input.data.email.trim().toLowerCase();
-				if (!loginAllowed(config.dataDir, key))
+				// Per address, plus per client so one source cannot try many staff emails. Cloudflare sets the IP;
+				// a forged header only weakens this second limit, never the first.
+				const client =
+					"ip:" +
+					(request.headers.get("cf-connecting-ip") ??
+						request.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
+						"unknown");
+				if (
+					!loginAllowed(config.dataDir, key) ||
+					!loginAllowed(config.dataDir, client, Date.now(), 20)
+				)
 					return fail("RATE_LIMITED", 429);
 				if (!verifyPassword(input.data.email, input.data.password)) {
 					recordFailedLogin(config.dataDir, key);
+					recordFailedLogin(config.dataDir, client);
 					return fail("INVALID_CREDENTIALS", 401);
 				}
 				const email = input.data.email.trim().toLowerCase();

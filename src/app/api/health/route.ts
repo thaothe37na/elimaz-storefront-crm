@@ -4,8 +4,11 @@ import { readCommerce } from "../../../server/commerce/read";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-// Liveness/readiness for the reverse proxy and monitoring. Reports states only, never secrets or data.
-export async function GET() {
+// Readiness for monitoring; "?live" is liveness for the container check. Reports states only, never secrets or data.
+// Liveness leaves Nhanh out on purpose: during a Nhanh outage the site still serves the last catalog, the order
+// pages and admin, so an unhealthy container (which the proxy stops routing to) would take all of that down too.
+export async function GET(request: Request) {
+	const live = new URL(request.url).searchParams.has("live");
 	const checks: Record<string, "ok" | string> = {};
 	const dataDir = resolve(
 		/*turbopackIgnore: true*/ process.env.FIXTURE_DATA_DIR ?? ".fixture-data",
@@ -17,12 +20,13 @@ export async function GET() {
 	} catch {
 		checks.storage = "NOT_WRITABLE";
 	}
-	try {
-		readCommerce().categories();
-		checks.commerce = "ok";
-	} catch (e) {
-		checks.commerce = (e as { code?: string }).code ?? "UNAVAILABLE";
-	}
+	if (!live)
+		try {
+			readCommerce().categories();
+			checks.commerce = "ok";
+		} catch (e) {
+			checks.commerce = (e as { code?: string }).code ?? "UNAVAILABLE";
+		}
 	const healthy = Object.values(checks).every((v) => v === "ok");
 	return Response.json(
 		{

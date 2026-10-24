@@ -6,10 +6,10 @@ import {
 	type CartLine,
 	type CartState,
 	parseCart,
-	parseCartState,
 	reduceCartLine,
 	removeCartLineChecked,
 	replaceCartLine,
+	writableCartState,
 } from "./model";
 
 const key = "elimaz-cart-v1",
@@ -42,7 +42,7 @@ async function changeCart(change: (state: CartState) => CartState) {
 			key,
 			{ mode: "exclusive", signal: controller.signal },
 			() => {
-				const state = parseCartState(localStorage.getItem(key));
+				const state = writableCartState(localStorage.getItem(key));
 				const next = change(state);
 				// Cart and cleanup receipts commit in a single atomic storage write.
 				localStorage.setItem(key, JSON.stringify(next));

@@ -17,6 +17,14 @@ export function parseCartState(raw: string | null) {
 	return state;
 }
 export type CartState = ReturnType<typeof parseCartState>;
+/** What writers start from: an unreadable saved cart already shows as empty, so a write replaces it instead of failing forever. */
+export function writableCartState(raw: string | null): CartState {
+	try {
+		return parseCartState(raw);
+	} catch {
+		return parseCartState(null);
+	}
+}
 export function parseCart(raw: string | null): CartLine[] {
 	try {
 		return parseCartState(raw).lines;

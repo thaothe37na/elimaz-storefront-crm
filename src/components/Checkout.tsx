@@ -360,6 +360,9 @@ export function Checkout({
 		const option = options.find((o) => o.ref === selected);
 		if (option) void choose(option, "");
 	}
+	// The server says no order was created (Nhanh refused it, or points are not open yet) and keeps that answer for
+	// the quote, so the next try needs a fresh quote and key. An unknown outcome never lands here: it is PROCESSING.
+	const sourceRefused = ["ORDER_NOT_CREATED", "INTEGRATION_REVIEW"];
 	function message(e: unknown) {
 		const code = e instanceof PublicApiError ? e.code : "";
 		if (isHumanCheckCode(code))
@@ -372,6 +375,13 @@ export function Checkout({
 			return "Chưa xác nhận được tồn kho với kho hàng ELIMAZ, đơn chưa được tạo. Vui lòng bấm Đặt hàng lại sau ít giây.";
 		if (code === "INSUFFICIENT_AVAILABLE" || code === "VARIANT_UNAVAILABLE")
 			return "Một sản phẩm không còn đủ số lượng. Vui lòng kiểm tra lại giỏ hàng.";
+		if (code === "CHECKOUT_PAUSED")
+			return "ELIMAZ đang tạm dừng nhận đơn trên website, đơn chưa được tạo. Vui lòng quay lại sau hoặc nhắn ELIMAZ qua Zalo.";
+		if (sourceRefused.includes(code))
+			return "Kho hàng ELIMAZ chưa nhận đơn này nên đơn chưa được tạo. Vui lòng kiểm tra lại thông tin rồi bấm Đặt hàng lại.";
+		// Same key, so trying again later can never make a second order.
+		if (code === "RATE_LIMITED" || code === "CRM_UNAVAILABLE")
+			return "Kho hàng ELIMAZ đang bận. Vui lòng đợi ít phút rồi bấm Đặt hàng lại; ELIMAZ không tạo đơn trùng.";
 		return "Chưa xác định được kết quả gửi đơn. Vui lòng kiểm tra lại bằng nút bên dưới; đừng đặt thêm đơn mới.";
 	}
 	async function send(saved: PendingCheckout) {
@@ -400,6 +410,7 @@ export function Checkout({
 					"INSUFFICIENT_AVAILABLE",
 					"VARIANT_UNAVAILABLE",
 					"INVALID_INPUT",
+					...sourceRefused,
 				].includes(e.code)
 			) {
 				clearPending();

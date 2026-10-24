@@ -520,7 +520,9 @@ export function refreshInBackground(
 	const last = Number(store.getState("catalogSyncedAt") ?? 0);
 	const current = store.getState("catalogSchema") === CATALOG_SCHEMA;
 	if (running || (current && now() - last < maxAgeMs)) return running;
+	// The admin warning shows the latest run only: a later successful sync clears it.
 	running = syncCatalog(client, settings, store)
+		.then(() => store.setState("lastSyncError", ""))
 		.catch((e) =>
 			store.setState(
 				"lastSyncError",

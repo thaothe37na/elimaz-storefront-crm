@@ -30,11 +30,14 @@ Một máy chủ (VPS Linux, ổ đĩa bền): container `app` (Next.js, cổng 
 
 ## Sao lưu và khôi phục
 
+- **Hiện trạng 24/10/2026 (đã kiểm trên VPS):** app Coolify "elimaz-web" chạy riêng, không có sidecar `backup` của `compose.production.yml`, và volume `vjei8prlpaea663dkdakpq1t-elimaz-data` **chưa có** trong `/usr/local/sbin/coolify-volumes-backup.sh` (cron 03:30). Cần chủ duyệt thêm vào.
 - Tự động mỗi 24 giờ vào `./backups/<thời điểm>/`, giữ 14 bản. **Chép thêm ra ngoài máy chủ** (bucket/ổ khác) hằng ngày.
 - Khôi phục: dừng app → đổi tên volume/thư mục data cũ → `node scripts/restore.mjs backups/<thời điểm> /data` (thư mục đích phải rỗng; sai checksum hoặc integrity → dừng) → khởi động lại → kiểm `/api/health` và một đơn cũ.
 - Diễn tập khôi phục trước mở bán và mỗi quý; ghi kết quả vào biên bản.
 
 ## Rollback
+
+Mỗi lần push, GitHub Actions chỉ build image khi typecheck, unit test và lint đều qua, rồi gắn hai tag `:latest` và `:<commit sha>`. Trên Coolify: app elimaz-web → Configuration → đổi image tag từ `latest` sang `<sha>` của bản chạy tốt trước đó → Redeploy; sửa xong thì đổi lại `latest`. Docker healthcheck gọi `/api/health?live` (chỉ kiểm ổ dữ liệu), nên Nhanh lỗi không làm container "unhealthy"; `/api/health` đầy đủ vẫn báo `commerce` cho giám sát.
 
 Giữ image trước (`docker image tag`). Lỗi sau triển khai: tạm dừng nhận đơn → chạy lại image cũ với cùng volume → kiểm health. Thay đổi schema SQLite chỉ thêm cột/bảng; nếu phải lùi schema thì khôi phục bản sao lưu trước khi triển khai.
 

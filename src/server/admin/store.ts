@@ -155,8 +155,13 @@ export function auditLog(dataDir: string, limit = 100) {
 		})),
 	);
 }
-// Database-backed throttle: 5 failures per key per 15 minutes.
-export function loginAllowed(dataDir: string, key: string, now = Date.now()) {
+// Database-backed throttle: `limit` failures per key (5 by default) per 15 minutes.
+export function loginAllowed(
+	dataDir: string,
+	key: string,
+	now = Date.now(),
+	limit = 5,
+) {
 	return use(dataDir, (db) => {
 		db.prepare("DELETE FROM admin_login_attempts WHERE at < ?").run(
 			now - 15 * 60000,
@@ -164,7 +169,7 @@ export function loginAllowed(dataDir: string, key: string, now = Date.now()) {
 		const n = db
 			.prepare("SELECT count(*) n FROM admin_login_attempts WHERE key=?")
 			.get(key) as { n: number };
-		return n.n < 5;
+		return n.n < limit;
 	});
 }
 export function recordFailedLogin(dataDir: string, key: string) {

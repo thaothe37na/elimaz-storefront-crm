@@ -41,6 +41,8 @@ export function ProductCard({
 			: (colors[0] ?? ""),
 	);
 	const image = product.galleryByColor[color]?.[0];
+	// A photo that fails to load shows the same placeholder as a product without photos, not a broken box.
+	const [broken, setBroken] = useState("");
 	const variant = product.variants.find((v) => v.color === color);
 	const promotions = usePromotions();
 	const sale = variant ? salePrice(promotions, variant.id) : undefined;
@@ -52,13 +54,14 @@ export function ProductCard({
 		<article className="product-card">
 			<div className="product-media">
 				<Link href={href} className="product-picture" aria-label={product.name}>
-					{image ? (
+					{image && broken !== image.url ? (
 						<Image
 							src={image.url}
 							alt={image.alt}
 							fill
 							sizes="(min-width:1000px) 25vw, 50vw"
 							priority={priority}
+							onError={() => setBroken(image.url)}
 						/>
 					) : (
 						<span className="no-image">

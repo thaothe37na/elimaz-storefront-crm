@@ -115,6 +115,26 @@ describe("operator area", () => {
 		vi.stubEnv("ADMIN_ACCOUNTS", "");
 		expect((await other.call("me", undefined, cookie)).status).toBe(401); // removed staff lose access at once
 	});
+	it("limits one client trying many staff emails, not only each email", async () => {
+		const { call } = await setup();
+		for (let i = 0; i < 20; i++)
+			expect(
+				(
+					await call("login", {
+						email: `doan-${i}@elimaz.vn`,
+						password: "sai-mat-khau",
+					})
+				).status,
+			).toBe(401);
+		expect(
+			(
+				await call("login", {
+					email: "staff@elimaz.vn",
+					password: "mat-khau-du-dai-1",
+				})
+			).status,
+		).toBe(429);
+	});
 	it("pauses new checkouts with a reason, keeps recovery, and audits the change", async () => {
 		const { call, login, commerce } = await setup();
 		const cookie = await login();

@@ -324,4 +324,7 @@ it("applies the published freeship threshold to fixture quotes, and only at or a
 		payable: 998000,
 	});
 	expect((await fee(make(null), 2)).option).toBe(30000);
+	// Exactly at the threshold ships free; one đồng under does not (the skirt is 499,000).
+	expect((await fee(make(499000), 1)).option).toBe(0);
+	expect((await fee(make(499001), 1)).option).toBe(30000);
 });

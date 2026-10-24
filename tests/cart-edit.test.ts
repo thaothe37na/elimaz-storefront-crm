@@ -92,3 +92,22 @@ it("purchase cleanup records its receipt with the new cart and cannot subtract t
 	).toEqual(added);
 	expect(() => parseCartState("{corrupt")).toThrow();
 });
+
+it("lets writers replace an unreadable saved cart instead of failing every add", async () => {
+	const { writableCartState } = await import("../src/features/cart/model");
+	for (const raw of [
+		"{corrupt",
+		'{"version":1,"lines":[{"variantId":"a","quantity":99}]}',
+		"[]",
+	])
+		expect(writableCartState(raw)).toEqual({
+			version: 1,
+			lines: [],
+			appliedOrders: [],
+		});
+	const good =
+		'{"version":1,"lines":[{"variantId":"a","quantity":2}],"appliedOrders":["R1"]}';
+	expect(writableCartState(good).lines).toEqual([
+		{ variantId: "a", quantity: 2 },
+	]);
+});

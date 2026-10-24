@@ -1493,13 +1493,12 @@ export function createCommerce(config: Config) {
 			return row.result;
 		}
 	}
+	// Nhanh refused order/add outright, so nothing exists under this appOrderId. The refusal stays on the intent; the
+	// shopper gets a code that says so and starts again from a new quote (a new key), never the same one forever.
 	function rejected(code: string) {
-		if (code === "RATE_LIMITED") return new CommerceError("RATE_LIMITED", 429);
-		if (code === "CRM_UNAVAILABLE")
-			return new CommerceError("CRM_UNAVAILABLE", 503);
 		if (code === "ERR_INVALID_FORM_FIELDS")
 			return new CommerceError("REQUOTE_REQUIRED", 409);
-		return new CommerceError("INTEGRATION_REVIEW", 503);
+		return new CommerceError("ORDER_NOT_CREATED", 503);
 	}
 	return {
 		categories: () =>

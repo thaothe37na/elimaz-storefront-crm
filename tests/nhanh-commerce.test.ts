@@ -11,7 +11,7 @@ import {
 	writeStoredToken,
 } from "../src/server/nhanh/config";
 import { createNhanhStore } from "../src/server/nhanh/store";
-import { syncCatalog } from "../src/server/nhanh/sync";
+import { refreshInBackground, syncCatalog } from "../src/server/nhanh/sync";
 import { receiveWebhook } from "../src/server/nhanh/webhook";
 
 // A fake Nhanh POS v3 answering the documented shapes. No request leaves the process.
@@ -762,6 +762,103 @@ describe("COMMERCE_MODE=nhanh", () => {
 		await expect(c.checkout("owner", body)).rejects.toThrow(/REQUOTE_REQUIRED/);
 		await expect(c.checkout("owner", body)).rejects.toThrow(/REQUOTE_REQUIRED/);
 		expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(1);
+	});
+	it("a rate-limited order/add says no order was made and a fresh quote can still order", async () => {
+		let adds = 0;
+		const { api, fake } = await setup({
+			"order/add": () =>
+				++adds === 1
+					? {
+							code: 0,
+							errorCode: "ERR_429",
+							data: { unlockedAt: Math.floor(Date.now() / 1000) - 1 },
+						}
+					: { code: 1, data: { id: 9003 } },
+		});
+		const c = api();
+		const q = await quoteFor(c);
+		const body = {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-checkout-key-429",
+		};
+		await expect(c.checkout("owner", body)).rejects.toMatchObject({
+			code: "ORDER_NOT_CREATED",
+		});
+		// The same key keeps that answer and is never resent.
+		await expect(c.checkout("owner", body)).rejects.toMatchObject({
+			code: "ORDER_NOT_CREATED",
+		});
+		expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(1);
+		const again = await quoteFor(c);
+		const r = await c.checkout("owner", {
+			quoteId: again.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-checkout-key-429b",
+		});
+		expect(r.status).toBe("ACCEPTED");
+		expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(2);
+	});
+	it("resends a lost order once after two minutes with the same appOrderId when order/list still has nothing", async () => {
+		const ids: string[] = [];
+		const { api, fake } = await setup({
+			"order/add": (b) => {
+				ids.push((b.channel as { appOrderId: string }).appOrderId);
+				return ids.length === 1
+					? new Error("socket hang up")
+					: { code: 1, data: { id: 9004 } };
+			},
+		});
+		const c = api();
+		const q = await quoteFor(c);
+		const r = await c.checkout("owner", {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-checkout-key-resend",
+		});
+		expect(r.status).toBe("PROCESSING");
+		// Under two minutes: wait, never resend.
+		expect((await c.intent("owner", r.intentRef)).status).toBe("PROCESSING");
+		expect(ids).toHaveLength(1);
+		const now = Date.now();
+		vi.spyOn(Date, "now").mockReturnValue(now + 121_000);
+		try {
+			expect(await c.intent("owner", r.intentRef)).toMatchObject({
+				status: "ACCEPTED",
+			});
+		} finally {
+			vi.restoreAllMocks();
+		}
+		expect(ids).toHaveLength(2);
+		expect(ids[1]).toBe(ids[0]);
+		expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(2);
+	});
+	it("keeps selling from the last catalog while a refresh fails, and clears the admin warning once a sync works", async () => {
+		let down = false;
+		const { api, fake, settings, dataDir } = await setup({
+			"product/category": () =>
+				down
+					? new Error("connect ECONNREFUSED")
+					: {
+							code: 1,
+							data: [{ id: 10, parentId: 0, name: "Chân váy nữ", status: 1 }],
+						},
+		});
+		const store = createNhanhStore(dataDir);
+		const client = createNhanhClient({
+			appId: 1,
+			businessId: 220244,
+			accessToken: "a".repeat(64),
+			fetch: fake.fetch,
+		});
+		down = true;
+		await refreshInBackground(client, settings, store, 0);
+		expect(store.getState("lastSyncError")).toBe("CRM_UNAVAILABLE");
+		const c = api();
+		expect(c.catalog({}).items.length).toBeGreaterThan(0);
+		down = false;
+		await refreshInBackground(client, settings, store, 0);
+		expect(store.getState("lastSyncError")).toBeFalsy();
 	});
 	it("rejects an address that Nhanh did not list under the chosen city", async () => {
 		const { api } = await setup();
