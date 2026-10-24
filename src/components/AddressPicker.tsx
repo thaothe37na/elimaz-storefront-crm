@@ -294,12 +294,18 @@ export function AddressPicker({
 							setStep(step === kind ? null : kind);
 						}}
 					>
-						<span>
-							{(kind === "city" ? cities : wards).find(
+						{(() => {
+							const chosen = (kind === "city" ? cities : wards).find(
 								(r) => r.id === (kind === "city" ? cityId : wardId),
-							)?.name ??
-								(kind === "city" ? "Chọn tỉnh/thành" : "Chọn phường/xã")}
-						</span>
+							)?.name;
+							// A hint until chosen: sized and coloured like the text fields' placeholders.
+							return (
+								<span data-empty={chosen ? undefined : ""}>
+									{chosen ??
+										(kind === "city" ? "Chọn tỉnh/thành" : "Chọn phường/xã")}
+								</span>
+							);
+						})()}
 						<ChevronDown size={16} aria-hidden="true" />
 					</button>
 					{desktop && step === kind && (

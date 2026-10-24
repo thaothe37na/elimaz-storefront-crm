@@ -2991,9 +2991,18 @@ input[type="search"]::-webkit-search-results-button {
 	min-height: 110px;
 	resize: vertical;
 }
+/* Hints are one size everywhere (owner 2026-10-24): 13px like the labels' scale, even on phones where typed text is
+   16px so iOS does not zoom the page on focus. The address pickers use the same size and colour for "Chọn …". */
 .form-field input::placeholder,
 .form-field textarea::placeholder {
-	color: #8b827b;
+	color: var(--muted);
+	font-size: 13px;
+}
+.address-trigger {
+	font-size: 13px;
+}
+.address-trigger > span[data-empty] {
+	color: var(--muted);
 }
 .form-field input[aria-invalid="true"],
 .form-field select[aria-invalid="true"],
@@ -3007,7 +3016,8 @@ input[type="search"]::-webkit-search-results-button {
 @media (max-width: 999px) {
 	.form-field input,
 	.form-field select,
-	.form-field textarea {
+	.form-field textarea,
+	.address-trigger > span:not([data-empty]) {
 		font-size: 16px;
 	}
 }
@@ -7278,50 +7288,65 @@ body:has(.tab-bar) .contact-actions {
 	}
 }
 /* Add-to-cart toast (approved 2026-10-24): no overlay, no scroll lock; closes when its bottom bar runs out. */
+/* One fixed spot on every page (owner 2026-10-24, after Yody): phones right under the pinned search bar, desktop right
+   under the header's bag icon. A small rounded card at the right, same content, no overlay. */
 .added-toast {
 	position: fixed;
 	z-index: 55;
-	top: 72px;
-	left: 10px;
-	right: 10px;
+	top: calc(80px + env(safe-area-inset-top, 0px));
+	right: 8px;
+	width: min(288px, calc(100vw - 16px));
 	display: grid;
-	gap: 12px;
-	padding: 14px 16px 18px;
+	gap: 8px;
+	padding: 10px 12px 12px;
 	background: var(--paper);
 	border: 1px solid var(--rule);
-	box-shadow: 0 18px 50px rgb(34 24 18 / 0.22);
+	border-radius: 12px;
+	box-shadow: 0 10px 28px rgb(34 24 18 / 0.18);
 	overflow: hidden;
 	animation: added-toast-in 200ms var(--ease-out);
 }
 .added-toast-head {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 6px;
 	margin: 0;
-	font-size: 13px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--rule);
+	font-size: 12.5px;
 	font-weight: 600;
 }
 .added-toast-head > svg {
-	width: 20px;
-	height: 20px;
+	width: 16px;
+	height: 16px;
 	color: var(--success);
 }
 .added-toast-head button {
+	position: relative;
 	display: grid;
 	place-items: center;
-	width: 32px;
-	height: 32px;
-	margin: -6px -8px -6px auto;
+	width: 24px;
+	height: 24px;
+	margin: -2px 0 -2px auto;
+	border: 1px solid var(--rule);
+	border-radius: 50%;
 	color: var(--muted);
 }
+/* The visible circle is small; the tap area stays 40px. */
+.added-toast-head button::after {
+	content: "";
+	position: absolute;
+	width: 40px;
+	height: 40px;
+}
 .added-toast-head button svg {
-	width: 18px;
-	height: 18px;
+	width: 12px;
+	height: 12px;
 }
 .added-toast-item {
 	display: grid;
-	grid-template-columns: 62px 1fr;
-	gap: 12px;
+	grid-template-columns: 44px 1fr;
+	gap: 9px;
 	align-items: start;
 }
 .added-toast-photo {
@@ -7329,6 +7354,7 @@ body:has(.tab-bar) .contact-actions {
 	display: block;
 	aspect-ratio: 3 / 4;
 	overflow: hidden;
+	border-radius: 5px;
 	background: var(--surface);
 }
 .added-toast-photo img {
@@ -7336,34 +7362,37 @@ body:has(.tab-bar) .contact-actions {
 }
 .added-toast-item div {
 	display: grid;
-	gap: 2px;
-	font-size: 12px;
+	gap: 0;
+	font-size: 11px;
+	line-height: 1.5;
 }
 .added-toast-item strong {
-	font-size: 13px;
+	font-size: 12px;
 	font-weight: 600;
 }
 .added-toast-item span {
 	color: var(--muted);
 }
 .added-toast-item b {
-	margin-top: 2px;
-	font-size: 13px;
+	margin-top: 1px;
+	font-size: 12px;
 	font-weight: 600;
 }
 .added-toast-ship {
 	margin: 0;
-	padding: 8px 10px;
+	padding: 5px 8px;
+	border-radius: 5px;
 	background: var(--surface);
-	font-size: 12px;
+	font-size: 10.5px;
+	line-height: 1.45;
 }
 .added-toast-ship strong {
 	color: var(--brown);
 }
 .added-toast-ship > span {
 	display: block;
-	height: 3px;
-	margin-top: 6px;
+	height: 2px;
+	margin-top: 4px;
 	background: var(--rule);
 }
 .added-toast-ship > span > span {
@@ -7371,12 +7400,19 @@ body:has(.tab-bar) .contact-actions {
 	height: 100%;
 	background: var(--brown);
 }
+.added-toast .button.full {
+	min-height: 0;
+	height: 34px;
+	padding-block: 0;
+	border-radius: 7px;
+	font-size: 12px;
+}
 .added-toast-timer {
 	position: absolute;
 	left: 0;
 	right: 0;
 	bottom: 0;
-	height: 3px;
+	height: 2px;
 	background: var(--brown);
 	transform-origin: left;
 	animation: added-toast-timer 5s linear forwards;
@@ -7397,11 +7433,11 @@ body:has(.tab-bar) .contact-actions {
 		animation: none;
 	}
 }
-@media (min-width: 640px) {
+@media (min-width: 1000px) {
 	.added-toast {
-		left: auto;
-		right: 24px;
-		width: 380px;
+		top: 96px;
+		right: max(16px, calc((100vw - 1280px) / 2 + 16px));
+		width: 300px;
 	}
 }
 .search-matches.is-stale {
@@ -8133,10 +8169,11 @@ body:has(.tab-bar) .contact-actions {
 	font-size: 11px;
 }
 /* "Đã thêm vào giỏ" for a moment after adding (approved 2026-10-24): the button turns the site's success green. */
+/* "Đã thêm vào giỏ" stays in the brand brown (owner 2026-10-24: the green did not match). */
 .button.is-added,
 .button.is-added:hover {
-	border-color: var(--success);
-	background: var(--success);
+	border-color: var(--brown);
+	background: var(--brown);
 	color: var(--paper);
 }
 /* Colours as their own photos when every colour has one. */
@@ -8276,5 +8313,20 @@ body:has(.tab-bar) .contact-actions {
 		right: auto;
 		bottom: 24px;
 		width: 400px;
+	}
+}
+
+/* One hint size across the site (owner 2026-10-24): every field's placeholder is 13px. Typed text stays 16px on phones
+   (iOS zooms the page on focus below that) and 13px in desktop forms. The header search keeps its larger hint. */
+.newsletter-row input::placeholder,
+.faq-search input::placeholder,
+.coupon-row input::placeholder,
+.contact-form textarea::placeholder,
+.support-reply-form textarea::placeholder {
+	font-size: 13px;
+}
+@media (min-width: 1000px) {
+	.contact-form .form-field textarea {
+		font-size: 13px;
 	}
 }

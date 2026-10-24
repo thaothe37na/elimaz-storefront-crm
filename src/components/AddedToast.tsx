@@ -45,14 +45,6 @@ export function AddedToast({
 		else subtotal += priceOf(v.id, v.unitPrice) * line.quantity;
 	}
 	const count = lines.reduce((n, l) => n + l.quantity, 0);
-	// Just under the header wherever the page is scrolled (the phone header shows only its search bar once scrolled).
-	const [top, setTop] = useState<number>();
-	useEffect(() => {
-		const bottom = document
-			.querySelector(".site-header")
-			?.getBoundingClientRect().bottom;
-		setTop(Math.max(8, (bottom ?? 0) + 8));
-	}, []);
 	// Closes after 5 s of not being looked at: pointer or focus inside pauses the countdown (the bar along the bottom
 	// only shows it; reduced-motion settings that stop animations must not keep the card open forever).
 	const [paused, setPaused] = useState(false);
@@ -76,7 +68,6 @@ export function AddedToast({
 	return (
 		<section
 			className="added-toast"
-			style={{ top }}
 			onPointerEnter={() => setPaused(true)}
 			onPointerLeave={() => setPaused(false)}
 			onFocus={() => setPaused(true)}

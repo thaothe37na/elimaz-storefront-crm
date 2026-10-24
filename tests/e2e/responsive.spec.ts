@@ -85,3 +85,57 @@ test("core shell and product page have no critical/serious automated accessibili
 		).toEqual([]);
 	}
 });
+
+// Owner 2026-10-24: hints are one size across the site (13px); typed text is 16px on phones (no iOS zoom on focus)
+// and 13px in desktop forms. The header search keeps its larger, approved hint.
+for (const width of [393, 1440])
+	test(`field hints are one size on every form at ${width}`, async ({
+		page,
+	}) => {
+		test.setTimeout(120_000);
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/");
+		await page.evaluate(() =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+				}),
+			),
+		);
+		for (const route of [
+			"/dat-hang",
+			"/tra-cuu",
+			"/thong-tin/lien-he",
+			"/thong-tin/cau-hoi",
+			"/tai-khoan/dang-ky",
+		]) {
+			await page.goto(route);
+			await page.waitForTimeout(500);
+			const odd = await page.evaluate(
+				(desktop) =>
+					[...document.querySelectorAll("input, textarea")]
+						.filter(
+							(el) =>
+								el.getBoundingClientRect().width > 0 &&
+								!el.closest(".searchbar") &&
+								(el as HTMLInputElement).placeholder,
+						)
+						.flatMap((el) => {
+							const hint = getComputedStyle(el, "::placeholder").fontSize;
+							const text = getComputedStyle(el).fontSize;
+							const form = !!el.closest(".form-field");
+							const bad =
+								hint !== "13px" ||
+								(!desktop && text !== "16px") ||
+								(desktop && form && text !== "13px");
+							return bad
+								? [`${(el as HTMLInputElement).placeholder}: ${text}/${hint}`]
+								: [];
+						}),
+				width >= 1000,
+			);
+			expect(odd, route).toEqual([]);
+		}
+	});

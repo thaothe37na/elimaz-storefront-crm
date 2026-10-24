@@ -176,3 +176,55 @@ test("filter price boxes show an example", async ({ page }) => {
 		/Ví dụ/,
 	);
 });
+
+// Owner 2026-10-24 (after Yody): the add-to-cart toast is a small card in one fixed spot on every page and scroll
+// position (phones under the pinned search, desktop under the bag icon); the "Đã thêm vào giỏ" button stays brown.
+for (const [width, height, top] of [
+	[360, 740, 80],
+	[393, 852, 80],
+	[1440, 900, 96],
+] as const)
+	test(`add-to-cart toast sits in one fixed spot at ${width}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		const spot = async () => {
+			const toast = page.locator(".added-toast");
+			await expect(toast).toBeVisible();
+			// Measured once the 200 ms slide-in has finished.
+			await expect
+				.poll(async () => Math.round((await toast.boundingBox())!.y))
+				.toBe(top);
+			const box = (await toast.boundingBox())!;
+			expect(box.width).toBeLessThanOrEqual(width >= 1000 ? 300 : 288);
+			expect(box.x + box.width).toBeLessThanOrEqual(width - 7);
+			await toast.getByRole("button", { name: "Đóng thông báo" }).click();
+			await expect(toast).toBeHidden();
+		};
+		for (const scrolled of [false, true]) {
+			await page.goto("/san-pham?categoryId=test-skirts");
+			if (scrolled) await page.mouse.wheel(0, 450);
+			await page
+				.locator(".product-card")
+				.first()
+				.getByRole("button", { name: /^Thêm nhanh/ })
+				.click();
+			const sheet = page.locator(".dialog-quick");
+			await sheet
+				.getByRole("button", { name: /^Chọn size/ })
+				.filter({ hasNotText: "hết" })
+				.first()
+				.click();
+			await sheet.getByRole("button", { name: "Thêm vào giỏ hàng" }).click();
+			await spot();
+		}
+		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.getByRole("button", { name: "Chọn size XL" }).click();
+		const buy = page.getByRole("button", { name: "Thêm vào giỏ hàng" }).first();
+		await buy.click();
+		await expect(buy).toContainText("Đã thêm vào giỏ");
+		expect(await buy.evaluate((b) => getComputedStyle(b).backgroundColor)).toBe(
+			"rgb(107, 79, 63)",
+		);
+		await spot();
+	});
