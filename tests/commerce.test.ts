@@ -190,6 +190,30 @@ describe("fixture API contract", () => {
 			api.lookupOrder(third, { orderRef: ref, mobile: "0900000000" }),
 		).toThrow(/RATE_LIMITED/);
 	});
+	it("an account's order opens by code + phone on another device (owner rule 2026-10-24), but not by another account's list", async () => {
+		const dataDir = await mkdtemp(join(tmpdir(), "elimaz-lookup-acct-"));
+		const api = createCommerce({ ...config, dataDir });
+		const q = await quote(api);
+		const placed = await api.checkout(
+			owner,
+			{
+				quoteId: q.id,
+				quoteVersion: q.version,
+				idempotencyKey: "checkout-key-lookup-acct",
+			},
+			"customer-a",
+		);
+		const ref = placed.orderRef as string;
+		const other = "session-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+		// Another signed-in account on another browser cannot open it just by knowing the code.
+		await expect(api.order(other, ref, "customer-b")).rejects.toThrow(
+			/NOT_FOUND/,
+		);
+		expect(
+			api.lookupOrder(other, { orderRef: ref, mobile: "0900000000" }),
+		).toEqual({ publicRef: ref });
+		expect((await api.order(other, ref)).publicRef).toBe(ref);
+	});
 	it("rejects same key with changed payload and another owner cannot read intent", async () => {
 		const api = await setup(),
 			q = await quote(api),

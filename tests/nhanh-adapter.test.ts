@@ -131,6 +131,29 @@ describe("Nhanh client", () => {
 		expect(e).not.toBeInstanceOf(NhanhUnknownOutcome);
 		expect(e.code).toBe("CRM_UNAVAILABLE");
 	});
+	it("gives up on a Nhanh call that never answers: a read is unavailable, an order/add is an unknown outcome", async () => {
+		// A server that accepts the request and never replies; only the client's timeout ends the wait.
+		const hang = ((_url: string, init: RequestInit) =>
+			new Promise((_, reject) =>
+				init.signal?.addEventListener("abort", () =>
+					reject(init.signal?.reason),
+				),
+			)) as typeof fetch;
+		const api = createNhanhClient({
+			appId: 1,
+			businessId: 220244,
+			accessToken: "a".repeat(64),
+			fetch: hang,
+			timeoutMs: 30,
+		});
+		const started = Date.now();
+		const read = await api.call("product/list").catch((x) => x);
+		expect(read.code).toBe("CRM_UNAVAILABLE");
+		await expect(api.call("order/add", {})).rejects.toBeInstanceOf(
+			NhanhUnknownOutcome,
+		);
+		expect(Date.now() - started).toBeLessThan(2000);
+	});
 	it("follows paginator.next exactly as returned and stops when it is absent", async () => {
 		const { api, calls } = client([
 			{ code: 1, data: [{ id: 3 }, { id: 2 }], paginator: { next: { id: 2 } } },

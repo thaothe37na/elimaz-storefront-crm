@@ -924,6 +924,32 @@ describe("COMMERCE_MODE=nhanh", () => {
 				.items.some((p) => p.variants.some((v) => v.id === "nhanh-2175")),
 		).toBe(false);
 	});
+	it("answers CHECKOUT_BUSY when another checkout holds the same item for over 10 seconds, without sending", async () => {
+		const { api, fake, dataDir } = await setup();
+		const c = api();
+		const q = await quoteFor(c);
+		const db = new Database(join(dataDir, "commerce.sqlite"));
+		db.prepare(
+			"INSERT INTO stock_locks(variant_id,holder,expires_at) VALUES(?,?,?)",
+		).run("nhanh-2175", "another-checkout", Date.now() + 600_000);
+		db.close();
+		vi.useFakeTimers({ now: Date.now(), toFake: ["Date", "setTimeout"] });
+		try {
+			const pending = c.checkout("owner", {
+				quoteId: q.id,
+				quoteVersion: 1,
+				idempotencyKey: "nhanh-checkout-key-busy",
+			});
+			const outcome = expect(pending).rejects.toMatchObject({
+				code: "CHECKOUT_BUSY",
+			});
+			await vi.advanceTimersByTimeAsync(11_000);
+			await outcome;
+		} finally {
+			vi.useRealTimers();
+		}
+		expect(fake.calls.some((x) => x.path === "order/add")).toBe(false);
+	});
 	it("rejects an address that Nhanh did not list under the chosen city", async () => {
 		const { api } = await setup();
 		const c = api();
