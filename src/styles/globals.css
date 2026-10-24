@@ -1344,7 +1344,8 @@ textarea:focus-visible {
 	}
 	.cart-summary {
 		position: sticky;
-		top: 24px;
+		/* Below the 72px focused header. */
+		top: 96px;
 	}
 }
 .filter-form {
@@ -3427,7 +3428,8 @@ input[type="search"]::-webkit-search-results-button {
 		grid-column: 2;
 		grid-row: 1;
 		position: sticky;
-		top: 24px;
+		/* Below the 72px focused header. */
+		top: 96px;
 	}
 	.checkout-layout > .checkout-form {
 		grid-column: 1;
@@ -8179,8 +8181,7 @@ body:has(.tab-bar) .contact-actions {
 	gap: 4px;
 }
 /* Checkout, learnt from SHEIN (approved 2026-10-24): the shop's promises in one green strip, the carrier fee struck
-   through when shipping is free, the total stands out, how payment works, and the code box in the summary on
-   desktop. */
+   through when shipping is free, the total stands out and how payment works. */
 .checkout-trust {
 	display: flex;
 	flex-wrap: wrap;
@@ -8219,16 +8220,4 @@ body:has(.tab-bar) .contact-actions {
 	margin: 10px 0 0;
 	color: var(--muted);
 	font-size: 11px;
-}
-@media (min-width: 1000px) {
-	.checkout-summary .checkout-coupon {
-		margin-top: 16px;
-		padding: 14px 16px;
-		border: 1px solid var(--rule);
-		background: var(--paper);
-	}
-	.checkout-summary .checkout-coupon .coupon-applied {
-		background: #eef5f1;
-		color: var(--success);
-	}
 }

@@ -511,7 +511,8 @@ export function Checkout({
 				</Link>
 			</div>
 		);
-	// Phones keep the code in the form; from 1000px it sits in the order summary (approved 2026-10-24, as SHEIN).
+	// The code box stays in the form on every width: in the summary it pushed the total and "Đặt hàng" below the
+	// fold on a 900px-high desktop (owner chose this 2026-10-24 after comparing both).
 	const couponBlock = promos?.flags.voucher ? (
 		<details
 			className="checkout-note checkout-coupon"
@@ -698,7 +699,6 @@ export function Checkout({
 							</p>
 						</div>
 					</details>
-					{desktop && couponBlock}
 					{freeShipThreshold && valid && !pending && (
 						<div className="freeship-progress checkout-freeship">
 							<p>
@@ -911,7 +911,7 @@ export function Checkout({
 								/>
 							</label>
 						</details>
-						{!desktop && couponBlock}
+						{couponBlock}
 						{priceChanges.length > 0 && (
 							<PriceReview
 								changes={priceChanges}
