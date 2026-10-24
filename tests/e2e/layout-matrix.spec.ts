@@ -1,0 +1,237 @@
+import { expect, type Page, test } from "@playwright/test";
+
+/**
+ * Layout matrix (owner rule 2026-10-24: "cover hết toàn bộ case"): every cart size, very long names and big
+ * quantities, on every common width from small phones to wide desktops. Each case checks the things that broke
+ * before: sideways overflow, content leaving the screen, sticky panels sliding under the header, the main button
+ * off-screen, fixed bars hiding the end of the page.
+ */
+const widths = [
+	[320, 640],
+	[360, 740],
+	[390, 844],
+	[414, 896],
+	[768, 1024],
+	[1024, 768],
+	[1280, 800],
+	[1440, 900],
+	[1920, 1080],
+] as const;
+const variants = [
+	"test-shirt-147-0-m",
+	"test-shirt-147-1-m",
+	"test-shirt-147-2-m",
+	"test-pants-plain-0-m",
+	"test-pants-plain-1-m",
+	"test-pants-plain-2-m",
+	"test-skirt-long-0-m",
+	"test-shirt-collar-0-s",
+];
+const LONG =
+	"Sơ mi lụa cổ đức tay dài phối nơ cổ chất liệu cao cấp mềm mại thoáng mát dành cho dân văn phòng và giáo viên phiên bản giới hạn";
+const carts = {
+	"1 món": variants.slice(0, 1).map((v) => ({ variantId: v, quantity: 1 })),
+	"3 món": variants.slice(0, 3).map((v) => ({ variantId: v, quantity: 1 })),
+	"4 món": variants.slice(0, 4).map((v) => ({ variantId: v, quantity: 1 })),
+	"8 món": variants.map((v) => ({ variantId: v, quantity: 1 })),
+	"8 món, tên dài, SL lớn": variants.map((v) => ({
+		variantId: v,
+		quantity: 5,
+	})),
+};
+
+async function setCart(
+	page: Page,
+	lines: { variantId: string; quantity: number }[],
+) {
+	await page.goto("/san-pham");
+	await page.evaluate(
+		(lines) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({ version: 1, lines }),
+			),
+		lines,
+	);
+}
+/** Very long product names, as Nhanh may hold them: rewrite the cart's product lookup on its way in. */
+async function longNames(page: Page) {
+	await page.route("**/commerce/v1/cart-products?*", async (route) => {
+		const res = await route.fetch();
+		const body = await res.json();
+		for (const p of body.data.items) p.name = LONG;
+		await route.fulfill({ response: res, json: body });
+	});
+}
+async function noSidewaysOverflow(page: Page, what: string) {
+	const bad = await page.evaluate(() => {
+		if (document.documentElement.scrollWidth > innerWidth + 1)
+			return `page ${document.documentElement.scrollWidth}px > ${innerWidth}px`;
+		const offenders = [
+			...document.querySelectorAll(
+				".focus-header *, .site-header *, .cart-item *, .cart-summary *, .checkout-summary *, .cart-total-bar *, .order-dock *, .product-card *, .dialog-content *",
+			),
+		].filter((el) => {
+			const r = el.getBoundingClientRect();
+			if (!r.width || getComputedStyle(el).visibility === "hidden")
+				return false;
+			// Horizontal scrollers (chips, galleries) may hold items past the edge by design.
+			if (
+				el.closest(
+					".quick-filters, .category-tabs, .gallery, .search-suggestions",
+				)
+			)
+				return false;
+			return r.left < -1 || r.right > innerWidth + 1;
+		});
+		return offenders.length
+			? offenders
+					.slice(0, 3)
+					.map((el) => `${el.tagName}.${el.className}`)
+					.join(", ")
+			: "";
+	});
+	expect(bad, `${what}: content outside the screen`).toBe("");
+}
+async function stickyClearOfHeader(page: Page, selector: string, what: string) {
+	// Where a sticky panel stops must be below the header, or it slides under it while stuck.
+	const gap = await page.evaluate((selector) => {
+		const head = document.querySelector(".focus-header, .site-header");
+		const panel = document.querySelector(selector);
+		if (!head || !panel) return 0;
+		const style = getComputedStyle(panel);
+		if (style.position !== "sticky") return 0;
+		return Number.parseFloat(style.top) - head.getBoundingClientRect().height;
+	}, selector);
+	expect(
+		gap,
+		`${what}: sticky panel stops under the header`,
+	).toBeGreaterThanOrEqual(0);
+}
+async function endNotHidden(page: Page, bar: string, what: string) {
+	const bars = page.locator(bar);
+	if (!(await bars.count()) || !(await bars.first().isVisible())) return;
+	// Only a bar fixed to the screen can hide the end of the page (desktop keeps the dock in the summary).
+	if (
+		(await bars.first().evaluate((el) => getComputedStyle(el).position)) !==
+		"fixed"
+	)
+		return;
+	await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+	await page.waitForTimeout(250);
+	const covered = await page.evaluate((bar) => {
+		const fixed = document.querySelector(bar)?.getBoundingClientRect();
+		const last = document
+			.querySelector(".focus-footer")
+			?.getBoundingClientRect();
+		return fixed && last ? last.bottom - fixed.top : 0;
+	}, bar);
+	expect(
+		covered,
+		`${what}: the end of the page hides behind ${bar}`,
+	).toBeLessThanOrEqual(1);
+	await page.evaluate(() => scrollTo(0, 0));
+}
+
+for (const [width, height] of widths)
+	test.describe(`${width}×${height}`, () => {
+		test.beforeEach(async ({ page }) => {
+			await page.setViewportSize({ width, height });
+		});
+		for (const [name, lines] of Object.entries(carts))
+			test(`cart and checkout, ${name}`, async ({ page }) => {
+				const label = `${width}px ${name}`;
+				if (name.includes("tên dài")) await longNames(page);
+				await setCart(page, lines);
+				await page.goto("/gio-hang");
+				await expect(page.locator(".cart-item")).toHaveCount(lines.length);
+				await page.waitForTimeout(300);
+				await noSidewaysOverflow(page, label + " cart");
+				await stickyClearOfHeader(page, ".cart-summary", label + " cart");
+				await endNotHidden(page, ".cart-total-bar", label + " cart");
+				// The way to checkout is on screen without scrolling: the bar on phones, the summary on desktop.
+				const go =
+					width < 1000
+						? page
+								.locator(".cart-total-bar")
+								.getByRole("link", { name: "Đặt hàng" })
+						: page
+								.locator(".cart-summary")
+								.getByRole("link", { name: "Tiếp tục đặt hàng" });
+				await expect(go).toBeInViewport();
+
+				await page.goto("/dat-hang");
+				await expect(page.locator(".checkout-summary")).toBeVisible();
+				await page.waitForTimeout(400);
+				await noSidewaysOverflow(page, label + " checkout");
+				await stickyClearOfHeader(
+					page,
+					".checkout-summary",
+					label + " checkout",
+				);
+				await endNotHidden(page, ".order-dock", label + " checkout");
+				// "Đặt hàng" and the total are on screen on load for any number of lines.
+				const order = page
+					.locator(".order-dock")
+					.getByRole("button", { name: "Đặt hàng" });
+				await expect(order).toBeInViewport();
+				if ((width === 390 || width === 1440) && lines.length === 8)
+					await page.screenshot({
+						path: `docs/release/screenshots/matrix-checkout-${width}-${name.includes("dài") ? "long" : "8"}.png`,
+						fullPage: false,
+					});
+				// Folded when the open list would push "Đặt hàng" off screen; the arrow opens every line.
+				const details = page.locator(".summary-toggle");
+				if ((await details.getAttribute("open")) === null) {
+					await details.locator("summary").click();
+					await expect(page.locator(".checkout-products article")).toHaveCount(
+						lines.length,
+					);
+					await noSidewaysOverflow(page, label + " checkout opened");
+				}
+			});
+		test("product list, chips, filters, empty result, quick add, search panel", async ({
+			page,
+		}) => {
+			const label = `${width}px`;
+			await page.goto("/san-pham");
+			await noSidewaysOverflow(page, label + " list");
+			await page.getByRole("button", { name: "Size", exact: true }).click();
+			const sheet = page.getByRole("dialog", { name: "Size" });
+			await expect(
+				sheet.getByRole("button", { name: /^Xem \d+ sản phẩm$/ }),
+			).toBeInViewport();
+			await noSidewaysOverflow(page, label + " size sheet");
+			await sheet.getByRole("button", { name: /^Size M,/ }).click();
+			await sheet.getByRole("button", { name: /^Xem \d+ sản phẩm$/ }).click();
+			await expect(page).toHaveURL(/variantSize=M/);
+			await noSidewaysOverflow(page, label + " filtered");
+			await page.goto(
+				"/san-pham?variantSize=S&color=" + encodeURIComponent("Tím"),
+			);
+			await expect(page.locator(".filter-empty")).toBeVisible();
+			await noSidewaysOverflow(page, label + " empty result");
+			await page.goto("/san-pham?categoryId=test-skirts");
+			await page
+				.locator(".product-card")
+				.first()
+				.getByRole("button", { name: /^Thêm nhanh/ })
+				.click();
+			const quick = page.locator(".dialog-quick");
+			await expect(quick).toBeVisible();
+			await expect(
+				quick.getByRole("button", {
+					name: /Thêm vào giỏ hàng|Chọn size để thêm/,
+				}),
+			).toBeInViewport();
+			await noSidewaysOverflow(page, label + " quick add");
+			await page.keyboard.press("Escape");
+			await page.goto("/");
+			await page
+				.getByRole("search", { name: "Tìm sản phẩm" })
+				.getByRole("searchbox", { name: "Tìm sản phẩm", exact: true })
+				.click();
+			await expect(page.getByText("Gợi ý tìm kiếm")).toBeVisible();
+			await noSidewaysOverflow(page, label + " search panel");
+		});
+	});

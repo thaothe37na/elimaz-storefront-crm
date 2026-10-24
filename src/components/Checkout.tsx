@@ -2,7 +2,7 @@
 import { Check, ChevronDown, Truck } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useCart } from "../features/cart/store";
 import {
@@ -33,6 +33,7 @@ import { PublicApiError } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { salePrice, usePromotions } from "../features/promotions/client";
 import { isHumanCheckCode } from "../features/security/human-check";
+import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { AddressPicker, cityName } from "./AddressPicker";
 import { useDeliveryRange } from "./DeliveryEstimate";
 import { FormField } from "./FormField";
@@ -171,6 +172,31 @@ export function Checkout({
 		const timer = setInterval(() => setTime(Date.now()), quote ? 1000 : 30000);
 		return () => clearInterval(timer);
 	}, [quote]);
+	// Desktop opens the order list when it is short; from 4 lines it starts folded like on phones (owner
+	// 2026-10-24: a long list pushed the total and "Đặt hàng" off the screen), with the arrow to open it.
+	// Desktop opens the order list only when "Đặt hàng" still fits on the screen with it open; otherwise the list
+	// starts folded like on phones, with the arrow to open it (owner 2026-10-24; measured, so it holds for any
+	// number of lines, long names and window height).
+	const dock = useRef<HTMLDivElement>(null),
+		summaryBox = useRef<HTMLDetailsElement>(null);
+	const [folds, setFolds] = useState(false);
+	useBottomBarSpace(dock);
+	useLayoutEffect(() => {
+		if (!desktop) {
+			setFolds(true);
+			setSummaryOpen(false);
+			return;
+		}
+		const box = summaryBox.current,
+			button = submitButton.current;
+		if (!box || !button || status !== "ready") return;
+		box.open = true;
+		const fits = button.getBoundingClientRect().bottom <= innerHeight;
+		// Put the element back ourselves: React skips the update when the state value does not change.
+		box.open = fits;
+		setFolds(!fits);
+		setSummaryOpen(fits);
+	}, [desktop, cart.length, status, items.length]);
 	useEffect(() => {
 		const media = matchMedia("(min-width:1000px)");
 		const sync = () => setDesktop(media.matches);
@@ -602,11 +628,10 @@ export function Checkout({
 			<div className="checkout-layout">
 				<div className="checkout-summary">
 					<details
-						className="summary-toggle"
-						open={desktop || summaryOpen}
-						onToggle={(e) => {
-							if (!desktop) setSummaryOpen(e.currentTarget.open);
-						}}
+						ref={summaryBox}
+						className={"summary-toggle" + (folds ? " is-long" : "")}
+						open={summaryOpen}
+						onToggle={(e) => setSummaryOpen(e.currentTarget.open)}
 					>
 						<summary>
 							<span>
@@ -728,7 +753,10 @@ export function Checkout({
 						</div>
 					)}
 					{!pending && (
-						<div className={"order-dock " + (keyboard ? "keyboard-open" : "")}>
+						<div
+							ref={dock}
+							className={"order-dock " + (keyboard ? "keyboard-open" : "")}
+						>
 							<div className="dock-total">
 								<span>{totalLabel}</span>
 								<strong>{money(totalValue)}</strong>

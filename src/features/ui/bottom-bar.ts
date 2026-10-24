@@ -1,0 +1,34 @@
+"use client";
+import { type RefObject, useEffect } from "react";
+
+/**
+ * A bar fixed to the bottom of the screen (cart total, checkout dock) reserves exactly its own height at the end of
+ * the page, measured live: on narrow phones its text wraps and it grows, and a fixed reserve then hid the last
+ * lines of the page (layout matrix, 2026-10-24).
+ */
+export function useBottomBarSpace(bar: RefObject<HTMLElement | null>) {
+	useEffect(() => {
+		const el = bar.current;
+		if (!el) return;
+		const root = document.documentElement;
+		const sync = () => {
+			const style = getComputedStyle(el);
+			// A fixed element has no offsetParent, so read its own styles: hidden (keyboard open, desktop) reserves 0.
+			const shown = style.position === "fixed" && style.display !== "none";
+			getComputedStyle(el).position === "fixed" && el.offsetParent !== null;
+			root.style.setProperty(
+				"--bottom-bar",
+				shown ? `${el.offsetHeight}px` : "0px",
+			);
+		};
+		sync();
+		const observer = new ResizeObserver(sync);
+		observer.observe(el);
+		addEventListener("resize", sync);
+		return () => {
+			observer.disconnect();
+			removeEventListener("resize", sync);
+			root.style.removeProperty("--bottom-bar");
+		};
+	});
+}

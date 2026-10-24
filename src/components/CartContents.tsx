@@ -16,6 +16,7 @@ import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { salePrice, usePromotions } from "../features/promotions/client";
+import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { CartItemEditor } from "./CartItemEditor";
 import { Dialog } from "./Dialog";
 import { money } from "./ProductCard";
@@ -66,7 +67,9 @@ export function CartContents({
 		[action, setAction] = useState<Action | null>(null),
 		[actionError, setActionError] = useState("");
 	const [busy, setBusy] = useState(false);
-	const writing = useRef(false);
+	const writing = useRef(false),
+		totalBar = useRef<HTMLDivElement>(null);
+	useBottomBarSpace(totalBar);
 	// Display uses the running flash price (spec 22/Q05); checkout re-prices on the server.
 	const promotions = usePromotions();
 	const priceOf = (v: { id: string; unitPrice: number }) =>
@@ -560,7 +563,7 @@ export function CartContents({
 					</aside>
 				)}
 				{!drawer && lines.length > 0 && status === "ready" && (
-					<div className="cart-total-bar">
+					<div className="cart-total-bar" ref={totalBar}>
 						<div className="cart-total-text">
 							<span>Tạm tính · {count} sản phẩm</span>
 							<strong>{missing ? "Chưa xác định" : money(total)}</strong>

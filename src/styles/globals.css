@@ -3436,10 +3436,13 @@ input[type="search"]::-webkit-search-results-button {
 		grid-row: 1;
 	}
 	.summary-toggle > summary {
-		pointer-events: none;
 		font-size: 13px;
 	}
-	.summary-toggle > summary svg,
+	/* A short list is always open on desktop; a long one keeps its arrow (folded by default). */
+	.summary-toggle:not(.is-long) > summary {
+		pointer-events: none;
+	}
+	.summary-toggle:not(.is-long) > summary svg,
 	.summary-toggle .total {
 		display: none;
 	}
@@ -7691,10 +7694,11 @@ body:has(.tab-bar) .contact-actions {
 	color: var(--ink);
 }
 @media (max-width: 999px) {
-	/* The checkout dock and the cart total bar are fixed to the bottom: keep the policy line above them. */
-	body:has(.order-dock) .focus-footer,
-	body:has(.cart-total-bar) .focus-footer {
-		padding-bottom: calc(84px + env(safe-area-inset-bottom));
+	/* The checkout dock and the cart total bar are fixed to the bottom: the page ends with their measured height
+	   (--bottom-bar, set by useBottomBarSpace) so nothing hides behind them at any width. */
+	body:has(.order-dock),
+	body:has(.cart-total-bar) {
+		padding-bottom: var(--bottom-bar, 96px);
 	}
 }
 /* Quick add from a product card (approved 2026-10-24): bag button on the photo; bottom sheet on phones, a panel
@@ -7870,11 +7874,7 @@ body:has(.tab-bar) .contact-actions {
 .cart-total-bar .button {
 	min-width: 132px;
 }
-@media (max-width: 999px) {
-	body:has(.cart-total-bar) {
-		padding-bottom: calc(76px + env(safe-area-inset-bottom));
-	}
-}
+
 @media (min-width: 1000px) {
 	.cart-total-bar {
 		display: none;
