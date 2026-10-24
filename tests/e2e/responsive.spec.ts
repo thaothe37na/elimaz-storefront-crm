@@ -17,7 +17,7 @@ for (const width of [320, 375, 390, 414, 768, 1440])
 			"/tai-khoan/quen-mat-khau",
 			"/dat-hang",
 		]) {
-			if (route === "/dat-hang")
+			if (route === "/gio-hang")
 				await page.evaluate(() =>
 					localStorage.setItem(
 						"elimaz-cart-v1",
@@ -55,9 +55,15 @@ test("core shell and product page have no critical/serious automated accessibili
 		"/tai-khoan/dang-nhap",
 		"/tai-khoan/dang-ky",
 		"/tai-khoan/quen-mat-khau",
+		"/san-pham",
+		"/tim-kiem?q=v%C3%A1y",
+		"/tra-cuu",
+		"/uu-dai",
+		"/khong-co-trang-nay",
+		"/gio-hang",
 		"/dat-hang",
 	]) {
-		if (route === "/dat-hang")
+		if (route === "/gio-hang")
 			await page.evaluate(() =>
 				localStorage.setItem(
 					"elimaz-cart-v1",

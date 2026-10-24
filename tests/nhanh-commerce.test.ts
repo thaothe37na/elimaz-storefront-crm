@@ -11,7 +11,11 @@ import {
 	writeStoredToken,
 } from "../src/server/nhanh/config";
 import { createNhanhStore } from "../src/server/nhanh/store";
-import { refreshInBackground, syncCatalog } from "../src/server/nhanh/sync";
+import {
+	processWebhooks,
+	refreshInBackground,
+	syncCatalog,
+} from "../src/server/nhanh/sync";
 import { receiveWebhook } from "../src/server/nhanh/webhook";
 
 // A fake Nhanh POS v3 answering the documented shapes. No request leaves the process.
@@ -870,6 +874,55 @@ describe("COMMERCE_MODE=nhanh", () => {
 		expect(store.variant(2175)?.available).toBe(1);
 		store.setAvailable([{ id: 2175, available: 4 }], at + 1000);
 		expect(store.variant(2175)?.available).toBe(4);
+	});
+	it("refuses broken webhooks, keeps unreadable data for review, and hides deleted products", async () => {
+		const { api, dataDir, settings } = await setup();
+		const token = "v".repeat(32);
+		const send = (body: string) =>
+			receiveWebhook(
+				new Request("https://shop.test/integrations/nhanh/webhook", {
+					method: "POST",
+					headers: { Authorization: token, "Content-Type": "application/json" },
+					body,
+				}),
+				{ token, businessId: 220244, dataDir },
+			);
+		expect((await send("{not json")).status).toBe(400);
+		expect((await send(JSON.stringify({ event: "somethingNew" }))).status).toBe(
+			400,
+		);
+		expect((await send("x".repeat(3 * 1024 * 1024))).status).toBe(413);
+		await send(
+			JSON.stringify({
+				event: "inventoryChange",
+				businessId: 220244,
+				data: "not a list",
+			}),
+		);
+		await send(
+			JSON.stringify({
+				event: "productDelete",
+				businessId: 220244,
+				data: [2175],
+			}),
+		);
+		const store = createNhanhStore(dataDir);
+		expect(processWebhooks(store, settings)).toBe(1);
+		const db = new Database(join(dataDir, "nhanh.sqlite"));
+		const rows = db
+			.prepare(
+				"SELECT event, error FROM nhanh_webhook_inbox ORDER BY received_at",
+			)
+			.all() as { event: string; error: string | null }[];
+		db.close();
+		expect(rows.find((r) => r.event === "inventoryChange")?.error).toBeTruthy();
+		expect(rows.find((r) => r.event === "productDelete")?.error).toBeNull();
+		const c = api();
+		expect(
+			c
+				.catalog({})
+				.items.some((p) => p.variants.some((v) => v.id === "nhanh-2175")),
+		).toBe(false);
 	});
 	it("rejects an address that Nhanh did not list under the chosen city", async () => {
 		const { api } = await setup();

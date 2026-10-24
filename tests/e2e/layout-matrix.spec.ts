@@ -11,6 +11,7 @@ const widths = [
 	[360, 740],
 	[390, 844],
 	[414, 896],
+	[844, 390], // phone turned sideways: little height for sticky bars
 	[768, 1024],
 	[1024, 768],
 	[1280, 800],
@@ -245,3 +246,26 @@ for (const [width, height] of widths)
 			await noSidewaysOverflow(page, label + " search panel");
 		});
 	});
+
+test("reduced motion: cart, checkout and quick add still work and fit", async ({
+	page,
+}) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await setCart(page, carts["3 món"]);
+	await page.goto("/gio-hang");
+	await expect(page.locator(".cart-item")).toHaveCount(3);
+	await noSidewaysOverflow(page, "reduced motion cart");
+	await page.goto("/dat-hang");
+	await expect(
+		page.locator(".order-dock").getByRole("button", { name: "Đặt hàng" }),
+	).toBeInViewport();
+	await page.goto("/san-pham?categoryId=test-skirts");
+	await page
+		.locator(".product-card")
+		.first()
+		.getByRole("button", { name: /^Thêm nhanh/ })
+		.click();
+	await expect(page.locator(".dialog-quick")).toBeVisible();
+	await noSidewaysOverflow(page, "reduced motion quick add");
+});

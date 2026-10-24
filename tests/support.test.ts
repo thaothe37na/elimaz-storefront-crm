@@ -388,3 +388,19 @@ it("exchange: window comes from configuration and eligibility explains why it is
 		reason: "NOT_DELIVERED",
 	});
 });
+it("stops a sixth request for the same order within a day", async () => {
+	const { api } = await setup();
+	for (let i = 0; i < 5; i++)
+		await api.create(ref, {
+			...body,
+			idempotencyKey: `support-limit-key-${i}-0000`,
+			message: `Nhu cầu mua đã thay đổi ${i}`,
+		});
+	await expect(
+		api.create(ref, {
+			...body,
+			idempotencyKey: "support-limit-key-6-0000",
+			message: "Nhu cầu mua đã thay đổi 6",
+		}),
+	).rejects.toMatchObject({ code: "RATE_LIMITED" });
+});

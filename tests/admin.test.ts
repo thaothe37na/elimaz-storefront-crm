@@ -2,7 +2,12 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hashPassword } from "../src/server/admin/auth";
+import {
+	ADMIN_COOKIE,
+	hashPassword,
+	issueSession,
+	readSession,
+} from "../src/server/admin/auth";
 import { createAdminHandler } from "../src/server/admin/http";
 import { createCommerce } from "../src/server/commerce/service";
 
@@ -114,6 +119,24 @@ describe("operator area", () => {
 		expect(cookie).not.toContain("mat-khau");
 		vi.stubEnv("ADMIN_ACCOUNTS", "");
 		expect((await other.call("me", undefined, cookie)).status).toBe(401); // removed staff lose access at once
+	});
+	it("ends a staff session after 8 hours and refuses a tampered cookie", async () => {
+		const { dataDir } = await setup();
+		const now = Date.now();
+		const value = issueSession(dataDir, "staff@elimaz.vn", now);
+		const as = (v: string) => `${ADMIN_COOKIE}=${v}`;
+		expect(readSession(dataDir, as(value), now + 3600_000)?.email).toBe(
+			"staff@elimaz.vn",
+		);
+		expect(readSession(dataDir, as(value), now + 8 * 3600_000 + 1)).toBeNull();
+		const sig = value.split(".")[1];
+		const forged =
+			Buffer.from(
+				JSON.stringify({ email: "staff@elimaz.vn", exp: now + 99 * 3600_000 }),
+			).toString("base64url") +
+			"." +
+			sig;
+		expect(readSession(dataDir, as(forged), now)).toBeNull();
 	});
 	it("limits one client trying many staff emails, not only each email", async () => {
 		const { call } = await setup();
