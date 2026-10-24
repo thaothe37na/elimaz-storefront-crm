@@ -6090,44 +6090,50 @@ body:has(.tab-bar) .contact-actions {
 		bottom: calc(20px + env(safe-area-inset-bottom));
 	}
 }
-/* Zalo button: a small round Zalo-blue disc with a thin white rim, so it reads on photos without covering them.
-   One soft halo every few seconds instead of constant shaking; still for reduced motion. */
+/* Zalo button (owner's pick, 2026-10-24): the real Zalo app icon, smaller, with a soft shadow, floating gently up
+   and down; still on hover and for reduced motion. */
 .contact-actions .contact-zalo {
-	width: 46px;
-	height: 46px;
-	background: #0068ff;
-	border: 2px solid #fff;
-	border-radius: 50%;
-	overflow: visible;
-	box-shadow:
-		0 6px 16px rgb(0 104 255 / 0.28),
-		0 1px 3px rgb(34 34 34 / 0.16);
+	width: 48px;
+	height: 48px;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	border-radius: 12px;
+	box-shadow: none;
+	animation: zalo-float 2.8s ease-in-out infinite;
+	will-change: transform;
 }
-.contact-actions .contact-zalo svg {
+.contact-actions .contact-zalo img {
 	width: 100%;
 	height: 100%;
+	border-radius: 12px;
+	filter: drop-shadow(0 5px 10px rgb(0 80 200 / 0.35))
+		drop-shadow(0 1px 2px rgb(0 0 0 / 0.15));
 	animation: none;
 }
+/* The shared halo ring and hover lift would fight the float; the float is the only motion. */
 .contact-actions .contact-zalo::before {
-	inset: -2px;
-	border: 2px solid #0068ff;
-	animation: zalo-halo 5s ease-out 1.5s infinite;
+	display: none;
 }
-@keyframes zalo-halo {
-	0% {
-		transform: scale(1);
-		opacity: 0.5;
-	}
-	30%,
+.contact-actions .contact-zalo:hover {
+	transform: none;
+}
+@keyframes zalo-float {
+	0%,
 	100% {
-		transform: scale(1.6);
-		opacity: 0;
+		transform: translateY(0);
+	}
+	50% {
+		transform: translateY(-6px);
 	}
 }
-@media (min-width: 1000px) {
+.contact-actions .contact-zalo:hover,
+.contact-actions .contact-zalo:focus-visible {
+	animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
 	.contact-actions .contact-zalo {
-		width: 52px;
-		height: 52px;
+		animation: none;
 	}
 }
 /* Category menu from the tab bar: fills the screen above the bar, which stays visible and usable. */
