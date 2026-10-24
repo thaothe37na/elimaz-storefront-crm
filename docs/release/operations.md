@@ -37,7 +37,7 @@ Một máy chủ (VPS Linux, ổ đĩa bền): container `app` (Next.js, cổng 
 
 ## Rollback
 
-Mỗi lần push, GitHub Actions chỉ build image khi typecheck, unit test và lint đều qua, rồi gắn hai tag `:latest` và `:<commit sha>`. Trên Coolify: app elimaz-web → Configuration → đổi image tag từ `latest` sang `<sha>` của bản chạy tốt trước đó → Redeploy; sửa xong thì đổi lại `latest`. Docker healthcheck gọi `/api/health?live` (chỉ kiểm ổ dữ liệu), nên Nhanh lỗi không làm container "unhealthy"; `/api/health` đầy đủ vẫn báo `commerce` cho giám sát.
+Mỗi lần push, GitHub Actions chỉ build image khi typecheck, unit test và lint đều qua (e2e Playwright chạy ở máy trước khi push, không chạy trên CI vì quá lâu — quyết định của chủ 24/10/2026), rồi gắn hai tag `:latest` và `:<commit sha>`. Trên Coolify: app elimaz-web → Configuration → đổi image tag từ `latest` sang `<sha>` của bản chạy tốt trước đó → Redeploy; sửa xong thì đổi lại `latest`. Docker healthcheck gọi `/api/health?live` (chỉ kiểm ổ dữ liệu), nên Nhanh lỗi không làm container "unhealthy"; `/api/health` đầy đủ vẫn báo `commerce` cho giám sát.
 
 Giữ image trước (`docker image tag`). Lỗi sau triển khai: tạm dừng nhận đơn → chạy lại image cũ với cùng volume → kiểm health. Thay đổi schema SQLite chỉ thêm cột/bảng; nếu phải lùi schema thì khôi phục bản sao lưu trước khi triển khai.
 

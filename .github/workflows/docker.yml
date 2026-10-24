@@ -29,29 +29,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run lint
-  # Browser tests (cart, checkout, failure states, layout matrix) against the dev server with fixture data.
-  e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --reporter=line
-      - run: npx playwright test -c playwright.promo.config.ts --reporter=line
-      - run: npx playwright test -c playwright.analytics.config.ts --reporter=line
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-traces
-          path: test-results/
-          retention-days: 7
   image:
-    needs: [checks, e2e]
+    needs: checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
