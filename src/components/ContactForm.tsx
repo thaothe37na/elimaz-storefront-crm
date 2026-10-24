@@ -3,6 +3,10 @@ import { type FormEvent, useState } from "react";
 import { z } from "zod";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
+import {
+	HUMAN_CHECK_MESSAGE,
+	isHumanCheckCode,
+} from "../features/security/human-check";
 import { FormField } from "./FormField";
 
 // Design state Contact (packet 09): general questions; order-specific requests go through the order page.
@@ -41,7 +45,9 @@ export function ContactForm() {
 					? "Đã nhận nhiều yêu cầu từ số này hôm nay. Vui lòng gọi hoặc nhắn Zalo ELIMAZ."
 					: code === "INVALID_INPUT"
 						? "Vui lòng kiểm tra họ tên, số điện thoại (10 số), nội dung từ 10 ký tự và ô đồng ý."
-						: "Chưa gửi được yêu cầu. Vui lòng thử lại hoặc gọi ELIMAZ.",
+						: isHumanCheckCode(code)
+							? HUMAN_CHECK_MESSAGE
+							: "Chưa gửi được yêu cầu. Vui lòng thử lại hoặc gọi ELIMAZ.",
 			);
 		} finally {
 			setBusy(false);

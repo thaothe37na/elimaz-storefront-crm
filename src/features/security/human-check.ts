@@ -17,6 +17,19 @@ declare global {
 
 export class HumanCheckError extends Error {}
 
+/**
+ * Codes meaning the check did not pass: cancelled, timed out, the widget could not load, or the server (our own
+ * or better-auth's captcha plugin) refused the token. Nothing was sent or created, so forms say so instead of a
+ * generic "not found" / "could not connect".
+ */
+export const isHumanCheckCode = (code: string) =>
+	code.startsWith("HUMAN_CHECK") ||
+	["TURNSTILE_UNAVAILABLE", "VERIFICATION_FAILED", "MISSING_RESPONSE"].includes(
+		code,
+	);
+export const HUMAN_CHECK_MESSAGE =
+	"Chưa xác minh được bạn là người thật nên yêu cầu chưa được gửi. Vui lòng thử lại.";
+
 let script: Promise<Turnstile> | null = null;
 function loadTurnstile() {
 	script ??= new Promise<Turnstile>((resolve, reject) => {

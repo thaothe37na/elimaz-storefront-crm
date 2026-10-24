@@ -32,6 +32,7 @@ import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { salePrice, usePromotions } from "../features/promotions/client";
+import { isHumanCheckCode } from "../features/security/human-check";
 import { AddressPicker, cityName } from "./AddressPicker";
 import { useDeliveryRange } from "./DeliveryEstimate";
 import { FormField } from "./FormField";
@@ -357,7 +358,7 @@ export function Checkout({
 	}
 	function message(e: unknown) {
 		const code = e instanceof PublicApiError ? e.code : "";
-		if (code.startsWith("HUMAN_CHECK"))
+		if (isHumanCheckCode(code))
 			return "Chưa xác minh được bạn là người thật nên yêu cầu chưa đi tiếp. Vui lòng bấm Kiểm tra lại đơn; ELIMAZ không tạo đơn trùng.";
 		if (code === "NOT_FOUND")
 			return "Chưa thể xác minh yêu cầu này. Vui lòng đăng nhập đúng tài khoản hoặc liên hệ ELIMAZ; không cần đặt thêm đơn.";

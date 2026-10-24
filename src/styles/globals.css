@@ -6090,75 +6090,44 @@ body:has(.tab-bar) .contact-actions {
 		bottom: calc(20px + env(safe-area-inset-bottom));
 	}
 }
-/* Zalo button: just the Zalo icon, no white disc, ringing every few seconds with ripples. */
+/* Zalo button: a small round Zalo-blue disc with a thin white rim, so it reads on photos without covering them.
+   One soft halo every few seconds instead of constant shaking; still for reduced motion. */
 .contact-actions .contact-zalo {
-	width: 54px;
-	height: 54px;
-	background: transparent;
-	border: 0;
-	border-radius: 14px;
-	box-shadow: none;
+	width: 46px;
+	height: 46px;
+	background: #0068ff;
+	border: 2px solid #fff;
+	border-radius: 50%;
+	overflow: visible;
+	box-shadow:
+		0 6px 16px rgb(0 104 255 / 0.28),
+		0 1px 3px rgb(34 34 34 / 0.16);
 }
-.contact-actions .contact-zalo img {
-	width: 54px;
-	height: 54px;
-	border-radius: 14px;
-	filter: drop-shadow(0 4px 10px rgb(0 104 255 / 0.28));
-	transform-origin: 50% 60%;
-	animation: zalo-ring 2.6s ease-in-out infinite;
+.contact-actions .contact-zalo svg {
+	width: 100%;
+	height: 100%;
+	animation: none;
 }
-.contact-actions .contact-zalo::before,
-.contact-actions .contact-zalo::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	z-index: -1;
+.contact-actions .contact-zalo::before {
+	inset: -2px;
 	border: 2px solid #0068ff;
-	border-radius: 16px;
-	opacity: 0;
-	pointer-events: none;
-	animation: zalo-ripple 2.6s ease-out infinite;
+	animation: zalo-halo 5s ease-out 1.5s infinite;
 }
-.contact-actions .contact-zalo::after {
-	animation-delay: 0.45s;
-}
-@keyframes zalo-ring {
-	0%,
-	36%,
-	100% {
-		transform: rotate(0) scale(1);
-	}
-	4% {
-		transform: rotate(-14deg) scale(1.06);
-	}
-	8% {
-		transform: rotate(14deg) scale(1.06);
-	}
-	12% {
-		transform: rotate(-12deg) scale(1.06);
-	}
-	16% {
-		transform: rotate(12deg) scale(1.04);
-	}
-	20% {
-		transform: rotate(-7deg) scale(1.02);
-	}
-	24% {
-		transform: rotate(7deg);
-	}
-	28% {
-		transform: rotate(-3deg);
-	}
-}
-@keyframes zalo-ripple {
+@keyframes zalo-halo {
 	0% {
-		transform: scale(0.9);
-		opacity: 0.55;
+		transform: scale(1);
+		opacity: 0.5;
 	}
-	45%,
+	30%,
 	100% {
-		transform: scale(1.55);
+		transform: scale(1.6);
 		opacity: 0;
+	}
+}
+@media (min-width: 1000px) {
+	.contact-actions .contact-zalo {
+		width: 52px;
+		height: 52px;
 	}
 }
 /* Category menu from the tab bar: fills the screen above the bar, which stays visible and usable. */

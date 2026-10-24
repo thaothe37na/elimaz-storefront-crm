@@ -9,6 +9,10 @@ import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import {
+	HUMAN_CHECK_MESSAGE,
+	isHumanCheckCode,
+} from "../features/security/human-check";
+import {
 	type ExchangeReason,
 	exchangeReasons,
 	exchangeRequestReason,
@@ -255,7 +259,8 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 			router.push("/yeu-cau/" + result.ref);
 		} catch (err) {
 			const code = err instanceof PublicApiError ? err.code : "";
-			if (code === "PHOTO_REQUIRED")
+			if (isHumanCheckCode(code)) setError(HUMAN_CHECK_MESSAGE);
+			else if (code === "PHOTO_REQUIRED")
 				setError("Thêm ít nhất 1 ảnh cho sản phẩm lỗi hoặc giao sai.");
 			else if (code === "NOT_ELIGIBLE") {
 				setError(

@@ -6,7 +6,11 @@ import {
 	type ReviewSummary,
 	useReviewSummary,
 } from "../features/reviews/summary";
-import { humanHeaders } from "../features/security/human-check";
+import {
+	HUMAN_CHECK_MESSAGE,
+	humanHeaders,
+	isHumanCheckCode,
+} from "../features/security/human-check";
 import { Dialog } from "./Dialog";
 import Link from "./SmartLink";
 
@@ -206,9 +210,7 @@ export function ProductReviews({
 							setState("sending");
 							const human = await humanHeaders().catch(() => null);
 							if (!human) {
-								setState(
-									"Chưa xác minh được bạn là người thật. Vui lòng thử lại.",
-								);
+								setState(HUMAN_CHECK_MESSAGE);
 								return;
 							}
 							const response = await fetch("/api/engagement/reviews", {
@@ -241,7 +243,9 @@ export function ProductReviews({
 											? "Bạn đã đánh giá sản phẩm này."
 											: code === "INVALID_INPUT"
 												? "Vui lòng chọn số sao, độ vừa size và viết tối thiểu 10 ký tự."
-												: "Chưa gửi được đánh giá. Vui lòng thử lại.",
+												: code && isHumanCheckCode(code)
+													? HUMAN_CHECK_MESSAGE
+													: "Chưa gửi được đánh giá. Vui lòng thử lại.",
 							);
 						}}
 					>

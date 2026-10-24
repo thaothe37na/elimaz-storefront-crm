@@ -1,6 +1,10 @@
 "use client";
 import { useId, useState } from "react";
-import { humanHeaders } from "../features/security/human-check";
+import {
+	HUMAN_CHECK_MESSAGE,
+	humanHeaders,
+	isHumanCheckCode,
+} from "../features/security/human-check";
 import Link from "./SmartLink";
 /** Newsletter sign-up (spec 22/Q02): email + explicit consent; nothing is sent until a provider is chosen. */
 export function NewsletterForm({
@@ -12,9 +16,9 @@ export function NewsletterForm({
 	beside?: boolean;
 }) {
 	const id = useId();
-	const [state, setState] = useState<"idle" | "sending" | "done" | "error">(
-		"idle",
-	);
+	const [state, setState] = useState<
+		"idle" | "sending" | "done" | "error" | "unverified"
+	>("idle");
 	if (state === "done")
 		return (
 			<p className="newsletter-done" role="status">
@@ -31,7 +35,7 @@ export function NewsletterForm({
 				setState("sending");
 				const human = await humanHeaders().catch(() => null);
 				if (!human) {
-					setState("error");
+					setState("unverified");
 					return;
 				}
 				const response = await fetch("/api/engagement/newsletter", {
@@ -43,7 +47,20 @@ export function NewsletterForm({
 						consent: data.get("consent") === "on",
 					}),
 				}).catch(() => null);
-				setState(response?.ok ? "done" : "error");
+				const code = response?.ok
+					? ""
+					: (
+							(await response?.json().catch(() => null)) as {
+								error?: { code?: string };
+							} | null
+						)?.error?.code;
+				setState(
+					response?.ok
+						? "done"
+						: code && isHumanCheckCode(code)
+							? "unverified"
+							: "error",
+				);
 			}}
 		>
 			{!beside && (
@@ -84,6 +101,11 @@ export function NewsletterForm({
 			{state === "error" && (
 				<p className="field-error" role="alert">
 					Chưa đăng ký được. Kiểm tra email và thử lại.
+				</p>
+			)}
+			{state === "unverified" && (
+				<p className="field-error" role="alert">
+					{HUMAN_CHECK_MESSAGE}
 				</p>
 			)}
 		</form>

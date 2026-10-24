@@ -4,6 +4,10 @@ import { useState } from "react";
 import { z } from "zod";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
+import {
+	HUMAN_CHECK_MESSAGE,
+	isHumanCheckCode,
+} from "../features/security/human-check";
 import { FormField } from "./FormField";
 import Link from "./SmartLink";
 /** `accounts`: customer accounts enabled; when off there is no sign-in link that only leads to a notice. */
@@ -38,7 +42,9 @@ export function OrderLookup({ accounts = true }: { accounts?: boolean }) {
 						setError(
 							e instanceof PublicApiError && e.code === "RATE_LIMITED"
 								? "Bạn đã thử quá nhiều lần với mã đơn này. Vui lòng thử lại sau 1 giờ hoặc liên hệ ELIMAZ."
-								: "Không tìm thấy đơn khớp mã đơn và số điện thoại. Vui lòng kiểm tra lại.",
+								: e instanceof PublicApiError && isHumanCheckCode(e.code)
+									? HUMAN_CHECK_MESSAGE
+									: "Không tìm thấy đơn khớp mã đơn và số điện thoại. Vui lòng kiểm tra lại.",
 						);
 					} finally {
 						setBusy(false);

@@ -11,6 +11,10 @@ import {
 } from "../features/account/client";
 import { safeReturnPath } from "../features/account/paths";
 import { usePromotions } from "../features/promotions/client";
+import {
+	HUMAN_CHECK_MESSAGE,
+	isHumanCheckCode,
+} from "../features/security/human-check";
 import { Dialog } from "./Dialog";
 import { FormField } from "./FormField";
 import Link from "./SmartLink";
@@ -111,6 +115,7 @@ export function AccountView({
 	}, [cooldown]);
 	function message(e: unknown) {
 		if (e instanceof AuthError) {
+			if (isHumanCheckCode(e.code)) return HUMAN_CHECK_MESSAGE;
 			if (e.status === 429)
 				return view === "dang-nhap"
 					? "Đăng nhập tạm giới hạn. Vui lòng đợi rồi thử lại hoặc liên hệ ELIMAZ."

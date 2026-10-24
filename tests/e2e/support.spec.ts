@@ -77,6 +77,27 @@ test("order lookup needs the order code plus the phone it was placed with, on an
 		await other.close();
 	}
 });
+test("a refused human check says so instead of 'order not found'", async ({
+	page,
+}) => {
+	await page.route("**/commerce/v1/order-lookups", (route) =>
+		route.fulfill({
+			status: 403,
+			contentType: "application/json",
+			body: JSON.stringify({ error: { code: "HUMAN_CHECK_FAILED" } }),
+		}),
+	);
+	await page.goto("/tra-cuu");
+	await page.getByLabel("Mã đơn hàng", { exact: true }).fill("ELIMAZ-test");
+	await page.getByLabel("Số điện thoại đặt hàng").fill("0900000000");
+	await page.getByRole("button", { name: "Xem đơn hàng", exact: true }).click();
+	await expect(
+		page
+			.getByRole("alert")
+			.filter({ hasText: "Chưa xác minh được bạn là người thật" }),
+	).toBeVisible();
+	await expect(page.getByText("Không tìm thấy đơn")).toHaveCount(0);
+});
 test("customer sends cancel request with a private image; receipt is not cancellation", async ({
 	page,
 }) => {

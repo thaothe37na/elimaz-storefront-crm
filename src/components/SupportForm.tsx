@@ -6,6 +6,10 @@ import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
+import {
+	HUMAN_CHECK_MESSAGE,
+	isHumanCheckCode,
+} from "../features/security/human-check";
 import { reasons, uploadEvidence } from "../features/support/client";
 import {
 	attachmentSchema,
@@ -194,7 +198,8 @@ export function SupportForm({
 						router.push("/yeu-cau/" + result.ref);
 					} catch (e) {
 						const code = e instanceof PublicApiError ? e.code : "";
-						if (
+						if (isHumanCheckCode(code)) setError(HUMAN_CHECK_MESSAGE);
+						else if (
 							[
 								"INVALID_INPUT",
 								"NOT_ELIGIBLE",
