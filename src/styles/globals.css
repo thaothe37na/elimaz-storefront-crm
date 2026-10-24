@@ -8239,6 +8239,7 @@ body:has(.tab-bar) .contact-actions {
 	right: 12px;
 	bottom: calc(var(--bottom-bar, 64px) + 10px + env(safe-area-inset-bottom));
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 12px;
 	padding: 14px 16px;
 	border: 1px solid var(--rule);
@@ -8249,16 +8250,25 @@ body:has(.tab-bar) .contact-actions {
 	line-height: 1.6;
 	color: var(--ink);
 }
-.cookie-bar p {
+.cookie-bar h2 {
 	margin: 0;
+	font: 600 14px / 1.4 var(--font-body);
+}
+.cookie-bar p {
+	margin: -6px 0 0;
 }
 .cookie-actions {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	/* Side by side when they fit; stacked on the narrowest phones. */
+	grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
 	gap: 10px;
 }
 .cookie-actions .button {
+	min-width: 0;
 	min-height: 40px;
+	padding-inline: 10px;
+	white-space: normal;
+	text-align: center;
 }
 @media (min-width: 1000px) {
 	.cookie-bar {

@@ -13,7 +13,7 @@ async function stubTools(page: Page) {
 	return requests;
 }
 const bar = (page: Page) =>
-	page.getByRole("region", { name: "Cookie đo lượt truy cập" });
+	page.getByRole("region", { name: "ELIMAZ sử dụng cookie" });
 const events = (page: Page) =>
 	page.evaluate(() =>
 		(window.dataLayer ?? [])
@@ -28,7 +28,7 @@ test("nothing loads before consent, and refusing keeps it that way", async ({
 	await page.goto("/");
 	await expect(bar(page)).toBeVisible();
 	expect(requests).toEqual([]);
-	await bar(page).getByRole("button", { name: "Từ chối" }).click();
+	await bar(page).getByRole("button", { name: "Chỉ cookie cần thiết" }).click();
 	await expect(bar(page)).toBeHidden();
 	await page.goto("/san-pham/chan-vay-chu-a-xoe");
 	await page.waitForTimeout(500);
@@ -44,7 +44,7 @@ test("after consent: view, add to cart, checkout and purchase are measured witho
 }) => {
 	const requests = await stubTools(page);
 	await page.goto("/");
-	await bar(page).getByRole("button", { name: "Đồng ý" }).click();
+	await bar(page).getByRole("button", { name: "Chấp nhận tất cả" }).click();
 	await expect(bar(page)).toBeHidden();
 	await expect
 		.poll(() => requests.some((u) => u.includes("gtag/js?id=G-TEST12345")))
@@ -141,18 +141,36 @@ for (const [width, height] of [
 			expect(
 				await page.evaluate(() => document.documentElement.scrollWidth),
 			).toBeLessThanOrEqual(width + 1);
-			// It sits above the phone tab bar / cart total bar, never on top of them.
+			// Nothing inside the card (text, buttons) runs past its edges.
+			expect(
+				await bar(page).evaluate((card) => {
+					const edge = card.getBoundingClientRect();
+					return [...card.querySelectorAll("*")]
+						.map((el) => el.getBoundingClientRect())
+						.filter(
+							(r) =>
+								r.width && (r.left < edge.left - 1 || r.right > edge.right + 1),
+						).length;
+				}),
+			).toBe(0);
+			// It sits above the phone tab bar / cart total bar, never on top of them (once the page has measured
+			// its bottom bar).
 			for (const selector of [".tab-bar", ".cart-total-bar"]) {
 				const other = page.locator(selector);
-				if ((await other.count()) && (await other.first().isVisible())) {
-					const o = (await other.first().boundingBox())!;
-					expect(box.y + box.height, `${path} ${selector}`).toBeLessThanOrEqual(
-						o.y + 1,
-					);
-				}
+				if ((await other.count()) && (await other.first().isVisible()))
+					await expect
+						.poll(
+							async () => {
+								const b = (await bar(page).boundingBox())!;
+								const o = (await other.first().boundingBox())!;
+								return b.y + b.height - o.y;
+							},
+							{ message: `${path} ${selector}` },
+						)
+						.toBeLessThanOrEqual(1);
 			}
 			await expect(
-				bar(page).getByRole("button", { name: "Đồng ý" }),
+				bar(page).getByRole("button", { name: "Chấp nhận tất cả" }),
 			).toBeInViewport();
 			await page.screenshot({
 				path: `docs/release/screenshots/cookie-bar-${width}${path === "/" ? "" : "-cart"}.png`,

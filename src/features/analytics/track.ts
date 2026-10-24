@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 
 /**
  * Shop analytics (GA4 e-commerce events, Microsoft Clarity). Nothing loads or leaves the browser until the shopper
- * accepts in the cookie bar (Nghị định 13/2023), and no event ever carries a name, phone, address or email: only
+ * chooses "Chấp nhận tất cả" in the cookie bar (Nghị định 13/2023), and no event ever carries a name, phone, address or email: only
  * product codes, prices, quantities and the order code.
  */
 export const CONSENT_KEY = "elimaz-consent-v1";

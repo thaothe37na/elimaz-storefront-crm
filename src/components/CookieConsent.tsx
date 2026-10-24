@@ -10,7 +10,7 @@ import {
 } from "../features/analytics/track";
 
 /**
- * Cookie bar for the measuring tools (only when one is configured). Nothing is measured before "Đồng ý"; the
+ * Cookie bar for the measuring tools (only when one is configured). Nothing is measured before "Chấp nhận tất cả" (copy approved 2026-10-24); the
  * choice is kept in this browser and can be changed from the footer ("Cài đặt cookie").
  */
 export function CookieConsent({ enabled }: { enabled: boolean }) {
@@ -28,13 +28,15 @@ export function CookieConsent({ enabled }: { enabled: boolean }) {
 	}, [enabled]);
 	if (!enabled || choice !== null) return null;
 	return (
-		<section className="cookie-bar" aria-label="Cookie đo lượt truy cập">
+		<section className="cookie-bar" aria-labelledby="cookie-bar-title">
+			<h2 id="cookie-bar-title">ELIMAZ sử dụng cookie</h2>
 			<p>
-				ELIMAZ dùng cookie đo lượt truy cập (Google Analytics, Microsoft
-				Clarity) để cải thiện trang. Không thu thập tên, số điện thoại hay địa
-				chỉ.{" "}
+				Chúng tôi dùng cookie cần thiết để trang web và giỏ hàng hoạt động, và
+				cookie đo lường để hiểu cách bạn sử dụng trang, từ đó cải thiện trải
+				nghiệm mua sắm. Bạn có thể thay đổi lựa chọn bất cứ lúc nào ở cuối
+				trang.{" "}
 				<Link href="/thong-tin/bao-mat" className="text-link">
-					Chi tiết
+					Chính sách cookie
 				</Link>
 			</p>
 			<div className="cookie-actions">
@@ -43,14 +45,14 @@ export function CookieConsent({ enabled }: { enabled: boolean }) {
 					className="button secondary"
 					onClick={() => saveConsent("denied")}
 				>
-					Từ chối
+					Chỉ cookie cần thiết
 				</button>
 				<button
 					type="button"
 					className="button"
 					onClick={() => saveConsent("granted")}
 				>
-					Đồng ý
+					Chấp nhận tất cả
 				</button>
 			</div>
 		</section>

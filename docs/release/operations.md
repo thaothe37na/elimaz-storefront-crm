@@ -48,6 +48,6 @@ Không ghi số điện thoại, địa chỉ, token, mật khẩu hay link xác
 ## Đo truy cập (GA4, Microsoft Clarity)
 
 - Bật bằng biến môi trường trong Coolify: `GA_MEASUREMENT_ID` (dạng `G-XXXXXXX`) và/hoặc `CLARITY_PROJECT_ID`, rồi Redeploy. Không đặt = không tải gì, không hiện thanh cookie.
-- Khách phải bấm "Đồng ý" trên thanh cookie thì công cụ mới tải (Nghị định 13/2023). "Cài đặt cookie" ở chân trang để chọn lại.
+- Khách phải bấm "Chấp nhận tất cả" trên thanh cookie thì công cụ mới tải (Nghị định 13/2023). "Cài đặt cookie" ở chân trang để chọn lại.
 - Sự kiện GA4: `view_item`, `add_to_cart`, `view_cart`, `begin_checkout`, `purchase` (một lần mỗi mã đơn); tìm kiếm do GA tự đo qua tham số `q`. Không gửi tên, số điện thoại, địa chỉ, email.
 - Kiểm thử: `npx playwright test -c playwright.analytics.config.ts` (mã giả, chặn mọi request ra ngoài).
