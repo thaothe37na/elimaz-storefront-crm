@@ -3,6 +3,7 @@ import { Check, ChevronDown, Truck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { cartItems, useTrackOnce } from "../features/analytics/track";
 import { itemsLabel } from "../features/cart/model";
 import { useCart } from "../features/cart/store";
 import {
@@ -435,6 +436,17 @@ export function Checkout({
 			),
 			variant = product?.variants.find((v) => v.id === line.variantId);
 		return { line, product, variant };
+	});
+	useTrackOnce("begin_checkout", status === "ready" && cart.length > 0, () => {
+		const list = cartItems(
+			cart,
+			items,
+			(v) => salePrice(promos, v.id, time)?.price ?? v.unitPrice,
+		);
+		return {
+			value: list.reduce((n, i) => n + i.price * i.quantity, 0),
+			items: list,
+		};
 	});
 	const valid = resolved.every(
 			(x) => x.variant && x.line.quantity <= x.variant.available,

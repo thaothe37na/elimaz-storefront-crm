@@ -2,6 +2,7 @@
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import type { ReactNode } from "react";
 import { Fragment, useEffect, useRef, useState } from "react";
+import { cartItems, useTrackOnce } from "../features/analytics/track";
 import { type CartLine, itemsLabel } from "../features/cart/model";
 import {
 	cartWriteMessage,
@@ -84,6 +85,13 @@ export function CartContents({
 			line,
 			product,
 			variant: product?.variants.find((v) => v.id === line.variantId),
+		};
+	});
+	useTrackOnce("view_cart", status === "ready" && lines.length > 0, () => {
+		const list = cartItems(lines, items, priceOf);
+		return {
+			value: list.reduce((n, i) => n + i.price * i.quantity, 0),
+			items: list,
 		};
 	});
 	const total = resolved.reduce(

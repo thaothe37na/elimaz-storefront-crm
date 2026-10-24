@@ -12,6 +12,7 @@ import {
 	Undo2,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { track } from "../features/analytics/track";
 import { addToCart, cartWriteMessage } from "../features/cart/store";
 import type { DeliveryEstimate as DeliveryEstimateValue } from "../features/catalog/delivery";
 import { sizeChartFor, sizeHint } from "../features/catalog/size-charts";
@@ -124,6 +125,21 @@ export function ProductDetails({
 		variant?.id ?? product.variants.find((v) => v.color === color)?.id,
 	);
 	const countdown = useCountdown(sale?.endsAt);
+	const unit = sale?.price ?? price ?? 0;
+	// Once per product page, not per colour or price tick.
+	useEffect(() => {
+		track("view_item", {
+			value: unit,
+			items: [
+				{
+					item_id: product.code ?? product.id,
+					item_name: product.name,
+					price: unit,
+					quantity: 1,
+				},
+			],
+		});
+	}, [product.id]);
 	const sizes = sortSizes(product.variants.map((v) => v.size));
 	const content = contentFor(product.code);
 	function changeColor(c: string) {
@@ -157,6 +173,20 @@ export function ProductDetails({
 		setAdding(true);
 		try {
 			await addToCart({ variantId: variant.id, quantity });
+			const each =
+				salePrice(promotions, variant.id)?.price ?? variant.unitPrice;
+			track("add_to_cart", {
+				value: each * quantity,
+				items: [
+					{
+						item_id: variant.id,
+						item_name: product.name,
+						item_variant: `${variant.color} / ${variant.size}`,
+						price: each,
+						quantity,
+					},
+				],
+			});
 			setAdded({ variantId: variant.id, quantity, at: Date.now() });
 			setJustAdded(true);
 			setError("");

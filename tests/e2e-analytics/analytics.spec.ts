@@ -1,0 +1,161 @@
+import { expect, type Page, test } from "@playwright/test";
+
+// Measuring tools (GA4 + Clarity) with fake ids. Third-party scripts are stubbed: no request leaves the test.
+async function stubTools(page: Page) {
+	const requests: string[] = [];
+	await page.route(
+		/googletagmanager\.com|clarity\.ms|google-analytics\.com/,
+		(route) => {
+			requests.push(route.request().url());
+			return route.fulfill({ contentType: "text/javascript", body: "" });
+		},
+	);
+	return requests;
+}
+const bar = (page: Page) =>
+	page.getByRole("region", { name: "Cookie đo lượt truy cập" });
+const events = (page: Page) =>
+	page.evaluate(() =>
+		(window.dataLayer ?? [])
+			.map((a) => Array.from(a as ArrayLike<unknown>))
+			.filter((a) => a[0] === "event"),
+	);
+
+test("nothing loads before consent, and refusing keeps it that way", async ({
+	page,
+}) => {
+	const requests = await stubTools(page);
+	await page.goto("/");
+	await expect(bar(page)).toBeVisible();
+	expect(requests).toEqual([]);
+	await bar(page).getByRole("button", { name: "Từ chối" }).click();
+	await expect(bar(page)).toBeHidden();
+	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.waitForTimeout(500);
+	expect(requests).toEqual([]);
+	await expect(bar(page)).toBeHidden();
+	// The footer lets the shopper choose again.
+	await page.getByRole("button", { name: "Cài đặt cookie" }).click();
+	await expect(bar(page)).toBeVisible();
+});
+
+test("after consent: view, add to cart, checkout and purchase are measured without personal data", async ({
+	page,
+}) => {
+	const requests = await stubTools(page);
+	await page.goto("/");
+	await bar(page).getByRole("button", { name: "Đồng ý" }).click();
+	await expect(bar(page)).toBeHidden();
+	await expect
+		.poll(() => requests.some((u) => u.includes("gtag/js?id=G-TEST12345")))
+		.toBe(true);
+	expect(requests.some((u) => u.includes("clarity.ms/tag/testclarity1"))).toBe(
+		true,
+	);
+	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.getByRole("button", { name: "Chọn size XL" }).click();
+	await page.getByRole("button", { name: "Thêm vào giỏ hàng" }).first().click();
+	await expect
+		.poll(async () => (await events(page)).map((e) => e[1]))
+		.toEqual(expect.arrayContaining(["view_item", "add_to_cart"]));
+	const added = (await events(page)).find((e) => e[1] === "add_to_cart")!;
+	expect(added[2]).toMatchObject({
+		currency: "VND",
+		items: [
+			expect.objectContaining({ item_id: "test-skirt-navy-xl", quantity: 1 }),
+		],
+	});
+	await page.goto("/dat-hang");
+	await expect
+		.poll(async () => (await events(page)).map((e) => e[1]))
+		.toContain("begin_checkout");
+	await page.getByLabel("Họ và tên", { exact: true }).fill("Khách Đo Lường");
+	await page.getByLabel("Số điện thoại", { exact: true }).fill("0912345678");
+	await page
+		.getByLabel("Số nhà, tên đường", { exact: true })
+		.fill("12 Phố Riêng Tư");
+	await page
+		.getByRole("button", { name: "Tỉnh / thành phố", exact: true })
+		.click();
+	await page
+		.getByRole("option", { name: "Tỉnh/thành thử nghiệm A", exact: true })
+		.click();
+	await page
+		.getByRole("option", { name: "Phường thử nghiệm A", exact: true })
+		.click();
+	await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+	await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+	await expect(
+		page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" }),
+	).toBeVisible();
+	await expect
+		.poll(async () => (await events(page)).map((e) => e[1]))
+		.toContain("purchase");
+	const purchase = (await events(page)).find((e) => e[1] === "purchase")!;
+	expect(purchase[2]).toMatchObject({ transaction_id: expect.any(String) });
+	// Reloading the result page never reports the order twice.
+	await page.reload();
+	await expect(
+		page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" }),
+	).toBeVisible();
+	await page.waitForTimeout(800);
+	expect((await events(page)).filter((e) => e[1] === "purchase")).toHaveLength(
+		0,
+	);
+	// No name, phone or address ever reaches the data layer or a tool URL.
+	const everything =
+		JSON.stringify(await page.evaluate(() => window.dataLayer)) +
+		requests.join(" ");
+	for (const secret of ["0912345678", "Khách Đo Lường", "Phố Riêng Tư"])
+		expect(everything).not.toContain(secret);
+});
+
+for (const [width, height] of [
+	[320, 640],
+	[390, 844],
+	[768, 1024],
+	[1440, 900],
+] as const)
+	test(`cookie bar fits and hides nothing important at ${width}`, async ({
+		page,
+	}) => {
+		await stubTools(page);
+		await page.setViewportSize({ width, height });
+		for (const path of ["/", "/gio-hang"]) {
+			if (path === "/gio-hang")
+				await page.evaluate(() =>
+					localStorage.setItem(
+						"elimaz-cart-v1",
+						JSON.stringify({
+							version: 1,
+							lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+						}),
+					),
+				);
+			await page.goto(path);
+			await expect(bar(page)).toBeVisible();
+			const box = (await bar(page).boundingBox())!;
+			expect(box.x).toBeGreaterThanOrEqual(0);
+			expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+			expect(box.y + box.height).toBeLessThanOrEqual(height);
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBeLessThanOrEqual(width + 1);
+			// It sits above the phone tab bar / cart total bar, never on top of them.
+			for (const selector of [".tab-bar", ".cart-total-bar"]) {
+				const other = page.locator(selector);
+				if ((await other.count()) && (await other.first().isVisible())) {
+					const o = (await other.first().boundingBox())!;
+					expect(box.y + box.height, `${path} ${selector}`).toBeLessThanOrEqual(
+						o.y + 1,
+					);
+				}
+			}
+			await expect(
+				bar(page).getByRole("button", { name: "Đồng ý" }),
+			).toBeInViewport();
+			await page.screenshot({
+				path: `docs/release/screenshots/cookie-bar-${width}${path === "/" ? "" : "-cart"}.png`,
+			});
+		}
+	});

@@ -43,6 +43,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --reporter=line
       - run: npx playwright test -c playwright.promo.config.ts --reporter=line
+      - run: npx playwright test -c playwright.analytics.config.ts --reporter=line
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

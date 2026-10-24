@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { acceptedPayments, support } from "../features/content/config";
 import type { SiteConfig } from "../server/site/config";
+import { CookieSettingsLink } from "./CookieConsent";
 import { FocusedFooter, focusedPath } from "./FocusedChrome";
 import { NewsletterForm } from "./NewsletterForm";
 import Link from "./SmartLink";
@@ -290,6 +291,7 @@ export function Footer({
 								{name}
 							</Link>
 						))}
+						<CookieSettingsLink />
 					</nav>
 				</div>
 			</div>

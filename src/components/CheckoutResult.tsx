@@ -2,6 +2,7 @@
 import { Check } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { trackPurchase } from "../features/analytics/track";
 import { applyPurchaseToCart } from "../features/cart/store";
 import { useProducts } from "../features/catalog/use-products";
 import {
@@ -50,6 +51,17 @@ export function CheckoutResult() {
 					if (!live) return;
 					setOrder(order);
 					setChecking(false);
+					trackPurchase(
+						next.orderRef,
+						order.payableTotal ?? order.merchandiseTotal,
+						order.shippingFee.state === "QUOTED" ? order.shippingFee.amount : 0,
+						order.lines.map((l) => ({
+							item_id: l.variantId,
+							item_name: l.variantId,
+							price: l.unitPrice,
+							quantity: l.quantity,
+						})),
+					);
 					try {
 						await applyPurchaseToCart(next.orderRef, order.lines);
 					} catch {

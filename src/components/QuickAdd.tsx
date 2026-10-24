@@ -2,6 +2,7 @@
 import * as Primitive from "@radix-ui/react-dialog";
 import { ShoppingBag, X } from "lucide-react";
 import { useRef, useState } from "react";
+import { track } from "../features/analytics/track";
 import { addToCart, cartWriteMessage } from "../features/cart/store";
 import { sizeChartFor, sizeHint } from "../features/catalog/size-charts";
 import { sortSizes } from "../features/catalog/sizes";
@@ -95,6 +96,20 @@ export function QuickAdd({
 		setError("");
 		try {
 			await addToCart({ variantId: id, quantity: 1 });
+			const v = product.variants.find((x) => x.id === id);
+			const each = salePrice(promotions, id)?.price ?? v?.unitPrice ?? 0;
+			track("add_to_cart", {
+				value: each,
+				items: [
+					{
+						item_id: id,
+						item_name: product.name,
+						item_variant: v ? `${v.color} / ${v.size}` : undefined,
+						price: each,
+						quantity: 1,
+					},
+				],
+			});
 			setOpen(false);
 			if (toast) setAdded({ variantId: id, quantity: 1, at: Date.now() });
 		} catch (e) {

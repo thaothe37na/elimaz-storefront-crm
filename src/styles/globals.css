@@ -8217,3 +8217,54 @@ body:has(.tab-bar) .contact-actions {
 	color: var(--muted);
 	font-size: 11px;
 }
+
+/* Cookie bar for the measuring tools (GA4, Clarity): a small card above the phone tab bar / bottom bars,
+   bottom-left on desktop. Shown only when a tool is configured and the shopper has not chosen yet. */
+.footer-bottom nav .footer-link-button {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	color: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.footer-bottom nav .footer-link-button:hover {
+	color: var(--ink);
+}
+.cookie-bar {
+	position: fixed;
+	z-index: 45;
+	left: 12px;
+	right: 12px;
+	bottom: calc(var(--bottom-bar, 64px) + 10px + env(safe-area-inset-bottom));
+	display: grid;
+	gap: 12px;
+	padding: 14px 16px;
+	border: 1px solid var(--rule);
+	border-radius: 10px;
+	background: var(--paper);
+	box-shadow: 0 10px 30px rgba(43, 33, 27, 0.14);
+	font-size: 12.5px;
+	line-height: 1.6;
+	color: var(--ink);
+}
+.cookie-bar p {
+	margin: 0;
+}
+.cookie-actions {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+.cookie-actions .button {
+	min-height: 40px;
+}
+@media (min-width: 1000px) {
+	.cookie-bar {
+		left: 24px;
+		right: auto;
+		bottom: 24px;
+		width: 400px;
+	}
+}

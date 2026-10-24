@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { turnstileSiteKey } from "../server/security/human-check";
 import "../styles/globals.css";
 import { ContactActions } from "../components/ContactActions";
+import { CookieConsent } from "../components/CookieConsent";
 import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
 import { NetworkStatus } from "../components/NetworkStatus";
@@ -33,6 +34,15 @@ const displayFont = Playfair_Display({
 	variable: "--font-playfair",
 });
 // Browser UI (mobile address bar, PWA splash) in the brand brown.
+// Measuring tools (Coolify env): GA4 "G-…" and Microsoft Clarity project id. Unset = nothing loads, no cookie bar.
+function analyticsIds() {
+	const ga = process.env.GA_MEASUREMENT_ID?.trim() ?? "";
+	const clarity = process.env.CLARITY_PROJECT_ID?.trim() ?? "";
+	return {
+		ga: /^G-[A-Z0-9]{4,20}$/.test(ga) ? ga : undefined,
+		clarity: /^[a-z0-9]{6,20}$/.test(clarity) ? clarity : undefined,
+	};
+}
 export const viewport: Viewport = { themeColor: "#6b4f3f" };
 export function generateMetadata(): Metadata {
 	return {
@@ -91,6 +101,8 @@ export default function Layout({ children }: { children: ReactNode }) {
 			data-turnstile={turnstileSiteKey()}
 			// Free-shipping threshold for client cards that add to the cart (QuickAdd → AddedToast).
 			data-free-ship={siteConfig().freeShipThreshold}
+			data-ga={analyticsIds().ga}
+			data-clarity={analyticsIds().clarity}
 		>
 			<body>
 				<a className="skip-link" href="#main">
@@ -121,6 +133,9 @@ export default function Layout({ children }: { children: ReactNode }) {
 				/>
 				<ContactActions />
 				<NetworkStatus />
+				<CookieConsent
+					enabled={!!(analyticsIds().ga || analyticsIds().clarity)}
+				/>
 			</body>
 		</html>
 	);

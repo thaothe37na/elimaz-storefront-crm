@@ -2,10 +2,10 @@ import { Info } from "lucide-react";
 import { notFound } from "next/navigation";
 import { ContactForm } from "../../../components/ContactForm";
 import { FaqBrowser } from "../../../components/FaqBrowser";
+import Image from "../../../components/Photo";
 import Link from "../../../components/SmartLink";
 import { pages, pendingPages, support } from "../../../features/content/config";
 import { readCommerce } from "../../../server/commerce/read";
-import Image from "../../../components/Photo";
 
 const titles: Record<string, string> = {
 	"cau-hoi": "Câu hỏi thường gặp",
