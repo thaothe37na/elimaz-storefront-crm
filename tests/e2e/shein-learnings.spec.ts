@@ -228,3 +228,21 @@ for (const [width, height, top] of [
 		);
 		await spot();
 	});
+
+test("the chosen colour photo has a thin brand-brown frame", async ({
+	page,
+}) => {
+	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	const chosen = page.locator('.color-photos button[aria-pressed="true"]');
+	await expect(chosen).toHaveCount(1);
+	const style = await chosen.evaluate((b) => {
+		const cs = getComputedStyle(b);
+		return [cs.borderTopColor, cs.borderTopWidth, cs.color, cs.boxShadow];
+	});
+	expect(style).toEqual([
+		"rgb(107, 79, 63)",
+		"1px",
+		"rgb(107, 79, 63)",
+		"none",
+	]);
+});

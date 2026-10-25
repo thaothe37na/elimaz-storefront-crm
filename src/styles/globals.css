@@ -7836,10 +7836,12 @@ body:has(.tab-bar) .contact-actions {
 	height: 58px;
 	object-fit: cover;
 }
+/* Chosen colour: a thin brand-brown frame and brown name (owner 2026-10-25: the black frame looked heavy). */
 .quick-colors button[aria-pressed="true"],
 .color-photos button[aria-pressed="true"] {
-	border-color: var(--ink);
-	box-shadow: inset 0 0 0 1px var(--ink);
+	border-color: var(--brown);
+	color: var(--brown);
+	font-weight: 600;
 }
 .quick-colors button:disabled {
 	opacity: 0.4;
