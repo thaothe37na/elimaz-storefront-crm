@@ -6514,6 +6514,35 @@ body:has(.tab-bar) .contact-actions {
 	.home-for-you .product-card:nth-child(n + 7) {
 		display: none;
 	}
+	/* Phones: each shelf is one swipe row with bigger photos (about 2.7 per screen, the next one peeking at the
+	   edge); the arrow in the title opens the full list (owner 2026-10-25). Two shelves stack instead of sharing
+	   a row. */
+	.home-duo {
+		grid-template-columns: 1fr;
+	}
+	.home-duo-card > div,
+	.home-duo.single .home-duo-card > div {
+		display: flex;
+		gap: 8px;
+		margin-inline: -10px;
+		padding-inline: 10px;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-snap-type: x mandatory;
+		scroll-padding-inline: 10px;
+		scrollbar-width: none;
+	}
+	.home-duo-card > div::-webkit-scrollbar {
+		display: none;
+	}
+	.home-duo-card .mini-product,
+	.home-duo.single .mini-product:nth-child(n + 3),
+	.home-duo-card .mini-product:nth-child(n + 3) {
+		display: grid;
+		flex: 0 0 36%;
+		min-width: 0;
+		scroll-snap-align: start;
+	}
 }
 .home-for-you-more {
 	display: flex;
