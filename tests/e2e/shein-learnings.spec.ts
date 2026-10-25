@@ -203,7 +203,7 @@ for (const [width, height, top] of [
 		};
 		for (const scrolled of [false, true]) {
 			await page.goto("/san-pham?categoryId=test-skirts");
-			if (scrolled) await page.mouse.wheel(0, 450);
+			if (scrolled) await page.evaluate(() => scrollBy(0, 450)); // touch WebKit has no mouse wheel
 			await page
 				.locator(".product-card")
 				.first()

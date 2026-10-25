@@ -370,6 +370,20 @@ textarea:focus-visible {
 	height: 100dvh;
 	max-height: 100dvh;
 }
+/* On-screen keyboard (KeyboardInset publishes the visible area): sheets sit on top of the keyboard and full-screen
+   panels shrink to what is visible, so lists under a search box (address picker, search) stay reachable on iOS. */
+.dialog-content {
+	bottom: var(--kb-inset, 0px);
+	max-height: calc(var(--vv-height, 100dvh) * 0.9);
+}
+.dialog-navigation,
+.dialog-search,
+.dialog-gallery {
+	top: var(--vv-top, 0px);
+	bottom: auto;
+	height: var(--vv-height, 100dvh);
+	max-height: var(--vv-height, 100dvh);
+}
 @media (min-width: 1000px) {
 	.dialog-content {
 		inset: 0 0 0 auto;
@@ -2679,7 +2693,7 @@ input[type="search"]::-webkit-search-results-button {
 }
 @media (max-width: 999px) {
 	.dialog-policy {
-		max-height: 88dvh;
+		max-height: calc(var(--vv-height, 100dvh) * 0.88);
 		border-radius: 16px 16px 0 0;
 	}
 	.dialog-policy .dialog-header {

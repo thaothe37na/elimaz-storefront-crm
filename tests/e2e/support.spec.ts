@@ -40,6 +40,9 @@ test("order lookup needs the order code plus the phone it was placed with, on an
 }) => {
 	const ref = await order(page);
 	await page.goto("/tra-cuu");
+	await page.waitForFunction(
+		() => (window as { __elimazReady?: boolean }).__elimazReady,
+	);
 	await page.getByLabel("Mã đơn hàng", { exact: true }).fill(ref);
 	await page.getByLabel("Số điện thoại đặt hàng").fill("0900000000");
 	await page.getByRole("button", { name: "Xem đơn hàng", exact: true }).click();
@@ -53,13 +56,17 @@ test("order lookup needs the order code plus the phone it was placed with, on an
 	try {
 		const tab = await other.newPage();
 		await tab.goto("/tra-cuu");
+		await tab.waitForFunction(
+			() => (window as { __elimazReady?: boolean }).__elimazReady,
+		);
 		await tab.getByLabel("Mã đơn hàng", { exact: true }).fill(ref);
 		await tab.getByLabel("Số điện thoại đặt hàng").fill("0911111111");
 		await tab
 			.getByRole("button", { name: "Xem đơn hàng", exact: true })
 			.click();
 		await expect(
-			tab.getByRole("alert").filter({ hasText: "Không tìm thấy đơn" }),
+			// The [role=alert] attribute, not the computed role: WebKit reports this <p> differently.
+			tab.locator('[role="alert"]', { hasText: "Không tìm thấy đơn" }),
 		).toBeVisible();
 		await expect(tab.getByText("0900000000")).toHaveCount(0);
 		// The phone the order was placed with opens it on this other device.
@@ -88,13 +95,16 @@ test("a refused human check says so instead of 'order not found'", async ({
 		}),
 	);
 	await page.goto("/tra-cuu");
+	await page.waitForFunction(
+		() => (window as { __elimazReady?: boolean }).__elimazReady,
+	);
 	await page.getByLabel("Mã đơn hàng", { exact: true }).fill("ELIMAZ-test");
 	await page.getByLabel("Số điện thoại đặt hàng").fill("0900000000");
 	await page.getByRole("button", { name: "Xem đơn hàng", exact: true }).click();
 	await expect(
-		page
-			.getByRole("alert")
-			.filter({ hasText: "Chưa xác minh được bạn là người thật" }),
+		page.locator('[role="alert"]', {
+			hasText: "Chưa xác minh được bạn là người thật",
+		}),
 	).toBeVisible();
 	await expect(page.getByText("Không tìm thấy đơn")).toHaveCount(0);
 });

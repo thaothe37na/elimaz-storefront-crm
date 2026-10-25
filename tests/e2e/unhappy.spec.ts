@@ -186,7 +186,17 @@ test("broken photos outside the product list fall back to the ELIMAZ placeholder
 			.poll(() =>
 				page.evaluate(() =>
 					[...document.images]
-						.filter((i) => i.getBoundingClientRect().width > 0)
+						// On screen only: Safari leaves off-screen lazy photos unloaded (and not yet failed).
+						.filter((i) => {
+							const r = i.getBoundingClientRect();
+							return (
+								r.width > 0 &&
+								r.bottom > 0 &&
+								r.top < innerHeight &&
+								r.right > 0 &&
+								r.left < innerWidth
+							);
+						})
 						// Brand icons (Zalo) are site assets, not product photos.
 						.filter(
 							(i) => !i.getAttribute("src")?.startsWith("/media/contact/"),
@@ -209,4 +219,24 @@ test("broken photos outside the product list fall back to the ELIMAZ placeholder
 	await page.keyboard.press("Escape");
 	await page.goto("/");
 	await allPhotosShown();
+});
+
+test("a form sent before the page is ready keeps what was typed instead of reloading", async ({
+	page,
+}) => {
+	// The page's scripts never arrive (very slow network): React never takes over the form.
+	await page.route("**/_next/static/chunks/**", (route) => route.abort());
+	await page.goto("/tra-cuu");
+	await page.getByLabel("Mã đơn hàng", { exact: true }).fill("ELIMAZ-abc");
+	await page.getByLabel("Số điện thoại đặt hàng").fill("0900000000");
+	let reloaded = false;
+	page.on("framenavigated", () => {
+		reloaded = true;
+	});
+	await page.getByRole("button", { name: "Xem đơn hàng", exact: true }).click();
+	await page.waitForTimeout(800);
+	expect(reloaded).toBe(false);
+	await expect(page.getByLabel("Mã đơn hàng", { exact: true })).toHaveValue(
+		"ELIMAZ-abc",
+	);
 });

@@ -113,7 +113,13 @@ export function Header({
 							placeholder={searchSuggestions[hint]}
 						/>
 						{open && (
-							<div className="header-search-panel">
+							<div
+								className="header-search-panel"
+								// Safari (iPhone, Mac) does not focus a tapped button or link, so the search box blurs with
+								// nothing focused inside the form and the panel closed before the tap landed. Keeping focus on
+								// the box during the press lets the keyword chips and product links work there too.
+								onMouseDown={(e) => e.preventDefault()}
+							>
 								<SearchPreview
 									query={query}
 									categories={categories}

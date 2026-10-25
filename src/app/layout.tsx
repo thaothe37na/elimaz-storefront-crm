@@ -7,8 +7,10 @@ import { ContactActions } from "../components/ContactActions";
 import { CookieConsent } from "../components/CookieConsent";
 import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
+import { KeyboardInset } from "../components/KeyboardInset";
 import { NetworkStatus } from "../components/NetworkStatus";
 import { PageTransition } from "../components/PageTransition";
+import { READY_GUARD, ReadyFlag } from "../components/ReadyFlag";
 import { TabBar } from "../components/TabBar";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { customerAuthAvailable } from "../server/auth/config";
@@ -43,7 +45,11 @@ function analyticsIds() {
 		clarity: /^[a-z0-9]{6,20}$/.test(clarity) ? clarity : undefined,
 	};
 }
-export const viewport: Viewport = { themeColor: "#6b4f3f" };
+// interactive-widget: Android Chrome shrinks the page for the keyboard (iOS does not; see KeyboardInset).
+export const viewport: Viewport = {
+	themeColor: "#6b4f3f",
+	interactiveWidget: "resizes-content",
+};
 export function generateMetadata(): Metadata {
 	return {
 		metadataBase: new URL(
@@ -105,6 +111,10 @@ export default function Layout({ children }: { children: ReactNode }) {
 			data-clarity={analyticsIds().clarity}
 		>
 			<body>
+				<script
+					// Fixed inline guard (no user input): see ReadyFlag.
+					dangerouslySetInnerHTML={{ __html: READY_GUARD }}
+				/>
 				<a className="skip-link" href="#main">
 					Đến nội dung chính
 				</a>
@@ -133,6 +143,8 @@ export default function Layout({ children }: { children: ReactNode }) {
 				/>
 				<ContactActions />
 				<NetworkStatus />
+				<KeyboardInset />
+				<ReadyFlag />
 				<CookieConsent
 					enabled={!!(analyticsIds().ga || analyticsIds().clarity)}
 				/>
