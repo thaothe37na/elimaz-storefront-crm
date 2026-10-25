@@ -15,7 +15,7 @@ import { type ComponentProps, useEffect, useRef, useState } from "react";
  */
 const TOUCH_DWELL = 600;
 const TOUCH_BUDGET = 12;
-let budget = { path: "", left: TOUCH_BUDGET };
+let budget = { path: "", left: TOUCH_BUDGET, seen: new Set<string>() };
 const touchScreen = () =>
 	typeof window !== "undefined" &&
 	matchMedia("(hover: none) and (pointer: coarse)").matches;
@@ -41,9 +41,13 @@ export default function Link({
 				if (!entry?.isIntersecting) return;
 				timer = window.setTimeout(() => {
 					if (budget.path !== pathname)
-						budget = { path: pathname, left: TOUCH_BUDGET };
+						budget = { path: pathname, left: TOUCH_BUDGET, seen: new Set() };
+					// A card's photo and name point to the same page: fetch it once.
+					const key = el.pathname;
+					if (budget.seen.has(key)) return observer.disconnect();
 					if (budget.left <= 0) return;
 					budget.left--;
+					budget.seen.add(key);
 					setIntent(true);
 					observer.disconnect();
 				}, TOUCH_DWELL);

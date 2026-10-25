@@ -14,8 +14,9 @@ test("touch screens prefetch the product pages on screen, within a budget", asyn
 	const prefetched = new Set<string>();
 	page.on("request", (r) => {
 		const h = r.headers();
-		if (h.rsc === "1" && h["next-router-prefetch"] === "1")
+		if (h.rsc === "1" && h["next-router-prefetch"] === "1") {
 			prefetched.add(new URL(r.url()).pathname);
+		}
 	});
 	await page.goto("/san-pham");
 	await expect
