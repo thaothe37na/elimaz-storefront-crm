@@ -651,12 +651,10 @@ const policies = {
 		href: "/thong-tin/giao-hang",
 		sections: [
 			[
-				"Thời gian giao",
-				`Giao hàng toàn quốc trong ${deliveryDays} kể từ ngày đặt hàng.`,
-			],
-			[
-				"Phí giao hàng",
-				"Đơn từ {freeShip} được miễn phí giao hàng. Với đơn dưới ngưỡng, ELIMAZ xác nhận phí với bạn trước khi giao.",
+				"Thời gian và phí giao",
+				`Giao toàn quốc trong ${deliveryDays} kể từ ngày đặt. Đơn từ {freeShip} được miễn phí giao hàng; đơn dưới ngưỡng, ELIMAZ xác nhận phí trước khi giao.`,
+				// Without a free-shipping threshold
+				`Giao toàn quốc trong ${deliveryDays} kể từ ngày đặt. Phí giao được ELIMAZ xác nhận với bạn trước khi giao.`,
 			],
 			[
 				"Chuẩn bị đơn",
@@ -696,10 +694,12 @@ function PolicySheet({
 	const title =
 		withFreeShip(policy.title, freeShipThreshold) ??
 		`Giao hàng trong ${deliveryDays}`;
-	const sections = policy.sections.flatMap(([heading, raw]) => {
-		const copy = withFreeShip(raw, freeShipThreshold);
-		return copy === null ? [] : [[heading, copy] as const];
-	});
+	const sections = policy.sections.flatMap(
+		([heading, raw, fallback]: readonly string[]) => {
+			const copy = withFreeShip(raw, freeShipThreshold) ?? fallback;
+			return copy === undefined ? [] : [[heading, copy] as const];
+		},
+	);
 	return (
 		<div className="policy-sheet">
 			<div className="policy-sheet-lead">
