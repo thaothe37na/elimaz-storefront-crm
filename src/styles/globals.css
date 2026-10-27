@@ -928,6 +928,12 @@ textarea:focus-visible {
 .gallery-thumbnails button[aria-pressed="true"] img {
 	border-color: var(--brown);
 }
+/* Hover shows the photo in the main view (ProductGallery peek); mark which thumbnail is being shown. */
+@media (hover: hover) and (pointer: fine) {
+	.gallery-thumbnails button:hover img {
+		border-color: var(--muted);
+	}
+}
 .gallery-thumbnails span {
 	display: block;
 	margin-top: 3px;

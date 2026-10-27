@@ -131,3 +131,42 @@ test("gallery thumbnails update color and direct zoom restores focus", async ({
 		page.getByRole("button", { name: "Chọn màu Xanh than", exact: true }),
 	).toHaveAttribute("aria-pressed", "true");
 });
+test("hovering a thumbnail previews the photo without changing colour or size (owner 27/10)", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	test.skip(
+		!(await page.evaluate(
+			() => matchMedia("(hover: hover) and (pointer: fine)").matches,
+		)),
+		"touch screens have no hover; a tap chooses the photo",
+	);
+	await page.getByRole("button", { name: "Chọn size XL", exact: true }).click();
+	const track = page.getByRole("region", { name: "Ảnh theo màu sản phẩm" });
+	const shown = () =>
+		track.evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
+	const navy = page.getByRole("button", {
+		name: "Chọn màu Xanh than",
+		exact: true,
+	});
+	const black = page.getByRole("button", {
+		name: "Xem ảnh màu Đen",
+		exact: true,
+	});
+	await expect.poll(shown).toBe(0);
+	await black.hover();
+	await expect.poll(shown).toBe(1);
+	await expect(navy).toHaveAttribute("aria-pressed", "true");
+	await expect(
+		page.getByRole("button", { name: "Chọn size XL", exact: true }),
+	).toHaveAttribute("aria-pressed", "true");
+	await page.getByRole("heading", { level: 1 }).hover();
+	await expect.poll(shown).toBe(0);
+	await expect(navy).toHaveAttribute("aria-pressed", "true");
+	await black.click();
+	await expect.poll(shown).toBe(1);
+	await expect(
+		page.getByRole("button", { name: "Chọn màu Đen", exact: true }),
+	).toHaveAttribute("aria-pressed", "true");
+});

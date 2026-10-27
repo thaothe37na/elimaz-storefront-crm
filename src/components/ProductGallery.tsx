@@ -24,10 +24,14 @@ export function ProductGallery({
 	const [selected, setSelected] = useState(initial),
 		[zoom, setZoom] = useState(false),
 		[magnified, setMagnified] = useState(false),
-		[failed, setFailed] = useState<string[]>([]);
+		[failed, setFailed] = useState<string[]>([]),
+		[peeked, setPeeked] = useState<number | null>(null);
 	const track = useRef<HTMLDivElement>(null),
 		active = useRef(initial),
-		zoomFocus = useRef<HTMLElement | null>(null);
+		zoomFocus = useRef<HTMLElement | null>(null),
+		// Hovering a thumbnail shows that photo without choosing it (owner 27/10): the colour, and with it the chosen
+		// size, only change on click. Leaving the thumbnails goes back to the chosen photo.
+		peeking = useRef(false);
 	useEffect(() => {
 		if (frames[active.current]?.color === color) return;
 		const index = Math.max(
@@ -53,7 +57,26 @@ export function ProductGallery({
 		observer.observe(node);
 		return () => observer.disconnect();
 	}, []);
+	const show = (index: number) =>
+		track.current?.scrollTo({
+			left: index * track.current.clientWidth,
+			behavior: "instant",
+		});
+	function peek(index: number) {
+		if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+		peeking.current = true;
+		setPeeked(index);
+		show(index);
+	}
+	function endPeek() {
+		if (!peeking.current) return;
+		peeking.current = false;
+		setPeeked(null);
+		show(active.current);
+	}
 	function choose(index: number) {
+		peeking.current = false;
+		setPeeked(null);
 		const bounded = Math.max(0, Math.min(frames.length - 1, index));
 		active.current = bounded;
 		setSelected(bounded);
@@ -95,6 +118,7 @@ export function ProductGallery({
 					}
 				}}
 				onScroll={(e) => {
+					if (peeking.current) return;
 					const node = e.currentTarget;
 					const index = Math.round(node.scrollLeft / node.clientWidth);
 					if (frames[index] && active.current !== index) {
@@ -159,14 +183,14 @@ export function ProductGallery({
 						key={c + image.url}
 						type="button"
 						aria-label={`Ảnh ${index + 1} · ${c}`}
-						aria-current={index === selected ? "true" : undefined}
+						aria-current={index === (peeked ?? selected) ? "true" : undefined}
 						onClick={() => choose(index)}
 					>
 						<span />
 					</button>
 				))}
 			</div>
-			<div className="gallery-thumbnails">
+			<div className="gallery-thumbnails" onMouseLeave={endPeek}>
 				{frames.map(({ color: c, image }, index) => (
 					<button
 						key={c + image.url}
@@ -178,6 +202,7 @@ export function ProductGallery({
 								: "")
 						}
 						aria-pressed={selected === index}
+						onMouseEnter={() => peek(index)}
 						onClick={() => choose(index)}
 					>
 						<Image src={image.url} alt="" width={48} height={72} />
