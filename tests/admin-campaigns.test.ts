@@ -103,6 +103,28 @@ it("protects campaign endpoints, validates targets and previews beyond the first
 		).status,
 	).toBe(400);
 	products.push(removed);
+	// M5 (review 27/10): enabling needs the preview staff saw, and a percentage under the cap.
+	const enable = (preview?: object) =>
+		call("campaigns/state", {
+			id: saved.data.id,
+			revision: saved.data.revision,
+			state: "enabled",
+			reason: "approved",
+			...(preview ? { preview } : {}),
+		});
+	expect((await (await enable()).json()).error.code).toBe("PREVIEW_REQUIRED");
+	expect((await enable({ modelCount: 2, variantCount: 2 })).status).toBe(409);
+	expect((await call("campaigns/save", { ...input, percent: 51 })).status).toBe(
+		400,
+	);
+	vi.stubEnv("PROMO_CAMPAIGN_MAX_PERCENT", "70");
+	expect(
+		(await call("campaigns/preview", { ...input, percent: 70 })).status,
+	).toBe(200);
+	vi.stubEnv("PROMO_CAMPAIGN_MAX_PERCENT", "");
+	const enabled = await enable({ modelCount: 1, variantCount: 1 });
+	expect(enabled.status).toBe(200);
+	expect((await enabled.json()).data.state).toBe("enabled");
 	const search = await (
 		await call("campaign-targets?kind=products&q=C150")
 	).json();

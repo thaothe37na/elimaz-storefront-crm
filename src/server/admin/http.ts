@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
 	type CampaignProduct,
 	campaignInputSchema,
+	campaignMaxPercent,
 	campaignPreview,
 	campaignStateSchema,
 } from "../campaigns/rules";
@@ -33,6 +34,7 @@ import {
 	listQuery,
 	paginate,
 	searchText,
+	strictQuery,
 } from "./pagination";
 import {
 	auditLog,
@@ -343,12 +345,10 @@ export function createAdminHandler(config: Config) {
 				if (!config.campaignCatalog) return fail("CATALOG_UNAVAILABLE", 503);
 				const catalog = config.campaignCatalog();
 				if (route === "campaign-targets" && request.method === "GET") {
-					const url = new URL(request.url);
-					const kind = url.searchParams.get("kind") ?? "products";
-					const q = (url.searchParams.get("q") ?? "")
-						.trim()
-						.toLocaleLowerCase("vi");
-					const cursor = url.searchParams.get("cursor") ?? "0";
+					const params = strictQuery(request, ["kind", "q", "cursor"]);
+					const kind = params.kind ?? "products";
+					const q = (params.q ?? "").trim().toLocaleLowerCase("vi");
+					const cursor = params.cursor ?? "0";
 					if (
 						!["products", "categories"].includes(kind) ||
 						q.length > 120 ||
@@ -393,6 +393,8 @@ export function createAdminHandler(config: Config) {
 					const parsed = campaignInputSchema.safeParse(await body(request));
 					if (!parsed.success) return fail("INVALID_INPUT", 400);
 					const input = parsed.data;
+					if (input.percent > campaignMaxPercent())
+						return fail("PERCENT_TOO_HIGH", 400);
 					const ids = new Set(
 						catalog.map((p) =>
 							input.scope === "products" ? p.id : p.categoryId,
@@ -421,6 +423,8 @@ export function createAdminHandler(config: Config) {
 						);
 						if (current && current.revision !== parsed.data.revision)
 							return fail("REVISION_CONFLICT", 409);
+						if (current && current.percent > campaignMaxPercent())
+							return fail("PERCENT_TOO_HIGH", 400);
 						if (current) {
 							const ids = new Set(
 								catalog.map((p) =>
@@ -429,6 +433,13 @@ export function createAdminHandler(config: Config) {
 							);
 							if (current.targetIds.some((id) => !ids.has(id)))
 								return fail("INVALID_INPUT", 400);
+							// Enabling changes prices at once: staff must have seen what it affects, on today's catalog.
+							const seen = campaignPreview(current, catalog, 0);
+							if (
+								parsed.data.preview?.modelCount !== seen.modelCount ||
+								parsed.data.preview?.variantCount !== seen.variantCount
+							)
+								return fail("PREVIEW_REQUIRED", 409);
 						}
 					}
 					return json({

@@ -3,7 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { saveCampaign, setCampaignState } from "../src/server/campaigns/store";
-import { createCommerce } from "../src/server/commerce/service";
+import {
+	campaignNote,
+	createCommerce,
+	toNhanhOrder,
+} from "../src/server/commerce/service";
 
 const recipient = {
 	name: "Khách thử",
@@ -300,4 +304,24 @@ it("a campaign on other products neither shortens this cart's quote nor forces i
 		idempotencyKey: "campaign-unrelated-edit",
 	});
 	expect(r.orderRef).toBeDefined();
+});
+it("tells CRM staff in the Nhanh order note which website campaign reduced the price (M4)", () => {
+	const note = campaignNote([
+		{ campaign: { name: "Sale 11/11", percent: 10 } },
+		{ campaign: { name: "Sale 11/11", percent: 10 } },
+		{},
+	]);
+	expect(note).toBe("Giá web đã giảm theo chương trình: Sale 11/11 (−10%)");
+	const order = toNhanhOrder(
+		{
+			externalRef: "ELIMAZ-test",
+			recipient,
+			lines: [{ sourceVariantId: 1, quantity: 1, unitPrice: 90000 }],
+			priceNote: note,
+		},
+		{ depotId: 1, sourceName: "Website" },
+	);
+	expect(order.info.description).toContain("Sale 11/11 (−10%)");
+	expect(order.products[0].price).toBe(90000);
+	expect(campaignNote([{}])).toBeUndefined();
 });

@@ -31,7 +31,24 @@ export const campaignStateSchema = z.strictObject({
 	revision: z.number().int().safe().nonnegative(),
 	state: z.enum(["enabled", "paused"]),
 	reason: z.string().trim().min(1).max(300),
+	/** What staff saw in the preview; enabling is refused unless it still matches (admin API). */
+	preview: z
+		.strictObject({
+			modelCount: z.number().int().nonnegative(),
+			variantCount: z.number().int().nonnegative(),
+		})
+		.optional(),
 });
+/**
+ * Highest percentage staff may save or enable (PROMO_CAMPAIGN_MAX_PERCENT, default 50): a typo such as 90
+ * instead of 9 on the whole store must not reach shoppers. Raise it in the environment for a real clearance.
+ */
+export function campaignMaxPercent(
+	env: Record<string, string | undefined> = process.env,
+) {
+	const value = Number(env.PROMO_CAMPAIGN_MAX_PERCENT);
+	return Number.isInteger(value) && value >= 1 && value <= 99 ? value : 50;
+}
 function matches(c: Pick<Campaign, "scope" | "targetIds">, p: CampaignProduct) {
 	return (
 		c.scope === "all" ||

@@ -1420,6 +1420,9 @@ export function createCommerce(config: Config) {
 						? { couponCode: q.promotion.coupon.code }
 						: {}),
 					...(q.invoice ? { invoice: q.invoice } : {}),
+					...(campaignNote(q.lines)
+						? { priceNote: campaignNote(q.lines) }
+						: {}),
 					carrier: {
 						...shipment.carrier,
 						customerShipFee:
@@ -2236,6 +2239,24 @@ export function normalizeNhanhProduct(input: unknown, depotId: number) {
 		throw e;
 	}
 }
+/**
+ * Nhanh knows nothing about website campaigns, so CRM staff would see SKU prices below the catalog with no
+ * reason given. The order note names the campaign; the price itself is sent once, already reduced.
+ */
+export function campaignNote(
+	lines: { campaign?: { name: string; percent: number } }[],
+) {
+	const names = [
+		...new Set(
+			lines.flatMap((l) =>
+				l.campaign ? [`${l.campaign.name} (−${l.campaign.percent}%)`] : [],
+			),
+		),
+	];
+	return names.length
+		? `Giá web đã giảm theo chương trình: ${names.join(", ")}`.slice(0, 300)
+		: undefined;
+}
 export function toNhanhOrder(
 	input: unknown,
 	connection: {
@@ -2260,6 +2281,7 @@ export function toNhanhOrder(
 				.min(1)
 				.max(30),
 			note: z.string().max(500).optional(),
+			priceNote: z.string().max(300).optional(),
 			carrier: carrierSchema.optional(),
 			orderDiscount: positive.optional(),
 			couponCode: z.string().min(1).max(40).optional(),
@@ -2286,6 +2308,7 @@ export function toNhanhOrder(
 			depotId: connection.depotId,
 			description: [
 				connection.testOrderNote,
+				order.priceNote,
 				order.note,
 				order.carrier ? undefined : "Phí giao hàng cần ELIMAZ xác nhận.",
 			]
