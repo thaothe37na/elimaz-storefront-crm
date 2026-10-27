@@ -29,17 +29,24 @@ export default async function Page({
 	const filters = catalogFiltersFromSearch(query);
 	filters.size ??= 6;
 	const api = readCommerce(),
-		categories = api.categories(),
-		all = api.catalog({ size: 100 }).items;
+		categories = api.categories();
 	const attributeFiltered = Object.keys(attributes).length > 0;
 	const page = attributeFiltered
 		? (() => {
 				const items = api
 					.catalog({ ...filters, cursor: undefined, size: 100 })
-					.items.filter((p) => matchesAttributes(p.code, attributes));
+					.items.filter((p) => matchesAttributes(p, attributes));
 				return { items, next: null, total: items.length };
 			})()
 		: api.catalog(filters);
+	// Facets and filter options count what this category/search/price shows, before the attribute filter.
+	const scope = api.catalog({
+		q: filters.q,
+		categoryId: filters.categoryId,
+		minPrice: filters.minPrice,
+		maxPrice: filters.maxPrice,
+		size: 100,
+	}).items;
 	return (
 		<Catalog
 			title={
@@ -53,19 +60,11 @@ export default async function Page({
 			next={page.next}
 			total={page.total}
 			facets={facetRows(
-				api
-					.catalog({
-						q: filters.q,
-						categoryId: filters.categoryId,
-						minPrice: filters.minPrice,
-						maxPrice: filters.maxPrice,
-						size: 100,
-					})
-					.items.filter(
-						(p) => !attributeFiltered || matchesAttributes(p.code, attributes),
-					),
+				scope.filter(
+					(p) => !attributeFiltered || matchesAttributes(p, attributes),
+				),
 			)}
-			attributeOptions={attributeOptions(all.map((p) => p.code))}
+			attributeOptions={attributeOptions(scope)}
 			attributes={attributes}
 		/>
 	);

@@ -24,7 +24,11 @@ import {
 } from "../features/catalog/variant-selection";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { delivery, support, withFreeShip } from "../features/content/config";
-import { contentFor, modelNote } from "../features/content/products";
+import {
+	attributeValues,
+	contentFor,
+	modelNote,
+} from "../features/content/products";
 import {
 	percentOff,
 	useCountdown,
@@ -142,6 +146,7 @@ export function ProductDetails({
 	}, [product.id]);
 	const sizes = sortSizes(product.variants.map((v) => v.size));
 	const content = contentFor(product.code);
+	const styles = attributeValues(product, "form");
 	function changeColor(c: string) {
 		const next = chooseColor(product.variants, c, size);
 		setColor(next.color);
@@ -486,6 +491,12 @@ export function ProductDetails({
 										<dt>Danh mục</dt>
 										<dd>{categoryName}</dd>
 									</div>
+									{styles.length > 0 && (
+										<div>
+											<dt>Kiểu dáng</dt>
+											<dd>{styles.join(", ")}</dd>
+										</div>
+									)}
 									<div>
 										<dt>Màu sắc</dt>
 										<dd>
