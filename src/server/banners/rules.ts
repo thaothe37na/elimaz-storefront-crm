@@ -64,6 +64,10 @@ export type ResolvedBanner = {
 	cta: string;
 	href: string;
 	items: BannerItem[];
+	/** SHEIN-style big figure: "−20%" on a sale banner, "TOP 3" on trending. */
+	badge?: string;
+	/** Short line under it: the campaign's end ("đến hết 01/11"), "30 ngày qua". */
+	note?: string;
 };
 
 const photo = (p: PublicProduct) => Object.values(p.galleryByColor)[0]?.[0];
@@ -123,6 +127,8 @@ export function resolveBanners(
 			cta: string;
 			href: string;
 			items: BannerItem[];
+			badge?: string;
+			note?: string;
 		}) =>
 			auto.items.length
 				? [
@@ -134,6 +140,8 @@ export function resolveBanners(
 							cta: b.cta || auto.cta,
 							href: auto.href,
 							items: auto.items,
+							...(auto.badge ? { badge: auto.badge } : {}),
+							...(auto.note ? { note: auto.note } : {}),
 						},
 					]
 				: [];
@@ -155,25 +163,31 @@ export function resolveBanners(
 						? `/san-pham/${covered[0].slug}`
 						: "/san-pham";
 			return own({
-				kicker: `Ưu đãi −${c.percent}% · ${until(c.endsAt)}`,
+				kicker: "Ưu đãi có hạn",
 				title: c.name,
 				cta: "Mua ngay",
 				href,
 				items: items(covered),
+				badge: `−${c.percent}%`,
+				note: until(c.endsAt),
 			});
 		}
-		if (b.kind === "trending")
+		if (b.kind === "trending") {
+			const top = items(
+				products
+					.filter((p) => (p.soldRecently ?? 0) > 0)
+					.sort((a, b) => (b.soldRecently ?? 0) - (a.soldRecently ?? 0)),
+			);
 			return own({
 				kicker: "Xu hướng",
-				title: "Bán chạy, 30 ngày qua",
+				title: "Top bán chạy",
+				note: "30 ngày qua",
 				cta: "Xem bán chạy",
 				href: "/san-pham?sort=best-selling",
-				items: items(
-					products
-						.filter((p) => (p.soldRecently ?? 0) > 0)
-						.sort((a, b) => (b.soldRecently ?? 0) - (a.soldRecently ?? 0)),
-				),
+				items: top,
+				badge: `TOP ${top.length}`,
 			});
+		}
 		if (b.kind === "new")
 			return own({
 				kicker: "Hàng mới về",

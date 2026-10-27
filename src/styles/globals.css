@@ -8687,3 +8687,197 @@ body:has(.tab-bar) .contact-actions {
 		display: block;
 	}
 }
+/* SHEIN-style promo banners set in the admin (owner 28/10): a sale banner in the sale red with a huge "−20%" and a
+   white button, a trending banner in black with rank numbers on the best sellers. Phones show copy and two products
+   side by side; desktop copy and three. */
+.home-hero-slide.is-promo {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	color: #fff;
+}
+.home-hero-slide.is-campaign {
+	background: var(--sale);
+}
+.home-hero-slide.is-trending {
+	background: var(--brand);
+}
+.home-hero-slide.is-promo > img,
+.home-hero-slide.is-promo::after,
+.home-hero-slide.is-promo .home-hero-picks {
+	display: none;
+}
+.home-hero .home-hero-slide.is-promo .home-hero-copy {
+	position: static;
+	display: grid;
+	gap: 6px;
+	padding: 0 0 0 16px;
+	color: #fff;
+}
+.home-hero .home-hero-slide.is-promo .home-hero-copy .kicker {
+	color: rgb(255 255 255 / 0.8);
+}
+.home-hero-slide.is-promo .home-hero-copy h1,
+.home-hero-slide.is-promo .home-hero-copy h2 {
+	font-size: 19px;
+}
+.home-hero-badge {
+	margin: 0;
+	font: 800 44px / 0.95 var(--font-body);
+	letter-spacing: -0.02em;
+}
+.home-hero-note {
+	margin: 0;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+.home-hero .home-hero-slide.is-promo .home-hero-cta {
+	justify-content: center;
+	margin-top: 6px;
+	padding: 8px 14px;
+	border: 0;
+	background: #fff;
+	color: var(--sale);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+.home-hero .home-hero-slide.is-trending .home-hero-cta {
+	color: var(--brand);
+}
+.home-hero-slide.is-promo .home-hero-gallery {
+	display: flex;
+	gap: 6px;
+	height: 168px;
+	padding-right: 12px;
+}
+.home-hero-slide.is-promo .home-hero-item {
+	position: relative;
+	display: block;
+	height: 100%;
+	aspect-ratio: 3 / 4;
+	overflow: hidden;
+	background: rgb(255 255 255 / 0.1);
+}
+.home-hero-slide.is-promo .home-hero-item:nth-child(n + 2) {
+	display: none;
+}
+/* Promo banners keep the slide dots bottom-right, under the photos, clear of the copy and its button. */
+.home-hero-banner:has(.is-promo) .home-hero-dots {
+	left: auto;
+	right: 10px;
+	bottom: 0;
+}
+.home-hero-slide.is-promo .home-hero-item img {
+	object-fit: cover;
+	object-position: center 65%;
+}
+.home-hero-slide.is-promo .home-hero-price {
+	position: absolute;
+	left: 4px;
+	right: 4px;
+	bottom: 4px;
+	z-index: 1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 4px;
+	padding: 2px 5px;
+	background: #fff;
+	color: var(--ink);
+	font-size: 11px;
+}
+.home-hero-slide.is-promo .home-hero-price s {
+	font-size: 9px;
+	color: var(--muted);
+}
+.home-hero-off {
+	position: absolute;
+	top: 0;
+	right: 0;
+	z-index: 1;
+	padding: 3px 6px;
+	background: #ffd84d;
+	color: #000;
+	font-size: 11px;
+	font-weight: 800;
+}
+.home-hero-rank {
+	position: absolute;
+	top: 2px;
+	left: 6px;
+	z-index: 1;
+	font: italic 700 36px / 1 var(--font-display);
+	color: #fff;
+	text-shadow: 0 2px 8px rgb(0 0 0 / 0.55);
+}
+@media (min-width: 1000px) {
+	.home-hero .home-hero-slide.is-promo .home-hero-copy {
+		gap: 8px;
+		padding-left: 56px;
+	}
+	.home-hero-slide.is-promo .home-hero-copy h1,
+	.home-hero-slide.is-promo .home-hero-copy h2 {
+		font-size: 26px;
+	}
+	.home-hero-badge {
+		font-size: 76px;
+	}
+	.home-hero-note {
+		font-size: 13px;
+	}
+	.home-hero .home-hero-slide.is-promo .home-hero-cta {
+		width: max-content;
+		padding: 12px 28px;
+		font-size: 13px;
+	}
+	.home-hero-slide.is-promo .home-hero-gallery {
+		gap: 10px;
+		height: 260px;
+		padding-right: 20px;
+	}
+	.home-hero-slide.is-promo .home-hero-item:nth-child(n + 2) {
+		display: block;
+	}
+	.home-hero-banner:has(.is-promo) .home-hero-dots {
+		right: 24px;
+		bottom: 0;
+	}
+	.home-hero-slide.is-promo .home-hero-price {
+		left: 8px;
+		right: auto;
+		bottom: 8px;
+		padding: 4px 8px;
+		font-size: 13px;
+	}
+	.home-hero-slide.is-promo .home-hero-price s {
+		font-size: 11px;
+	}
+	.home-hero-off {
+		padding: 4px 8px;
+		font-size: 13px;
+	}
+	.home-hero-rank {
+		font-size: 56px;
+		left: 10px;
+	}
+	.home-hero .is-promo ~ .home-hero-dots span,
+	.home-hero-banner:has(.is-promo) .home-hero-dots span {
+		background: rgb(255 255 255 / 0.45);
+	}
+	.home-hero-banner:has(.is-promo) .home-hero-dots [aria-current="true"] span {
+		background: #fff;
+	}
+}
+@media (min-width: 1000px) {
+
+}
+@media (min-width: 1000px) and (max-width: 1199px) {
+	/* Small laptops: two products, so the campaign name keeps its room. */
+	.home-hero-slide.is-promo .home-hero-item:nth-child(n + 3) {
+		display: none;
+	}
+}

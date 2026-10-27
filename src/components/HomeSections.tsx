@@ -17,6 +17,11 @@ export type HeroSlide = {
 	cta: string;
 	/** Two products of the slide's category, shown with their price inside the banner on phones. */
 	picks: PublicProduct[];
+	/** Admin banners: "campaign" and "trending" get the SHEIN-style promo look (red sale / black trending). */
+	kind?: "campaign" | "trending" | "new" | "category";
+	/** Big figure ("−20%") and the line under it ("đến hết 01/11", "30 ngày qua"). */
+	badge?: string;
+	note?: string;
 	/** Admin banners: the products shown on desktop with today's price (campaign price when one applies). */
 	items?: {
 		slug: string;
@@ -105,8 +110,8 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 				>
 					{slides.map((slide, index) => (
 						<article
-							key={slide.href}
-							className="home-hero-slide"
+							key={slide.href + index}
+							className={`home-hero-slide${slide.kind === "campaign" || slide.kind === "trending" ? ` is-promo is-${slide.kind}` : ""}`}
 							aria-label={`${index + 1} trên ${slides.length}`}
 							inert={index !== active}
 						>
@@ -128,6 +133,10 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 										<span>{slide.title[0]}</span> <span>{slide.title[1]}</span>
 									</h2>
 								)}
+								{slide.badge && (
+									<p className="home-hero-badge">{slide.badge}</p>
+								)}
+								{slide.note && <p className="home-hero-note">{slide.note}</p>}
 								<Link href={slide.href} className="home-hero-cta">
 									{slide.cta} <ArrowRight size={16} aria-hidden="true" />
 								</Link>
@@ -137,7 +146,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 							    its price instead. */}
 							{slide.items?.length ? (
 								<div className="home-hero-gallery">
-									{slide.items.map((i) => (
+									{slide.items.map((i, rank) => (
 										<Link
 											key={i.slug}
 											href={"/san-pham/" + i.slug}
@@ -145,6 +154,16 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 											aria-label={`${i.name}, ${money(i.price)}${i.compare ? `, giá gốc ${money(i.compare)}` : ""}`}
 										>
 											<Image src={i.image.url} alt="" fill sizes="240px" />
+											{slide.kind === "trending" && (
+												<span className="home-hero-rank" aria-hidden="true">
+													{rank + 1}
+												</span>
+											)}
+											{slide.kind === "campaign" && slide.badge && (
+												<span className="home-hero-off" aria-hidden="true">
+													{slide.badge}
+												</span>
+											)}
 											<span className="home-hero-price" aria-hidden="true">
 												<strong
 													className={i.compare ? "sale-price" : undefined}
@@ -192,7 +211,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 					<div className="home-hero-dots">
 						{slides.map((slide, i) => (
 							<button
-								key={slide.href}
+								key={slide.href + i}
 								type="button"
 								aria-label={`Xem banner ${i + 1}`}
 								aria-current={i === active ? "true" : undefined}

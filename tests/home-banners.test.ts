@@ -88,7 +88,9 @@ describe("home banners", () => {
 		const b = banner({ kind: "campaign", campaignId: campaign.id });
 		const [shown] = resolve([b]);
 		expect(shown).toMatchObject({
-			kicker: "Ưu đãi −20% · đến hết 31/10",
+			kicker: "Ưu đãi có hạn",
+			badge: "−20%",
+			note: "đến hết 31/10",
 			title: ["Chân váy cuối tuần"],
 			cta: "Mua ngay",
 			href: "/san-pham?categoryId=skirts",
@@ -112,7 +114,9 @@ describe("home banners", () => {
 		const [shown] = resolve([banner({ kind: "trending" })]);
 		expect(shown.items.map((i) => i.slug)).toEqual(["sp-c", "sp-a"]);
 		expect(shown).toMatchObject({
-			title: ["Bán chạy,", "30 ngày qua"],
+			title: ["Top bán chạy"],
+			note: "30 ngày qua",
+			badge: "TOP 2",
 			href: "/san-pham?sort=best-selling",
 		});
 		expect(

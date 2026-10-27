@@ -81,6 +81,9 @@ export default function Page() {
 					href: b.href,
 					picks: products.slice(1, 3),
 					items: b.items,
+					kind: b.kind,
+					badge: b.badge,
+					note: b.note,
 				};
 			})
 		: slides;
