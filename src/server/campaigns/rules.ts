@@ -49,7 +49,11 @@ export function campaignMaxPercent(
 	const value = Number(env.PROMO_CAMPAIGN_MAX_PERCENT);
 	return Number.isInteger(value) && value >= 1 && value <= 99 ? value : 50;
 }
-function matches(c: Pick<Campaign, "scope" | "targetIds">, p: CampaignProduct) {
+/** Whether a campaign's scope covers a product (whole shop, its category, or the product itself). */
+export function campaignCovers(
+	c: Pick<Campaign, "scope" | "targetIds">,
+	p: Pick<CampaignProduct, "id" | "categoryId">,
+) {
 	return (
 		c.scope === "all" ||
 		c.targetIds.includes(c.scope === "products" ? p.id : p.categoryId)
@@ -70,7 +74,7 @@ export function campaignPrograms(
 		.flatMap((c) => {
 			const prices: Record<string, number> = {};
 			for (const p of products)
-				if (matches(c, p))
+				if (campaignCovers(c, p))
 					for (const v of p.variants) {
 						const sale = campaignPrice(v.unitPrice, c.percent);
 						if (sale > 0 && sale < v.unitPrice) prices[v.id] = sale;
@@ -108,7 +112,7 @@ export function campaignWindows(
 			endsAt: c.endsAt,
 			variantIds: new Set(
 				products
-					.filter((p) => matches(c, p))
+					.filter((p) => campaignCovers(c, p))
 					.flatMap((p) => p.variants.map((v) => v.id)),
 			),
 		}));
@@ -118,7 +122,7 @@ export function campaignPreview(
 	products: CampaignProduct[],
 	revision: number,
 ) {
-	const affected = products.filter((p) => matches(c, p));
+	const affected = products.filter((p) => campaignCovers(c, p));
 	const samples = affected
 		.flatMap((p) =>
 			p.variants.map((v) => ({

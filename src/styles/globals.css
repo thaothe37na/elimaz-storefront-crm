@@ -6801,11 +6801,29 @@ body:has(.tab-bar) .contact-actions {
 		gap: 4px;
 		height: 100%;
 	}
-	.home-hero-gallery > span {
+	.home-hero-gallery > span,
+	.home-hero-gallery > .home-hero-item {
 		position: relative;
 		height: 100%;
 		aspect-ratio: 3 / 4;
 		overflow: hidden;
+	}
+	/* Admin banners: each product's price on its photo (campaign price in the sale red, list price struck). */
+	.home-hero-price {
+		position: absolute;
+		left: 8px;
+		bottom: 8px;
+		z-index: 1;
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+		padding: 4px 8px;
+		background: var(--paper);
+		font-size: 13px;
+	}
+	.home-hero-price s {
+		font-size: 11px;
+		color: var(--muted);
 	}
 	.home-hero-gallery img {
 		object-fit: cover;

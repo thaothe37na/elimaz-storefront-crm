@@ -17,6 +17,14 @@ export type HeroSlide = {
 	cta: string;
 	/** Two products of the slide's category, shown with their price inside the banner on phones. */
 	picks: PublicProduct[];
+	/** Admin banners: the products shown on desktop with today's price (campaign price when one applies). */
+	items?: {
+		slug: string;
+		name: string;
+		image: { url: string; alt: string };
+		price: number;
+		compare?: number;
+	}[];
 };
 
 /** Thumbnail, name and current price (flash price when one runs; checkout re-prices on the server). */
@@ -125,22 +133,46 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 								</Link>
 							</div>
 							{/* Desktop: the category's photos side by side, uncropped, beside the copy (a portrait photo
-							    stretched across a low banner showed only a collar). */}
-							<div className="home-hero-gallery" aria-hidden="true">
-								{[
-									slide.image,
-									...slide.picks.map(
-										(p) => Object.values(p.galleryByColor)[0]?.[0],
-									),
-								]
-									.filter((i): i is { url: string; alt: string } => !!i)
-									.slice(0, 3)
-									.map((i) => (
-										<span key={i.url}>
-											<Image src={i.url} alt="" fill sizes="240px" />
-										</span>
+							    stretched across a low banner showed only a collar). Admin banners show each product with
+							    its price instead. */}
+							{slide.items?.length ? (
+								<div className="home-hero-gallery">
+									{slide.items.map((i) => (
+										<Link
+											key={i.slug}
+											href={"/san-pham/" + i.slug}
+											className="home-hero-item"
+											aria-label={`${i.name}, ${money(i.price)}${i.compare ? `, giá gốc ${money(i.compare)}` : ""}`}
+										>
+											<Image src={i.image.url} alt="" fill sizes="240px" />
+											<span className="home-hero-price" aria-hidden="true">
+												<strong
+													className={i.compare ? "sale-price" : undefined}
+												>
+													{money(i.price)}
+												</strong>
+												{i.compare && <s>{money(i.compare)}</s>}
+											</span>
+										</Link>
 									))}
-							</div>
+								</div>
+							) : (
+								<div className="home-hero-gallery" aria-hidden="true">
+									{[
+										slide.image,
+										...slide.picks.map(
+											(p) => Object.values(p.galleryByColor)[0]?.[0],
+										),
+									]
+										.filter((i): i is { url: string; alt: string } => !!i)
+										.slice(0, 3)
+										.map((i) => (
+											<span key={i.url}>
+												<Image src={i.url} alt="" fill sizes="240px" />
+											</span>
+										))}
+								</div>
+							)}
 							{slide.picks.length > 0 && (
 								<div className="home-hero-picks">
 									{slide.picks.map((p) => (

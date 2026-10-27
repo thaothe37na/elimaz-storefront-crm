@@ -16,6 +16,9 @@ import {
 	saveCampaign,
 	setCampaignState,
 } from "../campaigns/store";
+import type { PublicProduct } from "../../features/commerce/contracts";
+import { bannerSchema, MAX_BANNERS, resolveBanners } from "../banners/rules";
+import { BannerError, bannerSnapshot, saveBanners } from "../banners/store";
 import { listContactRequests, markContactHandled } from "../contact/service";
 import { readNhanhSettings, readStoredToken } from "../nhanh/config";
 import { createNhanhStore } from "../nhanh/store";
@@ -56,6 +59,8 @@ type Config = {
 	products: () => AdminProduct[];
 	campaignCatalog?: () => (CampaignProduct & AdminProduct)[];
 	categories?: () => { id: string; name: string }[];
+	/** Products with today's prices (sale prices included), for the home-banner preview. */
+	homeProducts?: () => PublicProduct[];
 };
 type AdminProduct = {
 	slug: string;
@@ -585,6 +590,62 @@ export function createAdminHandler(config: Config) {
 				});
 				return json({ data: { ref: input.data.ref, handled: true } });
 			}
+			// Home banners (owner 28/10): staff choose what the home banner shows; products and prices come from live
+			// data when the page renders, so the preview here runs the same resolver.
+			if (route === "banners" && request.method === "GET") {
+				const snapshot = bannerSnapshot(config.dataDir);
+				const campaigns = promoFlags().campaigns
+					? campaignSnapshot(config.dataDir).campaigns
+					: [];
+				const now = Date.now();
+				return json({
+					data: {
+						revision: snapshot.revision,
+						configured: snapshot.banners !== null,
+						banners: snapshot.banners ?? [],
+						max: MAX_BANNERS,
+						campaigns: campaigns.map((c) => ({
+							id: c.id,
+							name: c.name,
+							percent: c.percent,
+							startsAt: c.startsAt,
+							endsAt: c.endsAt,
+							status: campaignStatus(c, now),
+						})),
+						categories: config.categories?.() ?? [],
+						now: new Date(now).toISOString(),
+					},
+				});
+			}
+			if (route === "banners/preview" && request.method === "POST") {
+				const input = z
+					.strictObject({
+						banners: z.array(bannerSchema).max(MAX_BANNERS),
+					})
+					.safeParse(await body(request));
+				if (!input.success) return fail("INVALID_INPUT", 400);
+				const shown = resolveBanners(input.data.banners, {
+					products: config.homeProducts?.() ?? [],
+					categories: config.categories?.() ?? [],
+					campaigns: promoFlags().campaigns
+						? campaignSnapshot(config.dataDir)
+						: { revision: 0, campaigns: [] },
+					now: Date.now(),
+				});
+				return json({ data: { shown } });
+			}
+			if (route === "banners/save" && request.method === "POST") {
+				const saved = saveBanners(
+					config.dataDir,
+					await body(request),
+					staff.email,
+				);
+				recordAudit(config.dataDir, staff.email, "banners.save", {
+					revision: saved.revision,
+					count: saved.banners.length,
+				});
+				return json({ data: saved });
+			}
 			if (route === "dry-run-orders" && request.method === "GET")
 				return json({ data: dryRunOrders(config.dataDir) });
 			if (route === "audit" && request.method === "GET")
@@ -600,6 +661,7 @@ export function createAdminHandler(config: Config) {
 		} catch (error) {
 			if (error instanceof AdminQueryError) return fail("INVALID_INPUT", 400);
 			if (error instanceof CampaignError) return fail(error.code, error.status);
+			if (error instanceof BannerError) return fail(error.code, error.status);
 			return fail("INTERNAL_ERROR", 500);
 		}
 	};

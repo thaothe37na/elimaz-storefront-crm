@@ -65,12 +65,31 @@ export default function Page() {
 				]
 			: [];
 	});
+	// Banners set in the admin (campaign sale products, trending, new, a category) replace the built-in category
+	// banners; if none of them can show right now (campaign paused, no sales data…) the built-in ones stay.
+	const fromAdmin = api.homeBanners(available, categories) ?? [];
+	const heroSlides: HeroSlide[] = fromAdmin.length
+		? fromAdmin.map((b) => {
+				const products = b.items.flatMap(
+					(i) => available.find((p) => p.slug === i.slug) ?? [],
+				);
+				return {
+					image: b.items[0].image,
+					kicker: b.kicker.toLocaleUpperCase("vi"),
+					title: b.title,
+					cta: b.cta,
+					href: b.href,
+					picks: products.slice(1, 3),
+					items: b.items,
+				};
+			})
+		: slides;
 	const duo = shelves
 		.map((shelf) => ({ shelf, products: shelfProducts(shelf, available) }))
 		.filter((x) => x.products.length > 0);
 	return (
 		<>
-			{slides.length > 0 && <HomeHero slides={slides} />}
+			{heroSlides.length > 0 && <HomeHero slides={heroSlides} />}
 			<HomeShipping threshold={siteConfig().freeShipThreshold} />
 			<nav className="home-circles" aria-label="Danh mục">
 				{categories.map((c) => {

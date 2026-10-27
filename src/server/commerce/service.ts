@@ -8,9 +8,14 @@ import {
 	catalogFilterSchema,
 	filterValues,
 } from "../../features/catalog/filters";
-import type { PublicProduct } from "../../features/commerce/contracts";
+import type {
+	Category,
+	PublicProduct,
+} from "../../features/commerce/contracts";
 import { delivery } from "../../features/content/config";
 import { checkoutPause, hiddenSlugs } from "../admin/store";
+import { resolveBanners } from "../banners/rules";
+import { bannerSnapshot } from "../banners/store";
 import { campaignPrograms, campaignWindows } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
 import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
@@ -1695,6 +1700,23 @@ export function createCommerce(config: Config) {
 					),
 		product,
 		campaignCatalog,
+		/** Home banners set in the admin, resolved against these products; null until staff first save a list. */
+		homeBanners(
+			products: PublicProduct[],
+			categories: Category[],
+			now = Date.now(),
+		) {
+			const { banners } = bannerSnapshot(config.dataDir);
+			if (!banners) return null;
+			return resolveBanners(banners, {
+				products,
+				categories,
+				campaigns: promoFlags().campaigns
+					? campaignSnapshot(config.dataDir)
+					: { revision: 0, campaigns: [] },
+				now,
+			});
+		},
 		inventory,
 		// Same source as quote/checkout: Nhanh read-only promotions in nhanh mode, fixture otherwise.
 		promotions: promoSource,
