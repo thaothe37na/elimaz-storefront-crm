@@ -193,7 +193,9 @@ export function SearchPreview({
 					<div className={"search-matches" + (ready ? "" : " is-stale")}>
 						{result.items.map((product) => {
 							const photo = Object.values(product.galleryByColor)[0]?.[0];
-							const price = product.variants[0]?.unitPrice;
+							const price =
+								product.variants[0]?.saleUnitPrice ??
+								product.variants[0]?.unitPrice;
 							const meta = [product.code, category(product.categoryId)]
 								.filter(Boolean)
 								.join(" · ");

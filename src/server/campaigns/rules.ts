@@ -1,0 +1,102 @@
+import { z } from "zod";
+import type { FlashProgram } from "../promotions/engine";
+import type { Campaign, CampaignSnapshot } from "./store";
+export const campaignInputSchema = z
+	.strictObject({
+		id: z.string().uuid().optional(),
+		revision: z.number().int().safe().nonnegative().optional(),
+		name: z.string().trim().min(1).max(120),
+		scope: z.enum(["all", "products", "categories"]),
+		targetIds: z.array(z.string().trim().min(1).max(80)).max(30),
+		percent: z.number().int().min(1).max(99),
+		startsAt: z.iso.datetime(),
+		endsAt: z.iso.datetime(),
+		allowCoupon: z.boolean().default(false),
+	})
+	.refine((x) => Date.parse(x.startsAt) < Date.parse(x.endsAt))
+	.refine((x) =>
+		x.scope === "all" ? x.targetIds.length === 0 : x.targetIds.length > 0,
+	)
+	.refine((x) => new Set(x.targetIds).size === x.targetIds.length)
+	.refine((x) => !x.id || x.revision !== undefined);
+export type CampaignInput = z.infer<typeof campaignInputSchema>;
+export type CampaignProduct = {
+	id: string;
+	name: string;
+	categoryId: string;
+	variants: { id: string; unitPrice: number }[];
+};
+export const campaignStateSchema = z.strictObject({
+	id: z.string().uuid(),
+	revision: z.number().int().safe().nonnegative(),
+	state: z.enum(["enabled", "paused"]),
+	reason: z.string().trim().min(1).max(300),
+});
+function matches(c: Pick<Campaign, "scope" | "targetIds">, p: CampaignProduct) {
+	return (
+		c.scope === "all" ||
+		c.targetIds.includes(c.scope === "products" ? p.id : p.categoryId)
+	);
+}
+export function campaignPrograms(
+	snapshot: CampaignSnapshot,
+	products: CampaignProduct[],
+	now: number,
+): FlashProgram[] {
+	return snapshot.campaigns
+		.filter(
+			(c) =>
+				c.state === "enabled" &&
+				Date.parse(c.startsAt) <= now &&
+				now < Date.parse(c.endsAt),
+		)
+		.flatMap((c) => {
+			const prices: Record<string, number> = {};
+			for (const p of products)
+				if (matches(c, p))
+					for (const v of p.variants) {
+						const sale = Math.round((v.unitPrice * (100 - c.percent)) / 100);
+						if (sale > 0 && sale < v.unitPrice) prices[v.id] = sale;
+					}
+			return Object.keys(prices).length
+				? [
+						{
+							id: `campaign:${c.id}`,
+							name: c.name,
+							startsAt: c.startsAt,
+							endsAt: c.endsAt,
+							prices,
+							campaign: {
+								id: c.id,
+								revision: c.revision,
+								allowCoupon: c.allowCoupon,
+							},
+						},
+					]
+				: [];
+		});
+}
+export function campaignPreview(
+	c: CampaignInput,
+	products: CampaignProduct[],
+	revision: number,
+) {
+	const affected = products.filter((p) => matches(c, p));
+	const samples = affected
+		.flatMap((p) =>
+			p.variants.map((v) => ({
+				id: p.id,
+				name: p.name,
+				variantId: v.id,
+				listPrice: v.unitPrice,
+				salePrice: Math.round((v.unitPrice * (100 - c.percent)) / 100),
+			})),
+		)
+		.filter((v) => v.salePrice > 0 && v.salePrice < v.listPrice);
+	return {
+		modelCount: new Set(samples.map((s) => s.id)).size,
+		variantCount: samples.length,
+		samples: samples.slice(0, 12),
+		revision,
+	};
+}

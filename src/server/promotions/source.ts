@@ -15,6 +15,7 @@ export function promoFlags(
 	return {
 		voucher: on(env.PROMO_VOUCHER_ENABLED),
 		flash: on(env.PROMO_FLASH_ENABLED),
+		...(on(env.PROMO_CAMPAIGNS_ENABLED) ? { campaigns: true } : {}),
 		loyalty: on(env.LOYALTY_ENABLED),
 		pointValue:
 			Number.isInteger(pointValue) && pointValue > 0 ? pointValue : undefined,

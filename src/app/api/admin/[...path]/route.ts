@@ -18,6 +18,8 @@ async function handler(
 			(process.env.COMMERCE_MODE ?? "fixture") === "nhanh"
 				? "nhanh"
 				: "fixture",
+		campaignCatalog: () => readCommerce().campaignCatalog(),
+		categories: () => readCommerce().categories(),
 		// Operators see every listed model; hidden ones come from the override table.
 		products: () => {
 			try {

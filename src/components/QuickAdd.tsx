@@ -9,7 +9,7 @@ import { sortSizes } from "../features/catalog/sizes";
 import { colorLabel } from "../features/catalog/swatch";
 import { resolveVariant } from "../features/catalog/variant-selection";
 import type { PublicProduct } from "../features/commerce/contracts";
-import { salePrice, usePromotions } from "../features/promotions/client";
+import { variantSale, usePromotions } from "../features/promotions/client";
 import { AddedToast } from "./AddedToast";
 import Image from "./Photo";
 import { money } from "./ProductCard";
@@ -86,7 +86,7 @@ export function QuickAdd({
 	const variant = resolveVariant(product.variants, color, size);
 	const shown = variant ?? product.variants.find((v) => v.color === color);
 	const price = shown
-		? (salePrice(promotions, shown.id)?.price ?? shown.unitPrice)
+		? (variantSale(promotions, shown)?.price ?? shown.unitPrice)
 		: undefined;
 	const photo = product.galleryByColor[color]?.[0];
 	if (!inStock.length) return null;
@@ -97,7 +97,7 @@ export function QuickAdd({
 		try {
 			await addToCart({ variantId: id, quantity: 1 });
 			const v = product.variants.find((x) => x.id === id);
-			const each = salePrice(promotions, id)?.price ?? v?.unitPrice ?? 0;
+			const each = variantSale(promotions, v)?.price ?? v?.unitPrice ?? 0;
 			track("add_to_cart", {
 				value: each,
 				items: [

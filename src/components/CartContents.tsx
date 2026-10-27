@@ -15,7 +15,7 @@ import {
 import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
-import { salePrice, usePromotions } from "../features/promotions/client";
+import { variantSale, usePromotions } from "../features/promotions/client";
 import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { CartItemEditor } from "./CartItemEditor";
 import { Dialog } from "./Dialog";
@@ -74,7 +74,7 @@ export function CartContents({
 	// Display uses the running flash price (spec 22/Q05); checkout re-prices on the server.
 	const promotions = usePromotions();
 	const priceOf = (v: { id: string; unitPrice: number }) =>
-		salePrice(promotions, v.id)?.price ?? v.unitPrice;
+		variantSale(promotions, v)?.price ?? v.unitPrice;
 	const returnFocus = useRef<HTMLElement | null>(null),
 		heading = useRef<HTMLHeadingElement>(null);
 	const resolved = lines.map((line) => {

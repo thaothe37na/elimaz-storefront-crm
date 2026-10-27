@@ -2,6 +2,28 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { z } from "zod";
+import { promoFlags } from "../promotions/source";
+import {
+	AdminQueryError,
+	listQuery,
+	paginate,
+	searchText,
+	campaignStatus,
+	campaignDetailId,
+} from "./pagination";
+import {
+	campaignSnapshot,
+	saveCampaign,
+	setCampaignState,
+	CampaignError,
+	campaignAudit,
+} from "../campaigns/store";
+import {
+	campaignInputSchema,
+	campaignStateSchema,
+	campaignPreview,
+	type CampaignProduct,
+} from "../campaigns/rules";
 import { listContactRequests, markContactHandled } from "../contact/service";
 import { readNhanhSettings, readStoredToken } from "../nhanh/config";
 import { createNhanhStore } from "../nhanh/store";
@@ -29,8 +51,24 @@ type Config = {
 	dataDir: string;
 	origin: string;
 	mode: "fixture" | "nhanh";
-	products: () => { slug: string; name: string; code?: string }[];
+	products: () => AdminProduct[];
+	campaignCatalog?: () => (CampaignProduct & AdminProduct)[];
+	categories?: () => { id: string; name: string }[];
 };
+type AdminProduct = {
+	slug: string;
+	name: string;
+	code?: string;
+	galleryByColor?: Record<string, { url: string; alt: string }[]>;
+};
+function thumbnail(p: AdminProduct | undefined, origin: string) {
+	const url =
+		p?.galleryByColor &&
+		Object.values(p.galleryByColor)
+			.flat()
+			.find((i) => /^(https?:\/\/|\/(?!\/))/.test(i.url))?.url;
+	return url ? new URL(url, origin).href : null;
+}
 const headers = {
 	"Content-Type": "application/json; charset=utf-8",
 	"Cache-Control": "private, no-store",
@@ -84,6 +122,14 @@ function reviewQueue(dataDir: string) {
 	if (!existsSync(file)) return [];
 	const db = new Database(file, { readonly: true, fileMustExist: true });
 	try {
+		if (
+			!db
+				.prepare(
+					"SELECT 1 FROM sqlite_master WHERE type='table' AND name='intents'",
+				)
+				.get()
+		)
+			return [];
 		const rows = db
 			.prepare(
 				"SELECT payload FROM intents WHERE json_extract(payload,'$.result.status')='PROCESSING' OR json_extract(payload,'$.nhanh.failed') IS NOT NULL",
@@ -250,6 +296,200 @@ export function createAdminHandler(config: Config) {
 				);
 				return json({ data: checkoutPause(config.dataDir) });
 			}
+			if (
+				route === "campaigns" ||
+				route.startsWith("campaigns/") ||
+				route === "campaign-targets"
+			) {
+				if (!promoFlags().campaigns) return fail("FEATURE_DISABLED", 404);
+				if (route === "campaigns/detail" && request.method === "GET") {
+					const id = campaignDetailId(request);
+					const campaign = campaignSnapshot(config.dataDir).campaigns.find(
+						(c) => c.id === id,
+					);
+					return campaign ? json({ data: campaign }) : fail("NOT_FOUND", 404);
+				}
+				if (route === "campaigns" && request.method === "GET") {
+					const query = listQuery(request, "status", [
+						"all",
+						"draft",
+						"paused",
+						"scheduled",
+						"active",
+						"ended",
+					]);
+					const snapshot = campaignSnapshot(config.dataDir);
+					const now = Date.now();
+					const items = snapshot.campaigns
+						.filter(
+							(c) =>
+								(query.selected === "all" ||
+									campaignStatus(c, now) === query.selected) &&
+								(!query.q || searchText(`${c.name} ${c.id}`).includes(query.q)),
+						)
+						.sort(
+							(a, b) =>
+								b.updatedAt.localeCompare(a.updatedAt) ||
+								a.id.localeCompare(b.id),
+						);
+					return json({
+						data: {
+							...paginate(items, query.page, query.pageSize),
+							revision: snapshot.revision,
+							now: new Date(now).toISOString(),
+						},
+					});
+				}
+				if (!config.campaignCatalog) return fail("CATALOG_UNAVAILABLE", 503);
+				const catalog = config.campaignCatalog();
+				if (route === "campaign-targets" && request.method === "GET") {
+					const url = new URL(request.url);
+					const kind = url.searchParams.get("kind") ?? "products";
+					const q = (url.searchParams.get("q") ?? "")
+						.trim()
+						.toLocaleLowerCase("vi");
+					const cursor = url.searchParams.get("cursor") ?? "0";
+					if (
+						!["products", "categories"].includes(kind) ||
+						q.length > 120 ||
+						!/^\d{1,8}$/.test(cursor)
+					)
+						return fail("INVALID_INPUT", 400);
+					const offset = Number(cursor);
+					const categoryNames = new Map(
+						config.categories?.().map((c) => [c.id, c.name]) ?? [],
+					);
+					const items =
+						kind === "products"
+							? catalog.map((p) => ({
+									id: p.id,
+									name: p.name,
+									...(p.code ? { code: p.code } : {}),
+									...(thumbnail(p, config.origin)
+										? { imageUrl: thumbnail(p, config.origin) }
+										: {}),
+								}))
+							: Array.from(new Set(catalog.map((p) => p.categoryId))).map(
+									(id) => ({ id, name: categoryNames.get(id) ?? id }),
+								);
+					const filtered = items
+						.filter((p) =>
+							[p.id, p.name, "code" in p ? p.code : ""].some((v) =>
+								String(v).toLocaleLowerCase("vi").includes(q),
+							),
+						)
+						.sort((a, b) => a.id.localeCompare(b.id));
+					return json({
+						data: {
+							items: filtered.slice(offset, offset + 30),
+							next: offset + 30 < filtered.length ? String(offset + 30) : null,
+						},
+					});
+				}
+				if (
+					(route === "campaigns/save" || route === "campaigns/preview") &&
+					request.method === "POST"
+				) {
+					const parsed = campaignInputSchema.safeParse(await body(request));
+					if (!parsed.success) return fail("INVALID_INPUT", 400);
+					const input = parsed.data;
+					const ids = new Set(
+						catalog.map((p) =>
+							input.scope === "products" ? p.id : p.categoryId,
+						),
+					);
+					if (input.targetIds.some((id) => !ids.has(id)))
+						return fail("INVALID_INPUT", 400);
+					if (route === "campaigns/preview")
+						return json({
+							data: campaignPreview(
+								input,
+								catalog,
+								campaignSnapshot(config.dataDir).revision,
+							),
+						});
+					return json({
+						data: saveCampaign(config.dataDir, input, staff.email),
+					});
+				}
+				if (route === "campaigns/state" && request.method === "POST") {
+					const parsed = campaignStateSchema.safeParse(await body(request));
+					if (!parsed.success) return fail("INVALID_INPUT", 400);
+					if (parsed.data.state === "enabled") {
+						const current = campaignSnapshot(config.dataDir).campaigns.find(
+							(c) => c.id === parsed.data.id,
+						);
+						if (current && current.revision !== parsed.data.revision)
+							return fail("REVISION_CONFLICT", 409);
+						if (current) {
+							const ids = new Set(
+								catalog.map((p) =>
+									current.scope === "products" ? p.id : p.categoryId,
+								),
+							);
+							if (current.targetIds.some((id) => !ids.has(id)))
+								return fail("INVALID_INPUT", 400);
+						}
+					}
+					return json({
+						data: setCampaignState(config.dataDir, parsed.data, staff.email),
+					});
+				}
+				return fail("NOT_FOUND", 404);
+			}
+			if (route === "product-list" && request.method === "GET") {
+				const query = listQuery(request, "visibility", [
+					"all",
+					"visible",
+					"hidden",
+				]);
+				if (!config.campaignCatalog) return fail("CATALOG_UNAVAILABLE", 503);
+				const hidden = new Map(
+					hiddenProducts(config.dataDir).map((h) => [h.slug, h]),
+				);
+				const catalog = config.campaignCatalog();
+				const slugs = new Set(catalog.map((p) => p.slug));
+				const items = catalog.map((p) => {
+					const h = hidden.get(p.slug);
+					return {
+						id: p.id,
+						slug: p.slug,
+						name: p.name,
+						code: p.code ?? null,
+						imageUrl: thumbnail(p, config.origin),
+						hidden: !!h,
+						...(h
+							? { reason: h.reason, at: new Date(h.at).toISOString(), by: h.by }
+							: {}),
+					};
+				});
+				const orphaned = [...hidden.values()]
+					.filter((h) => !slugs.has(h.slug))
+					.map((h) => ({
+						id: h.slug,
+						slug: h.slug,
+						name: null,
+						code: null,
+						imageUrl: null,
+						hidden: true,
+						reason: h.reason,
+						at: new Date(h.at).toISOString(),
+						by: h.by,
+					}));
+				const filtered = [...items, ...orphaned]
+					.filter(
+						(p) =>
+							(query.selected === "all" ||
+								p.hidden === (query.selected === "hidden")) &&
+							(!query.q ||
+								searchText(
+									`${p.name ?? ""} ${p.code ?? ""} ${p.slug} ${p.id}`,
+								).includes(query.q)),
+					)
+					.sort((a, b) => a.slug.localeCompare(b.slug));
+				return json({ data: paginate(filtered, query.page, query.pageSize) });
+			}
+
 			if (route === "products" && request.method === "GET") {
 				const hidden = new Map(
 					hiddenProducts(config.dataDir).map((h) => [h.slug, h]),
@@ -258,17 +498,22 @@ export function createAdminHandler(config: Config) {
 					slug: p.slug,
 					name: p.name,
 					code: p.code ?? null,
-					hidden: false,
+					imageUrl: thumbnail(p, config.origin),
+					hidden: hidden.has(p.slug),
 				}));
 				const listedSlugs = new Set(listed.map((p) => p.slug));
+				const full = new Map(
+					config.campaignCatalog?.().map((p) => [p.slug, p]) ?? [],
+				);
 				return json({
 					data: [
 						...[...hidden.values()]
 							.filter((h) => !listedSlugs.has(h.slug))
 							.map((h) => ({
 								slug: h.slug,
-								name: null,
-								code: null,
+								name: full.get(h.slug)?.name ?? null,
+								code: full.get(h.slug)?.code ?? null,
+								imageUrl: thumbnail(full.get(h.slug), config.origin),
 								hidden: true,
 								reason: h.reason,
 								at: new Date(h.at).toISOString(),
@@ -332,9 +577,18 @@ export function createAdminHandler(config: Config) {
 			if (route === "dry-run-orders" && request.method === "GET")
 				return json({ data: dryRunOrders(config.dataDir) });
 			if (route === "audit" && request.method === "GET")
-				return json({ data: auditLog(config.dataDir) });
+				return json({
+					data: [
+						...auditLog(config.dataDir),
+						...(promoFlags().campaigns ? campaignAudit(config.dataDir) : []),
+					]
+						.sort((a, b) => String(b.at).localeCompare(String(a.at)))
+						.slice(0, 100),
+				});
 			return fail("NOT_FOUND", 404);
-		} catch {
+		} catch (error) {
+			if (error instanceof AdminQueryError) return fail("INVALID_INPUT", 400);
+			if (error instanceof CampaignError) return fail(error.code, error.status);
 			return fail("INTERNAL_ERROR", 500);
 		}
 	};

@@ -51,6 +51,31 @@ export function salePrice(
 	}
 	return best;
 }
+/** Server catalog price wins, including campaigns absent from homepage flash programs. */
+export function variantSale(
+	state: PromotionState | null,
+	variant:
+		| {
+				id: string;
+				unitPrice: number;
+				saleUnitPrice?: number;
+				saleEndsAt?: string;
+		  }
+		| undefined,
+	now = Date.now(),
+) {
+	if (!variant) return undefined;
+	if (
+		variant.saleUnitPrice !== undefined &&
+		(!variant.saleEndsAt || now < Date.parse(variant.saleEndsAt))
+	)
+		return {
+			price: variant.saleUnitPrice,
+			endsAt: variant.saleEndsAt,
+			name: "Ưu đãi",
+		};
+	return salePrice(state, variant.id, now);
+}
 export function percentOff(list: number, sale: number) {
 	return Math.round((1 - sale / list) * 100);
 }

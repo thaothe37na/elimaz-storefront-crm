@@ -32,7 +32,7 @@ import {
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
-import { salePrice, usePromotions } from "../features/promotions/client";
+import { variantSale, usePromotions } from "../features/promotions/client";
 import { isHumanCheckCode } from "../features/security/human-check";
 import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { AddressPicker, cityName } from "./AddressPicker";
@@ -278,7 +278,7 @@ export function Checkout({
 								priceBaseline.current?.find(
 									(p) => p.variantId === line.variantId,
 								)?.unitPrice ??
-								salePrice(promos, line.variantId)?.price ??
+								variantSale(promos, variant)?.price ??
 								variant.unitPrice,
 						},
 					]
@@ -441,7 +441,7 @@ export function Checkout({
 		const list = cartItems(
 			cart,
 			items,
-			(v) => salePrice(promos, v.id, time)?.price ?? v.unitPrice,
+			(v) => variantSale(promos, v, time)?.price ?? v.unitPrice,
 		);
 		return {
 			value: list.reduce((n, i) => n + i.price * i.quantity, 0),
@@ -454,7 +454,11 @@ export function Checkout({
 		expired = !!quote && Date.parse(quote.expiresAt) <= time;
 	const unitOf = (variantId: string, list: number) =>
 		quote?.lines.find((p) => p.variantId === variantId)?.unitPrice ??
-		salePrice(promos, variantId, time)?.price ??
+		variantSale(
+			promos,
+			items.flatMap((p) => p.variants).find((v) => v.id === variantId),
+			time,
+		)?.price ??
 		list;
 	const merchandise =
 		quote?.promotion?.merchandiseBeforeDiscounts ??

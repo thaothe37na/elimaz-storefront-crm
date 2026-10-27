@@ -6,7 +6,7 @@ import type { PublicProduct } from "../features/commerce/contracts";
 import { isNew } from "../features/content/products";
 import {
 	percentOff,
-	salePrice,
+	variantSale,
 	usePromotions,
 } from "../features/promotions/client";
 import Image from "./Photo";
@@ -45,7 +45,7 @@ export function ProductCard({
 	const [broken, setBroken] = useState("");
 	const variant = product.variants.find((v) => v.color === color);
 	const promotions = usePromotions();
-	const sale = variant ? salePrice(promotions, variant.id) : undefined;
+	const sale = variant ? variantSale(promotions, variant) : undefined;
 	const href =
 		"/san-pham/" +
 		product.slug +
@@ -109,6 +109,9 @@ export function ProductCard({
 			{variant && sale ? (
 				<p className="price sale-price">
 					{money(sale.price)} <s>{money(variant.unitPrice)}</s>
+					<span className="discount-pill">
+						−{percentOff(variant.unitPrice, sale.price)}%
+					</span>
 				</p>
 			) : variant ? (
 				<p className="price">{money(variant.unitPrice)}</p>

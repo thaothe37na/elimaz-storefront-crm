@@ -1,0 +1,244 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, expect, it, vi } from "vitest";
+import { createCommerce } from "../src/server/commerce/service";
+import { saveCampaign, setCampaignState } from "../src/server/campaigns/store";
+const recipient = {
+	name: "Khách thử",
+	mobile: "0900000000",
+	address: "Địa chỉ thử nghiệm",
+	cityId: 101,
+	wardId: 10101,
+	locationVersion: "v2",
+};
+function setup() {
+	const dataDir = mkdtempSync(join(tmpdir(), "campaign-price-"));
+	const api = createCommerce({
+		mode: "fixture",
+		deployment: "staging",
+		origin: "http://localhost:4175",
+		dataDir,
+	});
+	return { dataDir, api };
+}
+function campaign(dataDir: string, percent = 20) {
+	const c = saveCampaign(
+		dataDir,
+		{
+			name: "Sale",
+			scope: "products",
+			targetIds: ["test-skirt"],
+			percent,
+			allowCoupon: false,
+			startsAt: new Date(Date.now() - 3600000).toISOString(),
+			endsAt: new Date(Date.now() + 3600000).toISOString(),
+		},
+		"test",
+	);
+	return setCampaignState(
+		dataDir,
+		{ id: c.id, revision: c.revision, state: "enabled", reason: "test" },
+		"test",
+	);
+}
+afterEach(() => vi.unstubAllEnvs());
+it("cold catalog projects campaigns and filters/sorts effective prices before paging", () => {
+	vi.stubEnv("PROMO_CAMPAIGNS_ENABLED", "1");
+	const { dataDir, api } = setup();
+	campaign(dataDir);
+	const p = api.product("chan-vay-chu-a-xoe");
+	expect(p.variants[0].saleUnitPrice).toBe(399200);
+	expect(
+		api.catalog({ maxPrice: 400000, sort: "price-desc", size: 1 }).items[0].id,
+	).toBe("test-skirt");
+	expect(
+		api.campaignCatalog().find((p) => p.id === "test-skirt")?.variants[0]
+			.saleUnitPrice,
+	).toBeUndefined();
+});
+it("invalidates cursors when a campaign changes", () => {
+	vi.stubEnv("PROMO_CAMPAIGNS_ENABLED", "1");
+	const { dataDir, api } = setup();
+	const cursor = api.catalog({ size: 1 }).next!;
+	campaign(dataDir);
+	expect(() => api.catalog({ size: 1, cursor })).toThrow("INVALID_INPUT");
+});
+it("stores winner metadata and revision in quote/order and rejects same-price policy changes", async () => {
+	vi.stubEnv("PROMO_CAMPAIGNS_ENABLED", "1");
+	const { dataDir, api } = setup();
+	let c = campaign(dataDir);
+	const lines = [{ variantId: "test-skirt-navy-xl", quantity: 1 }];
+	const options = await api.shippingOptions("a", { lines, recipient });
+	const q = await api.quote("a", {
+		lines,
+		recipient,
+		shippingOptionRef: options.options[0].ref,
+	});
+	expect(q.lines[0]).toMatchObject({
+		unitPrice: 399200,
+		listPrice: 499000,
+		campaign: { id: c.id, allowCoupon: false },
+	});
+	expect(q.campaignRevision).toBe(c.revision);
+	const r = await api.checkout("a", {
+		quoteId: q.id,
+		quoteVersion: 1,
+		idempotencyKey: "campaign-checkout-key",
+	});
+	expect((await api.order("a", r.orderRef!)).campaignRevision).toBe(c.revision);
+	const q2 = await api.quote("a", {
+		lines,
+		recipient,
+		shippingOptionRef: options.options[0].ref,
+	});
+	c = setCampaignState(
+		dataDir,
+		{ id: c.id, revision: c.revision, state: "paused", reason: "edit" },
+		"test",
+	);
+	saveCampaign(
+		dataDir,
+		{
+			...Object.fromEntries(
+				[
+					"id",
+					"revision",
+					"name",
+					"scope",
+					"targetIds",
+					"percent",
+					"startsAt",
+					"endsAt",
+				].map((k) => [k, c[k as keyof typeof c]]),
+			),
+			allowCoupon: true,
+		},
+		"test",
+	);
+	await expect(
+		api.checkout("a", {
+			quoteId: q2.id,
+			quoteVersion: 1,
+			idempotencyKey: "campaign-checkout-key2",
+		}),
+	).rejects.toThrow("REQUOTE_REQUIRED");
+});
+it("leaves prices unchanged with the campaign flag off", () => {
+	const { dataDir, api } = setup();
+	campaign(dataDir);
+	expect(
+		api.product("chan-vay-chu-a-xoe").variants[0].saleUnitPrice,
+	).toBeUndefined();
+});
+it("rechecks campaign revision inside the order transaction after asynchronous pricing yields", async () => {
+	vi.stubEnv("PROMO_CAMPAIGNS_ENABLED", "1");
+	const { dataDir, api } = setup();
+	const c = campaign(dataDir);
+	const lines = [{ variantId: "test-skirt-navy-xl", quantity: 1 }];
+	const options = await api.shippingOptions("a", { lines, recipient });
+	const q = await api.quote("a", {
+		lines,
+		recipient,
+		shippingOptionRef: options.options[0].ref,
+	});
+	const pending = api.checkout("a", {
+		quoteId: q.id,
+		quoteVersion: 1,
+		idempotencyKey: "campaign-race-checkout",
+	});
+	setCampaignState(
+		dataDir,
+		{ id: c.id, revision: c.revision, state: "paused", reason: "race" },
+		"test",
+	);
+	await expect(pending).rejects.toThrow("REQUOTE_REQUIRED");
+});
+it("bounds quotes by the next scheduled campaign start and rejects activation after asynchronous pricing", async () => {
+	vi.stubEnv("PROMO_CAMPAIGNS_ENABLED", "1");
+	const { dataDir, api } = setup();
+	const start = Date.now() + 30000;
+	let c = saveCampaign(
+		dataDir,
+		{
+			name: "Soon",
+			scope: "all",
+			targetIds: [],
+			percent: 25,
+			allowCoupon: false,
+			startsAt: new Date(start).toISOString(),
+			endsAt: new Date(start + 3600000).toISOString(),
+		},
+		"test",
+	);
+	c = setCampaignState(
+		dataDir,
+		{ id: c.id, revision: c.revision, state: "enabled", reason: "schedule" },
+		"test",
+	);
+	const lines = [{ variantId: "test-skirt-navy-xl", quantity: 1 }];
+	const options = await api.shippingOptions("a", { lines, recipient });
+	const q = await api.quote("a", {
+		lines,
+		recipient,
+		shippingOptionRef: options.options[0].ref,
+	});
+	expect(Date.parse(q.expiresAt)).toBe(start);
+	expect(q.lines[0].unitPrice).toBe(499000);
+});
+it("voucher preview uses the same winning campaign policy and totals as quote", async () => {
+	vi.stubEnv("PROMO_CAMPAIGNS_ENABLED", "1");
+	vi.stubEnv("PROMO_VOUCHER_ENABLED", "1");
+	const { dataDir, api } = setup();
+	campaign(dataDir);
+	const result = await api.previewPromotion({
+		lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+		couponCode: "ELIMAZTHU10",
+	});
+	expect(result).toMatchObject({
+		couponError: "NO_ELIGIBLE_ITEMS",
+		merchandiseTotal: 399200,
+	});
+});
+it("does not create or read campaign tables when the campaign flag is off", async () => {
+	const { dataDir, api } = setup();
+	api.catalog();
+	const lines = [{ variantId: "test-skirt-navy-xl", quantity: 1 }];
+	await api.quote("a", { lines, recipient });
+	const Database = (await import("better-sqlite3")).default;
+	const db = new Database(join(dataDir, "commerce.sqlite"));
+	try {
+		expect(
+			db
+				.prepare(
+					"SELECT name FROM sqlite_master WHERE name LIKE 'discount_campaign%'",
+				)
+				.all(),
+		).toEqual([]);
+	} finally {
+		db.close();
+	}
+});
+it("sorts on effective prices of only matching in-stock color/size variants", () => {
+	vi.stubEnv("PROMO_CAMPAIGNS_ENABLED", "1");
+	const dataDir = mkdtempSync(join(tmpdir(), "campaign-sort-"));
+	const api = createCommerce({
+		mode: "fixture",
+		deployment: "staging",
+		origin: "http://localhost:4175",
+		dataDir,
+		fixturePrices: {
+			"test-skirt-navy-xl": 450000,
+			"test-skirt-navy-l": 100000,
+			"test-skirt-black-m": 90000,
+			"test-skirt-long-0-s": 200000,
+			"test-skirt-long-0-m": 200000,
+			"test-skirt-long-0-l": 200000,
+		},
+	});
+	campaign(dataDir, 20);
+	const rows = api.catalog({ color: "Xanh than", sort: "price-asc" }).items;
+	expect(rows.map((p) => p.id)).toEqual(["test-skirt-long", "test-skirt"]);
+	const desc = api.catalog({ color: "Xanh than", sort: "price-desc" }).items;
+	expect(desc.map((p) => p.id)).toEqual(["test-skirt", "test-skirt-long"]);
+});

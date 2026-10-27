@@ -1,3 +1,4 @@
+import type { PublicProduct } from "../../features/commerce/contracts";
 import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -15,12 +16,15 @@ import { mapProduct } from "../nhanh/mapping";
 import { createNhanhSource, VARIANT_PREFIX } from "../nhanh/source";
 import { notifyStaff, vnd } from "../notify/telegram";
 import {
-	activeFlash,
+	cheapestProgram,
+	enabledPrograms,
 	applyPromotions,
 	type Coupon,
 	type FlashProgram,
 } from "../promotions/engine";
 import { promoFlags, promotionSource } from "../promotions/source";
+import { campaignSnapshot, campaignRevision } from "../campaigns/store";
+import { campaignPrograms } from "../campaigns/rules";
 import { searchMatcher } from "./search";
 
 export class CommerceError extends Error {
@@ -399,6 +403,8 @@ type ShippingRecord = {
 };
 type Recipient = z.infer<typeof recipientSchema>;
 type PricedLine = {
+	campaign?: FlashProgram["campaign"];
+	flashProgramId?: string;
 	variantId: string;
 	quantity: number;
 	unitPrice: number;
@@ -417,6 +423,8 @@ export type QuotePromotion = {
 	pointsError?: string;
 };
 export type Quote = {
+	campaignRevision?: number;
+	pricingFingerprint?: string;
 	note?: string;
 	id: string;
 	version: number;
@@ -464,6 +472,8 @@ const shipmentFor = (status: PublicOrderStatus): ShipmentStatus =>
 				? "RETURNING"
 				: "NOT_SENT";
 type Order = {
+	campaignRevision?: number;
+	pricingFingerprint?: string;
 	recovered?: boolean;
 	recipient?: Recipient;
 	note?: string;
@@ -804,19 +814,19 @@ export function createCommerce(config: Config) {
 	validateConfig(config);
 	const nhanh = config.mode === "nhanh" ? openNhanh(config) : null;
 	const store = sqliteStore(config.dataDir);
-	// Operator publication overrides (Task 11): hidden models are not listed and cannot be bought.
+	function campaignCatalog(): PublicProduct[] {
+		return nhanh
+			? sourceRead(() =>
+					nhanh.catalog().products.map(({ sourceModelId, ...p }) => p),
+				)
+			: products.map(readProduct);
+	}
+	// Operator publication overrides also prevent buying hidden models.
 	function listProducts() {
 		const hidden = hiddenSlugs(config.dataDir);
-		const items = nhanh
-			? sourceRead(() =>
-					nhanh
-						.catalog()
-						.products.filter((p) => !hidden.has(p.slug))
-						.map(({ sourceModelId, ...p }) => p),
-				)
-			: products.filter((p) => !hidden.has(p.slug)).map(readProduct);
-		return withSalePrices(items);
+		return withSalePrices(campaignCatalog().filter((p) => !hidden.has(p.slug)));
 	}
+
 	function variantHidden(variantId: string) {
 		const hidden = hiddenSlugs(config.dataDir);
 		if (!hidden.size) return false;
@@ -838,12 +848,14 @@ export function createCommerce(config: Config) {
 	function withSalePrices<
 		T extends { variants: { id: string; unitPrice: number }[] },
 	>(items: T[]) {
-		if (!promoFlags().flash) return items;
+		const flags = promoFlags();
+		if (!flags.flash && !flags.campaigns) return items;
 		const key = config.mode + ":" + config.dataDir;
 		if (
-			!flashSnapshot ||
-			flashSnapshot.key !== key ||
-			Date.now() - flashSnapshot.at > 60000
+			flags.flash &&
+			(!flashSnapshot ||
+				flashSnapshot.key !== key ||
+				Date.now() - flashSnapshot.at > 60000)
 		) {
 			flashLoading ??= promoSource()
 				.flashPrograms(Date.now())
@@ -855,27 +867,27 @@ export function createCommerce(config: Config) {
 					flashLoading = null;
 				});
 		}
-		const running =
-			flashSnapshot?.key === key
-				? activeFlash(flashSnapshot.programs, Date.now())
-				: [];
+		const running = enabledPrograms(
+			[
+				...(flashSnapshot?.key === key ? flashSnapshot.programs : []),
+				...(flags.campaigns
+					? campaignPrograms(
+							campaignSnapshot(config.dataDir),
+							campaignCatalog(),
+							Date.now(),
+						)
+					: []),
+			],
+			flags,
+			Date.now(),
+		);
 		if (!running.length) return items;
 		return items.map((p) => ({
 			...p,
 			variants: p.variants.map((v) => {
-				let best: { price: number; endsAt: string } | undefined;
-				for (const program of running) {
-					const sale = program.prices[v.id];
-					if (
-						Number.isInteger(sale) &&
-						sale > 0 &&
-						sale < v.unitPrice &&
-						(!best || sale < best.price)
-					)
-						best = { price: sale, endsAt: program.endsAt };
-				}
+				const best = cheapestProgram(running, v.id, v.unitPrice);
 				return best
-					? { ...v, saleUnitPrice: best.price, saleEndsAt: best.endsAt }
+					? { ...v, saleUnitPrice: best.price, saleEndsAt: best.program.endsAt }
 					: v;
 			}),
 		}));
@@ -993,7 +1005,10 @@ export function createCommerce(config: Config) {
 		const source = promoSource();
 		const code = input.couponCode?.trim().toUpperCase();
 		let lookupFailed = false;
-		const [flash, coupon] = await Promise.all([
+		const snapshot = flags.campaigns
+			? campaignSnapshot(config.dataDir)
+			: undefined;
+		const [crmFlash, coupon] = await Promise.all([
 			flags.flash
 				? sourceAsync(() => source.flashPrograms(now))
 				: Promise.resolve([]),
@@ -1004,6 +1019,40 @@ export function createCommerce(config: Config) {
 					})
 				: Promise.resolve(undefined),
 		]);
+		const flash = [
+			...crmFlash,
+			...(snapshot ? campaignPrograms(snapshot, campaignCatalog(), now) : []),
+		];
+		const fingerprint = (at: number) =>
+			sha(
+				JSON.stringify(
+					enabledPrograms(
+						[
+							...crmFlash,
+							...(snapshot
+								? campaignPrograms(snapshot, campaignCatalog(), at)
+								: []),
+						],
+						flags,
+						at,
+					).sort((a, b) => a.id.localeCompare(b.id)),
+				),
+			);
+		const pricingFingerprint = fingerprint(now);
+		const boundary = Math.min(
+			...(snapshot?.campaigns
+				.filter((c) => c.state === "enabled")
+				.flatMap((c) => [Date.parse(c.startsAt), Date.parse(c.endsAt)])
+				.filter((t) => t > now) ?? []),
+			...flash
+				.flatMap((p) => [Date.parse(p.startsAt), Date.parse(p.endsAt)])
+				.filter((t) => t > now),
+			...(coupon
+				? [Date.parse(coupon.startsAt), Date.parse(coupon.endsAt)].filter(
+						(t) => t > now,
+					)
+				: []),
+		);
 		const codes = new Map(
 			listProducts().flatMap((p) =>
 				p.variants.map((v) => [v.id, p.code] as const),
@@ -1036,6 +1085,9 @@ export function createCommerce(config: Config) {
 				lineTotal: l.unitPrice * l.quantity,
 				...(l.listPrice !== l.unitPrice ? { listPrice: l.listPrice } : {}),
 				...(discount ? { discount } : {}),
+				...(l.campaign
+					? { campaign: l.campaign, flashProgramId: l.flashProgramId }
+					: {}),
 			};
 		});
 		const touched =
@@ -1062,7 +1114,26 @@ export function createCommerce(config: Config) {
 			lines: out,
 			merchandiseTotal: r.merchandiseTotal,
 			promotion,
-			priceValidUntil: r.priceValidUntil,
+			priceValidUntil: Number.isFinite(boundary)
+				? new Date(
+						Math.min(
+							boundary,
+							r.priceValidUntil ? Date.parse(r.priceValidUntil) : Infinity,
+						),
+					).toISOString()
+				: r.priceValidUntil,
+			...(snapshot
+				? {
+						campaignRevision: snapshot.revision,
+						pricingFingerprint,
+					}
+				: {}),
+			baseFingerprint: JSON.stringify(lines),
+			validAtCommit: () =>
+				JSON.stringify(promoFlags()) === JSON.stringify(flags) &&
+				(!snapshot || campaignRevision(config.dataDir) === snapshot.revision) &&
+				fingerprint(Date.now()) === pricingFingerprint &&
+				Date.now() < boundary,
 		};
 	}
 	// Re-price a stored quote before submit (async part kept outside SQLite transactions).
@@ -1135,6 +1206,10 @@ export function createCommerce(config: Config) {
 		// Prices, flash windows, voucher validity and points must still give exactly the quoted lines/total.
 		if (
 			!fresh ||
+			!fresh.validAtCommit() ||
+			fresh.baseFingerprint !== JSON.stringify(current) ||
+			q.campaignRevision !== fresh.campaignRevision ||
+			q.pricingFingerprint !== fresh.pricingFingerprint ||
 			JSON.stringify(fresh.lines) !== JSON.stringify(q.lines) ||
 			fresh.merchandiseTotal !== q.merchandiseTotal
 		)
@@ -1361,6 +1436,12 @@ export function createCommerce(config: Config) {
 					paymentStatus: "NOT_COLLECTED",
 					shipmentStatus: "NOT_SENT",
 					lines: q.lines,
+					...(q.campaignRevision !== undefined
+						? {
+								campaignRevision: q.campaignRevision,
+								pricingFingerprint: q.pricingFingerprint,
+							}
+						: {}),
 					shippingFee: q.shippingFee,
 					shipping: q.shipping,
 					merchandiseTotal: q.merchandiseTotal,
@@ -1586,9 +1667,23 @@ export function createCommerce(config: Config) {
 						),
 					),
 		product,
+		campaignCatalog,
 		inventory,
 		// Same source as quote/checkout: Nhanh read-only promotions in nhanh mode, fixture otherwise.
 		promotions: promoSource,
+		async previewPromotion(input: {
+			lines: { variantId: string; quantity: number }[];
+			couponCode: string;
+		}) {
+			const result = await promote(priced(input.lines), {
+				couponCode: input.couponCode,
+			});
+			return {
+				coupon: result.promotion?.coupon,
+				couponError: result.promotion?.couponError,
+				merchandiseTotal: result.merchandiseTotal,
+			};
+		},
 		cartProducts(input: unknown) {
 			const ids = [
 				...new Set(parse(z.array(z.string().min(1).max(80)).max(30), input)),
@@ -1607,6 +1702,7 @@ export function createCommerce(config: Config) {
 		catalog: (input: CatalogFilter = {}) => {
 			const filter = parse(catalogFilterSchema, input),
 				size = filter.size ?? 20;
+			const catalogRows = listProducts();
 			const signature = sha(
 				JSON.stringify([
 					filter.q ?? "",
@@ -1617,6 +1713,17 @@ export function createCommerce(config: Config) {
 					filter.minPrice ?? null,
 					filter.maxPrice ?? null,
 					filter.sort ?? "default",
+					...(promoFlags().campaigns
+						? [
+								campaignRevision(config.dataDir),
+								catalogRows.map((p) =>
+									p.variants.map((v) => [
+										v.id,
+										"saleUnitPrice" in v ? v.saleUnitPrice : v.unitPrice,
+									]),
+								),
+							]
+						: []),
 				]),
 			);
 			let offset = 0;
@@ -1649,25 +1756,24 @@ export function createCommerce(config: Config) {
 					(c) => [c.id, c.name],
 				),
 			);
-			const rows = listProducts().filter(
+			const effectivePrice = (v: ListedProduct["variants"][number]) =>
+				v.saleUnitPrice ?? v.unitPrice;
+			const matchesVariant = (v: ListedProduct["variants"][number]) =>
+				(!(colors.length || sizes.length) || v.available > 0) &&
+				(!colors.length || colors.includes(v.color)) &&
+				(!sizes.length || sizes.includes(v.size)) &&
+				(filter.minPrice === undefined ||
+					effectivePrice(v) >= filter.minPrice) &&
+				(filter.maxPrice === undefined || effectivePrice(v) <= filter.maxPrice);
+			const rows = catalogRows.filter(
 				(p) =>
 					(!matches || matches(p, categoryNames.get(p.categoryId))) &&
 					(!filter.categoryId || p.categoryId === filter.categoryId) &&
-					(!constrained ||
-						p.variants.some(
-							(v) =>
-								// Colour/size filters mean "in stock in that colour/size" (approved quick filters 2026-10-24).
-								(!(colors.length || sizes.length) || v.available > 0) &&
-								(!colors.length || colors.includes(v.color)) &&
-								(!sizes.length || sizes.includes(v.size)) &&
-								(filter.minPrice === undefined ||
-									v.unitPrice >= filter.minPrice) &&
-								(filter.maxPrice === undefined ||
-									v.unitPrice <= filter.maxPrice),
-						)),
+					(!constrained || p.variants.some(matchesVariant)),
 			);
 			const price = (p: ListedProduct) =>
-				Math.min(...p.variants.map((v) => v.unitPrice));
+				Math.min(...p.variants.filter(matchesVariant).map(effectivePrice));
+
 			// Newest first: Nhanh model id (creation order); fixture models were appended over time.
 			// Default order is newest first (design: "Mới nhất" is the initial sort); "default" keeps editorial order.
 			if (!filter.sort || filter.sort === "newest") {
@@ -1834,6 +1940,8 @@ export function createCommerce(config: Config) {
 				usePoints: body.usePoints,
 			});
 			return store.transaction((repo) => {
+				if (!promo.validAtCommit())
+					throw new CommerceError("REQUOTE_REQUIRED", 409);
 				let shipment: ShippingRecord | undefined;
 				if (body.shippingOptionRef) {
 					shipment = repo.get("shipping", body.shippingOptionRef, owner);
@@ -1865,6 +1973,12 @@ export function createCommerce(config: Config) {
 				const q: Quote = {
 					id: randomUUID(),
 					version: 1,
+					...(promo.campaignRevision !== undefined
+						? {
+								campaignRevision: promo.campaignRevision,
+								pricingFingerprint: promo.pricingFingerprint,
+							}
+						: {}),
 					lines: promo.lines,
 					shippingFee:
 						shipment && fee !== null
@@ -1932,6 +2046,12 @@ export function createCommerce(config: Config) {
 						paymentStatus: "NOT_COLLECTED",
 						shipmentStatus: "NOT_SENT",
 						lines: q.lines,
+						...(q.campaignRevision !== undefined
+							? {
+									campaignRevision: q.campaignRevision,
+									pricingFingerprint: q.pricingFingerprint,
+								}
+							: {}),
 						shippingFee: q.shippingFee,
 						shipping: q.shipping,
 						merchandiseTotal: q.merchandiseTotal,
