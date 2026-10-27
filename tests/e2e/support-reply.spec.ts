@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { appOrigin } from "./app-origin";
 
-const origin = "http://127.0.0.1:4176";
 test("customer answers a staff request for more information on the case page", async ({
 	page,
 }) => {
 	const api = page.request;
 	const post = (path: string, data: unknown) =>
-		api.post(path, { headers: { Origin: origin }, data });
+		api.post(path, { headers: { Origin: appOrigin() }, data });
 	await api.get("/commerce/v1/categories");
 	const data = {
 		lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],

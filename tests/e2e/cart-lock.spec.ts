@@ -1,7 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
+import { appOrigin } from "./app-origin";
 
 async function accepted(page: Page) {
-	const origin = "http://127.0.0.1:4176";
+	const origin = appOrigin();
 	const data = {
 		lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
 		recipient: {

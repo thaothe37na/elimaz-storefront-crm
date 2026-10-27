@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
+import { appOrigin } from "./app-origin";
 
 async function order(page: import("@playwright/test").Page) {
-	const origin = "http://127.0.0.1:4176";
+	const origin = appOrigin();
 	await page.request.get("/commerce/v1/catalog");
 	const data = {
 		lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
@@ -52,7 +53,7 @@ test("order lookup needs the order code plus the phone it was placed with, on an
 			exact: true,
 		}),
 	).toBeVisible();
-	const other = await browser.newContext({ baseURL: "http://127.0.0.1:4176" });
+	const other = await browser.newContext({ baseURL: appOrigin() });
 	try {
 		const tab = await other.newPage();
 		await tab.goto("/tra-cuu");

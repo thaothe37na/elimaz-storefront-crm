@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import Database from "better-sqlite3";
+import { appOrigin } from "./app-origin";
 
 function testMail(email: string, kind: string) {
 	const db = new Database(
@@ -106,14 +107,14 @@ test("password recovery uses the email link and a consumed link cannot reset aga
 	const email = "reset-" + randomUUID() + "@example.invalid",
 		password = "TestResetOnly!2026";
 	await page.request.post("/api/auth/sign-up/email", {
-		headers: { origin: "http://127.0.0.1:4176" },
+		headers: { origin: appOrigin() },
 		data: {
 			name: "Khách thử reset",
 			email,
 			password,
 			contactPhone: "0900000000",
 			acceptedTerms: true,
-			callbackURL: "http://127.0.0.1:4176/tai-khoan/xac-minh?state=verified",
+			callbackURL: `${appOrigin()}/tai-khoan/xac-minh?state=verified`,
 		},
 	});
 	await page.goto(testMail(email, "verify").url);

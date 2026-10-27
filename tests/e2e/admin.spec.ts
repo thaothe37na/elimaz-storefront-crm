@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { appOrigin } from "./app-origin";
 
 // Operator area: staff sign-in, checkout pause blocks new orders on the storefront, product hide/show.
 test("staff pause checkout and hide a product from the website, then restore both", async ({
@@ -27,7 +28,7 @@ test("staff pause checkout and hide a product from the website, then restore bot
 	await page.getByRole("button", { name: "Tạm dừng nhận đơn" }).click();
 	await expect(page.getByText("Đang tạm dừng: Kiểm kê kho")).toBeVisible();
 	const paused = await page.request.post("/commerce/v1/checkouts", {
-		headers: { Origin: "http://127.0.0.1:4176" },
+		headers: { Origin: appOrigin() },
 		data: {
 			quoteId: "00000000-0000-4000-8000-000000000000",
 			quoteVersion: 1,

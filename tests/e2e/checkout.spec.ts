@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { appOrigin } from "./app-origin";
 
 async function cart(page: import("@playwright/test").Page) {
 	await page.goto("/");
@@ -173,14 +174,14 @@ test("logged-in purchase appears in its account and another account with the sam
 		const email = "purchase-" + randomUUID() + "@example.invalid",
 			password = "PurchaseTestOnly!2026";
 		const signup = await target.request.post("/api/auth/sign-up/email", {
-			headers: { origin: "http://127.0.0.1:4176" },
+			headers: { origin: appOrigin() },
 			data: {
 				name: "Khách thử tài khoản",
 				email,
 				password,
 				contactPhone: "0900000000",
 				acceptedTerms: true,
-				callbackURL: "http://127.0.0.1:4176/tai-khoan/xac-minh?state=verified",
+				callbackURL: `${appOrigin()}/tai-khoan/xac-minh?state=verified`,
 			},
 		});
 		expect(signup.status()).toBe(200);
@@ -202,7 +203,7 @@ test("logged-in purchase appears in its account and another account with the sam
 		}
 		await target.goto(url);
 		const login = await target.request.post("/api/auth/sign-in/email", {
-			headers: { origin: "http://127.0.0.1:4176" },
+			headers: { origin: appOrigin() },
 			data: { email, password },
 		});
 		expect(login.status()).toBe(200);
@@ -231,14 +232,14 @@ test("logged-in purchase appears in its account and another account with the sam
 		page.getByRole("link", { name: ref, exact: true }),
 	).toBeVisible();
 	await page.request.post("/api/auth/sign-out", {
-		headers: { origin: "http://127.0.0.1:4176" },
+		headers: { origin: appOrigin() },
 		data: {},
 	});
 	await page.goto(url);
 	await expect(
 		page.getByRole("alert").filter({ hasText: "Chưa mở được đơn hàng" }),
 	).toBeVisible();
-	const other = await browser.newContext({ baseURL: "http://127.0.0.1:4176" });
+	const other = await browser.newContext({ baseURL: appOrigin() });
 	try {
 		const otherPage = await other.newPage();
 		await customer(otherPage);
