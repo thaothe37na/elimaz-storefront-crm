@@ -1,9 +1,15 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { colorLabel } from "../features/catalog/swatch";
 import { galleryFrames } from "../features/catalog/variant-selection";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { Dialog } from "./Dialog";
 import Image from "./Photo";
+/**
+ * Only the chosen colour's photos (owner 27/10, as Yody, Coolmate and Zara do): swiping, hovering or picking a
+ * thumbnail never changes the colour behind the shopper's back, so the photos always show what goes in the cart.
+ * Other colours are one tap away on the colour swatches, or in the zoom view.
+ */
 export function ProductGallery({
 	product,
 	color,
@@ -13,34 +19,42 @@ export function ProductGallery({
 	color: string;
 	onColor: (color: string) => void;
 }) {
-	const frames = useMemo(
+	const all = useMemo(
 		() => galleryFrames(product.galleryByColor),
 		[product.galleryByColor],
 	);
-	const initial = Math.max(
-		0,
-		frames.findIndex((f) => f.color === color),
+	const frames = useMemo(
+		() => all.filter((f) => f.color === color),
+		[all, color],
 	);
-	const [selected, setSelected] = useState(initial),
+	const colorsWithPhotos = useMemo(
+		() => [...new Set(all.map((f) => f.color))],
+		[all],
+	);
+	const label = colorLabel(color);
+	const [selected, setSelected] = useState(0),
 		[zoom, setZoom] = useState(false),
 		[magnified, setMagnified] = useState(false),
-		[failed, setFailed] = useState<string[]>([]);
+		[failed, setFailed] = useState<string[]>([]),
+		[peeked, setPeeked] = useState<number | null>(null);
 	const track = useRef<HTMLDivElement>(null),
-		active = useRef(initial),
-		zoomFocus = useRef<HTMLElement | null>(null);
-	useEffect(() => {
-		if (frames[active.current]?.color === color) return;
-		const index = Math.max(
-			0,
-			frames.findIndex((f) => f.color === color),
-		);
-		active.current = index;
-		setSelected(index);
+		active = useRef(0),
+		zoomFocus = useRef<HTMLElement | null>(null),
+		// Hovering a thumbnail shows that photo without choosing it; leaving the thumbnails goes back.
+		peeking = useRef(false);
+	const show = (index: number) =>
 		track.current?.scrollTo({
 			left: index * track.current.clientWidth,
 			behavior: "instant",
 		});
-	}, [color, frames]);
+	// A new colour starts from its first photo.
+	useEffect(() => {
+		peeking.current = false;
+		setPeeked(null);
+		active.current = 0;
+		setSelected(0);
+		track.current?.scrollTo({ left: 0, behavior: "instant" });
+	}, [color]);
 	useEffect(() => {
 		const node = track.current;
 		if (!node) return;
@@ -53,15 +67,25 @@ export function ProductGallery({
 		observer.observe(node);
 		return () => observer.disconnect();
 	}, []);
+	function peek(index: number) {
+		if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+		peeking.current = true;
+		setPeeked(index);
+		show(index);
+	}
+	function endPeek() {
+		if (!peeking.current) return;
+		peeking.current = false;
+		setPeeked(null);
+		show(active.current);
+	}
 	function choose(index: number) {
+		peeking.current = false;
+		setPeeked(null);
 		const bounded = Math.max(0, Math.min(frames.length - 1, index));
 		active.current = bounded;
 		setSelected(bounded);
-		track.current?.scrollTo({
-			left: bounded * track.current.clientWidth,
-			behavior: "instant",
-		});
-		if (frames[bounded].color !== color) onColor(frames[bounded].color);
+		show(bounded);
 	}
 	// The clicked control, not document.activeElement: Safari does not focus buttons on mouse click.
 	function openZoom(opener?: EventTarget | null) {
@@ -74,20 +98,32 @@ export function ProductGallery({
 		setMagnified(false);
 		setZoom(true);
 	}
-	const frame = frames[selected];
-	if (!frames.length)
+	const frame = frames[Math.min(selected, frames.length - 1)];
+	if (!frame)
 		return (
-			<div className="gallery-missing">Ảnh sản phẩm đang được bổ sung</div>
+			<div className="gallery-missing">
+				{all.length
+					? `Ảnh màu ${label} đang được bổ sung`
+					: "Ảnh sản phẩm đang được bổ sung"}
+			</div>
 		);
+	const many = frames.length > 1;
+	// Desktop keeps the thumbnail column for the whole product when any colour has several photos, so switching to a
+	// one-photo colour never shifts the page sideways.
+	const thumbnailColumn = all.length > colorsWithPhotos.length;
 	return (
-		<div className="product-gallery">
+		<div
+			className={
+				"product-gallery" + (thumbnailColumn ? " with-thumbnails" : "")
+			}
+		>
 			<div
 				ref={track}
 				className="product-gallery-track"
 				role="region"
 				aria-roledescription="carousel"
 				tabIndex={0}
-				aria-label="Ảnh theo màu sản phẩm"
+				aria-label={`Ảnh sản phẩm màu ${label}`}
 				onKeyDown={(e) => {
 					if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
 						e.preventDefault();
@@ -95,20 +131,20 @@ export function ProductGallery({
 					}
 				}}
 				onScroll={(e) => {
+					if (peeking.current) return;
 					const node = e.currentTarget;
 					const index = Math.round(node.scrollLeft / node.clientWidth);
 					if (frames[index] && active.current !== index) {
 						active.current = index;
 						setSelected(index);
-						if (frames[index].color !== color) onColor(frames[index].color);
 					}
 				}}
 			>
-				{frames.map(({ color: c, image }, index) => (
-					<div className="gallery-slide" key={c + image.url}>
+				{frames.map(({ image }, index) => (
+					<div className="gallery-slide" key={image.url}>
 						{failed.includes(image.url) ? (
 							<div className="gallery-image-error" role="status">
-								<p>Chưa tải được ảnh màu {c}.</p>
+								<p>Chưa tải được ảnh màu {label}.</p>
 								<button
 									type="button"
 									className="text-link"
@@ -125,8 +161,8 @@ export function ProductGallery({
 									src={image.url}
 									alt={image.alt}
 									fill
-									sizes="(min-width:1000px) 50vw,100vw"
-									priority={index === initial}
+									sizes="(min-width:1000px) 580px,100vw"
+									priority={index === 0}
 									onError={() =>
 										setFailed((old) =>
 											old.includes(image.url) ? old : [...old, image.url],
@@ -136,7 +172,7 @@ export function ProductGallery({
 								<button
 									type="button"
 									className="gallery-zoom-target"
-									aria-label={`Phóng to ảnh màu ${c}${frames.filter((f) => f.color === c).length > 1 ? " " + (index + 1) : ""}`}
+									aria-label={`Phóng to ảnh${many ? ` ${index + 1}` : ""} · ${label}`}
 									onClick={(e) => {
 										choose(index);
 										openZoom(e.currentTarget);
@@ -144,47 +180,50 @@ export function ProductGallery({
 								/>
 							</>
 						)}
-						<span className="gallery-counter" aria-hidden="true">
-							{index + 1} / {frames.length}
-						</span>
+						{many && (
+							<span className="gallery-counter" aria-hidden="true">
+								{index + 1} / {frames.length}
+							</span>
+						)}
 					</div>
 				))}
 			</div>
-			<div
-				className="gallery-controls gallery-dots"
-				aria-label="Chọn ảnh sản phẩm"
-			>
-				{frames.map(({ color: c, image }, index) => (
-					<button
-						key={c + image.url}
-						type="button"
-						aria-label={`Ảnh ${index + 1} · ${c}`}
-						aria-current={index === selected ? "true" : undefined}
-						onClick={() => choose(index)}
+			{many && (
+				<>
+					<div
+						className="gallery-controls gallery-dots"
+						aria-label="Chọn ảnh sản phẩm"
 					>
-						<span />
-					</button>
-				))}
-			</div>
-			<div className="gallery-thumbnails">
-				{frames.map(({ color: c, image }, index) => (
-					<button
-						key={c + image.url}
-						aria-label={
-							"Xem ảnh màu " +
-							c +
-							(frames.filter((f) => f.color === c).length > 1
-								? " " + (index + 1)
-								: "")
-						}
-						aria-pressed={selected === index}
-						onClick={() => choose(index)}
-					>
-						<Image src={image.url} alt="" width={48} height={72} />
-						<span>{c}</span>
-					</button>
-				))}
-			</div>
+						{frames.map(({ image }, index) => (
+							<button
+								key={image.url}
+								type="button"
+								aria-label={`Ảnh ${index + 1} · ${label}`}
+								aria-current={
+									index === (peeked ?? selected) ? "true" : undefined
+								}
+								onClick={() => choose(index)}
+							>
+								<span />
+							</button>
+						))}
+					</div>
+					<div className="gallery-thumbnails" onMouseLeave={endPeek}>
+						{frames.map(({ image }, index) => (
+							<button
+								key={image.url}
+								type="button"
+								aria-label={`Xem ảnh ${index + 1} · ${label}`}
+								aria-pressed={selected === index}
+								onMouseEnter={() => peek(index)}
+								onClick={() => choose(index)}
+							>
+								<Image src={image.url} alt="" width={56} height={84} />
+							</button>
+						))}
+					</div>
+				</>
+			)}
 			<Dialog
 				title="Xem ảnh"
 				open={zoom}
@@ -211,24 +250,27 @@ export function ProductGallery({
 						{magnified ? "Thu nhỏ ảnh" : "Phóng to ảnh"}
 					</button>
 					<p className="zoom-caption">
-						{frame.color}
+						{label}
+						{many ? ` · ${selected + 1}/${frames.length}` : ""}
 						{product.code ? " · " + product.code : ""}
 					</p>
-					<div className="zoom-colors" aria-label="Xem ảnh theo màu">
-						{[...new Set(frames.map((f) => f.color))].map((c) => (
-							<button
-								type="button"
-								key={c}
-								aria-pressed={frame.color === c}
-								onClick={() => {
-									setMagnified(false);
-									choose(frames.findIndex((f) => f.color === c));
-								}}
-							>
-								{c}
-							</button>
-						))}
-					</div>
+					{colorsWithPhotos.length > 1 && (
+						<div className="zoom-colors" aria-label="Xem ảnh theo màu">
+							{colorsWithPhotos.map((c) => (
+								<button
+									type="button"
+									key={c}
+									aria-pressed={c === color}
+									onClick={() => {
+										setMagnified(false);
+										onColor(c);
+									}}
+								>
+									{colorLabel(c)}
+								</button>
+							))}
+						</div>
+					)}
 				</div>
 			</Dialog>
 		</div>

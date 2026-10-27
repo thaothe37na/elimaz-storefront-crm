@@ -9,6 +9,7 @@ import {
 	filterValues,
 } from "../../features/catalog/filters";
 import type { PublicProduct } from "../../features/commerce/contracts";
+import { delivery } from "../../features/content/config";
 import { checkoutPause, hiddenSlugs } from "../admin/store";
 import { campaignPrograms, campaignWindows } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
@@ -149,6 +150,8 @@ type Product = {
 	categoryId: string;
 	variants: Variant[];
 	mediaStatus: "AVAILABLE" | "MISSING";
+	/** Nhanh "Xuất xứ" in live data; set on one fixture model so both product-page cases are tested. */
+	origin?: string;
 };
 const categories = [
 	{ id: "test-shirts", name: "Sơ mi nữ" },
@@ -169,6 +172,7 @@ const products: Product[] = [
 		name: "Chân váy chữ A xòe",
 		categoryId: "test-skirts",
 		mediaStatus: "AVAILABLE",
+		origin: "Việt Nam",
 		variants: [
 			{
 				id: "test-skirt-navy-xl",
@@ -302,11 +306,12 @@ products.push(
 		),
 	})),
 );
-const productPhotos: Record<string, Record<string, number>> = {
+// Photo numbers per colour; EA26.147 has 3, 2 and 1 photos so the gallery is tested with several per colour.
+const productPhotos: Record<string, Record<string, number | number[]>> = {
 	"test-skirt": { "Xanh than": 4, Đen: 5 },
 	"test-shirt-collar": { Be: 2 },
 	"test-shirt-brown": { Nâu: 3 },
-	"test-shirt-147": { Xanh: 8, Vàng: 9, Cam: 10 },
+	"test-shirt-147": { Xanh: [8, 2, 3], Vàng: [9, 4], Cam: 10 },
 	"test-pants-plain": { Nâu: 11, Ghi: 12, Đen: 13, "Trắng kem": 14 },
 	"test-skirt-long": { "Xanh than": 15, Đen: 16 },
 	"test-shirt": { Hồng: 1, Cam: 6 },
@@ -325,13 +330,11 @@ const productCodes: Record<string, string> = {
 };
 function publicProduct(p: Product) {
 	const galleryByColor: Record<string, { url: string; alt: string }[]> = {};
-	for (const [color, index] of Object.entries(productPhotos[p.id] ?? {}))
-		galleryByColor[color] = [
-			{
-				url: `/media/fixture/product-${index}.jpg`,
-				alt: `${p.name} · ${color}`,
-			},
-		];
+	for (const [color, photos] of Object.entries(productPhotos[p.id] ?? {}))
+		galleryByColor[color] = [photos].flat().map((index) => ({
+			url: `/media/fixture/product-${index}.jpg`,
+			alt: `${p.name} · ${color}`,
+		}));
 	return { ...structuredClone(p), code: productCodes[p.id], galleryByColor };
 }
 const locations = [
@@ -1669,14 +1672,17 @@ export function createCommerce(config: Config) {
 			nhanh
 				? sourceRead(() => nhanh.catalog().upcoming)
 				: structuredClone(upcomingCategories),
-		/** "Dự kiến nhận hàng": days from order to delivery, from the shop's delivered orders (fixture: 3–5). */
+		/**
+		 * "Dự kiến nhận hàng": the published delivery promise (owner 27/10: 3–5 days), the same for every province, so
+		 * the dates never contradict the policy page. Times measured from delivered Nhanh orders
+		 * (nhanh.deliveryEstimate) are still synced but no longer shown.
+		 */
 		deliveryEstimate: (
-			cityId?: number,
-		): { minDays: number; maxDays: number } | null => {
-			if (!nhanh) return { minDays: 3, maxDays: 5 };
-			const w = sourceRead(() => nhanh.deliveryEstimate(cityId));
-			return w ? { minDays: w.minDays, maxDays: w.maxDays } : null;
-		},
+			_cityId?: number,
+		): { minDays: number; maxDays: number } | null => ({
+			minDays: delivery.minDays,
+			maxDays: delivery.maxDays,
+		}),
 		addresses: (parentId?: number) =>
 			nhanh
 				? sourceAsync(() => nhanh.addresses(parentId))

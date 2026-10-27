@@ -928,12 +928,11 @@ textarea:focus-visible {
 .gallery-thumbnails button[aria-pressed="true"] img {
 	border-color: var(--brown);
 }
-.gallery-thumbnails span {
-	display: block;
-	margin-top: 3px;
-	font-size: 9px;
-	color: var(--muted);
-	white-space: nowrap;
+/* Hover shows the photo in the main view (ProductGallery peek); mark which thumbnail is being shown. */
+@media (hover: hover) and (pointer: fine) {
+	.gallery-thumbnails button:hover img {
+		border-color: var(--muted);
+	}
 }
 .zoom-sheet {
 	display: flex;
@@ -1341,7 +1340,6 @@ textarea:focus-visible {
 		margin-bottom: 0;
 	}
 	.product-detail-layout {
-		grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
 		gap: 56px;
 		align-items: start;
 	}
@@ -1356,6 +1354,66 @@ textarea:focus-visible {
 	}
 	.product-detail-layout > .product-gallery {
 		grid-area: gallery;
+	}
+	/* Gallery (owner 27/10, layout B): thumbnails in a column left of the photo, and the photo shown whole at 2:3 as
+	   tall as the window under the pinned header allows, so one short scroll shows all of it beside the buy button.
+	   The width cap keeps photo + thumbnails + 360px panel inside the 48px page padding on narrow, tall windows. */
+	.product-page {
+		--photo-h: min(
+			clamp(480px, calc(100dvh - 160px), 860px),
+			calc((min(1360px, 100vw) - 96px - 20px - 70px - 56px - 360px) * 3 / 2)
+		);
+		--photo-w: calc(var(--photo-h) * 2 / 3);
+		--gallery-w: var(--photo-w);
+	}
+	.product-page:has(.product-gallery.with-thumbnails) {
+		--gallery-w: calc(var(--photo-w) + 70px);
+	}
+	.product-detail-layout {
+		grid-template-columns: var(--gallery-w) minmax(360px, 520px);
+		justify-content: center;
+	}
+	.product-page > .breadcrumbs {
+		width: calc(var(--gallery-w) + 56px + 520px);
+		max-width: 100%;
+		margin-inline: auto;
+	}
+	.product-gallery.with-thumbnails {
+		display: grid;
+		grid-template-columns: 56px var(--photo-w);
+		grid-template-areas: "thumbnails photo";
+		column-gap: 14px;
+		align-items: start;
+	}
+	.product-gallery-track {
+		grid-area: photo;
+		width: var(--photo-w);
+	}
+	.gallery-slide {
+		aspect-ratio: auto;
+		height: var(--photo-h);
+		max-height: none;
+	}
+	.gallery-dots {
+		display: none;
+	}
+	.gallery-thumbnails {
+		grid-area: thumbnails;
+		flex-direction: column;
+		max-height: var(--photo-h);
+		overflow-y: auto;
+		scrollbar-width: none;
+	}
+	.gallery-thumbnails button,
+	.gallery-thumbnails img {
+		width: 56px;
+	}
+	.gallery-thumbnails img {
+		height: 84px;
+	}
+	.gallery-missing {
+		width: var(--photo-w);
+		height: var(--photo-h);
 	}
 	.product-panel {
 		grid-area: panel;
@@ -7573,6 +7631,25 @@ body:has(.tab-bar) .contact-actions {
 }
 .size-chart tbody th {
 	font-weight: 600;
+}
+/* Set bộ: two tables (height–weight, body measurements); the second starts below the first. */
+.size-chart table + table {
+	margin-top: 20px;
+}
+.size-chart th[scope="rowgroup"] {
+	vertical-align: middle;
+	border-right: 1px solid var(--rule);
+}
+/* Several height rows share one size: only the first of each size gets the stronger rule above it. */
+.size-chart tr.size-chart-group > * {
+	border-top: 1px solid var(--pink);
+}
+/* The five-column body table fits a 390px phone; the other charts keep their padding. */
+@media (max-width: 420px) {
+	.size-chart table + table th,
+	.size-chart table + table td {
+		padding: 9px 6px;
+	}
 }
 .size-chart tr[aria-current="true"] {
 	background: #f3e9e4;

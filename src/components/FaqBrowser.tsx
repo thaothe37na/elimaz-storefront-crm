@@ -1,12 +1,18 @@
 "use client";
 import { Search } from "lucide-react";
 import { useState } from "react";
-import { faq } from "../features/content/config";
+import { faq, withFreeShip } from "../features/content/config";
 
 const normal = (value: string) =>
 	value.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 /** FAQ: search across groups, otherwise one group per tab (approved-updates uFaq). */
-export function FaqBrowser({ initialGroup }: { initialGroup?: string }) {
+export function FaqBrowser({
+	initialGroup,
+	freeShipThreshold,
+}: {
+	initialGroup?: string;
+	freeShipThreshold?: number;
+}) {
 	const groups = Object.keys(faq);
 	const [group, setGroup] = useState(
 		initialGroup && groups.includes(initialGroup) ? initialGroup : groups[0],
@@ -16,7 +22,12 @@ export function FaqBrowser({ initialGroup }: { initialGroup?: string }) {
 	const shown = (q ? groups : [group])
 		.map((name) => ({
 			name,
-			rows: faq[name].filter(([h, p]) => !q || normal(`${h} ${p}`).includes(q)),
+			rows: faq[name].flatMap(([h, raw]) => {
+				const p = withFreeShip(raw, freeShipThreshold);
+				return p !== null && (!q || normal(`${h} ${p}`).includes(q))
+					? [[h, p] as const]
+					: [];
+			}),
 		}))
 		.filter((x) => x.rows.length);
 	return (
