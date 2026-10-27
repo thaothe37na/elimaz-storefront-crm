@@ -292,14 +292,47 @@ textarea:focus-visible {
 	}
 }
 /* Shared shell */
+/* Running announcement (owner 2026-10-28): the sale red, moving right to left, paused while pointed at. Reduced
+   motion stops it (global rule above) and the first lines simply stay in place. */
 .announcement {
-	text-align: center;
-	background: var(--brand);
+	overflow: hidden;
+	background: var(--sale);
 	color: var(--paper);
-	font-size: 10px;
-	line-height: 1.65;
-	letter-spacing: 0.24em;
-	padding: 5px 12px;
+	font: 600 10.5px / 1 var(--font-body);
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	padding: 9px 0;
+}
+.announcement-track {
+	display: flex;
+	width: max-content;
+	animation: announcement-run 36s linear infinite;
+}
+.announcement:hover .announcement-track {
+	animation-play-state: paused;
+}
+.announcement-list {
+	display: flex;
+	flex: none;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.announcement-list li {
+	display: flex;
+	align-items: center;
+	white-space: nowrap;
+}
+.announcement-list li::after {
+	content: "✦";
+	margin: 0 28px;
+	font-size: 8px;
+	opacity: 0.85;
+}
+@keyframes announcement-run {
+	to {
+		transform: translateX(-25%);
+	}
 }
 .site-header {
 	border-bottom: 1px solid var(--rule);

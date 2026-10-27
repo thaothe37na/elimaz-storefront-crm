@@ -13,6 +13,7 @@ import { PageTransition } from "../components/PageTransition";
 import { READY_GUARD, ReadyFlag } from "../components/ReadyFlag";
 import { TabBar } from "../components/TabBar";
 import type { PublicProduct } from "../features/commerce/contracts";
+import { announcementLines } from "../features/content/config";
 import { customerAuthAvailable } from "../server/auth/config";
 import { readCommerce } from "../server/commerce/read";
 import { promoFlags } from "../server/promotions/source";
@@ -123,7 +124,11 @@ export default function Layout({ children }: { children: ReactNode }) {
 						Môi trường thử nghiệm — không tiếp nhận đơn hàng thật
 					</div>
 				)}
-				<Header categories={categories} offers={promoFlags().flash} />
+				<Header
+					categories={categories}
+					offers={promoFlags().flash}
+					announcements={announcementLines(siteConfig().freeShipThreshold)}
+				/>
 				<main id="main" tabIndex={-1}>
 					<PageTransition>{children}</PageTransition>
 				</main>

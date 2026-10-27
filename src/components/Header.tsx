@@ -28,9 +28,11 @@ const nav = [
 export function Header({
 	categories,
 	offers = false,
+	announcements = [],
 }: {
 	categories: Category[];
 	offers?: boolean;
+	announcements?: string[];
 }) {
 	const links = offers ? [...nav, ["Ưu đãi", "/uu-dai"]] : nav;
 	const count = useCart().reduce((n, line) => n + line.quantity, 0);
@@ -76,7 +78,24 @@ export function Header({
 		return <FocusedHeader checkout={path.startsWith("/dat-hang")} />;
 	return (
 		<>
-			<div className="announcement">ELIMAZ · THỜI TRANG CÔNG SỞ NỮ</div>
+			{announcements.length > 0 && (
+				<section className="announcement" aria-label="Thông tin mua sắm">
+					{/* Four copies run left as one loop (-25% = one copy), wide enough to fill any screen without a gap. */}
+					<div className="announcement-track">
+						{[0, 1, 2, 3].map((copy) => (
+							<ul
+								key={copy}
+								className="announcement-list"
+								aria-hidden={copy > 0 || undefined}
+							>
+								{announcements.map((text) => (
+									<li key={text}>{text}</li>
+								))}
+							</ul>
+						))}
+					</div>
+				</section>
+			)}
 			<header className="site-header">
 				<div className="header-inner">
 					<Link className="wordmark" href="/" aria-label="ELIMAZ — Trang chủ">

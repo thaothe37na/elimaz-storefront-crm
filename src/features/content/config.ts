@@ -25,6 +25,21 @@ export function withFreeShip(text: string, threshold?: number | null) {
 	if (!text.includes("{freeShip}")) return text;
 	return threshold ? text.replaceAll("{freeShip}", vnd(threshold)) : null;
 }
+/**
+ * The red line running across the top of every page (owner 2026-10-28: a moving, eye-catching bar in the sale red so
+ * shoppers see it at once). Standing shop policies only; the free-shipping line drops out without a threshold.
+ */
+export const announcements = [
+	"Miễn phí giao hàng cho đơn từ {freeShip}",
+	`Nhận hàng trong ${deliveryDays}`,
+	"Đổi size trong 7 ngày",
+	"Kiểm tra hàng khi nhận",
+	"Thanh toán khi nhận hàng (COD)",
+	"ELIMAZ · Feel free to buy",
+];
+export function announcementLines(threshold?: number | null) {
+	return announcements.flatMap((text) => withFreeShip(text, threshold) ?? []);
+}
 type Section = { title: string; paragraphs: string[] };
 export function policyPage(slug: string, threshold?: number | null) {
 	const page = pages[slug];
