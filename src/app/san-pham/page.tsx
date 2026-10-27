@@ -7,7 +7,7 @@ import {
 	attributeOptions,
 	matchesAttributes,
 } from "../../features/content/products";
-import { readCommerce } from "../../server/commerce/read";
+import { catalogAll, readCommerce } from "../../server/commerce/read";
 export const metadata = { title: "Sản phẩm" };
 export const dynamic = "force-dynamic";
 export default async function Page({
@@ -33,20 +33,19 @@ export default async function Page({
 	const attributeFiltered = Object.keys(attributes).length > 0;
 	const page = attributeFiltered
 		? (() => {
-				const items = api
-					.catalog({ ...filters, cursor: undefined, size: 100 })
-					.items.filter((p) => matchesAttributes(p, attributes));
+				const items = catalogAll(api, { ...filters, cursor: undefined }).filter(
+					(p) => matchesAttributes(p, attributes),
+				);
 				return { items, next: null, total: items.length };
 			})()
 		: api.catalog(filters);
 	// Facets and filter options count what this category/search/price shows, before the attribute filter.
-	const scope = api.catalog({
+	const scope = catalogAll(api, {
 		q: filters.q,
 		categoryId: filters.categoryId,
 		minPrice: filters.minPrice,
 		maxPrice: filters.maxPrice,
-		size: 100,
-	}).items;
+	});
 	return (
 		<Catalog
 			title={
