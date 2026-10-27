@@ -5493,8 +5493,8 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 }
 /* Draft home (22/10) — /ban-nhap/trang-chu, for owner review only */
 .draft-home {
-	--dh-ink: #1f1a17;
-	--dh-cream: #f6f1ea;
+	--dh-ink: #000;
+	--dh-cream: #f5f5f5;
 	display: grid;
 	gap: 56px;
 	padding-bottom: 64px;
