@@ -99,7 +99,12 @@ export function Header({
 			)}
 			<header className="site-header">
 				<div className="header-inner">
-					<Link className="wordmark" href="/" aria-label="ELIMAZ — Trang chủ">
+					{/* The spoken name keeps the visible wordmark and tagline (WCAG 2.5.3 label in name). */}
+					<Link
+						className="wordmark"
+						href="/"
+						aria-label="ELIMAZ Feel free to buy — Trang chủ"
+					>
 						<BrandLogo tagline />
 					</Link>
 					<form

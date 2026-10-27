@@ -197,9 +197,12 @@ test("broken photos outside the product list fall back to the ELIMAZ placeholder
 								r.left < innerWidth
 							);
 						})
-						// Brand icons (Zalo) are site assets, not product photos.
+						// Brand icons (Zalo, the ELIMAZ monogram) are site assets, not product photos.
 						.filter(
-							(i) => !i.getAttribute("src")?.startsWith("/media/contact/"),
+							(i) =>
+								!/^\/(media\/contact|brand)\//.test(
+									i.getAttribute("src") ?? "",
+								),
 						)
 						.filter((i) => !i.complete || i.naturalWidth === 0)
 						.map((i) => i.getAttribute("src")),

@@ -34,7 +34,7 @@ for (const width of [390, 1440])
 		await expect(page.locator(".cart-item")).toHaveCount(1);
 		const header = page.locator(".focus-header");
 		await expect(
-			header.getByRole("link", { name: "ELIMAZ — Trang chủ" }),
+			header.getByRole("link", { name: /^ELIMAZ.* — Trang chủ$/ }),
 		).toBeVisible();
 		await expect(header).toContainText(
 			width < 1000 ? "Mua tiếp" : "Tiếp tục mua sắm",
@@ -239,10 +239,5 @@ test("the chosen colour photo has a thin brand-colour frame", async ({
 		const cs = getComputedStyle(b);
 		return [cs.borderTopColor, cs.borderTopWidth, cs.color, cs.boxShadow];
 	});
-	expect(style).toEqual([
-		"rgb(0, 0, 0)",
-		"1px",
-		"rgb(0, 0, 0)",
-		"none",
-	]);
+	expect(style).toEqual(["rgb(0, 0, 0)", "1px", "rgb(0, 0, 0)", "none"]);
 });

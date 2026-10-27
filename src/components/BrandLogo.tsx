@@ -15,6 +15,8 @@ export function BrandLogo({ tagline = false }: { tagline?: boolean }) {
 			/>
 			<span className="brand-name">
 				<span className="brand-word">ELIMAZ</span>
+				{/* A real space, so the text reads "ELIMAZ Feel free to buy" (the flex column ignores it visually). */}
+				{tagline && " "}
 				{tagline && <span className="brand-tagline">Feel free to buy</span>}
 			</span>
 		</>
