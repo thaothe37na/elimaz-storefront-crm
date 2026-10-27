@@ -12,16 +12,49 @@ export const support = {
 export const acceptedPayments = [
 	{ icon: "cash", label: "Thanh toán khi nhận hàng (COD)" },
 ] as const;
+/** Sales policy (owner 27/10/2026): orders arrive within these days; also the product page's "Dự kiến nhận hàng". */
+export const delivery = { minDays: 3, maxDays: 5 } as const;
+const deliveryDays = `${delivery.minDays}–${delivery.maxDays} ngày`;
+/**
+ * Copy naming the free-shipping threshold says {freeShip}; the amount comes from SITE_FREE_SHIP_THRESHOLD, so the
+ * policy pages, FAQ and product page never disagree with the threshold checkout applies. Without a threshold the
+ * text that names it is left out.
+ */
+export const vnd = (amount: number) => `${amount.toLocaleString("vi-VN")}đ`;
+export function withFreeShip(text: string, threshold?: number | null) {
+	if (!text.includes("{freeShip}")) return text;
+	return threshold ? text.replaceAll("{freeShip}", vnd(threshold)) : null;
+}
 type Section = { title: string; paragraphs: string[] };
+export function policyPage(slug: string, threshold?: number | null) {
+	const page = pages[slug];
+	if (!page) return undefined;
+	return {
+		...page,
+		sections: page.sections.flatMap((s) => {
+			const title = withFreeShip(s.title, threshold);
+			const paragraphs = s.paragraphs.map((p) => withFreeShip(p, threshold));
+			return title && paragraphs.every((p) => p !== null)
+				? [{ title, paragraphs: paragraphs as string[] }]
+				: [];
+		}),
+	};
+}
 /** Policy pages: copy from the approved prototype (design.js `policy`, approved-updates u-policy-layout). */
 export const pages: Record<string, { title: string; sections: Section[] }> = {
 	"giao-hang": {
 		title: "Giao hàng & đặt hàng",
 		sections: [
 			{
-				title: "Miễn phí giao hàng từ 500.000đ",
+				title: `Giao hàng trong ${deliveryDays}`,
 				paragraphs: [
-					"Miễn phí giao hàng cho đơn từ 500.000đ. Phí với đơn dưới ngưỡng và điều kiện áp dụng được xác nhận cùng đơn.",
+					`ELIMAZ giao hàng toàn quốc trong ${deliveryDays} kể từ ngày đặt hàng. Ngày nhận dự kiến hiện trên trang sản phẩm và khi đặt hàng.`,
+				],
+			},
+			{
+				title: "Miễn phí giao hàng từ {freeShip}",
+				paragraphs: [
+					"Miễn phí giao hàng cho đơn từ {freeShip}. Phí với đơn dưới ngưỡng và điều kiện áp dụng được xác nhận cùng đơn.",
 				],
 			},
 			{
@@ -104,6 +137,12 @@ export const pages: Record<string, { title: string; sections: Section[] }> = {
 		title: "Bảo mật và bảo vệ dữ liệu cá nhân",
 		sections: [
 			{
+				title: "Cam kết bảo mật thông tin khách hàng",
+				paragraphs: [
+					"ELIMAZ cam kết bảo mật thông tin khách hàng. Thông tin bạn cung cấp chỉ dùng để xử lý đơn hàng và hỗ trợ sau mua; ELIMAZ không bán, không cho thuê và không chia sẻ cho bên khác, trừ đơn vị vận chuyển cần tên, số điện thoại và địa chỉ để giao đơn của bạn.",
+				],
+			},
+			{
 				title: "Dữ liệu ELIMAZ thu thập",
 				paragraphs: [
 					"Khi đặt hàng: họ tên, số điện thoại, địa chỉ nhận hàng và ghi chú do khách cung cấp. Khi tạo tài khoản: họ tên, email, số điện thoại liên hệ và mật khẩu (chỉ lưu dạng đã mã hóa). Khi gửi yêu cầu hỗ trợ: nội dung và ảnh đính kèm.",
@@ -184,8 +223,12 @@ export const faq: Record<string, [string, string][]> = {
 	],
 	"Giao hàng": [
 		[
+			"Bao lâu thì nhận được hàng?",
+			`ELIMAZ giao hàng trong ${deliveryDays} kể từ ngày đặt hàng.`,
+		],
+		[
 			"Đơn nào được miễn phí giao hàng?",
-			"Nội dung ELIMAZ hiện áp dụng miễn phí từ 500.000đ. Phí và điều kiện cho đơn của bạn được xác nhận trước khi giao.",
+			"Đơn từ {freeShip} được miễn phí giao hàng. Phí cho đơn dưới ngưỡng được xác nhận trước khi giao.",
 		],
 		[
 			"Khi nào biết phí và tiến độ?",

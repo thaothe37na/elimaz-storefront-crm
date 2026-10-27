@@ -23,7 +23,7 @@ import {
 	resolveVariant,
 } from "../features/catalog/variant-selection";
 import type { PublicProduct } from "../features/commerce/contracts";
-import { support } from "../features/content/config";
+import { delivery, support, withFreeShip } from "../features/content/config";
 import { contentFor, modelNote } from "../features/content/products";
 import {
 	percentOff,
@@ -467,6 +467,13 @@ export function ProductDetails({
 										<dt>Thương hiệu</dt>
 										<dd>ELIMAZ</dd>
 									</div>
+									{/* Nhanh "Xuất xứ"; only shown for products where staff have set it (owner 2026-10-27). */}
+									{product.origin && (
+										<div>
+											<dt>Xuất xứ</dt>
+											<dd>{product.origin}</dd>
+										</div>
+									)}
 									{product.code && (
 										<div>
 											<dt>Mã sản phẩm</dt>
@@ -628,6 +635,7 @@ export function ProductDetails({
 				) : (
 					<PolicySheet
 						kind={info === "shipping" ? "shipping" : "returns"}
+						freeShipThreshold={freeShipThreshold}
 						onClose={() => setInfo(null)}
 					/>
 				)}
@@ -635,15 +643,20 @@ export function ProductDetails({
 		</>
 	);
 }
+const deliveryDays = `${delivery.minDays}–${delivery.maxDays} ngày`;
 const policies = {
 	shipping: {
 		icon: Truck,
-		title: "Miễn phí giao hàng từ 500.000đ",
+		title: "Miễn phí giao hàng từ {freeShip}",
 		href: "/thong-tin/giao-hang",
 		sections: [
 			[
+				"Thời gian giao",
+				`Giao hàng toàn quốc trong ${deliveryDays} kể từ ngày đặt hàng.`,
+			],
+			[
 				"Phí giao hàng",
-				"Đơn từ 500.000đ được miễn phí giao hàng. Với đơn dưới ngưỡng, ELIMAZ xác nhận phí với bạn trước khi giao.",
+				"Đơn từ {freeShip} được miễn phí giao hàng. Với đơn dưới ngưỡng, ELIMAZ xác nhận phí với bạn trước khi giao.",
 			],
 			[
 				"Chuẩn bị đơn",
@@ -671,24 +684,33 @@ const policies = {
 } as const;
 function PolicySheet({
 	kind,
+	freeShipThreshold,
 	onClose,
 }: {
 	kind: keyof typeof policies;
+	freeShipThreshold?: number;
 	onClose: () => void;
 }) {
 	const policy = policies[kind];
 	const Icon = policy.icon;
+	const title =
+		withFreeShip(policy.title, freeShipThreshold) ??
+		`Giao hàng trong ${deliveryDays}`;
+	const sections = policy.sections.flatMap(([heading, raw]) => {
+		const copy = withFreeShip(raw, freeShipThreshold);
+		return copy === null ? [] : [[heading, copy] as const];
+	});
 	return (
 		<div className="policy-sheet">
 			<div className="policy-sheet-lead">
 				<Icon aria-hidden="true" />
 				<div>
 					<p className="kicker">ELIMAZ · THÔNG TIN MUA SẮM</p>
-					<h3>{policy.title}</h3>
+					<h3>{title}</h3>
 				</div>
 			</div>
 			<div className="policy-sheet-content">
-				{policy.sections.map(([title, copy]) => (
+				{sections.map(([title, copy]) => (
 					<section key={title}>
 						<h3>{title}</h3>
 						<p>{copy}</p>

@@ -5,7 +5,9 @@ import { ProductCard } from "../../../components/ProductCard";
 import Link from "../../../components/SmartLink";
 import { colorLabel, swatchStyle } from "../../../features/catalog/swatch";
 import type { PublicProduct } from "../../../features/commerce/contracts";
+import { delivery, vnd } from "../../../features/content/config";
 import { readCommerce } from "../../../server/commerce/read";
+import { siteConfig } from "../../../server/site/config";
 import { DraftRail } from "./DraftRail";
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -119,7 +121,11 @@ export default function Page() {
 			</section>
 			<ul className="dh-usp" aria-label="Cam kết ELIMAZ">
 				<li>
-					<Truck aria-hidden="true" /> Miễn phí giao hàng từ 500.000đ
+					<Truck aria-hidden="true" /> Giao hàng {delivery.minDays}–
+					{delivery.maxDays} ngày
+					{siteConfig().freeShipThreshold
+						? ` · miễn phí từ ${vnd(siteConfig().freeShipThreshold as number)}`
+						: ""}
 				</li>
 				<li>
 					<RefreshCw aria-hidden="true" /> Đổi size, đổi màu trong 7 ngày

@@ -8,6 +8,7 @@ import {
 	catalogFilterSchema,
 	filterValues,
 } from "../../features/catalog/filters";
+import { delivery } from "../../features/content/config";
 import { checkoutPause, hiddenSlugs } from "../admin/store";
 import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
 import { type NhanhSettings, readNhanhSettings } from "../nhanh/config";
@@ -145,6 +146,8 @@ type Product = {
 	categoryId: string;
 	variants: Variant[];
 	mediaStatus: "AVAILABLE" | "MISSING";
+	/** Nhanh "Xuất xứ" in live data; set on one fixture model so both product-page cases are tested. */
+	origin?: string;
 };
 const categories = [
 	{ id: "test-shirts", name: "Sơ mi nữ" },
@@ -165,6 +168,7 @@ const products: Product[] = [
 		name: "Chân váy chữ A xòe",
 		categoryId: "test-skirts",
 		mediaStatus: "AVAILABLE",
+		origin: "Việt Nam",
 		variants: [
 			{
 				id: "test-skirt-navy-xl",
@@ -1567,14 +1571,17 @@ export function createCommerce(config: Config) {
 			nhanh
 				? sourceRead(() => nhanh.catalog().upcoming)
 				: structuredClone(upcomingCategories),
-		/** "Dự kiến nhận hàng": days from order to delivery, from the shop's delivered orders (fixture: 3–5). */
+		/**
+		 * "Dự kiến nhận hàng": the published delivery promise (owner 27/10: 3–5 days), the same for every province, so
+		 * the dates never contradict the policy page. Times measured from delivered Nhanh orders
+		 * (nhanh.deliveryEstimate) are still synced but no longer shown.
+		 */
 		deliveryEstimate: (
-			cityId?: number,
-		): { minDays: number; maxDays: number } | null => {
-			if (!nhanh) return { minDays: 3, maxDays: 5 };
-			const w = sourceRead(() => nhanh.deliveryEstimate(cityId));
-			return w ? { minDays: w.minDays, maxDays: w.maxDays } : null;
-		},
+			_cityId?: number,
+		): { minDays: number; maxDays: number } | null => ({
+			minDays: delivery.minDays,
+			maxDays: delivery.maxDays,
+		}),
 		addresses: (parentId?: number) =>
 			nhanh
 				? sourceAsync(() => nhanh.addresses(parentId))

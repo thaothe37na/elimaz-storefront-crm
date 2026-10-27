@@ -4,8 +4,14 @@ import { ContactForm } from "../../../components/ContactForm";
 import { FaqBrowser } from "../../../components/FaqBrowser";
 import Image from "../../../components/Photo";
 import Link from "../../../components/SmartLink";
-import { pages, pendingPages, support } from "../../../features/content/config";
+import {
+	pages,
+	pendingPages,
+	policyPage,
+	support,
+} from "../../../features/content/config";
 import { readCommerce } from "../../../server/commerce/read";
+import { siteConfig } from "../../../server/site/config";
 
 const titles: Record<string, string> = {
 	"cau-hoi": "Câu hỏi thường gặp",
@@ -67,7 +73,10 @@ export default async function Page({
 			<div className="shell-container reading-page">
 				<p className="kicker">CÂU HỎI THƯỜNG GẶP</p>
 				<h1>Bạn cần hỗ trợ gì?</h1>
-				<FaqBrowser initialGroup={nhom} />
+				<FaqBrowser
+					initialGroup={nhom}
+					freeShipThreshold={siteConfig().freeShipThreshold}
+				/>
 				<div className="help-panel">
 					<h3>Chưa thấy câu trả lời phù hợp?</h3>
 					<p>ELIMAZ hỗ trợ theo đơn và mẫu cụ thể của bạn.</p>
@@ -263,7 +272,7 @@ export default async function Page({
 				</Link>
 			</div>
 		);
-	const page = pages[slug];
+	const page = policyPage(slug, siteConfig().freeShipThreshold);
 	if (!page) notFound();
 	return (
 		<div className="shell-container policy-page">

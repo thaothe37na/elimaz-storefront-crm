@@ -617,6 +617,10 @@ export function Checkout({
 					<Check aria-hidden="true" />
 					Đổi size trong 7 ngày
 				</li>
+				<li>
+					<Check aria-hidden="true" />
+					Bảo mật thông tin khách hàng
+				</li>
 			</ul>
 			<h1>Thông tin đặt hàng</h1>
 			<nav className="steps" aria-label="Các bước đặt hàng">
