@@ -169,6 +169,61 @@ for (const width of [390, 1440])
 			path: `docs/release/screenshots/product-gallery-${width}.png`,
 		});
 	});
+// Owner 27/10, layout B: on desktop the thumbnails sit in a column left of the photo, the photo is shown whole at 2:3,
+// and a short scroll fits all of it under the pinned header. EA26.147 Xanh has 3 photos, Cam 1; chân váy has 1 per colour.
+for (const [width, height] of [
+	[1000, 1400],
+	[1024, 640],
+	[1280, 720],
+	[1440, 733],
+	[1920, 960],
+] as const)
+	test(`desktop gallery: thumbnails left, whole photo at ${width}x${height}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		await page.goto("/san-pham/so-mi-co-duc-ea26-147");
+		const box = (selector: string) =>
+			page
+				.locator(selector)
+				.first()
+				.boundingBox()
+				.then((b) => b!);
+		const photo = await box(".product-gallery-track");
+		const thumbs = await box(".gallery-thumbnails");
+		const panel = await box(".product-panel");
+		expect(thumbs.x + thumbs.width).toBeLessThanOrEqual(photo.x);
+		expect(Math.abs(thumbs.y - photo.y)).toBeLessThanOrEqual(1);
+		expect(Math.abs(photo.height / photo.width - 1.5)).toBeLessThan(0.01);
+		// Fits under the 135px pinned header with room to spare.
+		expect(photo.height).toBeLessThanOrEqual(Math.max(480, height - 150));
+		expect(thumbs.y + thumbs.height).toBeLessThanOrEqual(
+			photo.y + photo.height,
+		);
+		expect(panel.x).toBeGreaterThanOrEqual(photo.x + photo.width + 40);
+		await expect(page.locator(".gallery-dots")).toBeHidden();
+		await noSidewaysOverflow(page);
+		// A one-photo colour keeps the column, so the page does not shift sideways.
+		await page
+			.getByRole("button", { name: "Chọn màu Cam", exact: true })
+			.click();
+		await expect(page.locator(".gallery-thumbnails button")).toHaveCount(0);
+		expect((await box(".product-gallery-track")).x).toBe(photo.x);
+		expect((await box(".product-panel")).x).toBe(panel.x);
+		// One photo for every colour: no empty thumbnail column beside it.
+		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		const single = await box(".product-gallery-track");
+		const crumbs = await box(".product-page > .breadcrumbs");
+		expect(Math.abs(single.x - crumbs.x)).toBeLessThanOrEqual(1);
+		await noSidewaysOverflow(page);
+	});
+async function noSidewaysOverflow(page: import("@playwright/test").Page) {
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth <= window.innerWidth,
+		),
+	).toBe(true);
+}
 test("hovering a thumbnail previews that photo; leaving goes back (owner 27/10)", async ({
 	page,
 }) => {

@@ -108,8 +108,15 @@ export function ProductGallery({
 			</div>
 		);
 	const many = frames.length > 1;
+	// Desktop keeps the thumbnail column for the whole product when any colour has several photos, so switching to a
+	// one-photo colour never shifts the page sideways.
+	const thumbnailColumn = all.length > colorsWithPhotos.length;
 	return (
-		<div className="product-gallery">
+		<div
+			className={
+				"product-gallery" + (thumbnailColumn ? " with-thumbnails" : "")
+			}
+		>
 			<div
 				ref={track}
 				className="product-gallery-track"
@@ -154,7 +161,7 @@ export function ProductGallery({
 									src={image.url}
 									alt={image.alt}
 									fill
-									sizes="(min-width:1000px) 50vw,100vw"
+									sizes="(min-width:1000px) 580px,100vw"
 									priority={index === 0}
 									onError={() =>
 										setFailed((old) =>
@@ -211,7 +218,7 @@ export function ProductGallery({
 								onMouseEnter={() => peek(index)}
 								onClick={() => choose(index)}
 							>
-								<Image src={image.url} alt="" width={48} height={72} />
+								<Image src={image.url} alt="" width={56} height={84} />
 							</button>
 						))}
 					</div>
