@@ -2,7 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { originOf } from "../src/server/nhanh/source";
+import { cleanOrigin, originOf } from "../src/server/nhanh/source";
 import { createNhanhStore } from "../src/server/nhanh/store";
 import { splitProducts } from "../src/server/nhanh/sync";
 
@@ -70,5 +70,16 @@ describe("xuất xứ from Nhanh", () => {
 		save([{ id: 3, parentId: -2, name: "Váy" }, sku(31, 3)], true, 3);
 		catalog = store.readCatalog();
 		expect(originOf(catalog.models[0].origin, catalog.variants)).toEqual({});
+	});
+});
+describe("cleanOrigin", () => {
+	it("keeps the accented name when the API runs the plain and accented names together", () => {
+		expect(cleanOrigin("Viet NamViệt Nam")).toBe("Việt Nam");
+		expect(cleanOrigin("Việt NamViet Nam")).toBe("Việt Nam");
+		expect(cleanOrigin("Trung QuocTrung Quốc")).toBe("Trung Quốc");
+		expect(cleanOrigin("  Hàn   Quốc ")).toBe("Hàn Quốc");
+		expect(cleanOrigin("Nhật Bản")).toBe("Nhật Bản");
+		expect(cleanOrigin("Ý")).toBe("Ý");
+		expect(originOf("Viet NamViệt Nam", [])).toEqual({ origin: "Việt Nam" });
 	});
 });
