@@ -35,7 +35,7 @@ const displayFont = Playfair_Display({
 	display: "swap",
 	variable: "--font-playfair",
 });
-// Browser UI (mobile address bar, PWA splash) in the brand brown.
+// Browser UI (mobile address bar, PWA splash) in the brand black.
 // Measuring tools (Coolify env): GA4 "G-…" and Microsoft Clarity project id. Unset = nothing loads, no cookie bar.
 function analyticsIds() {
 	const ga = process.env.GA_MEASUREMENT_ID?.trim() ?? "";

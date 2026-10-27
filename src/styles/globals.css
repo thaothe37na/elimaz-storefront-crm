@@ -7998,7 +7998,8 @@ body:has(.tab-bar) .contact-actions {
 	height: 58px;
 	object-fit: cover;
 }
-/* Chosen colour: a thin brand-brown frame and brown name (owner 2026-10-25: the black frame looked heavy). */
+/* Chosen colour: a thin 1px frame and name in the brand colour (owner 2026-10-25: a heavier frame looked too strong;
+   brown until the 2026-10-27 black identity). */
 .quick-colors button[aria-pressed="true"],
 .color-photos button[aria-pressed="true"] {
 	border-color: var(--brand);
@@ -8352,7 +8353,7 @@ body:has(.tab-bar) .contact-actions {
 	font-size: 11px;
 }
 /* "Đã thêm vào giỏ" for a moment after adding (approved 2026-10-24): the button turns the site's success green. */
-/* "Đã thêm vào giỏ" stays in the brand brown (owner 2026-10-24: the green did not match). */
+/* "Đã thêm vào giỏ" stays in the brand colour (owner 2026-10-24: the green did not match). */
 .button.is-added,
 .button.is-added:hover {
 	border-color: var(--brand);

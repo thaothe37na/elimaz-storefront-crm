@@ -224,12 +224,12 @@ for (const [width, height, top] of [
 		await buy.click();
 		await expect(buy).toContainText("Đã thêm vào giỏ");
 		expect(await buy.evaluate((b) => getComputedStyle(b).backgroundColor)).toBe(
-			"rgb(107, 79, 63)",
+			"rgb(0, 0, 0)",
 		);
 		await spot();
 	});
 
-test("the chosen colour photo has a thin brand-brown frame", async ({
+test("the chosen colour photo has a thin brand-colour frame", async ({
 	page,
 }) => {
 	await page.goto("/san-pham/chan-vay-chu-a-xoe");
@@ -240,9 +240,9 @@ test("the chosen colour photo has a thin brand-brown frame", async ({
 		return [cs.borderTopColor, cs.borderTopWidth, cs.color, cs.boxShadow];
 	});
 	expect(style).toEqual([
-		"rgb(107, 79, 63)",
+		"rgb(0, 0, 0)",
 		"1px",
-		"rgb(107, 79, 63)",
+		"rgb(0, 0, 0)",
 		"none",
 	]);
 });
