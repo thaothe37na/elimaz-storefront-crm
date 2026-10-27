@@ -6054,6 +6054,39 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 .site-header .desktop-nav {
 	display: none;
 }
+/* Phones: the bag sits right of the search and stays pinned with it (owner 28/10); the wordmark keeps its own row. */
+@media (max-width: 999px) {
+	.header-inner {
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: 4px;
+		align-items: center;
+	}
+	.site-header .wordmark {
+		grid-column: 1 / -1;
+	}
+	.header-cart-phone {
+		margin-right: -6px;
+		color: var(--ink);
+	}
+	.header-cart-phone svg {
+		width: 24px;
+		height: 24px;
+		stroke-width: 1.5;
+	}
+	.header-cart-phone .cart-count {
+		top: 3px;
+		right: 1px;
+		min-width: 17px;
+		height: 17px;
+		line-height: 17px;
+		font-size: 10px;
+	}
+}
+@media (min-width: 1000px) {
+	.header-cart-phone {
+		display: none;
+	}
+}
 .header-search-panel {
 	position: absolute;
 	top: calc(100% + 8px);

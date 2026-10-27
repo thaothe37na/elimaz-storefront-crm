@@ -253,3 +253,55 @@ test("hovering a thumbnail previews that photo; leaving goes back (owner 27/10)"
 	await expect.poll(shown).toBe(1);
 	await expect(thumbs.nth(1)).toHaveAttribute("aria-pressed", "true");
 });
+// Owner 28/10: product pages hide the TabBar on phones, so the bag sits beside the pinned search; it shows the
+// count after adding and stays reachable after the toast closes and while scrolling. Desktop keeps its own bag.
+for (const [width, height] of [
+	[360, 740],
+	[390, 844],
+	[430, 932],
+	[999, 800],
+] as const)
+	test(`phone header bag beside the search at ${width}`, async ({ page }) => {
+		await page.setViewportSize({ width, height });
+		await page.goto("/san-pham/so-mi-co-duc-ea26-147");
+		const header = page.locator(".site-header");
+		const bag = header.getByRole("link", { name: "Giỏ hàng", exact: true });
+		await expect(bag).toHaveCount(1);
+		await expect(bag).toBeVisible();
+		const search = await page.locator(".header-search").boundingBox();
+		const box = await bag.boundingBox();
+		expect(box!.x).toBeGreaterThanOrEqual(search!.x + search!.width);
+		expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+		expect(
+			Math.abs(box!.y + box!.height / 2 - (search!.y + search!.height / 2)),
+		).toBeLessThanOrEqual(2);
+		await expect(bag.locator(".cart-count")).toHaveCount(0);
+		await noSidewaysOverflow(page);
+		await page
+			.getByRole("button", { name: "Chọn size M", exact: true })
+			.click();
+		await page
+			.getByRole("button", { name: "Thêm vào giỏ hàng", exact: true })
+			.click();
+		await expect(bag.locator(".cart-count")).toHaveText("1");
+		await page.keyboard.press("Escape");
+		await expect(page.locator(".added-toast")).toHaveCount(0);
+		await page.evaluate(() =>
+			window.scrollTo(0, document.body.scrollHeight / 2),
+		);
+		await expect(bag).toBeInViewport();
+		await bag.click();
+		await expect(page).toHaveURL(/\/gio-hang$/);
+		// The cart and checkout keep their own focused header, without the bag.
+		await expect(page.locator(".header-cart-phone")).toHaveCount(0);
+	});
+test("desktop shows only its own header bag", async ({ page }) => {
+	await page.setViewportSize({ width: 1000, height: 800 });
+	await page.goto("/");
+	await expect(page.locator(".header-cart-phone")).toBeHidden();
+	await expect(
+		page
+			.locator(".header-actions")
+			.getByRole("link", { name: "Giỏ hàng", exact: true }),
+	).toBeVisible();
+});
