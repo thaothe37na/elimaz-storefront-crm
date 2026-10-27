@@ -27,9 +27,9 @@ import { delivery, support, withFreeShip } from "../features/content/config";
 import { contentFor, modelNote } from "../features/content/products";
 import {
 	percentOff,
-	salePrice,
 	useCountdown,
 	usePromotions,
+	variantSale,
 } from "../features/promotions/client";
 import { trueFitShare, useReviewSummary } from "../features/reviews/summary";
 import { AddedToast } from "./AddedToast";
@@ -120,9 +120,9 @@ export function ProductDetails({
 		variant?.unitPrice ??
 		product.variants.find((v) => v.color === color)?.unitPrice;
 	const promotions = usePromotions();
-	const sale = salePrice(
+	const sale = variantSale(
 		promotions,
-		variant?.id ?? product.variants.find((v) => v.color === color)?.id,
+		variant ?? product.variants.find((v) => v.color === color),
 	);
 	const countdown = useCountdown(sale?.endsAt);
 	const unit = sale?.price ?? price ?? 0;
@@ -173,8 +173,7 @@ export function ProductDetails({
 		setAdding(true);
 		try {
 			await addToCart({ variantId: variant.id, quantity });
-			const each =
-				salePrice(promotions, variant.id)?.price ?? variant.unitPrice;
+			const each = variantSale(promotions, variant)?.price ?? variant.unitPrice;
 			track("add_to_cart", {
 				value: each * quantity,
 				items: [
@@ -257,7 +256,9 @@ export function ProductDetails({
 										</span>
 									</p>
 									<div className="pdp-sale-band">
-										<strong>FLASH SALE</strong>
+										<strong>
+											{sale.kind === "campaign" ? "ƯU ĐÃI" : "FLASH SALE"}
+										</strong>
 										<span>Tiết kiệm {money(price - sale.price)}</span>
 										{countdown && <span>Kết thúc sau {countdown.text}</span>}
 									</div>

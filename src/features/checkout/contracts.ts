@@ -31,6 +31,16 @@ export const recipientSchema = z.strictObject({
 	email: z.email().max(200).optional(),
 });
 export const pricedLineSchema = z.strictObject({
+	campaign: z
+		.strictObject({
+			id: z.string(),
+			revision: z.number().int(),
+			allowCoupon: z.boolean(),
+			name: z.string(),
+			percent: z.number().int(),
+		})
+		.optional(),
+	flashProgramId: z.string().optional(),
 	variantId: z.string(),
 	quantity: z.number().int().positive(),
 	unitPrice: amount,
@@ -41,6 +51,8 @@ export const pricedLineSchema = z.strictObject({
 	discount: amount.optional(),
 });
 export const quoteSchema = z.strictObject({
+	campaignRevision: z.number().int().optional(),
+	pricingFingerprint: z.string().optional(),
 	id: z.uuid(),
 	version: z.number().int().positive(),
 	lines: z.array(pricedLineSchema),
@@ -90,6 +102,8 @@ export type ShippingOption = z.infer<typeof shippingOptionSchema>;
 export type Quote = z.infer<typeof quoteSchema>;
 export type CheckoutResult = z.infer<typeof checkoutResultSchema>;
 export const orderSchema = z.strictObject({
+	campaignRevision: z.number().int().optional(),
+	pricingFingerprint: z.string().optional(),
 	publicRef: z.string(),
 	// Spec 08/K07 public projection; unknown source codes arrive as ProcessingReview.
 	status: z.enum([

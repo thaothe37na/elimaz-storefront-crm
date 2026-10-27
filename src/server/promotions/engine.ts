@@ -6,11 +6,20 @@
 export type PromoFlags = {
 	voucher: boolean;
 	flash: boolean;
+	campaigns?: boolean;
 	loyalty: boolean;
 	/** VND per point when redeeming (LOYALTY_POINT_VALUE); undefined = redemption off. */
 	pointValue?: number;
 };
 export type FlashProgram = {
+	/** Website campaign: `prices` only marks which variants it covers; the price is `percent` off the line's own list price. */
+	campaign?: {
+		id: string;
+		revision: number;
+		allowCoupon: boolean;
+		name: string;
+		percent: number;
+	};
 	id: string;
 	name: string;
 	startsAt: string;
@@ -49,6 +58,7 @@ export type EngineInput = {
 };
 export type PricedLine = EngineLine & {
 	listPrice: number;
+	campaign?: FlashProgram["campaign"];
 	flashProgramId?: string;
 	/** Integer VND voucher discount allocated to this line (whole line, not per unit). */
 	couponDiscount: number;
@@ -78,6 +88,44 @@ const t = (iso: string) => Date.parse(iso);
 export function activeFlash(programs: FlashProgram[], now: number) {
 	return programs.filter((p) => t(p.startsAt) <= now && now < t(p.endsAt));
 }
+export const campaignPrice = (listPrice: number, percent: number) =>
+	Math.round((listPrice * (100 - percent)) / 100);
+/** Stable cheapest winner shared by server catalog and checkout. */
+export function cheapestProgram(
+	programs: FlashProgram[],
+	variantId: string,
+	listPrice: number,
+) {
+	let best: { price: number; program: FlashProgram } | undefined;
+	for (const program of programs) {
+		const price = program.campaign
+			? variantId in program.prices
+				? campaignPrice(listPrice, program.campaign.percent)
+				: undefined
+			: program.prices[variantId];
+		if (
+			price !== undefined &&
+			Number.isSafeInteger(price) &&
+			price > 0 &&
+			price < listPrice &&
+			(!best ||
+				price < best.price ||
+				(price === best.price && program.id < best.program.id))
+		)
+			best = { price, program };
+	}
+	return best;
+}
+export function enabledPrograms(
+	programs: FlashProgram[],
+	flags: PromoFlags,
+	now: number,
+) {
+	return activeFlash(
+		programs.filter((p) => (p.campaign ? flags.campaigns : flags.flash)),
+		now,
+	);
+}
 /** Split an integer amount over weights without losing or inventing a đồng. */
 export function allocate(amount: number, weights: number[]) {
 	const total = weights.reduce((s, w) => s + w, 0);
@@ -104,20 +152,10 @@ export function applyPromotions(
 		findCoupon: (code: string) => Coupon | undefined;
 	},
 ): EngineResult {
-	const running = ctx.flags.flash ? activeFlash(ctx.flash, ctx.now) : [];
+	const running = enabledPrograms(ctx.flash, ctx.flags, ctx.now);
 	let priceValidUntil: string | undefined;
 	const lines: PricedLine[] = input.lines.map((line) => {
-		let best: { price: number; program: FlashProgram } | undefined;
-		for (const program of running) {
-			const sale = program.prices[line.variantId];
-			if (
-				Number.isInteger(sale) &&
-				sale > 0 &&
-				sale < line.unitPrice &&
-				(!best || sale < best.price)
-			)
-				best = { price: sale, program };
-		}
+		const best = cheapestProgram(running, line.variantId, line.unitPrice);
 		if (
 			best &&
 			(!priceValidUntil || t(best.program.endsAt) < t(priceValidUntil))
@@ -128,6 +166,7 @@ export function applyPromotions(
 			listPrice: line.unitPrice,
 			unitPrice: best?.price ?? line.unitPrice,
 			flashProgramId: best?.program.id,
+			campaign: best?.program.campaign,
 			couponDiscount: 0,
 			pointsDiscount: 0,
 		};
@@ -170,7 +209,8 @@ export function applyPromotions(
 				(l) =>
 					(!coupon.productCodes.length ||
 						coupon.productCodes.includes(l.productCode ?? "")) &&
-					!(coupon.notWithSale && l.flashProgramId),
+					!(coupon.notWithSale && l.flashProgramId) &&
+					l.campaign?.allowCoupon !== false,
 			);
 			const base = lines.reduce(
 				(s, l, i) => s + (eligible[i] ? l.unitPrice * l.quantity : 0),

@@ -11,3 +11,6 @@ tsconfig.tsbuildinfo
 .test-diagnostics/
 test-results/
 playwright-report/
+
+# Local fixture campaign preview, never production data
+.campaign-preview-data/

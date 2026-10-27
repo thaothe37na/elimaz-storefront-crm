@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
 import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
-import { salePrice, usePromotions } from "../features/promotions/client";
+import { usePromotions, variantSale } from "../features/promotions/client";
 import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
@@ -34,7 +34,10 @@ export function AddedToast({
 		? product.galleryByColor[variant.color]?.[0]
 		: undefined;
 	const priceOf = (id: string, list: number) =>
-		salePrice(promotions, id)?.price ?? list;
+		variantSale(
+			promotions,
+			[...items, product].flatMap((p) => p.variants).find((v) => v.id === id),
+		)?.price ?? list;
 	let subtotal = 0,
 		complete = status === "ready";
 	for (const line of lines) {

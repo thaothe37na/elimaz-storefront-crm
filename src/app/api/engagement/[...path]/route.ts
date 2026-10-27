@@ -5,7 +5,6 @@ import {
 	EngagementError,
 	readEngagement,
 } from "../../../../server/engagement/store";
-import { applyPromotions } from "../../../../server/promotions/engine";
 import { promoFlags } from "../../../../server/promotions/source";
 import { verifyHuman } from "../../../../server/security/human-check";
 export const runtime = "nodejs";
@@ -112,45 +111,7 @@ async function handle(request: Request, path: string[]) {
 					.max(30),
 			})
 			.parse(await readBody(request));
-		const commerce = readCommerce(),
-			now = Date.now(),
-			source = commerce.promotions();
-		const products = commerce.cartProducts(
-			body.lines.map((l) => l.variantId),
-		).items;
-		const lines = body.lines.flatMap((l) => {
-			const product = products.find((p) =>
-				p.variants.some((v) => v.id === l.variantId),
-			);
-			const variant = product?.variants.find((v) => v.id === l.variantId);
-			return variant
-				? [
-						{
-							variantId: l.variantId,
-							productCode: product?.code,
-							unitPrice: variant.unitPrice,
-							quantity: l.quantity,
-						},
-					]
-				: [];
-		});
-		const coupon = await source.coupon(body.couponCode.trim().toUpperCase());
-		const result = applyPromotions(
-			{ lines, couponCode: body.couponCode },
-			{
-				now,
-				flags,
-				flash: await source.flashPrograms(now),
-				findCoupon: () => coupon,
-			},
-		);
-		return json({
-			data: {
-				coupon: result.coupon,
-				couponError: result.couponError,
-				merchandiseTotal: result.merchandiseTotal,
-			},
-		});
+		return json({ data: await readCommerce().previewPromotion(body) });
 	}
 	if (resource === "reviews" && method === "GET" && id)
 		return json({ data: store.reviewSummary(id) });

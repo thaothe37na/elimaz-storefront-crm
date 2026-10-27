@@ -6,8 +6,8 @@ import type { PublicProduct } from "../features/commerce/contracts";
 import { isNew } from "../features/content/products";
 import {
 	percentOff,
-	salePrice,
 	usePromotions,
+	variantSale,
 } from "../features/promotions/client";
 import Image from "./Photo";
 import { QuickAdd } from "./QuickAdd";
@@ -45,7 +45,7 @@ export function ProductCard({
 	const [broken, setBroken] = useState("");
 	const variant = product.variants.find((v) => v.color === color);
 	const promotions = usePromotions();
-	const sale = variant ? salePrice(promotions, variant.id) : undefined;
+	const sale = variant ? variantSale(promotions, variant) : undefined;
 	const href =
 		"/san-pham/" +
 		product.slug +

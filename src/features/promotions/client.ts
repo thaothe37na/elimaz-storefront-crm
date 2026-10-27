@@ -51,6 +51,33 @@ export function salePrice(
 	}
 	return best;
 }
+/** Server catalog price wins, including campaigns absent from homepage flash programs. */
+export function variantSale(
+	state: PromotionState | null,
+	variant:
+		| {
+				id: string;
+				unitPrice: number;
+				saleUnitPrice?: number;
+				saleEndsAt?: string;
+				saleKind?: "flash" | "campaign";
+		  }
+		| undefined,
+	now = Date.now(),
+) {
+	if (!variant) return undefined;
+	if (
+		variant.saleUnitPrice !== undefined &&
+		(!variant.saleEndsAt || now < Date.parse(variant.saleEndsAt))
+	)
+		return {
+			price: variant.saleUnitPrice,
+			endsAt: variant.saleEndsAt,
+			kind: variant.saleKind ?? "flash",
+		};
+	const flash = salePrice(state, variant.id, now);
+	return flash && { ...flash, kind: "flash" as const };
+}
 export function percentOff(list: number, sale: number) {
 	return Math.round((1 - sale / list) * 100);
 }

@@ -3,7 +3,7 @@ import { ArrowRight, Repeat, Truck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { rankForYou } from "../features/catalog/for-you";
 import type { PublicProduct } from "../features/commerce/contracts";
-import { salePrice, usePromotions } from "../features/promotions/client";
+import { usePromotions, variantSale } from "../features/promotions/client";
 import { useWishlist } from "../features/wishlist/store";
 import Image from "./Photo";
 import { money, ProductCard } from "./ProductCard";
@@ -35,7 +35,7 @@ export function MiniProduct({
 	const variant =
 		product.variants.find((v) => v.color === color) ?? product.variants[0];
 	const price = variant
-		? (salePrice(promotions, variant.id)?.price ?? variant.unitPrice)
+		? (variantSale(promotions, variant)?.price ?? variant.unitPrice)
 		: undefined;
 	return (
 		<Link
