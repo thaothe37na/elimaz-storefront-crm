@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { deviceSizes, imageSizes } from "./src/server/media/photo-sizes";
 
 // Baseline security headers for every route; HSTS only when served over HTTPS (Caddy in production).
 const https = (process.env.APP_ORIGIN ?? "").startsWith("https://");
@@ -25,11 +26,11 @@ const config: NextConfig = {
 	logging: { incomingRequests: { ignore: [/\/api\/auth\//, /\/tai-khoan\//, /\/api\/admin\//] } },
 	// Product photos in live mode come from Nhanh's CDN (images.avatar/others in product/list).
 	images: {
-		// Nhanh originals reach 380 KB: serve resized WebP. Each size is encoded once and kept 30 days on the data
+		// Nhanh PNG originals reach 2.4 MB: serve resized WebP. Each size is encoded once and kept 30 days on the data
 		// volume (.next/cache → /data/next-cache), so a redeploy does not re-encode the catalog.
 		formats: ["image/webp"],
-		deviceSizes: [384, 640, 828, 1200],
-		imageSizes: [96, 256],
+		deviceSizes,
+		imageSizes,
 		minimumCacheTTL: 2592000,
 		remotePatterns: [
 			{ protocol: "https", hostname: "pos.nvncdn.com" },

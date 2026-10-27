@@ -22,7 +22,8 @@ const nav = [
 ];
 /**
  * Approved header (2026-10-23): wordmark · wide search · "Đơn hàng" with its label · heart · bag, the three menu
- * links on a second row. Phones show the wordmark and the search only; the TabBar carries the rest.
+ * links on a second row. Phones show the wordmark, the search and the bag beside it (owner 28/10: product pages hide
+ * the TabBar, so the bag must stay pinned with the search); the TabBar carries the rest.
  */
 export function Header({
 	categories,
@@ -132,6 +133,14 @@ export function Header({
 							</div>
 						)}
 					</form>
+					<Link
+						href="/gio-hang"
+						className="icon-button header-cart header-cart-phone"
+						aria-label="Giỏ hàng"
+					>
+						<ShoppingBag aria-hidden="true" />
+						{count > 0 && <span className="cart-count">{count}</span>}
+					</Link>
 					<div className="header-actions">
 						<Link href="/tra-cuu" className="header-orders">
 							<Truck aria-hidden="true" />
