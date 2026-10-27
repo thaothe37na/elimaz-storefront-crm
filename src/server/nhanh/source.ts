@@ -69,6 +69,8 @@ export type WebProduct = {
 	mediaStatus: "AVAILABLE" | "MISSING";
 	description?: string[];
 	listedAt?: string;
+	/** Nhanh "Xuất xứ", e.g. "Việt Nam"; absent when staff have not set it. */
+	origin?: string;
 	/** Nhanh label names (e.g. "Must have", "Must try"). */
 	labels?: string[];
 	/** Units sold in the last 30 days across every channel (all colours/sizes of the model). */
@@ -76,6 +78,15 @@ export type WebProduct = {
 	galleryByColor: Record<string, { url: string; alt: string }[]>;
 };
 
+// The parent's "Xuất xứ" wins; otherwise the first SKU that has one (staff may fill it per SKU only).
+export function originOf(
+	model: string | null | undefined,
+	variants: { variant: { origin?: string | null } }[],
+) {
+	const origin =
+		model || variants.find((v) => v.variant.origin)?.variant.origin;
+	return origin ? { origin } : {};
+}
 export function createNhanhSource(
 	settings: NhanhSettings,
 	fetchImpl?: typeof fetch,
@@ -200,6 +211,7 @@ export function createNhanhSource(
 					? { listedAt: new Date(m.createdAt * 1000).toISOString() }
 					: {}),
 				...labelsOf(m.tagIds, tagNames),
+				...originOf(m.origin, byModel.get(m.id) ?? []),
 				...soldOf(byModel.get(m.id) ?? []),
 				galleryByColor,
 				variants: visible.map((v) => ({

@@ -41,6 +41,8 @@ const rawProduct = z
 			.optional()
 			.nullable(),
 		createdAt: int.positive().optional().nullable(),
+		// "Xuất xứ" in the Nhanh product form (Bảo hành tab).
+		countryName: z.string().trim().max(100).optional().nullable().catch(null),
 		// The live API may send arrays as JSON strings ("[12,15]") or plain lists ("12,15"), like depotIds;
 		// anything unreadable becomes null (never an exception that would stop the whole sync).
 		tagIds: z
@@ -68,7 +70,10 @@ export function splitProducts(
 	fullRows = true,
 ) {
 	const models: ModelRow[] = [];
-	const variants: { modelId: number; variant: SourceVariant }[] = [];
+	const variants: {
+		modelId: number;
+		variant: SourceVariant & { origin?: string | null };
+	}[] = [];
 	const review: { id: number; code: string }[] = [];
 	for (const raw of rows) {
 		const r = rawProduct.safeParse(raw);
@@ -86,13 +91,19 @@ export function splitProducts(
 			images,
 			createdAt: p.createdAt ?? null,
 			tagIds: p.tagIds ?? (fullRows ? [] : null),
+			origin: p.countryName || (fullRows ? "" : null),
 		};
 		if (parentId === -2) {
 			models.push(model);
 			continue;
 		}
 		try {
-			const variant = mapProduct(raw, depotId);
+			// Staff may fill "Xuất xứ" on the parent or only on its colour/size SKUs, which can arrive on another
+			// page: each SKU keeps its own and the catalog read picks the parent's, else a SKU's.
+			const variant = {
+				...mapProduct(raw, depotId),
+				origin: p.countryName || (fullRows ? "" : null),
+			};
 			if (parentId > 0) variants.push({ modelId: parentId, variant });
 			else {
 				models.push(model);
@@ -108,8 +119,8 @@ export function splitProducts(
 
 const now = () => Date.now();
 // Bump to force one full rescan after an upgrade (2: createdAt for "Mới"; 3: every category, incl. paused ones;
-// 4: product label ids for the homepage shelves).
-const CATALOG_SCHEMA = "4";
+// 4: product label ids for the homepage shelves; 5: origin "Xuất xứ").
+const CATALOG_SCHEMA = "5";
 
 export async function syncCatalog(
 	client: Client,
