@@ -13,7 +13,8 @@ test("mobile product dock returns missing-size focus and cannot add an unavailab
 	const galleryBox = await page.locator(".product-gallery-track").boundingBox();
 	expect(galleryBox!.x).toBe(0);
 	expect(galleryBox!.width).toBe(390);
-	await expect(page.locator(".gallery-dots button")).toHaveCount(2);
+	// One photo per colour: no dots or thumbnails (the gallery shows the chosen colour only).
+	await expect(page.locator(".gallery-dots button")).toHaveCount(0);
 	await expect(page.locator(".gallery-controls > .icon-button")).toHaveCount(0);
 
 	await page.screenshot({
@@ -102,71 +103,98 @@ for (const width of [390, 1440])
 			fullPage: true,
 		});
 	});
-test("gallery thumbnails update color and direct zoom restores focus", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
-	await page.getByRole("button", { name: "Chọn size XL", exact: true }).click();
-	await page
-		.getByRole("button", { name: "Xem ảnh màu Đen", exact: true })
-		.click();
-	await expect(
-		page.getByRole("button", { name: "Chọn màu Đen", exact: true }),
-	).toHaveAttribute("aria-pressed", "true");
-	await expect(
-		page.getByRole("button", { name: "Chọn size XL", exact: true }),
-	).toHaveAttribute("aria-pressed", "false");
-	const zoom = page.getByRole("button", {
-		name: "Phóng to ảnh màu Đen",
-		exact: true,
+// Owner 27/10: the gallery shows only the chosen colour's photos, without labels; nothing in the gallery changes
+// the colour. EA26.147 has 3 (Xanh), 2 (Vàng) and 1 (Cam) photos.
+for (const width of [390, 1440])
+	test(`gallery shows only the chosen colour's photos at ${width}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/san-pham/so-mi-co-duc-ea26-147");
+		const thumbs = page.locator(".gallery-thumbnails button");
+		const dots = page.locator(".gallery-dots button");
+		const track = page.locator(".product-gallery-track");
+		const shown = () =>
+			track.evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
+		const swatch = (c: string) =>
+			page.getByRole("button", { name: `Chọn màu ${c}`, exact: true });
+		await expect(swatch("Xanh")).toHaveAttribute("aria-pressed", "true");
+		await expect(page.locator(".variant-section p strong").first()).toHaveText(
+			"Xanh",
+		);
+		await expect(thumbs).toHaveCount(3);
+		await expect(dots).toHaveCount(3);
+		await expect(page.locator(".gallery-thumbnails span")).toHaveCount(0);
+		await expect(page.locator(".gallery-slide")).toHaveCount(3);
+		await expect(page.locator(".gallery-counter").first()).toHaveText("1 / 3");
+		// Moving through the photos never changes the colour.
+		await track.focus();
+		await page.keyboard.press("ArrowRight");
+		await page.keyboard.press("ArrowRight");
+		await page.keyboard.press("ArrowRight");
+		await expect.poll(shown).toBe(2);
+		await expect(swatch("Xanh")).toHaveAttribute("aria-pressed", "true");
+		await thumbs.nth(1).click();
+		await expect.poll(shown).toBe(1);
+		// A size chosen before switching colour is kept when the new colour has it.
+		await page
+			.getByRole("button", { name: "Chọn size M", exact: true })
+			.click();
+		await swatch("Vàng").click();
+		await expect(thumbs).toHaveCount(2);
+		await expect.poll(shown).toBe(0);
+		await expect(
+			page.getByRole("button", { name: "Chọn size M", exact: true }),
+		).toHaveAttribute("aria-pressed", "true");
+		// One photo: no dots, thumbnails or counter.
+		await swatch("Cam").click();
+		await expect(thumbs).toHaveCount(0);
+		await expect(dots).toHaveCount(0);
+		await expect(page.locator(".gallery-slide")).toHaveCount(1);
+		await expect(page.locator(".gallery-counter")).toHaveCount(0);
+		// The zoom view can switch colour, and returns focus where it was opened.
+		const zoom = page.getByRole("button", {
+			name: "Phóng to ảnh · Cam",
+			exact: true,
+		});
+		await zoom.click();
+		const dialog = page.getByRole("dialog", { name: "Xem ảnh" });
+		await expect(dialog).toContainText("Cam · EA26.147");
+		await dialog.getByRole("button", { name: "Xanh", exact: true }).click();
+		await expect(dialog).toContainText("Xanh · 1/3 · EA26.147");
+		await page.keyboard.press("Escape");
+		await expect(swatch("Xanh")).toHaveAttribute("aria-pressed", "true");
+		await expect(thumbs).toHaveCount(3);
+		await page.screenshot({
+			path: `docs/release/screenshots/product-gallery-${width}.png`,
+		});
 	});
-	await zoom.click();
-	await expect(page.getByRole("dialog", { name: "Xem ảnh" })).toBeVisible();
-	await page.keyboard.press("Escape");
-	await expect(zoom).toBeFocused();
-	await page.getByRole("region", { name: "Ảnh theo màu sản phẩm" }).focus();
-	await page.keyboard.press("ArrowLeft");
-	await expect(
-		page.getByRole("button", { name: "Chọn màu Xanh than", exact: true }),
-	).toHaveAttribute("aria-pressed", "true");
-});
-test("hovering a thumbnail previews the photo without changing colour or size (owner 27/10)", async ({
+test("hovering a thumbnail previews that photo; leaving goes back (owner 27/10)", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto("/san-pham/so-mi-co-duc-ea26-147");
 	test.skip(
 		!(await page.evaluate(
 			() => matchMedia("(hover: hover) and (pointer: fine)").matches,
 		)),
 		"touch screens have no hover; a tap chooses the photo",
 	);
-	await page.getByRole("button", { name: "Chọn size XL", exact: true }).click();
-	const track = page.getByRole("region", { name: "Ảnh theo màu sản phẩm" });
+	const track = page.locator(".product-gallery-track");
 	const shown = () =>
 		track.evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
-	const navy = page.getByRole("button", {
-		name: "Chọn màu Xanh than",
-		exact: true,
-	});
-	const black = page.getByRole("button", {
-		name: "Xem ảnh màu Đen",
-		exact: true,
-	});
+	const thumbs = page.locator(".gallery-thumbnails button");
 	await expect.poll(shown).toBe(0);
-	await black.hover();
-	await expect.poll(shown).toBe(1);
-	await expect(navy).toHaveAttribute("aria-pressed", "true");
-	await expect(
-		page.getByRole("button", { name: "Chọn size XL", exact: true }),
-	).toHaveAttribute("aria-pressed", "true");
+	await thumbs.nth(2).hover();
+	await expect.poll(shown).toBe(2);
+	await expect(page.locator(".gallery-dots button").nth(2)).toHaveAttribute(
+		"aria-current",
+		"true",
+	);
+	await expect(thumbs.nth(0)).toHaveAttribute("aria-pressed", "true");
 	await page.getByRole("heading", { level: 1 }).hover();
 	await expect.poll(shown).toBe(0);
-	await expect(navy).toHaveAttribute("aria-pressed", "true");
-	await black.click();
+	await thumbs.nth(1).click();
 	await expect.poll(shown).toBe(1);
-	await expect(
-		page.getByRole("button", { name: "Chọn màu Đen", exact: true }),
-	).toHaveAttribute("aria-pressed", "true");
+	await expect(thumbs.nth(1)).toHaveAttribute("aria-pressed", "true");
 });

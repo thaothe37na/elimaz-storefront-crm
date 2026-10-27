@@ -267,7 +267,8 @@ export function ProductDetails({
 							))}
 						<div className="variant-section">
 							<p>
-								Màu sắc: <strong>{color || "Đang cập nhật"}</strong>
+								Màu sắc:{" "}
+								<strong>{color ? colorLabel(color) : "Đang cập nhật"}</strong>
 							</p>
 							<div
 								className={
@@ -486,7 +487,9 @@ export function ProductDetails({
 									</div>
 									<div>
 										<dt>Màu sắc</dt>
-										<dd>{colors.join(" / ") || "Đang cập nhật"}</dd>
+										<dd>
+											{colors.map(colorLabel).join(" / ") || "Đang cập nhật"}
+										</dd>
 									</div>
 									<div>
 										<dt>Kích cỡ</dt>

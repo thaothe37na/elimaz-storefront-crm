@@ -934,13 +934,6 @@ textarea:focus-visible {
 		border-color: var(--muted);
 	}
 }
-.gallery-thumbnails span {
-	display: block;
-	margin-top: 3px;
-	font-size: 9px;
-	color: var(--muted);
-	white-space: nowrap;
-}
 .zoom-sheet {
 	display: flex;
 	flex-direction: column;

@@ -302,11 +302,12 @@ products.push(
 		),
 	})),
 );
-const productPhotos: Record<string, Record<string, number>> = {
+// Photo numbers per colour; EA26.147 has 3, 2 and 1 photos so the gallery is tested with several per colour.
+const productPhotos: Record<string, Record<string, number | number[]>> = {
 	"test-skirt": { "Xanh than": 4, Đen: 5 },
 	"test-shirt-collar": { Be: 2 },
 	"test-shirt-brown": { Nâu: 3 },
-	"test-shirt-147": { Xanh: 8, Vàng: 9, Cam: 10 },
+	"test-shirt-147": { Xanh: [8, 2, 3], Vàng: [9, 4], Cam: 10 },
 	"test-pants-plain": { Nâu: 11, Ghi: 12, Đen: 13, "Trắng kem": 14 },
 	"test-skirt-long": { "Xanh than": 15, Đen: 16 },
 	"test-shirt": { Hồng: 1, Cam: 6 },
@@ -325,13 +326,11 @@ const productCodes: Record<string, string> = {
 };
 function publicProduct(p: Product) {
 	const galleryByColor: Record<string, { url: string; alt: string }[]> = {};
-	for (const [color, index] of Object.entries(productPhotos[p.id] ?? {}))
-		galleryByColor[color] = [
-			{
-				url: `/media/fixture/product-${index}.jpg`,
-				alt: `${p.name} · ${color}`,
-			},
-		];
+	for (const [color, photos] of Object.entries(productPhotos[p.id] ?? {}))
+		galleryByColor[color] = [photos].flat().map((index) => ({
+			url: `/media/fixture/product-${index}.jpg`,
+			alt: `${p.name} · ${color}`,
+		}));
 	return { ...structuredClone(p), code: productCodes[p.id], galleryByColor };
 }
 const locations = [
