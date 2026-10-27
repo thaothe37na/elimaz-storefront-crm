@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { warmCatalogPhotos } from "../media/warm-photos";
 import { tokenCheck } from "./alerts";
 import { createNhanhClient, NhanhError } from "./client";
 import { type NhanhSettings, readStoredToken } from "./config";
@@ -164,6 +165,13 @@ export function createNhanhSource(
 			return hit.value;
 		const value = buildCatalog();
 		catalogCache.set(cacheKey, { revision, at: Date.now(), value });
+		warmCatalogPhotos(
+			value.products.flatMap((p) =>
+				Object.values(p.galleryByColor).flatMap((photos) =>
+					photos.map((photo) => photo.url),
+				),
+			),
+		);
 		return value;
 	}
 
