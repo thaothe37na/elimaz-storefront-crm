@@ -6632,6 +6632,14 @@ body:has(.tab-bar) .contact-actions {
 .home-sections > .home-new .product-card:nth-child(n + 5) {
 	display: none;
 }
+/* Home "Thiết kế mới": 3:4 photos, shorter than the catalog's 2:3. The crop takes a little more from the top, which
+   also hides the product code Nhanh prints in the photo's corner. */
+.home-new .product-picture {
+	aspect-ratio: 3 / 4;
+}
+.home-new .product-picture img {
+	object-position: center 40%;
+}
 .home-duo {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
@@ -6805,9 +6813,17 @@ body:has(.tab-bar) .contact-actions {
 		width: 104px;
 		height: 104px;
 	}
-	/* Desktop: two full rows of four, like the catalog (owner 28/10: three oversized cards on a wide Mac). */
+	/* Desktop: two rows of five (six from 1300px) smaller cards, SHEIN-style (owner 28/10: three oversized cards on a
+	   wide Mac, then "nhìn to, chiều cao dài quá"). */
 	.home-sections > .home-new .product-card:nth-child(n + 5) {
 		display: block;
+	}
+	.home-new > .product-grid {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 28px 16px;
+	}
+	.home-sections > .home-new .product-card:nth-child(n + 11) {
+		display: none;
 	}
 	.home-duo {
 		gap: 20px;
@@ -8579,5 +8595,14 @@ body:has(.tab-bar) .contact-actions {
 @media (min-width: 1000px) {
 	.contact-form .form-field textarea {
 		font-size: 13px;
+	}
+}
+/* Home "Thiết kế mới" from 1300px: six columns, twelve cards (after the 1000px rules so it wins). */
+@media (min-width: 1300px) {
+	.home-new > .product-grid {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+	.home-sections > .home-new .product-card:nth-child(-n + 12) {
+		display: block;
 	}
 }
