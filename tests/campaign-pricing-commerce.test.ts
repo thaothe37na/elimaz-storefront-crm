@@ -2,8 +2,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { createCommerce } from "../src/server/commerce/service";
 import { saveCampaign, setCampaignState } from "../src/server/campaigns/store";
+import { createCommerce } from "../src/server/commerce/service";
+
 const recipient = {
 	name: "Khách thử",
 	mobile: "0900000000",
@@ -241,4 +242,62 @@ it("sorts on effective prices of only matching in-stock color/size variants", ()
 	expect(rows.map((p) => p.id)).toEqual(["test-skirt-long", "test-skirt"]);
 	const desc = api.catalog({ color: "Xanh than", sort: "price-desc" }).items;
 	expect(desc.map((p) => p.id)).toEqual(["test-skirt", "test-skirt-long"]);
+});
+// Review fixes 27/10 (H2, M1, M2): campaigns must not disturb carts they do not price.
+it("voucher preview leaves out an out-of-stock line instead of failing the whole cart", async () => {
+	vi.stubEnv("PROMO_VOUCHER_ENABLED", "1");
+	const { api } = setup();
+	const result = await api.previewPromotion({
+		lines: [
+			{ variantId: "test-skirt-navy-xl", quantity: 1 },
+			{ variantId: "test-skirt-navy-l", quantity: 1 },
+		],
+		couponCode: "ELIMAZTHU10",
+	});
+	expect(result.merchandiseTotal).toBeLessThan(499000);
+	expect(result.couponError).toBeUndefined();
+	expect(result.coupon).toBeDefined();
+});
+it("a campaign on other products neither shortens this cart's quote nor forces it to requote", async () => {
+	vi.stubEnv("PROMO_CAMPAIGNS_ENABLED", "1");
+	const { dataDir, api } = setup();
+	campaign(dataDir);
+	const soon = Date.now() + 30000;
+	const lines = [{ variantId: "test-skirt-navy-xl", quantity: 1 }];
+	const options = await api.shippingOptions("a", { lines, recipient });
+	const q = await api.quote("a", {
+		lines,
+		recipient,
+		shippingOptionRef: options.options[0].ref,
+	});
+	const other = saveCampaign(
+		dataDir,
+		{
+			name: "Áo",
+			scope: "products",
+			targetIds: ["test-shirt"],
+			percent: 30,
+			allowCoupon: false,
+			startsAt: new Date(soon).toISOString(),
+			endsAt: new Date(soon + 3600000).toISOString(),
+		},
+		"test",
+	);
+	setCampaignState(
+		dataDir,
+		{ id: other.id, revision: other.revision, state: "enabled", reason: "x" },
+		"test",
+	);
+	const q2 = await api.quote("a", {
+		lines,
+		recipient,
+		shippingOptionRef: options.options[0].ref,
+	});
+	expect(Date.parse(q2.expiresAt)).toBeGreaterThan(soon);
+	const r = await api.checkout("a", {
+		quoteId: q.id,
+		quoteVersion: 1,
+		idempotencyKey: "campaign-unrelated-edit",
+	});
+	expect(r.orderRef).toBeDefined();
 });

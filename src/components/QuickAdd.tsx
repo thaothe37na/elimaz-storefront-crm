@@ -9,7 +9,7 @@ import { sortSizes } from "../features/catalog/sizes";
 import { colorLabel } from "../features/catalog/swatch";
 import { resolveVariant } from "../features/catalog/variant-selection";
 import type { PublicProduct } from "../features/commerce/contracts";
-import { variantSale, usePromotions } from "../features/promotions/client";
+import { usePromotions, variantSale } from "../features/promotions/client";
 import { AddedToast } from "./AddedToast";
 import Image from "./Photo";
 import { money } from "./ProductCard";

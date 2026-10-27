@@ -32,7 +32,7 @@ import {
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
-import { variantSale, usePromotions } from "../features/promotions/client";
+import { usePromotions, variantSale } from "../features/promotions/client";
 import { isHumanCheckCode } from "../features/security/human-check";
 import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { AddressPicker, cityName } from "./AddressPicker";

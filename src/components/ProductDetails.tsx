@@ -27,9 +27,9 @@ import { support } from "../features/content/config";
 import { contentFor, modelNote } from "../features/content/products";
 import {
 	percentOff,
-	variantSale,
 	useCountdown,
 	usePromotions,
+	variantSale,
 } from "../features/promotions/client";
 import { trueFitShare, useReviewSummary } from "../features/reviews/summary";
 import { AddedToast } from "./AddedToast";
@@ -256,7 +256,9 @@ export function ProductDetails({
 										</span>
 									</p>
 									<div className="pdp-sale-band">
-										<strong>ƯU ĐÃI</strong>
+										<strong>
+											{sale.kind === "campaign" ? "ƯU ĐÃI" : "FLASH SALE"}
+										</strong>
 										<span>Tiết kiệm {money(price - sale.price)}</span>
 										{countdown && <span>Kết thúc sau {countdown.text}</span>}
 									</div>

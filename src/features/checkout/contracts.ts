@@ -36,6 +36,8 @@ export const pricedLineSchema = z.strictObject({
 			id: z.string(),
 			revision: z.number().int(),
 			allowCoupon: z.boolean(),
+			name: z.string(),
+			percent: z.number().int(),
 		})
 		.optional(),
 	flashProgramId: z.string().optional(),

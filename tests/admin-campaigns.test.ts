@@ -1,14 +1,15 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, it, expect, vi } from "vitest";
-import { setHidden } from "../src/server/admin/store";
-import { createAdminHandler } from "../src/server/admin/http";
+import { afterEach, expect, it, vi } from "vitest";
 import {
-	issueSession,
 	ADMIN_COOKIE,
 	hashPassword,
+	issueSession,
 } from "../src/server/admin/auth";
+import { createAdminHandler } from "../src/server/admin/http";
+import { setHidden } from "../src/server/admin/store";
+
 afterEach(() => vi.unstubAllEnvs());
 it("protects campaign endpoints, validates targets and previews beyond the first catalog page", async () => {
 	const dataDir = mkdtempSync(join(tmpdir(), "admin-campaign-"));

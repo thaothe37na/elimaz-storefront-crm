@@ -60,6 +60,7 @@ export function variantSale(
 				unitPrice: number;
 				saleUnitPrice?: number;
 				saleEndsAt?: string;
+				saleKind?: "flash" | "campaign";
 		  }
 		| undefined,
 	now = Date.now(),
@@ -72,9 +73,10 @@ export function variantSale(
 		return {
 			price: variant.saleUnitPrice,
 			endsAt: variant.saleEndsAt,
-			name: "Ưu đãi",
+			kind: variant.saleKind ?? "flash",
 		};
-	return salePrice(state, variant.id, now);
+	const flash = salePrice(state, variant.id, now);
+	return flash && { ...flash, kind: "flash" as const };
 }
 export function percentOff(list: number, sale: number) {
 	return Math.round((1 - sale / list) * 100);

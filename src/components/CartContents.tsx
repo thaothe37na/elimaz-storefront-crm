@@ -15,7 +15,7 @@ import {
 import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
-import { variantSale, usePromotions } from "../features/promotions/client";
+import { usePromotions, variantSale } from "../features/promotions/client";
 import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { CartItemEditor } from "./CartItemEditor";
 import { Dialog } from "./Dialog";

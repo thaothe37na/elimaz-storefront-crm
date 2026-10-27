@@ -3,7 +3,7 @@ import { ArrowRight, Repeat, Truck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { rankForYou } from "../features/catalog/for-you";
 import type { PublicProduct } from "../features/commerce/contracts";
-import { variantSale, usePromotions } from "../features/promotions/client";
+import { usePromotions, variantSale } from "../features/promotions/client";
 import { useWishlist } from "../features/wishlist/store";
 import Image from "./Photo";
 import { money, ProductCard } from "./ProductCard";

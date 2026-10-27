@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { FlashProgram } from "../promotions/engine";
+import { campaignPrice, type FlashProgram } from "../promotions/engine";
 import type { Campaign, CampaignSnapshot } from "./store";
 export const campaignInputSchema = z
 	.strictObject({
@@ -55,7 +55,7 @@ export function campaignPrograms(
 			for (const p of products)
 				if (matches(c, p))
 					for (const v of p.variants) {
-						const sale = Math.round((v.unitPrice * (100 - c.percent)) / 100);
+						const sale = campaignPrice(v.unitPrice, c.percent);
 						if (sale > 0 && sale < v.unitPrice) prices[v.id] = sale;
 					}
 			return Object.keys(prices).length
@@ -70,11 +70,31 @@ export function campaignPrograms(
 								id: c.id,
 								revision: c.revision,
 								allowCoupon: c.allowCoupon,
+								name: c.name,
+								percent: c.percent,
 							},
 						},
 					]
 				: [];
 		});
+}
+/** Start/end of every enabled campaign not yet over, with the variants it covers: a quote ends at the next one. */
+export function campaignWindows(
+	snapshot: CampaignSnapshot,
+	products: CampaignProduct[],
+	now: number,
+) {
+	return snapshot.campaigns
+		.filter((c) => c.state === "enabled" && now < Date.parse(c.endsAt))
+		.map((c) => ({
+			startsAt: c.startsAt,
+			endsAt: c.endsAt,
+			variantIds: new Set(
+				products
+					.filter((p) => matches(c, p))
+					.flatMap((p) => p.variants.map((v) => v.id)),
+			),
+		}));
 }
 export function campaignPreview(
 	c: CampaignInput,
@@ -89,7 +109,7 @@ export function campaignPreview(
 				name: p.name,
 				variantId: v.id,
 				listPrice: v.unitPrice,
-				salePrice: Math.round((v.unitPrice * (100 - c.percent)) / 100),
+				salePrice: campaignPrice(v.unitPrice, c.percent),
 			})),
 		)
 		.filter((v) => v.salePrice > 0 && v.salePrice < v.listPrice);

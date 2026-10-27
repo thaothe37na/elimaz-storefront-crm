@@ -1,4 +1,3 @@
-import type { PublicProduct } from "../../features/commerce/contracts";
 import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -9,22 +8,23 @@ import {
 	catalogFilterSchema,
 	filterValues,
 } from "../../features/catalog/filters";
+import type { PublicProduct } from "../../features/commerce/contracts";
 import { checkoutPause, hiddenSlugs } from "../admin/store";
+import { campaignPrograms, campaignWindows } from "../campaigns/rules";
+import { campaignRevision, campaignSnapshot } from "../campaigns/store";
 import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
 import { type NhanhSettings, readNhanhSettings } from "../nhanh/config";
 import { mapProduct } from "../nhanh/mapping";
 import { createNhanhSource, VARIANT_PREFIX } from "../nhanh/source";
 import { notifyStaff, vnd } from "../notify/telegram";
 import {
-	cheapestProgram,
-	enabledPrograms,
 	applyPromotions,
 	type Coupon,
+	cheapestProgram,
+	enabledPrograms,
 	type FlashProgram,
 } from "../promotions/engine";
 import { promoFlags, promotionSource } from "../promotions/source";
-import { campaignSnapshot, campaignRevision } from "../campaigns/store";
-import { campaignPrograms } from "../campaigns/rules";
 import { searchMatcher } from "./search";
 
 export class CommerceError extends Error {
@@ -887,7 +887,14 @@ export function createCommerce(config: Config) {
 			variants: p.variants.map((v) => {
 				const best = cheapestProgram(running, v.id, v.unitPrice);
 				return best
-					? { ...v, saleUnitPrice: best.price, saleEndsAt: best.program.endsAt }
+					? {
+							...v,
+							saleUnitPrice: best.price,
+							saleEndsAt: best.program.endsAt,
+							saleKind: best.program.campaign
+								? ("campaign" as const)
+								: ("flash" as const),
+						}
 					: v;
 			}),
 		}));
@@ -1019,32 +1026,40 @@ export function createCommerce(config: Config) {
 					})
 				: Promise.resolve(undefined),
 		]);
-		const flash = [
+		const catalog = snapshot ? campaignCatalog() : [];
+		const programsAt = (campaigns: typeof snapshot, at: number) => [
 			...crmFlash,
-			...(snapshot ? campaignPrograms(snapshot, campaignCatalog(), now) : []),
+			...(campaigns ? campaignPrograms(campaigns, catalog, at) : []),
 		];
-		const fingerprint = (at: number) =>
-			sha(
+		const flash = programsAt(snapshot, now);
+		// What decides this cart's prices: the winning offer per line, nothing else. A staff edit to another
+		// campaign, or a price change on a product not in the cart, must not force every open checkout to requote.
+		const fingerprint = (campaigns: typeof snapshot, at: number) => {
+			const running = enabledPrograms(programsAt(campaigns, at), flags, at);
+			return sha(
 				JSON.stringify(
-					enabledPrograms(
-						[
-							...crmFlash,
-							...(snapshot
-								? campaignPrograms(snapshot, campaignCatalog(), at)
-								: []),
-						],
-						flags,
-						at,
-					).sort((a, b) => a.id.localeCompare(b.id)),
+					lines.map((l) => {
+						const best = cheapestProgram(running, l.variantId, l.unitPrice);
+						return [
+							l.variantId,
+							best?.program.id ?? null,
+							best?.program.campaign?.revision ?? null,
+							best?.price ?? l.unitPrice,
+						];
+					}),
 				),
 			);
-		const pricingFingerprint = fingerprint(now);
+		};
+		const pricingFingerprint = fingerprint(snapshot, now);
+		// The quote lasts until an offer covering one of these lines starts or ends (campaigns not yet
+		// running included); offers on other products do not shorten it.
 		const boundary = Math.min(
-			...(snapshot?.campaigns
-				.filter((c) => c.state === "enabled")
-				.flatMap((c) => [Date.parse(c.startsAt), Date.parse(c.endsAt)])
-				.filter((t) => t > now) ?? []),
-			...flash
+			...[
+				...crmFlash.filter((p) => lines.some((l) => l.variantId in p.prices)),
+				...(snapshot ? campaignWindows(snapshot, catalog, now) : []).filter(
+					(w) => lines.some((l) => w.variantIds.has(l.variantId)),
+				),
+			]
 				.flatMap((p) => [Date.parse(p.startsAt), Date.parse(p.endsAt)])
 				.filter((t) => t > now),
 			...(coupon
@@ -1129,10 +1144,14 @@ export function createCommerce(config: Config) {
 					}
 				: {}),
 			baseFingerprint: JSON.stringify(lines),
+			// Called inside the order's SQLite transaction: campaigns are re-read there, so a campaign paused or
+			// edited after the quote was priced is caught before the order is accepted.
 			validAtCommit: () =>
 				JSON.stringify(promoFlags()) === JSON.stringify(flags) &&
-				(!snapshot || campaignRevision(config.dataDir) === snapshot.revision) &&
-				fingerprint(Date.now()) === pricingFingerprint &&
+				fingerprint(
+					snapshot && campaignSnapshot(config.dataDir),
+					Date.now(),
+				) === pricingFingerprint &&
 				Date.now() < boundary,
 		};
 	}
@@ -1208,7 +1227,6 @@ export function createCommerce(config: Config) {
 			!fresh ||
 			!fresh.validAtCommit() ||
 			fresh.baseFingerprint !== JSON.stringify(current) ||
-			q.campaignRevision !== fresh.campaignRevision ||
 			q.pricingFingerprint !== fresh.pricingFingerprint ||
 			JSON.stringify(fresh.lines) !== JSON.stringify(q.lines) ||
 			fresh.merchandiseTotal !== q.merchandiseTotal
@@ -1675,7 +1693,17 @@ export function createCommerce(config: Config) {
 			lines: { variantId: string; quantity: number }[];
 			couponCode: string;
 		}) {
-			const result = await promote(priced(input.lines), {
+			// A voucher check never fails the whole cart: lines that cannot be bought right now (hidden, unknown,
+			// over stock) are left out, as before campaigns; checkout itself still rejects them.
+			const lines = input.lines.flatMap((l) => {
+				try {
+					return priced([l]);
+				} catch (e) {
+					if (e instanceof CommerceError) return [];
+					throw e;
+				}
+			});
+			const result = await promote(lines, {
 				couponCode: input.couponCode,
 			});
 			return {

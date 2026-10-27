@@ -3,9 +3,9 @@ import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import {
+	type CampaignInput,
 	campaignInputSchema,
 	campaignStateSchema,
-	type CampaignInput,
 } from "./rules";
 export type Campaign = Omit<CampaignInput, "id" | "revision"> & {
 	id: string;

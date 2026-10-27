@@ -12,7 +12,14 @@ export type PromoFlags = {
 	pointValue?: number;
 };
 export type FlashProgram = {
-	campaign?: { id: string; revision: number; allowCoupon: boolean };
+	/** Website campaign: `prices` only marks which variants it covers; the price is `percent` off the line's own list price. */
+	campaign?: {
+		id: string;
+		revision: number;
+		allowCoupon: boolean;
+		name: string;
+		percent: number;
+	};
 	id: string;
 	name: string;
 	startsAt: string;
@@ -81,6 +88,8 @@ const t = (iso: string) => Date.parse(iso);
 export function activeFlash(programs: FlashProgram[], now: number) {
 	return programs.filter((p) => t(p.startsAt) <= now && now < t(p.endsAt));
 }
+export const campaignPrice = (listPrice: number, percent: number) =>
+	Math.round((listPrice * (100 - percent)) / 100);
 /** Stable cheapest winner shared by server catalog and checkout. */
 export function cheapestProgram(
 	programs: FlashProgram[],
@@ -89,8 +98,13 @@ export function cheapestProgram(
 ) {
 	let best: { price: number; program: FlashProgram } | undefined;
 	for (const program of programs) {
-		const price = program.prices[variantId];
+		const price = program.campaign
+			? variantId in program.prices
+				? campaignPrice(listPrice, program.campaign.percent)
+				: undefined
+			: program.prices[variantId];
 		if (
+			price !== undefined &&
 			Number.isSafeInteger(price) &&
 			price > 0 &&
 			price < listPrice &&

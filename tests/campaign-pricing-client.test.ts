@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { percentOff, variantSale } from "../src/features/promotions/client";
+
 it("prefers the server campaign sale to a different client flash price", () => {
 	expect(
 		variantSale(

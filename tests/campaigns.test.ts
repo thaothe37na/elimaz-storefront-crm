@@ -2,19 +2,20 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
+	campaignInputSchema,
+	campaignPreview,
+	campaignPrograms,
+} from "../src/server/campaigns/rules";
+import {
+	campaignAudit,
 	campaignRevision,
 	campaignSnapshot,
 	saveCampaign,
 	setCampaignState,
-	campaignAudit,
 } from "../src/server/campaigns/store";
-import {
-	campaignPrograms,
-	campaignInputSchema,
-	campaignPreview,
-} from "../src/server/campaigns/rules";
+
 const input = {
 	name: "Sale",
 	scope: "all" as const,

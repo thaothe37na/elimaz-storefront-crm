@@ -6,8 +6,8 @@ import type { PublicProduct } from "../features/commerce/contracts";
 import { isNew } from "../features/content/products";
 import {
 	percentOff,
-	variantSale,
 	usePromotions,
+	variantSale,
 } from "../features/promotions/client";
 import Image from "./Photo";
 import { QuickAdd } from "./QuickAdd";
@@ -109,9 +109,6 @@ export function ProductCard({
 			{variant && sale ? (
 				<p className="price sale-price">
 					{money(sale.price)} <s>{money(variant.unitPrice)}</s>
-					<span className="discount-pill">
-						−{percentOff(variant.unitPrice, sale.price)}%
-					</span>
 				</p>
 			) : variant ? (
 				<p className="price">{money(variant.unitPrice)}</p>
