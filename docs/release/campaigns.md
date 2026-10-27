@@ -8,9 +8,13 @@ Implementation lives on branch `codex/discount-campaigns` in an isolated worktre
 
 Campaigns apply integer1..99% to all eligible web models, selected model IDs, or exact category IDs; include models hidden only by web publication override in the picker, preserve Nhanh's publication/image eligibility. Selected targets limited30 per campaign; all/category scopes cover current eligible members dynamically. No cumulative percentage discounts: deterministic cheapest winning offer, rounded to VND, based on current synced Nhanh price. Website campaigns do not automatically become homepage Flash Sale placements.
 
-Drafts do not change prices. Enabled campaigns cannot be edited until paused. Time is entered/displayed in Vietnam timezone, saved UTC. Activation requires preview of the saved campaign and a reason. Voucher permission is winner-only; thresholds preserve existing whole-cart-after-sale-before-voucher policy.
+Drafts do not change prices. Enabled campaigns cannot be edited until paused. Time is entered/displayed in Vietnam timezone, saved UTC. Activation requires a reason and the model/variant counts of a preview that still matches the current catalog (server-enforced, `PREVIEW_REQUIRED`). Percentages above `PROMO_CAMPAIGN_MAX_PERCENT` (default 50) cannot be saved or enabled (`PERCENT_TOO_HIGH`); raise it in the environment for a real clearance. Voucher permission is winner-only; thresholds preserve existing whole-cart-after-sale-before-voucher policy.
 
-Price, campaign metadata/revision are captured in quotes/orders. Submit verifies revision, price windows, flags and membership inside the commerce SQLite immediate transaction. Changed quotes require refresh. Nhanh receives the final SKU price once; campaign reduction is not duplicated as an order-level discount. Existing orders remain historical snapshots.
+The percentage is taken off the list price being charged (not a price precomputed from the cached catalog). With the flag off shoppers see no change; with it on, the product page sale band says ƯU ĐÃI when a website campaign wins and FLASH SALE when a Nhanh flash price wins (`variant.saleKind`).
+
+Price and the winning campaign (id, revision, name, percent) are captured per line in quotes/orders. A quote's pricing fingerprint covers only its own lines (winning offer, its revision, price); submit re-reads campaigns inside the commerce SQLite immediate transaction and requires the same fingerprint. Quotes end at the next start/end of an offer covering one of their lines; edits or schedules on other products do not shorten or invalidate them. The voucher check skips lines that cannot currently be bought instead of failing the cart. Nhanh receives the final SKU price once; campaign reduction is not duplicated as an order-level discount, and the order note names the campaign ("Giá web đã giảm theo chương trình: … (−X%)") so CRM staff can explain the price. Existing orders remain historical snapshots.
+
+Open owner decision: the free-shipping threshold is checked after the campaign price (same as Nhanh flash sale). A cart just above the threshold can fall below it because of a small discount and pay shipping.
 
 ## Data
 
