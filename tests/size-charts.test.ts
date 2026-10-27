@@ -1,4 +1,7 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { SizeChartTable } from "../src/components/SizeChartTable";
 import { sizeChartFor, sizeHint } from "../src/features/catalog/size-charts";
 import { trueFitShare } from "../src/features/reviews/summary";
 
@@ -28,5 +31,40 @@ describe("shop size charts (owner 2026-10-24)", () => {
 		expect(
 			trueFitShare({ ...base, fit: { SMALL: 1, TRUE: 8, LARGE: 1 } }),
 		).toEqual({ percent: 80, total: 10 });
+	});
+});
+describe("Set bộ chart (owner image 2026-10-27)", () => {
+	it("applies to the Set Bộ category and set product names only", () => {
+		const chart = sizeChartFor("Set Bộ");
+		expect(chart?.title).toBe("Set bộ");
+		expect(sizeChartFor("eb27.009 set bộ - ghi")).toBe(chart);
+		expect(sizeChartFor("Chân váy nữ")?.title).toBe("Chân váy");
+		expect(sizeChartFor("Áo vest nữ")).toBeUndefined();
+	});
+	it("keeps every height band and body measurement from the image", () => {
+		const chart = sizeChartFor("Set Bộ")!;
+		expect(chart.byHeight).toHaveLength(15);
+		expect(
+			chart.byHeight?.find((r) => r.size === "L" && r.height.startsWith("1m60"))
+				?.weight,
+		).toBe("55–60");
+		expect(chart.body?.rows.XXL).toEqual(["96–99", "81–84", "102–105", "86"]);
+		// The hint next to each size spans that size's whole weight range.
+		expect(sizeHint(chart, "m")).toBe("Cân nặng 48–54 kg");
+	});
+});
+describe("Set bộ chart rendering", () => {
+	it("groups the height rows under one size cell and highlights the chosen size in both tables", () => {
+		const html = renderToStaticMarkup(
+			createElement(SizeChartTable, {
+				chart: sizeChartFor("Set Bộ")!,
+				selected: "XL",
+			}),
+		);
+		expect(html.match(/<table/g)).toHaveLength(2);
+		expect(html.match(/rowSpan="3"|rowspan="3"/g)).toHaveLength(5);
+		// 3 height rows + 1 body row for XL.
+		expect(html.match(/aria-current="true"/g)).toHaveLength(4);
+		expect(html).toContain("Eo rốn");
 	});
 });

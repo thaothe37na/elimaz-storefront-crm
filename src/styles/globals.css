@@ -7574,6 +7574,25 @@ body:has(.tab-bar) .contact-actions {
 .size-chart tbody th {
 	font-weight: 600;
 }
+/* Set bộ: two tables (height–weight, body measurements); the second starts below the first. */
+.size-chart table + table {
+	margin-top: 20px;
+}
+.size-chart th[scope="rowgroup"] {
+	vertical-align: middle;
+	border-right: 1px solid var(--rule);
+}
+/* Several height rows share one size: only the first of each size gets the stronger rule above it. */
+.size-chart tr.size-chart-group > * {
+	border-top: 1px solid var(--pink);
+}
+/* The five-column body table fits a 390px phone; the other charts keep their padding. */
+@media (max-width: 420px) {
+	.size-chart table + table th,
+	.size-chart table + table td {
+		padding: 9px 6px;
+	}
+}
 .size-chart tr[aria-current="true"] {
 	background: #f3e9e4;
 }

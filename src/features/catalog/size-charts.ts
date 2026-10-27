@@ -13,6 +13,10 @@ export type SizeChart = {
 	hint?: string;
 	unit: "cm" | "kg";
 	rows: Record<string, string>;
+	/** Height–weight guide: one row per height band, several per size (sets). */
+	byHeight?: { size: string; height: string; weight: string }[];
+	/** Body measurements in cm, one value per column for each size. */
+	body?: { columns: string[]; rows: Record<string, string[]> };
 };
 
 const waist = (title: string): SizeChart => ({
@@ -34,7 +38,39 @@ const charts: Record<string, SizeChart> = {
 	},
 };
 
+// Set bộ chart from the owner's ELIMAZ image (2026-10-27): weight by height band, plus body measurements.
+const heights = ["1m50 – 1m53", "1m55 – 1m58", "1m60 – 1m65"];
+const setWeights: Record<string, [string, string, string]> = {
+	S: ["43–45", "44–46", "46–49"],
+	M: ["48–50", "49–52", "52–54"],
+	L: ["52–55", "54–57", "55–60"],
+	XL: ["58–60", "60–62", "62–65"],
+	XXL: ["63–65", "65–67", "67–69"],
+};
+const sets: SizeChart = {
+	title: "Set bộ",
+	measure: "Cân nặng",
+	unit: "kg",
+	// Whole range per size, for the hint next to each size button.
+	rows: { S: "43–49", M: "48–54", L: "52–60", XL: "58–65", XXL: "63–69" },
+	byHeight: Object.entries(setWeights).flatMap(([size, weights]) =>
+		weights.map((weight, i) => ({ size, height: heights[i], weight })),
+	),
+	body: {
+		columns: ["Ngực", "Eo", "Mông", "Eo rốn"],
+		rows: {
+			S: ["81–84", "65–69", "86–89", "70"],
+			M: ["85–88", "70–73", "90–93", "74"],
+			L: ["89–91", "74–77", "94–97", "78"],
+			XL: ["92–95", "78–80", "98–101", "82"],
+			XXL: ["96–99", "81–84", "102–105", "86"],
+		},
+	},
+};
+
 export function sizeChartFor(categoryName: string) {
+	// "Set Bộ" in Nhanh (and product names such as "EB27.009 SET BỘ - GHI"); not a menu department.
+	if (/\bset\b/i.test(categoryName)) return sets;
 	const key = departmentOf(categoryName)?.key;
 	return key ? charts[key] : undefined;
 }
