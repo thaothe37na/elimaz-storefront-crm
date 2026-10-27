@@ -1,0 +1,80 @@
+import { expect, test } from "@playwright/test";
+
+// Owner 28/10 ("học theo SHEIN"): one product grid everywhere, categories in the desktop menu row, no MỚI badge or
+// "Đã bán" line on cards.
+const columns = async (page: import("@playwright/test").Page) =>
+	page
+		.locator("main .product-grid")
+		.first()
+		.evaluate(
+			(grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+		);
+
+for (const [width, cols] of [
+	[390, 2],
+	[700, 3],
+	[1000, 4],
+	[1440, 5],
+] as const)
+	test(`catalog, search and home share the ${cols}-column grid with 3:4 photos at ${width}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		for (const url of ["/san-pham", "/tim-kiem?q=v%C3%A1y", "/"]) {
+			await page.goto(url);
+			await expect(page.locator("main .product-card").first()).toBeVisible();
+			expect(await columns(page)).toBe(cols);
+			const box = await page
+				.locator("main .product-picture")
+				.first()
+				.boundingBox();
+			expect(
+				Math.abs((box?.height ?? 0) / (box?.width ?? 1) - 4 / 3),
+			).toBeLessThan(0.02);
+			await expect(page.locator(".badge-new, .card-sold")).toHaveCount(0);
+			expect(
+				await page.evaluate(
+					() => document.documentElement.scrollWidth <= innerWidth,
+				),
+			).toBe(true);
+		}
+		// "Thiết kế mới" shows two full rows at every width.
+		await page.goto("/");
+		const latest = page.getByRole("region", { name: "Thiết kế mới" });
+		const total = await latest.locator(".product-card").count();
+		await expect(latest.locator(".product-card:visible")).toHaveCount(
+			Math.min(total, cols * 2),
+		);
+	});
+
+test("desktop menu row lists every category and marks the open one", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/");
+	const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
+	await expect(
+		nav.getByRole("link", { name: "Tất cả", exact: true }),
+	).toBeVisible();
+	await expect(nav.getByRole("link", { name: "Bộ sưu tập" })).toBeVisible();
+	const circles = page
+		.getByRole("navigation", { name: "Danh mục" })
+		.getByRole("link");
+	const names = (await circles.allInnerTexts())
+		.map((n) => n.trim().split("\n").pop()?.trim() ?? "")
+		.filter((n) => n !== "Tất cả");
+	expect(names.length).toBeGreaterThan(0);
+	for (const name of names)
+		await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+	await nav.getByRole("link", { name: names[0], exact: true }).click();
+	await expect(page).toHaveURL(/categoryId=/);
+	await expect(
+		nav.getByRole("link", { name: names[0], exact: true }),
+	).toHaveAttribute("aria-current", "page");
+	await expect(
+		nav.getByRole("link", { name: "Tất cả", exact: true }),
+	).not.toHaveAttribute("aria-current", "page");
+	// The row fits without scrolling at the narrowest desktop width.
+	await page.setViewportSize({ width: 1000, height: 900 });
+	expect(await nav.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+});

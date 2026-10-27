@@ -65,14 +65,12 @@ export default function Page() {
 				]
 			: [];
 	});
-	// Newest first from Nhanh's creation order (owner brief: new shirts every week show up on their own).
-	const newest = available.slice(0, 6);
 	const duo = shelves
 		.map((shelf) => ({ shelf, products: shelfProducts(shelf, available) }))
 		.filter((x) => x.products.length > 0);
 	return (
 		<>
-			{slides.length > 0 && <HomeHero slides={slides} newest={newest} />}
+			{slides.length > 0 && <HomeHero slides={slides} />}
 			<HomeShipping threshold={siteConfig().freeShipThreshold} />
 			<nav className="home-circles" aria-label="Danh mục">
 				{categories.map((c) => {

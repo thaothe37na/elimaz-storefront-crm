@@ -14,7 +14,7 @@ export function HomeProducts({
 	const [category, setCategory] = useState("");
 	const selected = items
 		.filter((p) => !category || p.categoryId === category)
-		.slice(0, 12);
+		.slice(0, 10);
 	return (
 		<section className="home-new" aria-labelledby="home-new-heading">
 			<div className="section-head">

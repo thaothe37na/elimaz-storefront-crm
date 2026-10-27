@@ -101,7 +101,7 @@ export default async function Page({
 								p.mediaStatus === "AVAILABLE" &&
 								!pairs.some((x) => x.id === p.id),
 						)
-						.slice(0, 4)
+						.slice(0, 5)
 						.map((p) => (
 							<ProductCard key={p.id} product={p} />
 						))}

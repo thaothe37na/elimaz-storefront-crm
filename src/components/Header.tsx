@@ -1,7 +1,7 @@
 "use client";
 import { Heart, ShoppingBag, Truck } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
 import type { Category } from "../features/commerce/contracts";
 import { searchSuggestions } from "../features/content/config";
@@ -15,12 +15,50 @@ import Link from "./SmartLink";
 const FULL_PREFETCH = { kind: "full" } as unknown as Parameters<
 	ReturnType<typeof useRouter>["prefetch"]
 >[1];
-// "Sản phẩm" is already newest first, so there is no separate "Hàng mới" entry (old /san-pham?sort=newest links still work).
-const nav = [
-	["Sản phẩm", "/san-pham"],
-	["Danh mục", "/danh-muc"],
-	["Bộ sưu tập", "/bo-suu-tap"],
-];
+/**
+ * Desktop menu row, SHEIN-style (owner 28/10): every category is one click away instead of behind "Danh mục".
+ * "Tất cả" is the whole catalogue (newest first); the row scrolls sideways if the categories ever outgrow it.
+ */
+function DesktopNav({
+	categories,
+	offers,
+}: {
+	categories: Category[];
+	offers: boolean;
+}) {
+	const path = usePathname();
+	const categoryId = useSearchParams().get("categoryId");
+	const links: [string, string, boolean][] = [
+		["Tất cả", "/san-pham", path === "/san-pham" && !categoryId],
+		...categories.map(
+			(c) =>
+				[
+					c.name,
+					"/san-pham?categoryId=" + encodeURIComponent(c.id),
+					path === "/san-pham" && categoryId === c.id,
+				] as [string, string, boolean],
+		),
+		["Bộ sưu tập", "/bo-suu-tap", path.startsWith("/bo-suu-tap")],
+		...(offers
+			? [
+					["Ưu đãi", "/uu-dai", path.startsWith("/uu-dai")] as [
+						string,
+						string,
+						boolean,
+					],
+				]
+			: []),
+	];
+	return (
+		<nav className="desktop-nav" aria-label="Điều hướng chính">
+			{links.map(([name, url, current]) => (
+				<Link key={url} href={url} aria-current={current ? "page" : undefined}>
+					{name}
+				</Link>
+			))}
+		</nav>
+	);
+}
 /**
  * Approved header (2026-10-23): wordmark · wide search · "Đơn hàng" with its label · heart · bag, the three menu
  * links on a second row. Phones show the wordmark, the search and the bag beside it (owner 28/10: product pages hide
@@ -35,7 +73,6 @@ export function Header({
 	offers?: boolean;
 	announcements?: string[];
 }) {
-	const links = offers ? [...nav, ["Ưu đãi", "/uu-dai"]] : nav;
 	const count = useCart().reduce((n, line) => n + line.quantity, 0);
 	const [query, setQuery] = useState(""),
 		[open, setOpen] = useState(false),
@@ -188,17 +225,26 @@ export function Header({
 						</Link>
 					</div>
 				</div>
-				<nav className="desktop-nav" aria-label="Điều hướng chính">
-					{links.map(([name, url]) => (
-						<Link
-							key={name}
-							href={url}
-							aria-current={path.startsWith(url) ? "page" : undefined}
-						>
-							{name}
-						</Link>
-					))}
-				</nav>
+				{/* useSearchParams needs a Suspense boundary; the fallback is the same row without the current marker. */}
+				<Suspense
+					fallback={
+						<nav className="desktop-nav" aria-label="Điều hướng chính">
+							<Link href="/san-pham">Tất cả</Link>
+							{categories.map((c) => (
+								<Link
+									key={c.id}
+									href={"/san-pham?categoryId=" + encodeURIComponent(c.id)}
+								>
+									{c.name}
+								</Link>
+							))}
+							<Link href="/bo-suu-tap">Bộ sưu tập</Link>
+							{offers && <Link href="/uu-dai">Ưu đãi</Link>}
+						</nav>
+					}
+				>
+					<DesktopNav categories={categories} offers={offers} />
+				</Suspense>
 			</header>
 		</>
 	);

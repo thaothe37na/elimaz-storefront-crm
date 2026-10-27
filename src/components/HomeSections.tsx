@@ -59,13 +59,11 @@ export function MiniProduct({
  * Approved homepage banner (2026-10-23 prototype): a short swipeable banner so categories and products reach the
  * first phone screen. Phones show two priced picks inside the banner; desktop shows "Mẫu mới ra mắt" beside it.
  */
-export function HomeHero({
-	slides,
-	newest,
-}: {
-	slides: HeroSlide[];
-	newest: PublicProduct[];
-}) {
+/**
+ * One compact banner carousel across the page (owner 28/10: SHEIN-style, low enough that the first screen also shows
+ * the categories and products; no tiles repeating the category menu).
+ */
+export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 	const track = useRef<HTMLDivElement>(null);
 	const [active, setActive] = useState(0);
 	function go(index: number) {
@@ -126,6 +124,23 @@ export function HomeHero({
 									{slide.cta} <ArrowRight size={16} aria-hidden="true" />
 								</Link>
 							</div>
+							{/* Desktop: the category's photos side by side, uncropped, beside the copy (a portrait photo
+							    stretched across a low banner showed only a collar). */}
+							<div className="home-hero-gallery" aria-hidden="true">
+								{[
+									slide.image,
+									...slide.picks.map(
+										(p) => Object.values(p.galleryByColor)[0]?.[0],
+									),
+								]
+									.filter((i): i is { url: string; alt: string } => !!i)
+									.slice(0, 3)
+									.map((i) => (
+										<span key={i.url}>
+											<Image src={i.url} alt="" fill sizes="240px" />
+										</span>
+									))}
+							</div>
 							{slide.picks.length > 0 && (
 								<div className="home-hero-picks">
 									{slide.picks.map((p) => (
@@ -157,21 +172,6 @@ export function HomeHero({
 					</div>
 				)}
 			</div>
-			{newest.length > 0 && (
-				<div className="home-hero-shelf">
-					<p>
-						<span>Mẫu mới ra mắt</span>
-						<Link href="/san-pham" className="text-link">
-							Xem tất cả <ArrowRight size={14} aria-hidden="true" />
-						</Link>
-					</p>
-					<div>
-						{newest.map((p) => (
-							<MiniProduct key={p.id} product={p} />
-						))}
-					</div>
-				</div>
-			)}
 		</section>
 	);
 }

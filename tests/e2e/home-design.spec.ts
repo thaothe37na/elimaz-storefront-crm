@@ -14,7 +14,7 @@ for (const width of [390, 1440])
 			hero.getByRole("button", { name: "Xem banner 2" }),
 		).toHaveAttribute("aria-current", "true");
 		await hero.getByRole("button", { name: "Xem banner 1" }).click();
-		// Phones: two priced picks inside the banner; desktop: "Mẫu mới ra mắt" beside it.
+		// Phones: two priced picks inside the banner; desktop (owner 28/10, SHEIN-style): one compact banner, no picks.
 		if (width < 1000) {
 			const picks = hero
 				.locator(".home-hero-slide")
@@ -22,10 +22,9 @@ for (const width of [390, 1440])
 				.locator(".hero-pick");
 			await expect(picks.first()).toBeVisible();
 			await expect(picks.first()).toContainText("₫");
-			await expect(hero.locator(".home-hero-shelf")).toBeHidden();
 		} else {
-			await expect(hero.getByText("Mẫu mới ra mắt")).toBeVisible();
 			await expect(hero.locator(".home-hero-picks").first()).toBeHidden();
+			expect((await hero.boundingBox())?.height ?? 999).toBeLessThanOrEqual(300);
 		}
 		// Free shipping is counted from this cart (SITE_FREE_SHIP_THRESHOLD=500000 in e2e).
 		await expect(page.locator(".home-shipping")).toContainText(

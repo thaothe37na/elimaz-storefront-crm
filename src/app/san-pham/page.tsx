@@ -27,7 +27,8 @@ export default async function Page({
 		query.delete(key);
 	}
 	const filters = catalogFiltersFromSearch(query);
-	filters.size ??= 6;
+	// 20 a page fills whole rows of the 2-, 4- and 5-column grid (owner 28/10, SHEIN-style).
+	filters.size ??= 20;
 	const api = readCommerce(),
 		categories = api.categories();
 	const attributeFiltered = Object.keys(attributes).length > 0;

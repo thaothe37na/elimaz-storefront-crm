@@ -16,6 +16,7 @@ import { track } from "../features/analytics/track";
 import { addToCart, cartWriteMessage } from "../features/cart/store";
 import type { DeliveryEstimate as DeliveryEstimateValue } from "../features/catalog/delivery";
 import { sizeChartFor, sizeHint } from "../features/catalog/size-charts";
+import { soldLabel } from "../features/catalog/sold";
 import { sortSizes } from "../features/catalog/sizes";
 import { colorLabel, swatchStyle } from "../features/catalog/swatch";
 import {
@@ -248,6 +249,12 @@ export function ProductDetails({
 									</strong>
 									<span>({reviews.summary.count} đánh giá)</span>
 								</a>
+							)}
+							{/* "Đã bán …" lives here, not on product cards (owner 28/10: the home looked crowded). */}
+							{soldLabel(product.soldRecently) && (
+								<span className="product-sold">
+									{soldLabel(product.soldRecently)}
+								</span>
 							)}
 						</div>
 						{price !== undefined &&

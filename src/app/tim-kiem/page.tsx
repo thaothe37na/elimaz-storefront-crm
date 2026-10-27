@@ -14,7 +14,8 @@ export default async function Page({
 	for (const [k, v] of Object.entries(params))
 		if (typeof v === "string") query.set(k, v);
 	const filters = catalogFiltersFromSearch(query);
-	filters.size ??= 6;
+	// 20 a page fills whole rows of the 2-, 4- and 5-column grid (owner 28/10, SHEIN-style).
+	filters.size ??= 20;
 	const q = filters.q ?? "",
 		api = readCommerce(),
 		page = q ? api.catalog(filters) : { items: [], total: 0, next: null };

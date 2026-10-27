@@ -569,10 +569,29 @@ textarea:focus-visible {
 	}
 }
 /* Product and discovery */
+/* One product grid for every list (home, catalog, search, collections, wishlist, related), SHEIN-style (owner 28/10):
+   2 columns on phones, 3 on small tablets, 4 on tablets/small laptops, 5 from 1200px; 3:4 photos. */
 .product-grid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 28px 12px;
+	gap: 24px 10px;
+}
+@media (min-width: 600px) {
+	.product-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 28px 14px;
+	}
+}
+@media (min-width: 900px) {
+	.product-grid {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+@media (min-width: 1200px) {
+	.product-grid {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 32px 16px;
+	}
 }
 .product-card {
 	min-width: 0;
@@ -580,14 +599,17 @@ textarea:focus-visible {
 .product-picture {
 	position: relative;
 	background: var(--surface);
-	aspect-ratio: 2 / 3;
+	aspect-ratio: 3 / 4;
 	overflow: hidden;
 	display: block;
 }
+/* Nhanh photos are 2:3; the 3:4 crop takes a little more from the top, which also hides the product code Nhanh
+   prints in that corner. */
 .product-picture img {
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
+	object-position: center 40%;
 }
 .product-picture .no-image {
 	display: flex;
@@ -626,6 +648,14 @@ textarea:focus-visible {
 		line-clamp: 2;
 		overflow: hidden;
 		min-height: 3.1em;
+	}
+}
+/* Wider screens: one line, the rest behind an ellipsis (the full name is on the product page). */
+@media (min-width: 640px) {
+	.product-card h3 {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 	}
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -693,16 +723,10 @@ textarea:focus-visible {
 .color-other {
 	background: #d9c7c1;
 }
-.card-tags {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	margin-left: auto;
-	white-space: nowrap;
-}
 .color-count {
 	font-size: 9px;
 	color: var(--muted);
+	margin-left: auto;
 }
 .catalog-page > .breadcrumbs {
 	margin-bottom: var(--space-lg);
@@ -836,10 +860,6 @@ textarea:focus-visible {
 	color: var(--muted);
 }
 @media (min-width: 1000px) {
-	.product-grid {
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 36px 24px;
-	}
 	.product-card h3 {
 		font-size: 13px;
 	}
@@ -4795,15 +4815,6 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	font-size: 12px;
 	color: var(--success);
 }
-.badge-new {
-	padding: 2px 6px;
-	border: 1px solid var(--brand);
-	color: var(--brand);
-	font-size: 9px;
-	font-weight: 600;
-	line-height: 1.4;
-	letter-spacing: 0.08em;
-}
 .guide-list {
 	display: grid;
 	gap: 12px;
@@ -5550,7 +5561,7 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	background: linear-gradient(
 		180deg,
 		rgba(0, 0, 0, 0) 40%,
-		rgba(20, 14, 10, 0.72) 100%
+		rgba(0, 0, 0, 0.72) 100%
 	);
 }
 .dh-hero-copy {
@@ -5705,7 +5716,7 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	content: "";
 	position: absolute;
 	inset: 0;
-	background: linear-gradient(180deg, transparent 45%, rgba(20, 14, 10, 0.7));
+	background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, 0.7));
 }
 .dh-cat > div {
 	position: absolute;
@@ -6206,17 +6217,37 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 		height: 22px;
 		stroke-width: 1.5;
 	}
+	/* Every category in one black band under the logo row (owner 28/10, SHEIN-style: shoppers see at once what ELIMAZ
+	   sells); scrolls sideways rather than wrapping if the categories ever outgrow it. */
 	.site-header .desktop-nav {
 		display: flex;
-		justify-content: center;
+		justify-content: safe center;
 		align-items: center;
-		gap: 44px;
-		height: 46px;
+		gap: 40px;
+		height: 48px;
 		margin: 0;
-		border-top: 1px solid #f2f2f2;
+		padding: 0 24px;
+		overflow-x: auto;
+		scrollbar-width: none;
+		background: var(--brand);
+		color: var(--paper);
 		font-size: 13px;
-		letter-spacing: 0.08em;
+		font-weight: 600;
+		letter-spacing: 0.1em;
 		text-transform: uppercase;
+	}
+	.site-header .desktop-nav a {
+		padding: 6px 0;
+		border-bottom: 2px solid transparent;
+	}
+	.site-header .desktop-nav a:hover,
+	.site-header .desktop-nav a[aria-current="page"] {
+		color: var(--paper);
+		text-decoration: none;
+		border-bottom-color: var(--paper);
+	}
+	.site-header .desktop-nav::-webkit-scrollbar {
+		display: none;
 	}
 }
 /* Phone tab bar (approved header option B). */
@@ -6422,14 +6453,17 @@ body:has(.tab-bar) .contact-actions {
 	object-fit: cover;
 	object-position: center 22%;
 }
+.home-hero-gallery {
+	display: none;
+}
 .home-hero-slide::after {
 	content: "";
 	position: absolute;
 	inset: 0;
 	background: linear-gradient(
 		90deg,
-		rgba(43, 30, 22, 0.62),
-		rgba(43, 30, 22, 0.1) 70%
+		rgba(0, 0, 0, 0.62),
+		rgba(0, 0, 0, 0.1) 70%
 	);
 	pointer-events: none;
 }
@@ -6543,9 +6577,6 @@ body:has(.tab-bar) .contact-actions {
 	width: 18px;
 	background: #fff;
 }
-.home-hero-shelf {
-	display: none;
-}
 .home-shipping {
 	display: grid;
 	grid-template-columns: 1fr auto;
@@ -6629,16 +6660,33 @@ body:has(.tab-bar) .contact-actions {
 	width: 24px;
 	height: 24px;
 }
+/* Home "Thiết kế mới": two full rows at every width (2×2 phones, 3×2, 4×2, 5×2 desktop). */
 .home-sections > .home-new .product-card:nth-child(n + 5) {
 	display: none;
 }
-/* Home "Thiết kế mới": 3:4 photos, shorter than the catalog's 2:3. The crop takes a little more from the top, which
-   also hides the product code Nhanh prints in the photo's corner. */
-.home-new .product-picture {
-	aspect-ratio: 3 / 4;
+@media (min-width: 600px) {
+	.home-sections > .home-new .product-card:nth-child(n + 5) {
+		display: block;
+	}
+	.home-sections > .home-new .product-card:nth-child(n + 7) {
+		display: none;
+	}
 }
-.home-new .product-picture img {
-	object-position: center 40%;
+@media (min-width: 900px) {
+	.home-sections > .home-new .product-card:nth-child(n + 7) {
+		display: block;
+	}
+	.home-sections > .home-new .product-card:nth-child(n + 9) {
+		display: none;
+	}
+}
+@media (min-width: 1200px) {
+	.home-sections > .home-new .product-card:nth-child(n + 9) {
+		display: block;
+	}
+	.home-sections > .home-new .product-card:nth-child(n + 11) {
+		display: none;
+	}
 }
 .home-duo {
 	display: grid;
@@ -6729,13 +6777,59 @@ body:has(.tab-bar) .contact-actions {
 	margin: 24px auto 0;
 }
 @media (min-width: 1000px) {
+	/* One compact banner across the page (owner 28/10, SHEIN-style): low, so the first screen also shows the
+	   categories and the first products. Copy on the left, the category's photos uncropped on the right. */
 	.home-hero {
 		display: grid;
-		grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-		grid-template-rows: 460px;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: 300px;
 		width: min(1184px, calc(100% - 96px));
 		margin: 20px auto 0;
-		background: none;
+		background: var(--surface);
+	}
+	.home-hero-slide {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+	}
+	.home-hero-slide > img,
+	.home-hero-slide::after {
+		display: none;
+	}
+	.home-hero-gallery {
+		display: flex;
+		gap: 4px;
+		height: 100%;
+	}
+	.home-hero-gallery > span {
+		position: relative;
+		height: 100%;
+		aspect-ratio: 3 / 4;
+		overflow: hidden;
+	}
+	.home-hero-gallery img {
+		object-fit: cover;
+		object-position: center 65%;
+	}
+	.home-hero .home-hero-copy,
+	.home-hero .home-hero-copy .kicker {
+		position: static;
+		color: var(--ink);
+	}
+	.home-hero .home-hero-copy {
+		padding-left: 56px;
+	}
+	.home-hero .home-hero-copy .kicker {
+		color: var(--muted);
+	}
+	.home-hero .home-hero-cta {
+		border-bottom-color: var(--ink);
+	}
+	.home-hero .home-hero-dots span {
+		background: rgb(0 0 0 / 0.2);
+	}
+	.home-hero .home-hero-dots [aria-current="true"] span {
+		background: var(--brand);
 	}
 	.home-hero-banner,
 	.home-hero-track,
@@ -6750,7 +6844,7 @@ body:has(.tab-bar) .contact-actions {
 	}
 	.home-hero-copy h1,
 	.home-hero-copy h2 {
-		font-size: 48px;
+		font-size: 36px;
 	}
 	.home-hero-cta {
 		font-size: 13px;
@@ -6761,34 +6855,6 @@ body:has(.tab-bar) .contact-actions {
 	.home-hero-dots {
 		left: 38px;
 		bottom: 14px;
-	}
-	.home-hero-shelf {
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
-		padding: 24px 26px;
-		background: var(--surface);
-		overflow: hidden;
-	}
-	.home-hero-shelf > p {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		margin: 0;
-		font-size: 14px;
-		font-weight: 600;
-	}
-	.home-hero-shelf .text-link {
-		font-size: 11px;
-		font-weight: 500;
-	}
-	.home-hero-shelf > div {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 14px;
-	}
-	.home-hero-shelf .mini-product-image {
-		aspect-ratio: 1 / 1;
 	}
 	.home-shipping {
 		width: min(1184px, calc(100% - 96px));
@@ -6813,18 +6879,7 @@ body:has(.tab-bar) .contact-actions {
 		width: 104px;
 		height: 104px;
 	}
-	/* Desktop: two rows of five (six from 1300px) smaller cards, SHEIN-style (owner 28/10: three oversized cards on a
-	   wide Mac, then "nhìn to, chiều cao dài quá"). */
-	.home-sections > .home-new .product-card:nth-child(n + 5) {
-		display: block;
-	}
-	.home-new > .product-grid {
-		grid-template-columns: repeat(5, minmax(0, 1fr));
-		gap: 28px 16px;
-	}
-	.home-sections > .home-new .product-card:nth-child(n + 11) {
-		display: none;
-	}
+
 	.home-duo {
 		gap: 20px;
 	}
@@ -8119,10 +8174,8 @@ body:has(.tab-bar) .contact-actions {
 		background: transparent;
 	}
 }
-.card-sold {
-	margin: 2px 0 0;
+.product-sold {
 	color: var(--brand);
-	font-size: 11px;
 	font-weight: 600;
 }
 @media (min-width: 1000px) {
@@ -8549,7 +8602,7 @@ body:has(.tab-bar) .contact-actions {
 	border: 1px solid var(--rule);
 	border-radius: 10px;
 	background: var(--paper);
-	box-shadow: 0 10px 30px rgba(43, 33, 27, 0.14);
+	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
 	font-size: 12.5px;
 	line-height: 1.6;
 	color: var(--ink);
@@ -8597,12 +8650,22 @@ body:has(.tab-bar) .contact-actions {
 		font-size: 13px;
 	}
 }
-/* Home "Thiết kế mới" from 1300px: six columns, twelve cards (after the 1000px rules so it wins). */
-@media (min-width: 1300px) {
-	.home-new > .product-grid {
-		grid-template-columns: repeat(6, minmax(0, 1fr));
+/* "Sản phẩm gợi ý" on the product page: exactly one full row of the shared grid (2×2 on phones). */
+.related-products > .product-grid > .product-card:nth-child(n + 5) {
+	display: none;
+}
+@media (min-width: 600px) {
+	.related-products > .product-grid > .product-card:nth-child(n + 4) {
+		display: none;
 	}
-	.home-sections > .home-new .product-card:nth-child(-n + 12) {
+}
+@media (min-width: 900px) {
+	.related-products > .product-grid > .product-card:nth-child(4) {
+		display: block;
+	}
+}
+@media (min-width: 1200px) {
+	.related-products > .product-grid > .product-card:nth-child(5) {
 		display: block;
 	}
 }
