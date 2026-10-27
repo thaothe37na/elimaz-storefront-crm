@@ -2,6 +2,7 @@
 import { ChevronLeft, LockKeyhole } from "lucide-react";
 import { useEffect, useState } from "react";
 import { support } from "../features/content/config";
+import { BrandLogo } from "./BrandLogo";
 import Link from "./SmartLink";
 
 /**
@@ -50,7 +51,7 @@ export function FocusedHeader({ checkout }: { checkout: boolean }) {
 					</Link>
 				)}
 				<Link className="wordmark" href="/" aria-label="ELIMAZ — Trang chủ">
-					ELIMAZ
+					<BrandLogo />
 				</Link>
 				<span className="focus-safe">
 					<LockKeyhole aria-hidden="true" />

@@ -14,7 +14,7 @@ const photo = async (name: string) =>
 	`data:image/jpeg;base64,${(await readFile(join(root, "public/media/fixture", name))).toString("base64")}`;
 
 export default async function Image() {
-	const [playfair, playfairVi, montserrat, montserratVi, left, right] =
+	const [playfair, playfairVi, montserrat, montserratVi, left, right, mark] =
 		await Promise.all([
 			font("playfair-display", "playfair-display-latin-400-normal.woff"),
 			font("playfair-display", "playfair-display-vietnamese-400-normal.woff"),
@@ -22,6 +22,7 @@ export default async function Image() {
 			font("montserrat", "montserrat-vietnamese-500-normal.woff"),
 			photo("product-2.jpg"),
 			photo("product-1.jpg"),
+			readFile(join(root, "public/brand/monogram-black.png")),
 		]);
 	// Photos are cropped from the top so the product-code label in the corner stays out of frame.
 	const tile = (src: string) => (
@@ -49,8 +50,8 @@ export default async function Image() {
 				display: "flex",
 				width: "100%",
 				height: "100%",
-				background: "#f5f1ed",
-				color: "#2b211b",
+				background: "#ffffff",
+				color: "#000000",
 			}}
 		>
 			<div
@@ -65,12 +66,20 @@ export default async function Image() {
 				<div
 					style={{
 						display: "flex",
+						alignItems: "center",
+						gap: 20,
 						fontFamily: "Montserrat",
 						fontSize: 20,
 						letterSpacing: 6,
-						color: "#6b4f3f",
+						color: "#000000",
 					}}
 				>
+					<img
+						src={`data:image/png;base64,${mark.toString("base64")}`}
+						alt=""
+						width={72}
+						height={72}
+					/>
 					THỜI TRANG CÔNG SỞ NỮ
 				</div>
 				<div style={{ display: "flex", flexDirection: "column" }}>
@@ -90,7 +99,7 @@ export default async function Image() {
 							display: "flex",
 							width: 72,
 							height: 2,
-							background: "#6b4f3f",
+							background: "#000000",
 							margin: "30px 0 26px",
 						}}
 					/>
@@ -110,7 +119,7 @@ export default async function Image() {
 						display: "flex",
 						fontFamily: "Montserrat",
 						fontSize: 22,
-						color: "#70665f",
+						color: "#6b6b6b",
 					}}
 				>
 					Feel free to buy · elimaz.com

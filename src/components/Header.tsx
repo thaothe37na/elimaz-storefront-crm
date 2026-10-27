@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
 import type { Category } from "../features/commerce/contracts";
 import { searchSuggestions } from "../features/content/config";
+import { BrandLogo } from "./BrandLogo";
 import { FocusedHeader, focusedPath, rememberBrowse } from "./FocusedChrome";
 import { SearchField } from "./SearchField";
 import { SearchPreview } from "./SearchPreview";
@@ -79,7 +80,7 @@ export function Header({
 			<header className="site-header">
 				<div className="header-inner">
 					<Link className="wordmark" href="/" aria-label="ELIMAZ — Trang chủ">
-						ELIMAZ
+						<BrandLogo tagline />
 					</Link>
 					<form
 						ref={box}

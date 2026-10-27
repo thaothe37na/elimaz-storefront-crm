@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { acceptedPayments, support } from "../features/content/config";
 import type { SiteConfig } from "../server/site/config";
+import { BrandLogo } from "./BrandLogo";
 import { CookieSettingsLink } from "./CookieConsent";
 import { FocusedFooter, focusedPath } from "./FocusedChrome";
 import { NewsletterForm } from "./NewsletterForm";
@@ -140,8 +141,8 @@ export function Footer({
 		<footer className="footer" ref={root}>
 			<div className="footer-inner">
 				<div className="footer-brand">
-					<Link className="wordmark" href="/">
-						ELIMAZ
+					<Link className="wordmark" href="/" aria-label="ELIMAZ — Trang chủ">
+						<BrandLogo />
 					</Link>
 					<p>Feel free to buy · Thoải mái mua sắm.</p>
 				</div>

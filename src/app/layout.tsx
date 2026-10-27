@@ -47,7 +47,7 @@ function analyticsIds() {
 }
 // interactive-widget: Android Chrome shrinks the page for the keyboard (iOS does not; see KeyboardInset).
 export const viewport: Viewport = {
-	themeColor: "#6b4f3f",
+	themeColor: "#000000",
 	interactiveWidget: "resizes-content",
 };
 export function generateMetadata(): Metadata {
