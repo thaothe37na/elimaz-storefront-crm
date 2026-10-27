@@ -70,7 +70,6 @@ export function ProductCard({
 						</span>
 					)}
 				</Link>
-				{isNew(product) && <span className="badge-new">MỚI</span>}
 				<WishlistButton
 					slug={product.slug}
 					variantId={product.variants[0]?.id}
@@ -96,8 +95,15 @@ export function ProductCard({
 						<span className="swatch-color" style={swatchStyle(c)} />
 					</button>
 				))}
-				{colors.length > 0 && (
-					<small className="color-count">{colors.length} màu</small>
+				{/* "MỚI" sits beside the colour count, not on the photo: Nhanh photos carry the product code in that corner
+				    (owner 28/10: the badge over it read "E MỚI 56"). */}
+				{(isNew(product) || colors.length > 0) && (
+					<span className="card-tags">
+						{isNew(product) && <span className="badge-new">MỚI</span>}
+						{colors.length > 0 && (
+							<small className="color-count">{colors.length} màu</small>
+						)}
+					</span>
 				)}
 			</div>
 			<h3>

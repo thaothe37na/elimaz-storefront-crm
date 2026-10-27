@@ -693,10 +693,16 @@ textarea:focus-visible {
 .color-other {
 	background: #d9c7c1;
 }
+.card-tags {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-left: auto;
+	white-space: nowrap;
+}
 .color-count {
 	font-size: 9px;
 	color: var(--muted);
-	margin-left: auto;
 }
 .catalog-page > .breadcrumbs {
 	margin-bottom: var(--space-lg);
@@ -924,9 +930,6 @@ textarea:focus-visible {
 	}
 	.home-sections .section-head .kicker {
 		font-size: 10px;
-	}
-	.home-new > .product-grid {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 }
 .product-page {
@@ -4793,16 +4796,13 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	color: var(--success);
 }
 .badge-new {
-	position: absolute;
-	top: 8px;
-	left: 8px;
-	pointer-events: none;
-	padding: 3px 8px;
-	background: var(--paper);
+	padding: 2px 6px;
+	border: 1px solid var(--brand);
 	color: var(--brand);
-	font-size: 10px;
+	font-size: 9px;
 	font-weight: 600;
-	letter-spacing: 0.06em;
+	line-height: 1.4;
+	letter-spacing: 0.08em;
 }
 .guide-list {
 	display: grid;
@@ -6805,8 +6805,9 @@ body:has(.tab-bar) .contact-actions {
 		width: 104px;
 		height: 104px;
 	}
-	.home-sections > .home-new .product-card:nth-child(n + 4) {
-		display: none;
+	/* Desktop: two full rows of four, like the catalog (owner 28/10: three oversized cards on a wide Mac). */
+	.home-sections > .home-new .product-card:nth-child(n + 5) {
+		display: block;
 	}
 	.home-duo {
 		gap: 20px;
