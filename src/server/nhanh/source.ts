@@ -13,7 +13,7 @@ import {
 	pickByUsage,
 	pickCarrier,
 } from "./mapping";
-import { productCode } from "./naming";
+import { productCode, productDisplayName } from "./naming";
 import { createNhanhPromotionSource } from "./promotions";
 import { catalogRevision, createNhanhStore } from "./store";
 import { inventoryUpdates, refreshInBackground } from "./sync";
@@ -234,7 +234,7 @@ export function createNhanhSource(
 				if (urls.length)
 					galleryByColor[color] = urls.map((url) => ({
 						url,
-						alt: `${m.name.trim()} · ${color}`,
+						alt: `${productDisplayName(m.name)} · ${color}`,
 					}));
 			}
 			// Only models with at least one photo are sold on the web (owner decision 22/10); NHANH_REQUIRE_IMAGES=0 lists all.
@@ -247,8 +247,7 @@ export function createNhanhSource(
 				sourceModelId: m.id,
 				id: `nhanh-model-${m.id}`,
 				slug: `${slugify(m.name) || "san-pham"}-${m.id}`,
-				// Exactly as staff typed it in Nhanh (owner 28/10: "tên y như Nhanh"); the 22/10 tidy-up rule is retired.
-				name: m.name.trim(),
+				name: productDisplayName(m.name),
 				...(productCode(m.name, m.code)
 					? { code: productCode(m.name, m.code) }
 					: {}),
