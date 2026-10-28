@@ -17,7 +17,7 @@ import {
 	setCampaignState,
 } from "../campaigns/store";
 import type { PublicProduct } from "../../features/commerce/contracts";
-import { bannerSchema, MAX_BANNERS, resolveBanners } from "../banners/rules";
+import { bannerSchema, explainBanners, MAX_BANNERS } from "../banners/rules";
 import { BannerError, bannerSnapshot, saveBanners } from "../banners/store";
 import { listContactRequests, markContactHandled } from "../contact/service";
 import { readNhanhSettings, readStoredToken } from "../nhanh/config";
@@ -613,6 +613,16 @@ export function createAdminHandler(config: Config) {
 							status: campaignStatus(c, now),
 						})),
 						categories: config.categories?.() ?? [],
+						// For the "pin products" picker: every listed product with its photo and category.
+						products: (config.homeProducts?.() ?? []).map((p) => ({
+							id: p.id,
+							name: p.name,
+							...(p.code ? { code: p.code } : {}),
+							categoryId: p.categoryId,
+							...(thumbnail(p, config.origin)
+								? { imageUrl: thumbnail(p, config.origin) }
+								: {}),
+						})),
 						now: new Date(now).toISOString(),
 					},
 				});
@@ -624,7 +634,7 @@ export function createAdminHandler(config: Config) {
 					})
 					.safeParse(await body(request));
 				if (!input.success) return fail("INVALID_INPUT", 400);
-				const shown = resolveBanners(input.data.banners, {
+				const explained = explainBanners(input.data.banners, {
 					products: config.homeProducts?.() ?? [],
 					categories: config.categories?.() ?? [],
 					campaigns: promoFlags().campaigns
@@ -632,7 +642,12 @@ export function createAdminHandler(config: Config) {
 						: { revision: 0, campaigns: [] },
 					now: Date.now(),
 				});
-				return json({ data: { shown } });
+				return json({
+					data: {
+						shown: explained.flatMap((e) => e.shown ?? []),
+						explained,
+					},
+				});
 			}
 			if (route === "banners/save" && request.method === "POST") {
 				const saved = saveBanners(

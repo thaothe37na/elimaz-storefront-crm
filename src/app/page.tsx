@@ -80,6 +80,7 @@ export default function Page() {
 					picks: products.slice(1, 3),
 					items: b.items,
 					kind: b.kind,
+					theme: b.theme,
 					badge: b.badge,
 					note: b.note,
 				};

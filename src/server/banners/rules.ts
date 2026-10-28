@@ -16,6 +16,7 @@ import type { CampaignSnapshot } from "../campaigns/store";
  */
 export const bannerKinds = ["campaign", "trending", "new", "category"] as const;
 export const MAX_BANNERS = 8;
+export const bannerThemes = ["auto", "red", "black", "light"] as const;
 const text = (max: number) => z.string().trim().max(max).default("");
 export const bannerSchema = z
 	.strictObject({
@@ -32,6 +33,10 @@ export const bannerSchema = z
 		cta: text(30),
 		startsAt: z.iso.datetime().optional(),
 		endsAt: z.iso.datetime().optional(),
+		/** Background: auto = red for a sale, black for trending, light otherwise. */
+		theme: z.enum(bannerThemes).default("auto"),
+		/** Products staff want on the banner first (in this order); the rest is filled automatically. */
+		productIds: z.array(z.string().trim().min(1).max(80)).max(3).default([]),
 	})
 	.refine((b) => b.kind !== "campaign" || !!b.campaignId)
 	.refine((b) => b.kind !== "category" || !!b.categoryId)
@@ -68,6 +73,23 @@ export type ResolvedBanner = {
 	badge?: string;
 	/** Short line under it: the campaign's end ("đến hết 01/11"), "30 ngày qua". */
 	note?: string;
+	theme: "red" | "black" | "light";
+};
+/** Why a banner is not on the home right now (shown to staff next to it). */
+export type BannerHidden =
+	| "disabled"
+	| "scheduled"
+	| "expired"
+	| "campaign-missing"
+	| "campaign-not-running"
+	| "category-missing"
+	| "no-products";
+export type BannerExplained = {
+	id: string;
+	shown?: ResolvedBanner;
+	hidden?: BannerHidden;
+	/** The automatic texts, so the admin can show what a blank field becomes. */
+	auto?: { kicker: string; title: string; cta: string };
 };
 
 const photo = (p: PublicProduct) => Object.values(p.galleryByColor)[0]?.[0];
@@ -87,8 +109,13 @@ function item(p: PublicProduct): BannerItem | undefined {
 		...(best.price < best.list ? { compare: best.list } : {}),
 	};
 }
-const items = (products: PublicProduct[]) =>
-	products.flatMap((p) => item(p) ?? []).slice(0, 3);
+const items = (products: PublicProduct[], pinned: string[] = []) =>
+	[
+		...pinned.flatMap((id) => products.find((p) => p.id === id) ?? []),
+		...products.filter((p) => !pinned.includes(p.id)),
+	]
+		.flatMap((p) => item(p) ?? [])
+		.slice(0, 3);
 /** Up to two lines: a staff title is split at its first comma or " - "; long automatic titles stay one line. */
 function lines(title: string) {
 	const m = title.match(/^(.+?[,–-])\s+(.+)$/);
@@ -104,50 +131,77 @@ export function until(endsAt: string) {
 		: `đến ${pad(vn.getUTCHours())}:${pad(vn.getUTCMinutes())} ${day(vn)}`;
 }
 
-export function resolveBanners(
+type Context = {
+	products: PublicProduct[];
+	categories: Category[];
+	campaigns: CampaignSnapshot;
+	now: number;
+};
+/** Every banner with what it would show now, or why it is hidden. The home and the admin preview both use it. */
+export function explainBanners(
 	banners: Banner[],
-	ctx: {
-		products: PublicProduct[];
-		categories: Category[];
-		campaigns: CampaignSnapshot;
-		now: number;
-	},
-): ResolvedBanner[] {
+	ctx: Context,
+): BannerExplained[] {
 	const { products, categories, campaigns, now } = ctx;
 	const running = new Set(
 		campaignPrograms(campaigns, products, now).map((p) => p.campaign?.id),
 	);
-	return banners.flatMap((b): ResolvedBanner[] => {
-		if (!b.enabled) return [];
-		if (b.startsAt && now < Date.parse(b.startsAt)) return [];
-		if (b.endsAt && now >= Date.parse(b.endsAt)) return [];
-		const own = (auto: {
+	return banners.map((b): BannerExplained => {
+		const hide = (hidden: BannerHidden, auto?: BannerExplained["auto"]) => ({
+			id: b.id,
+			hidden,
+			...(auto ? { auto } : {}),
+		});
+		const build = (a: {
 			kicker: string;
 			title: string;
 			cta: string;
 			href: string;
-			items: BannerItem[];
-			badge?: string;
+			pool: PublicProduct[];
+			badge?: (shown: number) => string;
 			note?: string;
-		}) =>
-			auto.items.length
-				? [
-						{
-							id: b.id,
-							kind: b.kind,
-							kicker: b.kicker || auto.kicker,
-							title: lines(b.title || auto.title),
-							cta: b.cta || auto.cta,
-							href: auto.href,
-							items: auto.items,
-							...(auto.badge ? { badge: auto.badge } : {}),
-							...(auto.note ? { note: auto.note } : {}),
-						},
-					]
-				: [];
+		}): BannerExplained => {
+			const auto = { kicker: a.kicker, title: a.title, cta: a.cta };
+			if (!b.enabled) return hide("disabled", auto);
+			if (b.startsAt && now < Date.parse(b.startsAt))
+				return hide("scheduled", auto);
+			if (b.endsAt && now >= Date.parse(b.endsAt)) return hide("expired", auto);
+			const shownItems = items(a.pool, b.productIds ?? []);
+			if (!shownItems.length) return hide("no-products", auto);
+			const theme =
+				b.theme && b.theme !== "auto"
+					? b.theme
+					: b.kind === "campaign"
+						? "red"
+						: b.kind === "trending"
+							? "black"
+							: "light";
+			return {
+				id: b.id,
+				auto,
+				shown: {
+					id: b.id,
+					kind: b.kind,
+					kicker: b.kicker || a.kicker,
+					title: lines(b.title || a.title),
+					cta: b.cta || a.cta,
+					href: a.href,
+					items: shownItems,
+					theme,
+					...(a.badge ? { badge: a.badge(shownItems.length) } : {}),
+					...(a.note ? { note: a.note } : {}),
+				},
+			};
+		};
 		if (b.kind === "campaign") {
 			const c = campaigns.campaigns.find((x) => x.id === b.campaignId);
-			if (!c || !running.has(c.id)) return [];
+			if (!c) return hide("campaign-missing");
+			if (!running.has(c.id))
+				return hide(b.enabled ? "campaign-not-running" : "disabled", {
+					kicker: "Ưu đãi có hạn",
+					title: c.name,
+					cta: "Mua ngay",
+				});
 			const covered = products.filter(
 				(p) =>
 					campaignCovers(c, p) &&
@@ -162,48 +216,50 @@ export function resolveBanners(
 					: c.scope === "products" && only && covered[0]
 						? `/san-pham/${covered[0].slug}`
 						: "/san-pham";
-			return own({
+			return build({
 				kicker: "Ưu đãi có hạn",
 				title: c.name,
 				cta: "Mua ngay",
 				href,
-				items: items(covered),
-				badge: `−${c.percent}%`,
+				pool: covered,
+				badge: () => `−${c.percent}%`,
 				note: until(c.endsAt),
 			});
 		}
-		if (b.kind === "trending") {
-			const top = items(
-				products
-					.filter((p) => (p.soldRecently ?? 0) > 0)
-					.sort((a, b) => (b.soldRecently ?? 0) - (a.soldRecently ?? 0)),
-			);
-			return own({
+		if (b.kind === "trending")
+			return build({
 				kicker: "Xu hướng",
 				title: "Top bán chạy",
 				note: "30 ngày qua",
 				cta: "Xem bán chạy",
 				href: "/san-pham?sort=best-selling",
-				items: top,
-				badge: `TOP ${top.length}`,
+				pool: products
+					.filter((p) => (p.soldRecently ?? 0) > 0)
+					.sort((a, b) => (b.soldRecently ?? 0) - (a.soldRecently ?? 0)),
+				badge: (n) => `TOP ${n}`,
 			});
-		}
 		if (b.kind === "new")
-			return own({
+			return build({
 				kicker: "Hàng mới về",
 				title: "Mẫu mới, mỗi tuần",
 				cta: "Xem hàng mới",
 				href: "/san-pham",
-				items: items(products),
+				pool: products,
 			});
 		const category = categories.find((c) => c.id === b.categoryId);
-		if (!category) return [];
-		return own({
+		if (!category) return hide("category-missing");
+		return build({
 			kicker: category.name,
 			title: category.name,
 			cta: "Xem " + category.name.toLocaleLowerCase("vi"),
 			href: `/san-pham?categoryId=${encodeURIComponent(category.id)}`,
-			items: items(products.filter((p) => p.categoryId === category.id)),
+			pool: products.filter((p) => p.categoryId === category.id),
 		});
 	});
+}
+export function resolveBanners(
+	banners: Banner[],
+	ctx: Context,
+): ResolvedBanner[] {
+	return explainBanners(banners, ctx).flatMap((e) => e.shown ?? []);
 }

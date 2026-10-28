@@ -8644,10 +8644,10 @@ body:has(.tab-bar) .contact-actions {
 	align-items: center;
 	color: #fff;
 }
-.home-hero-slide.is-campaign {
+.home-hero-slide.is-red {
 	background: var(--sale);
 }
-.home-hero-slide.is-trending {
+.home-hero-slide.is-black {
 	background: var(--brand);
 }
 .home-hero-slide.is-promo > img,
@@ -8693,7 +8693,7 @@ body:has(.tab-bar) .contact-actions {
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 }
-.home-hero .home-hero-slide.is-trending .home-hero-cta {
+.home-hero .home-hero-slide.is-black .home-hero-cta {
 	color: var(--brand);
 }
 .home-hero-slide.is-promo .home-hero-gallery {

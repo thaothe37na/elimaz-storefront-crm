@@ -6,6 +6,7 @@ import type { PublicProduct } from "../src/features/commerce/contracts";
 import {
 	type Banner,
 	bannerListSchema,
+	explainBanners,
 	resolveBanners,
 	until,
 } from "../src/server/banners/rules";
@@ -73,6 +74,8 @@ const banner = (patch: Partial<Banner>): Banner => ({
 	kicker: "",
 	title: "",
 	cta: "",
+	theme: "auto",
+	productIds: [],
 	...patch,
 });
 const resolve = (banners: Banner[], campaigns = [campaign], at = now) =>
@@ -193,5 +196,83 @@ describe("home banners", () => {
 		).toThrow("INVALID_INPUT");
 		saveBanners(dir, { revision: 1, banners: [] }, "staff");
 		expect(bannerSnapshot(dir)).toEqual({ revision: 2, banners: [] });
+	});
+	it("colours: auto by kind, or the staff choice; pinned products come first", () => {
+		const [sale, trend, fresh] = resolve([
+			banner({
+				id: "11111111-1111-4111-8111-111111111111",
+				kind: "campaign",
+				campaignId: campaign.id,
+			}),
+			banner({ id: "22222222-2222-4222-8222-222222222222", kind: "trending" }),
+			banner({
+				id: "33333333-3333-4333-8333-333333333333",
+				kind: "new",
+				theme: "black",
+				productIds: ["d", "c"],
+			}),
+		]);
+		expect([sale.theme, trend.theme, fresh.theme]).toEqual([
+			"red",
+			"black",
+			"black",
+		]);
+		expect(fresh.items.map((i) => i.slug)).toEqual(["sp-d", "sp-c", "sp-a"]);
+		// A pinned product the campaign does not cover is ignored, never shown at a fake price.
+		const [pinned] = resolve([
+			banner({
+				kind: "campaign",
+				campaignId: campaign.id,
+				productIds: ["c", "b"],
+			}),
+		]);
+		expect(pinned.items.map((i) => i.slug)).toEqual(["sp-b", "sp-a"]);
+	});
+	it("says why a banner is hidden", () => {
+		const ctx = {
+			products,
+			categories,
+			campaigns: { revision: 1, campaigns: [campaign] },
+			now,
+		};
+		const why = (b: Banner) => explainBanners([b], ctx)[0].hidden;
+		expect(why(banner({ enabled: false }))).toBe("disabled");
+		expect(why(banner({ startsAt: "2026-11-01T00:00:00.000Z" }))).toBe(
+			"scheduled",
+		);
+		expect(why(banner({ endsAt: "2026-10-30T00:00:00.000Z" }))).toBe("expired");
+		expect(
+			why(
+				banner({
+					kind: "campaign",
+					campaignId: "8d7c2f0e-1111-4222-8333-000000000000",
+				}),
+			),
+		).toBe("campaign-missing");
+		expect(
+			explainBanners([banner({ kind: "campaign", campaignId: campaign.id })], {
+				...ctx,
+				campaigns: {
+					revision: 1,
+					campaigns: [{ ...campaign, state: "paused" }],
+				},
+			})[0].hidden,
+		).toBe("campaign-not-running");
+		expect(why(banner({ kind: "category", categoryId: "x" }))).toBe(
+			"category-missing",
+		);
+		expect(
+			explainBanners([banner({ kind: "trending" })], {
+				...ctx,
+				products: [],
+			})[0].hidden,
+		).toBe("no-products");
+		expect(explainBanners([banner({ kind: "trending" })], ctx)[0].auto).toEqual(
+			{
+				kicker: "Xu hướng",
+				title: "Top bán chạy",
+				cta: "Xem bán chạy",
+			},
+		);
 	});
 });

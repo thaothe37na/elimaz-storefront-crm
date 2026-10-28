@@ -19,6 +19,8 @@ export type HeroSlide = {
 	picks: PublicProduct[];
 	/** Admin banners: "campaign" and "trending" get the SHEIN-style promo look (red sale / black trending). */
 	kind?: "campaign" | "trending" | "new" | "category";
+	/** Banner colour from the admin (auto: red sale, black trending, light otherwise). */
+	theme?: "red" | "black" | "light";
 	/** Big figure ("−20%") and the line under it ("đến hết 01/11", "30 ngày qua"). */
 	badge?: string;
 	note?: string;
@@ -111,7 +113,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 					{slides.map((slide, index) => (
 						<article
 							key={slide.href + index}
-							className={`home-hero-slide${slide.kind === "campaign" || slide.kind === "trending" ? ` is-promo is-${slide.kind}` : ""}`}
+							className={`home-hero-slide${slide.theme === "red" || slide.theme === "black" ? ` is-promo is-${slide.theme}` : ""}`}
 							aria-label={`${index + 1} trên ${slides.length}`}
 							inert={index !== active}
 						>
