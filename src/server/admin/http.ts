@@ -13,6 +13,7 @@ import {
 	CampaignError,
 	campaignAudit,
 	campaignSnapshot,
+	deleteCampaign,
 	saveCampaign,
 	setCampaignState,
 } from "../campaigns/store";
@@ -419,6 +420,14 @@ export function createAdminHandler(config: Config) {
 						data: saveCampaign(config.dataDir, input, staff.email),
 					});
 				}
+				if (route === "campaigns/delete" && request.method === "POST")
+					return json({
+						data: deleteCampaign(
+							config.dataDir,
+							await body(request),
+							staff.email,
+						),
+					});
 				if (route === "campaigns/state" && request.method === "POST") {
 					const parsed = campaignStateSchema.safeParse(await body(request));
 					if (!parsed.success) return fail("INVALID_INPUT", 400);

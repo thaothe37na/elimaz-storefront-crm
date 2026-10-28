@@ -5,6 +5,7 @@ import Database from "better-sqlite3";
 import {
 	type CampaignInput,
 	campaignInputSchema,
+	campaignDeleteSchema,
 	campaignStateSchema,
 } from "./rules";
 export type Campaign = Omit<CampaignInput, "id" | "revision"> & {
@@ -193,6 +194,52 @@ export function setCampaignState(dataDir: string, raw: unknown, actor: string) {
 		}),
 		input.reason,
 	);
+}
+/**
+ * Delete a campaign that is not running (owner 28/10: "chiến dịch không có sửa/xóa à"). A running one must be paused
+ * first, so no checkout in progress loses its price under it. Orders keep their own price snapshot, the audit keeps
+ * the deleted campaign in full, and a home banner pointing at it simply hides.
+ */
+export function deleteCampaign(dataDir: string, raw: unknown, actor: string) {
+	const parsed = campaignDeleteSchema.safeParse(raw);
+	if (!parsed.success) throw new CampaignError("INVALID_INPUT", 400);
+	const input = parsed.data;
+	const db = open(dataDir);
+	try {
+		return db
+			.transaction(() => {
+				const row = db
+					.prepare("SELECT payload FROM discount_campaigns WHERE id=?")
+					.get(input.id) as { payload: string } | undefined;
+				if (!row) throw new CampaignError("NOT_FOUND", 404);
+				const current = JSON.parse(row.payload) as Campaign;
+				if (current.revision !== input.revision)
+					throw new CampaignError("REVISION_CONFLICT", 409);
+				if (current.state === "enabled")
+					throw new CampaignError("INVALID_STATE", 409);
+				const next = revision(db) + 1;
+				db.prepare("DELETE FROM discount_campaigns WHERE id=?").run(input.id);
+				db.prepare(
+					"UPDATE discount_campaign_revision SET revision=? WHERE id=1",
+				).run(next);
+				db.prepare(
+					"INSERT INTO discount_campaign_audit(at,actor,action,payload) VALUES(?,?,?,?)",
+				).run(
+					new Date().toISOString(),
+					actor,
+					"campaign.delete",
+					JSON.stringify({
+						before: current,
+						after: null,
+						reason: input.reason,
+					}),
+				);
+				return { id: input.id, revision: next };
+			})
+			.immediate();
+	} finally {
+		db.close();
+	}
 }
 export function campaignAudit(dataDir: string) {
 	const db = readDatabase(dataDir);

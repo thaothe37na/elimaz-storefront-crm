@@ -155,3 +155,43 @@ describe("website campaigns", () => {
 		});
 	});
 });
+describe("deleting a campaign", () => {
+	it("only when not running, with the current revision, and kept in the audit", async () => {
+		const { deleteCampaign } = await import("../src/server/campaigns/store");
+		const dir = mkdtempSync(join(tmpdir(), "campaign-del-"));
+		const c = saveCampaign(dir, input, "staff");
+		setCampaignState(
+			dir,
+			{ id: c.id, revision: 1, state: "enabled", reason: "Go" },
+			"staff",
+		);
+		expect(() =>
+			deleteCampaign(dir, { id: c.id, revision: 2, reason: "Bỏ" }, "staff"),
+		).toThrow("INVALID_STATE");
+		setCampaignState(
+			dir,
+			{ id: c.id, revision: 2, state: "paused", reason: "Dừng" },
+			"staff",
+		);
+		expect(() =>
+			deleteCampaign(dir, { id: c.id, revision: 2, reason: "Bỏ" }, "staff"),
+		).toThrow("REVISION_CONFLICT");
+		expect(() =>
+			deleteCampaign(dir, { id: c.id, revision: 3, reason: "" }, "staff"),
+		).toThrow("INVALID_INPUT");
+		expect(
+			deleteCampaign(dir, { id: c.id, revision: 3, reason: "Bỏ" }, "staff"),
+		).toEqual({
+			id: c.id,
+			revision: 4,
+		});
+		expect(campaignSnapshot(dir).campaigns).toEqual([]);
+		expect(campaignAudit(dir)[0]).toMatchObject({
+			action: "campaign.delete",
+			detail: { reason: "Bỏ", after: null },
+		});
+		expect(() =>
+			deleteCampaign(dir, { id: c.id, revision: 4, reason: "Bỏ" }, "staff"),
+		).toThrow("NOT_FOUND");
+	});
+});

@@ -39,6 +39,11 @@ export const campaignStateSchema = z.strictObject({
 		})
 		.optional(),
 });
+export const campaignDeleteSchema = z.strictObject({
+	id: z.string().uuid(),
+	revision: z.number().int().safe().nonnegative(),
+	reason: z.string().trim().min(1).max(300),
+});
 /**
  * Highest percentage staff may save or enable (PROMO_CAMPAIGN_MAX_PERCENT, default 50): a typo such as 90
  * instead of 9 on the whole store must not reach shoppers. Raise it in the environment for a real clearance.
