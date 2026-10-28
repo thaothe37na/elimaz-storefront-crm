@@ -244,13 +244,10 @@ test("careers page shows values, the open roles and how to apply", async ({
 		page.getByRole("link", { name: "Gửi CV qua Zalo" }).first(),
 	).toHaveAttribute("href", "https://zalo.me/266922216953909495");
 });
-test("product page suggests pieces to pair and remembers recently viewed models", async ({
-	page,
-}) => {
+test("product page remembers recently viewed models", async ({ page }) => {
 	await page.goto("/san-pham/chan-vay-chu-a-xoe");
-	const pairs = page.getByRole("region", { name: "Phối cùng" });
-	await expect(pairs.locator(".product-card")).toHaveCount(1);
-	await expect(pairs).toContainText("Sơ mi cổ đức dài tay");
+	// No "Phối cùng" since collections were removed (owner 28/10).
+	await expect(page.getByRole("region", { name: "Phối cùng" })).toHaveCount(0);
 	await expect(
 		page.getByRole("region", { name: "Sản phẩm đã xem" }),
 	).toHaveCount(0);

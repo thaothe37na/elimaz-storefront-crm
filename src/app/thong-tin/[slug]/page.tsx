@@ -223,8 +223,8 @@ export default async function Page({
 							<br />
 							theo cách riêng.
 						</h2>
-						<Link className="button secondary" href="/bo-suu-tap">
-							Xem bộ sưu tập
+						<Link className="button secondary" href="/san-pham">
+							Xem sản phẩm
 						</Link>
 					</div>
 				</section>

@@ -18,7 +18,6 @@ const groups = [
 		links: [
 			["Về ELIMAZ", "/thong-tin/ve-elimaz"],
 			["Cẩm nang mặc đẹp", "/cam-nang"],
-			["Bộ sưu tập", "/bo-suu-tap"],
 			["Cơ hội nghề nghiệp", "/tuyen-dung"],
 		],
 	},

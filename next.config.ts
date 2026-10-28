@@ -37,6 +37,13 @@ const config: NextConfig = {
 			{ protocol: "https", hostname: "**.nvncdn.com" },
 		],
 	},
+	// "Bộ sưu tập" was removed (owner 28/10): old links land on the product list instead of a 404.
+	async redirects() {
+		return [
+			{ source: "/bo-suu-tap", destination: "/san-pham", permanent: true },
+			{ source: "/bo-suu-tap/:slug", destination: "/san-pham", permanent: true },
+		];
+	},
 	async headers() {
 		return [{ source: "/:path*", headers: securityHeaders }];
 	},

@@ -38,7 +38,6 @@ function DesktopNav({
 					path === "/san-pham" && categoryId === c.id,
 				] as [string, string, boolean],
 		),
-		["Bộ sưu tập", "/bo-suu-tap", path.startsWith("/bo-suu-tap")],
 		...(offers
 			? [
 					["Ưu đãi", "/uu-dai", path.startsWith("/uu-dai")] as [
@@ -238,7 +237,6 @@ export function Header({
 									{c.name}
 								</Link>
 							))}
-							<Link href="/bo-suu-tap">Bộ sưu tập</Link>
 							{offers && <Link href="/uu-dai">Ưu đãi</Link>}
 						</nav>
 					}

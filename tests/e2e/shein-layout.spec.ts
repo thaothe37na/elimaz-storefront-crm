@@ -56,7 +56,7 @@ test("desktop menu row lists every category and marks the open one", async ({
 	await expect(
 		nav.getByRole("link", { name: "Tất cả", exact: true }),
 	).toBeVisible();
-	await expect(nav.getByRole("link", { name: "Bộ sưu tập" })).toBeVisible();
+	await expect(nav.getByRole("link", { name: "Bộ sưu tập" })).toHaveCount(0);
 	const circles = page
 		.getByRole("navigation", { name: "Danh mục" })
 		.getByRole("link");

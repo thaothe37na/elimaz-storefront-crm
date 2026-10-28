@@ -96,10 +96,7 @@ export function TabBar({
 	// Signing in or out happens on another page: ask again after a navigation.
 	useEffect(() => setAccount(undefined), [path]);
 	if (hiddenOn(path)) return null;
-	const shortcuts = [
-		["Bộ sưu tập", "/bo-suu-tap"],
-		...(offers ? [["Ưu đãi", "/uu-dai"]] : []),
-	];
+	const shortcuts = offers ? [["Ưu đãi", "/uu-dai"]] : [];
 	const current = (href: string) =>
 		(href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined;
 	return (
@@ -173,13 +170,15 @@ export function TabBar({
 					>
 						Xem tất cả sản phẩm <ArrowRight size={17} />
 					</Link>
-					<nav className="menu-shortcuts" aria-label="Khám phá ELIMAZ">
-						{shortcuts.map(([name, url]) => (
-							<Link key={name} href={url} onClick={() => setMenu(false)}>
-								{name}
-							</Link>
-						))}
-					</nav>
+					{shortcuts.length > 0 && (
+						<nav className="menu-shortcuts" aria-label="Khám phá ELIMAZ">
+							{shortcuts.map(([name, url]) => (
+								<Link key={name} href={url} onClick={() => setMenu(false)}>
+									{name}
+								</Link>
+							))}
+						</nav>
+					)}
 					<nav className="menu-support" aria-label="Hỗ trợ mua sắm">
 						<Link href="/thong-tin/chon-kich-co" onClick={() => setMenu(false)}>
 							Hướng dẫn chọn size

@@ -29,9 +29,9 @@ test("a new page opens at the top without sliding the announcement bar away", as
 	await page.goto("/");
 	await page
 		.getByRole("navigation", { name: "Điều hướng chính" })
-		.getByRole("link", { name: "Bộ sưu tập" })
+		.getByRole("link", { name: "Tất cả", exact: true })
 		.click();
-	await expect(page).toHaveURL(/\/bo-suu-tap$/);
+	await expect(page).toHaveURL(/\/san-pham$/);
 	await expect(page.locator(".loading-page, .page-skeleton")).toHaveCount(0);
 	expect(await page.evaluate(() => scrollY)).toBe(0);
 });

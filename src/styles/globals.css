@@ -843,17 +843,6 @@ textarea:focus-visible {
 .catalog-search {
 	margin-bottom: 4px;
 }
-.collection-hero {
-	background: var(--surface);
-	padding: 32px 20px;
-	margin-bottom: 32px;
-}
-.collection-hero p {
-	margin-top: 14px;
-	max-width: 55ch;
-	font-size: 13px;
-	color: var(--muted);
-}
 @media (min-width: 1000px) {
 	.product-card h3 {
 		font-size: 13px;
@@ -867,9 +856,6 @@ textarea:focus-visible {
 	}
 	.catalog-title h1 {
 		font-size: 40px;
-	}
-	.collection-hero {
-		padding: 48px;
 	}
 }
 .home-sections {
@@ -2497,10 +2483,6 @@ input[type="search"]::-webkit-search-results-button {
 	display: inline-flex;
 	min-height: 32px;
 	align-items: center;
-}
-.collection-entries {
-	display: grid;
-	gap: 40px;
 }
 .collection-entry {
 	display: grid;

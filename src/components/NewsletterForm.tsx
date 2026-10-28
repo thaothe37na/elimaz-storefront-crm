@@ -67,7 +67,7 @@ export function NewsletterForm({
 				<>
 					<p className="newsletter-title">Nhận tin từ ELIMAZ</p>
 					<p className="newsletter-lead">
-						Bộ sưu tập mới và ưu đãi dành cho người đăng ký.
+						Mẫu mới và ưu đãi dành cho người đăng ký.
 					</p>
 				</>
 			)}

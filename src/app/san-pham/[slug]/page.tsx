@@ -5,10 +5,6 @@ import { ProductDetails } from "../../../components/ProductDetails";
 import { ProductReviews } from "../../../components/ProductReviews";
 import { RecentlyViewed } from "../../../components/RecentlyViewed";
 import Link from "../../../components/SmartLink";
-import {
-	collectionProducts,
-	collections,
-} from "../../../features/content/collections";
 import { customerAuthAvailable } from "../../../server/auth/config";
 import { readCommerce } from "../../../server/commerce/read";
 import { CommerceError } from "../../../server/commerce/service";
@@ -32,16 +28,6 @@ export default async function Page({
 		throw e;
 	}
 	const all = api.catalog({ size: 100 }).items;
-	// "Phối cùng": other pieces from the styling suggestions that include this model.
-	const pairs = [
-		...new Set(
-			collections
-				.map((c) => collectionProducts(c, all, 2))
-				.filter((items) => items.some((p) => p.slug === product.slug))
-				.flat()
-				.filter((p) => p.slug !== product.slug),
-		),
-	];
 	const firstVariant = product.variants[0]?.id;
 	return (
 		<>
@@ -68,24 +54,6 @@ export default async function Page({
 				variants={product.variants}
 				accounts={customerAuthAvailable()}
 			/>
-			{pairs.length > 0 && (
-				<section
-					className="shell-container related-products"
-					aria-labelledby="pairs-heading"
-				>
-					<div className="section-head">
-						<h2 id="pairs-heading">Phối cùng</h2>
-						<Link href="/bo-suu-tap" className="text-link">
-							Xem gợi ý phối đồ <ArrowRight aria-hidden="true" />
-						</Link>
-					</div>
-					<div className="product-grid">
-						{pairs.map((p) => (
-							<ProductCard key={p.id} product={p} />
-						))}
-					</div>
-				</section>
-			)}
 			<section className="shell-container related-products">
 				<div className="section-head">
 					<h2>Sản phẩm gợi ý</h2>
@@ -95,12 +63,7 @@ export default async function Page({
 				</div>
 				<div className="product-grid">
 					{all
-						.filter(
-							(p) =>
-								p.id !== product.id &&
-								p.mediaStatus === "AVAILABLE" &&
-								!pairs.some((x) => x.id === p.id),
-						)
+						.filter((p) => p.id !== product.id && p.mediaStatus === "AVAILABLE")
 						.slice(0, 5)
 						.map((p) => (
 							<ProductCard key={p.id} product={p} />

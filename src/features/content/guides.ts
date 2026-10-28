@@ -94,6 +94,6 @@ export const guides: Guide[] = [
 				],
 			},
 		],
-		related: [{ label: "Xem các gợi ý kết hợp", href: "/bo-suu-tap" }],
+		related: [{ label: "Xem sản phẩm", href: "/san-pham" }],
 	},
 ];

@@ -24,7 +24,9 @@ for (const width of [390, 1440])
 			await expect(picks.first()).toContainText("₫");
 		} else {
 			await expect(hero.locator(".home-hero-picks").first()).toBeHidden();
-			expect((await hero.boundingBox())?.height ?? 999).toBeLessThanOrEqual(300);
+			expect((await hero.boundingBox())?.height ?? 999).toBeLessThanOrEqual(
+				300,
+			);
 		}
 		// Owner 28/10: no free-shipping / size-exchange strip on the home (the red bar at the top already says it).
 		await expect(page.locator(".home-shipping")).toHaveCount(0);

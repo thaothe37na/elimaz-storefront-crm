@@ -58,35 +58,18 @@ test("mobile category menu has image categories and support navigation", async (
 		"Chân váy nữ",
 	);
 });
-for (const width of [390, 1440])
-	test(`collection entry and editorial detail at ${width}`, async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/bo-suu-tap");
-		await expect(
-			page.getByRole("heading", { level: 1, name: "Những gợi ý của ELIMAZ" }),
-		).toBeVisible();
-		await expect(page.locator(".collection-entry")).toHaveCount(3);
-		await page.screenshot({
-			path: `docs/release/screenshots/collections-design-${width}.png`,
-			fullPage: true,
-		});
-		await page
-			.getByRole("link", {
-				name: "Khám phá gợi ý Gam màu nhẹ nhàng",
-			})
-			.click();
-		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-			"Gam màu nhẹ nhàng",
-		);
-		await expect(page.locator(".product-card")).toHaveCount(2);
-		await expect(page.locator(".collection-cover img")).toHaveCount(2);
-		await page.screenshot({
-			path: `docs/release/screenshots/collection-detail-${width}.png`,
-			fullPage: true,
-		});
-	});
+// "Bộ sưu tập" was removed (owner 28/10): old links land on the product list.
+test("old collection links open the product list", async ({ page }) => {
+	for (const path of ["/bo-suu-tap", "/bo-suu-tap/gam-nhe"]) {
+		await page.goto(path);
+		await expect(page).toHaveURL(/\/san-pham$/);
+	}
+	await expect(
+		page
+			.getByRole("navigation", { name: "Điều hướng chính" })
+			.getByRole("link", { name: "Bộ sưu tập" }),
+	).toHaveCount(0);
+});
 test("search preview follows the query and recovers from a read error", async ({
 	page,
 }) => {

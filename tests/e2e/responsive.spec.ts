@@ -7,8 +7,6 @@ for (const width of [320, 375, 390, 414, 768, 1440])
 		for (const route of [
 			"/",
 			"/san-pham",
-			"/bo-suu-tap",
-			"/bo-suu-tap/gam-nhe",
 			"/san-pham/chan-vay-chu-a-xoe",
 			"/gio-hang",
 			"/thong-tin/doi-san-pham",
