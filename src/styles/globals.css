@@ -113,6 +113,18 @@ textarea:focus-visible {
 	background: transparent;
 	color: var(--brand);
 }
+.button.buy,
+.button.buy.is-added {
+	background: var(--buy);
+	border-color: var(--buy);
+	color: var(--paper);
+}
+@media (hover: hover) {
+	.button.buy:not(:disabled):hover {
+		background: var(--buy-hover);
+		border-color: var(--buy-hover);
+	}
+}
 .icon-button {
 	display: inline-flex;
 	align-items: center;

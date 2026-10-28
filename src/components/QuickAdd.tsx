@@ -260,7 +260,7 @@ export function QuickAdd({
 						)}
 						<button
 							type="button"
-							className="button w-full"
+							className="button buy w-full"
 							disabled={!variant?.available || busy}
 							onClick={() => variant && void add(variant.id)}
 						>

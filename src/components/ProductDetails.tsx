@@ -413,7 +413,7 @@ export function ProductDetails({
 						)}
 						<div className="buy-row">
 							<button
-								className={"button w-full" + (justAdded ? " is-added" : "")}
+								className={"button buy w-full" + (justAdded ? " is-added" : "")}
 								ref={buyButton}
 								aria-label="Thêm vào giỏ hàng"
 								disabled={
@@ -603,7 +603,7 @@ export function ProductDetails({
 						)}
 					</div>
 					<button
-						className={"button" + (justAdded ? " is-added" : "")}
+						className={"button buy" + (justAdded ? " is-added" : "")}
 						type="button"
 						onClick={add}
 						disabled={
