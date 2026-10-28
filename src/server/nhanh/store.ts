@@ -17,11 +17,15 @@ export type ModelRow = {
 	tagIds?: number[] | null;
 	/** Nhanh "Xuất xứ" (product/list countryName); "" = none set, null = unknown (webhook rows). */
 	origin?: string | null;
+	/** Nhanh brand id (product/list brandId); 0 = none set, null = unknown (webhook rows). Names from product/brand. */
+	brandId?: number | null;
 };
 export type VariantRow = SourceVariant & {
 	syncedAt: number;
 	/** Nhanh "Xuất xứ" set on this SKU; "" = none, null/absent = unknown (webhook rows keep the stored one). */
 	origin?: string | null;
+	/** Nhanh brand id set on this SKU; 0 = none, null/absent = unknown (webhook rows keep the stored one). */
+	brandId?: number | null;
 };
 export type LocationRow = { id: number; parentId: number | null; name: string };
 
@@ -101,7 +105,10 @@ export function createNhanhStore(dataDir: string) {
 			models: ModelRow[],
 			variants: {
 				modelId: number;
-				variant: SourceVariant & { origin?: string | null };
+				variant: SourceVariant & {
+					origin?: string | null;
+					brandId?: number | null;
+				};
 			}[],
 			syncedAt: number,
 		) {
@@ -110,13 +117,13 @@ export function createNhanhStore(dataDir: string) {
 				db.transaction(() => {
 					const m = db.prepare(
 						// Webhook payloads carry no createdAt or tagIds: keep the ones a product scan stored.
-						"INSERT INTO nhanh_models(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=json_set(excluded.payload,'$.createdAt',coalesce(json_extract(excluded.payload,'$.createdAt'),json_extract(nhanh_models.payload,'$.createdAt')),'$.tagIds',coalesce(json_extract(excluded.payload,'$.tagIds'),json_extract(nhanh_models.payload,'$.tagIds')),'$.origin',coalesce(json_extract(excluded.payload,'$.origin'),json_extract(nhanh_models.payload,'$.origin')))",
+						"INSERT INTO nhanh_models(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=json_set(excluded.payload,'$.createdAt',coalesce(json_extract(excluded.payload,'$.createdAt'),json_extract(nhanh_models.payload,'$.createdAt')),'$.tagIds',coalesce(json_extract(excluded.payload,'$.tagIds'),json_extract(nhanh_models.payload,'$.tagIds')),'$.origin',coalesce(json_extract(excluded.payload,'$.origin'),json_extract(nhanh_models.payload,'$.origin')),'$.brandId',coalesce(json_extract(excluded.payload,'$.brandId'),json_extract(nhanh_models.payload,'$.brandId')))",
 					);
 					for (const row of models) m.run(row.id, JSON.stringify(row));
 					const v = db.prepare(
 						// Older news never overwrites newer: a sync that started before a webhook, a live stock check
 						// or a delete keeps the newer row (stock, hidden) until a later sync.
-						"INSERT INTO nhanh_variants(id,model_id,payload) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET model_id=excluded.model_id,payload=json_set(excluded.payload,'$.origin',coalesce(json_extract(excluded.payload,'$.origin'),json_extract(nhanh_variants.payload,'$.origin'))) WHERE coalesce(json_extract(nhanh_variants.payload,'$.syncedAt'),0)<=json_extract(excluded.payload,'$.syncedAt')",
+						"INSERT INTO nhanh_variants(id,model_id,payload) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET model_id=excluded.model_id,payload=json_set(excluded.payload,'$.origin',coalesce(json_extract(excluded.payload,'$.origin'),json_extract(nhanh_variants.payload,'$.origin')),'$.brandId',coalesce(json_extract(excluded.payload,'$.brandId'),json_extract(nhanh_variants.payload,'$.brandId'))) WHERE coalesce(json_extract(nhanh_variants.payload,'$.syncedAt'),0)<=json_extract(excluded.payload,'$.syncedAt')",
 					);
 					for (const row of variants)
 						v.run(

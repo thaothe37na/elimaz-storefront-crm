@@ -72,6 +72,8 @@ export type WebProduct = {
 	listedAt?: string;
 	/** Nhanh "Xuất xứ", e.g. "Việt Nam"; absent when staff have not set it. */
 	origin?: string;
+	/** Nhanh "Thương hiệu" name; absent when staff have not set one (the product page then shows "ELIMAZ"). */
+	brand?: string;
 	/** Nhanh label names (e.g. "Must have", "Must try"). */
 	labels?: string[];
 	/** Units sold in the last 30 days across every channel (all colours/sizes of the model). */
@@ -99,6 +101,16 @@ export function cleanOrigin(value: string) {
 			return b.normalize("NFD").length > a.normalize("NFD").length ? b : a;
 	}
 	return v;
+}
+/** Brand name for a model: the parent's brand wins, else the first SKU's; none (or unknown id) = no brand. */
+export function brandOf(
+	model: number | null | undefined,
+	variants: { variant: { brandId?: number | null } }[],
+	names: Map<number, string>,
+) {
+	const id = model || variants.find((v) => v.variant.brandId)?.variant.brandId;
+	const brand = id ? names.get(id) : undefined;
+	return brand ? { brand } : {};
 }
 // The parent's "Xuất xứ" wins; otherwise the first SKU that has one (staff may fill it per SKU only).
 export function originOf(
@@ -184,6 +196,13 @@ export function createNhanhSource(
 				.parse(JSON.parse(store.getState("productTags") ?? "[]"))
 				.map((t) => [t.id, t.name]),
 		);
+		const brandNames = new Map(
+			z
+				.array(z.object({ id: z.number(), name: z.string() }))
+				.catch([])
+				.parse(JSON.parse(store.getState("productBrands") ?? "[]"))
+				.map((b) => [b.id, b.name]),
+		);
 		const sold = z
 			.record(z.string(), z.number())
 			.catch({})
@@ -242,6 +261,7 @@ export function createNhanhSource(
 					: {}),
 				...labelsOf(m.tagIds, tagNames),
 				...originOf(m.origin, byModel.get(m.id) ?? []),
+				...brandOf(m.brandId, byModel.get(m.id) ?? [], brandNames),
 				...soldOf(byModel.get(m.id) ?? []),
 				galleryByColor,
 				variants: visible.map((v) => ({

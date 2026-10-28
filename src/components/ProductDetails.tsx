@@ -232,7 +232,8 @@ export function ProductDetails({
 						onColor={changeColor}
 					/>
 					<section className="product-panel">
-						<p className="product-code">ELIMAZ</p>
+						{/* Brand from Nhanh "Thương hiệu" (owner 28/10: "lấy từ Nhanh"); none set = the shop's own label. */}
+						<p className="product-code">{product.brand ?? "ELIMAZ"}</p>
 						<h1>{product.name}</h1>
 						{/* SHEIN-style meta line under the title: product code (tap to copy) · rating. */}
 						<div className="product-meta">

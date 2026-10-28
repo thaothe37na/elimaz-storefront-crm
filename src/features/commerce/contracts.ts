@@ -29,6 +29,8 @@ export const productSchema = z.strictObject({
 	listedAt: z.iso.datetime().optional(),
 	/** Nhanh "Xuất xứ" (country of origin), shown only when staff have set it. */
 	origin: z.string().max(100).optional(),
+	/** Nhanh "Thương hiệu"; the product page shows "ELIMAZ" when it is absent. */
+	brand: z.string().max(100).optional(),
 	/** Nhanh product labels (e.g. "Must have", "Must try") that place the model on homepage shelves. */
 	labels: z.array(z.string().max(100)).max(20).optional(),
 	/** Units sold in the last 30 days, every sales channel (Nhanh orders, cancelled/returned and test orders excluded). */

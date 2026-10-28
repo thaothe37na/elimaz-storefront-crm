@@ -43,6 +43,8 @@ const rawProduct = z
 		createdAt: int.positive().optional().nullable(),
 		// "Xuất xứ" in the Nhanh product form (Bảo hành tab).
 		countryName: z.string().trim().max(100).optional().nullable().catch(null),
+		// "Thương hiệu" in the Nhanh product form; names come from product/brand.
+		brandId: int.nonnegative().optional().nullable().catch(null),
 		// The live API may send arrays as JSON strings ("[12,15]") or plain lists ("12,15"), like depotIds;
 		// anything unreadable becomes null (never an exception that would stop the whole sync).
 		tagIds: z
@@ -72,7 +74,10 @@ export function splitProducts(
 	const models: ModelRow[] = [];
 	const variants: {
 		modelId: number;
-		variant: SourceVariant & { origin?: string | null };
+		variant: SourceVariant & {
+			origin?: string | null;
+			brandId?: number | null;
+		};
 	}[] = [];
 	const review: { id: number; code: string }[] = [];
 	for (const raw of rows) {
@@ -92,6 +97,7 @@ export function splitProducts(
 			createdAt: p.createdAt ?? null,
 			tagIds: p.tagIds ?? (fullRows ? [] : null),
 			origin: p.countryName || (fullRows ? "" : null),
+			brandId: p.brandId || (fullRows ? 0 : null),
 		};
 		if (parentId === -2) {
 			models.push(model);
@@ -103,6 +109,7 @@ export function splitProducts(
 			const variant = {
 				...mapProduct(raw, depotId),
 				origin: p.countryName || (fullRows ? "" : null),
+				brandId: p.brandId || (fullRows ? 0 : null),
 			};
 			if (parentId > 0) variants.push({ modelId: parentId, variant });
 			else {
@@ -119,8 +126,8 @@ export function splitProducts(
 
 const now = () => Date.now();
 // Bump to force one full rescan after an upgrade (2: createdAt for "Mới"; 3: every category, incl. paused ones;
-// 4: product label ids for the homepage shelves; 5: origin "Xuất xứ").
-const CATALOG_SCHEMA = "5";
+// 4: product label ids for the homepage shelves; 5: origin "Xuất xứ"; 6: brand "Thương hiệu").
+const CATALOG_SCHEMA = "6";
 
 export async function syncCatalog(
 	client: Client,
@@ -162,6 +169,13 @@ export async function syncCatalog(
 	// Labels are optional content: a failure keeps the previous list.
 	await syncTags(client, store).catch((e) =>
 		console.error("[nhanh] tags", e instanceof NhanhError ? e.code : String(e)),
+	);
+	// Brand names are optional content too: a failure keeps the previous list (products then show "ELIMAZ").
+	await syncBrands(client, store).catch((e) =>
+		console.error(
+			"[nhanh] brands",
+			e instanceof NhanhError ? e.code : String(e),
+		),
 	);
 	const depot = await client.call<unknown[]>("business/depot", {
 		filters: { ids: [settings.depotId] },
@@ -289,6 +303,30 @@ export async function syncTags(client: Client, store: NhanhStore) {
 	// Rows we cannot read (unexpected shape) must not empty the shelves: keep the previous list then.
 	if (rows > 0 && !tags.length) return;
 	store.setState("productTags", JSON.stringify(tags));
+}
+
+/**
+ * Brand names by id ("Thương hiệu" set up by staff in Nhanh, owner 28/10: "lấy từ Nhanh"), kept in nhanh_state.
+ * Inactive brands (status 2) are left out, so a product pointing at one shows "ELIMAZ".
+ */
+export async function syncBrands(client: Client, store: NhanhStore) {
+	const brands: { id: number; name: string }[] = [];
+	let rows = 0;
+	for await (const page of client.pages<unknown>("product/brand", {}, 100))
+		for (const raw of page) {
+			rows++;
+			const r = z
+				.object({
+					id: int.positive(),
+					name: z.string(),
+					status: int.optional().nullable(),
+				})
+				.safeParse(raw);
+			if (r.success && r.data.status !== 2 && r.data.name.trim())
+				brands.push({ id: r.data.id, name: r.data.name.trim() });
+		}
+	if (rows > 0 && !brands.length && store.getState("productBrands")) return;
+	store.setState("productBrands", JSON.stringify(brands));
 }
 
 export function inventoryUpdates(rows: unknown[], depotId: number) {

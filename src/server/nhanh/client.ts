@@ -12,6 +12,8 @@ export const ALLOWED_PATHS = [
 	"product/inventory",
 	// Product labels ("nhãn sản phẩm", e.g. Must have / Must try) for the homepage shelves.
 	"product/tags",
+	// Brand names ("Thương hiệu") for the product page; read-only list.
+	"product/brand",
 	"shipping/carrier",
 	"shipping/location",
 	"shipping/fee",
