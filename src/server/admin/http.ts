@@ -608,6 +608,8 @@ export function createAdminHandler(config: Config) {
 							id: c.id,
 							name: c.name,
 							percent: c.percent,
+							scope: c.scope,
+							targetIds: c.targetIds,
 							startsAt: c.startsAt,
 							endsAt: c.endsAt,
 							status: campaignStatus(c, now),
@@ -619,6 +621,7 @@ export function createAdminHandler(config: Config) {
 							name: p.name,
 							...(p.code ? { code: p.code } : {}),
 							categoryId: p.categoryId,
+							sold: p.soldRecently ?? 0,
 							...(thumbnail(p, config.origin)
 								? { imageUrl: thumbnail(p, config.origin) }
 								: {}),
