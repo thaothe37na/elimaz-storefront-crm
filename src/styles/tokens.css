@@ -8,9 +8,9 @@
 	--surface: #f5f5f5;
 	--rule: #e5e5e5;
 	--error: #a32828;
-	/* Add-to-cart (owner 2026-10-28): bright red, the colour of buying. White text 4.9:1. */
-	--buy: #e3001b;
-	--buy-hover: #c40017;
+	/* Add-to-cart (owner 2026-10-29): brick, the sale red of the top bar and banners. White text 6.6:1. */
+	--buy: #9d3f35;
+	--buy-hover: #7f322a;
 	--success: #3e6252;
 	--font-display: var(--font-playfair, "Playfair Display"), Georgia, serif;
 	--font-body: var(--font-montserrat, "Montserrat"), Arial, sans-serif;
