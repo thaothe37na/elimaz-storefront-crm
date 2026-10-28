@@ -20,6 +20,13 @@ import {
 import type { PublicProduct } from "../../features/commerce/contracts";
 import { bannerSchema, explainBanners, MAX_BANNERS } from "../banners/rules";
 import { BannerError, bannerSnapshot, saveBanners } from "../banners/store";
+import {
+	explainLooks,
+	lookSchema,
+	MAX_LOOK_ITEMS,
+	MAX_LOOKS,
+} from "../looks/rules";
+import { LookError, lookSnapshot, saveLooks } from "../looks/store";
 import { readNhanhSettings, readStoredToken } from "../nhanh/config";
 import { createNhanhStore } from "../nhanh/store";
 import { promoFlags } from "../promotions/source";
@@ -548,6 +555,90 @@ export function createAdminHandler(config: Config) {
 				});
 				return json({ data: saved });
 			}
+			// "Hôm nay mặc gì?" (owner 29/10): staff pick the occasion, the pieces in the photo, the photo and its dots;
+			// prices, sizes and stock come from the live catalogue, so the preview runs the same resolver as the home.
+			if (route === "looks" && request.method === "GET") {
+				const snapshot = lookSnapshot(config.dataDir);
+				const abs = (url: string) =>
+					/^(https?:\/\/|\/(?!\/))/.test(url)
+						? new URL(url, config.origin).href
+						: null;
+				return json({
+					data: {
+						revision: snapshot.revision,
+						configured: snapshot.looks !== null,
+						looks: snapshot.looks ?? [],
+						max: MAX_LOOKS,
+						maxItems: MAX_LOOK_ITEMS,
+						categories: config.categories?.() ?? [],
+						// For the product search and the photo picker: every product on sale, with each colour's photos.
+						products: (config.homeProducts?.() ?? []).map((p) => {
+							const colors = [...new Set(p.variants.map((v) => v.color))];
+							return {
+								id: p.id,
+								name: p.name,
+								...(p.code ? { code: p.code } : {}),
+								categoryId: p.categoryId,
+								price: Math.min(
+									...p.variants.map((v) => v.saleUnitPrice ?? v.unitPrice),
+								),
+								inStock: p.variants.some((v) => v.available > 0),
+								colors: colors.map((c) => ({
+									name: c,
+									photos: (p.galleryByColor[c] ?? []).flatMap((img) => {
+										const src = abs(img.url);
+										return src ? [{ url: img.url, src }] : [];
+									}),
+								})),
+							};
+						}),
+						now: new Date().toISOString(),
+					},
+				});
+			}
+			if (route === "looks/preview" && request.method === "POST") {
+				const input = z
+					.strictObject({ looks: z.array(lookSchema).max(MAX_LOOKS) })
+					.safeParse(await body(request));
+				if (!input.success) return fail("INVALID_INPUT", 400);
+				const explained = explainLooks(input.data.looks, {
+					products: config.homeProducts?.() ?? [],
+					categories: config.categories?.() ?? [],
+					now: Date.now(),
+				});
+				// The admin draws its own preview; it needs names, prices and photos, not whole products.
+				return json({
+					data: {
+						explained: explained.map((e) => ({
+							id: e.id,
+							...(e.hidden ? { hidden: e.hidden } : {}),
+							...(e.productId ? { productId: e.productId } : {}),
+							...(e.autoTitle ? { autoTitle: e.autoTitle } : {}),
+							...(e.shown
+								? {
+										shown: {
+											title: e.shown.title,
+											...(e.shown.model ? { model: e.shown.model } : {}),
+											more: e.shown.more.length,
+										},
+									}
+								: {}),
+						})),
+					},
+				});
+			}
+			if (route === "looks/save" && request.method === "POST") {
+				const saved = saveLooks(
+					config.dataDir,
+					await body(request),
+					staff.email,
+				);
+				recordAudit(config.dataDir, staff.email, "looks.save", {
+					revision: saved.revision,
+					count: saved.looks.length,
+				});
+				return json({ data: saved });
+			}
 			if (route === "dry-run-orders" && request.method === "GET")
 				return json({ data: dryRunOrders(config.dataDir) });
 			// Operator log as a paged table (owner 28/10): newest first, filter by action and text.
@@ -605,6 +696,7 @@ export function createAdminHandler(config: Config) {
 			if (error instanceof AdminQueryError) return fail("INVALID_INPUT", 400);
 			if (error instanceof CampaignError) return fail(error.code, error.status);
 			if (error instanceof BannerError) return fail(error.code, error.status);
+			if (error instanceof LookError) return fail(error.code, error.status);
 			return fail("INTERNAL_ERROR", 500);
 		}
 	};

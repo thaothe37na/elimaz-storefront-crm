@@ -50,7 +50,7 @@ const project = (categories: ReturnType<typeof category>[]) =>
 			categories,
 			descriptions: new Map(),
 		},
-		{ tagNames: new Map(), brandNames: new Map(), sold: {} },
+		{ brandNames: new Map(), sold: {} },
 		{ requireImages: true },
 	);
 

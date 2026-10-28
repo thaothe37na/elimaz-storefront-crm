@@ -1,7 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
-import { ProductCard } from "./ProductCard";
+import { usePromotions, variantSale } from "../features/promotions/client";
+import Image from "./Photo";
+import { money, ProductCard } from "./ProductCard";
+import Link from "./SmartLink";
 
 const KEY = "elimaz-recent-v1";
 type Entry = { slug: string; variantId: string };
@@ -54,5 +57,52 @@ export function RecentlyViewed({ current }: { current: Entry }) {
 				))}
 			</div>
 		</section>
+	);
+}
+
+/**
+ * "Xem tiếp" on the home (owner 29/10, mockup A): the last pieces this browser looked at, as small chips with today's
+ * price, so a returning shopper picks up where they left off. Nothing shows on a first visit.
+ */
+export function HomeResume() {
+	const [entries, setEntries] = useState<Entry[]>([]);
+	useEffect(() => setEntries(read().slice(0, 6)), []);
+	const { items, status } = useProducts(entries.map((x) => x.variantId));
+	const promotions = usePromotions();
+	const products = entries
+		.map((x) => items.find((p) => p.slug === x.slug))
+		.filter((p): p is NonNullable<typeof p> => Boolean(p));
+	if (!entries.length || status !== "ready" || !products.length) return null;
+	return (
+		<nav className="home-resume shell-container" aria-label="Xem tiếp">
+			<b>Xem tiếp</b>
+			<div>
+				{products.map((p) => {
+					const entry = entries.find((x) => x.slug === p.slug);
+					const v =
+						p.variants.find((x) => x.id === entry?.variantId) ?? p.variants[0];
+					const img =
+						(v && p.galleryByColor[v.color]?.[0]) ??
+						Object.values(p.galleryByColor)[0]?.[0];
+					const sale = v ? variantSale(promotions, v) : undefined;
+					return (
+						<Link
+							key={p.id}
+							href={`/san-pham/${p.slug}${v ? `?mau=${encodeURIComponent(v.color)}` : ""}`}
+						>
+							{img && <Image src={img.url} alt="" width={36} height={36} />}
+							<span>
+								<em>{p.name}</em>
+								{v && (
+									<i className={sale ? "is-sale" : undefined}>
+										{money(sale?.price ?? v.unitPrice)}
+									</i>
+								)}
+							</span>
+						</Link>
+					);
+				})}
+			</div>
+		</nav>
 	);
 }

@@ -19,6 +19,8 @@ import { stripAccents } from "../../features/text";
 import { checkoutPause } from "../admin/store";
 import { resolveBanners } from "../banners/rules";
 import { bannerSnapshot } from "../banners/store";
+import { resolveLooks } from "../looks/rules";
+import { lookSnapshot } from "../looks/store";
 import { campaignPrograms, campaignWindows } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
 import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
@@ -1516,6 +1518,16 @@ export function createCommerce(config: Config) {
 					: { revision: 0, campaigns: [] },
 				now,
 			});
+		},
+		/** "Hôm nay mặc gì?" looks set in the admin, resolved against these products; null until staff first save. */
+		homeLooks(
+			products: PublicProduct[],
+			categories: Category[],
+			now = Date.now(),
+		) {
+			const { looks } = lookSnapshot(config.dataDir);
+			if (!looks) return null;
+			return resolveLooks(looks, { products, categories, now });
 		},
 		inventory,
 		// Same source as quote/checkout: Nhanh read-only promotions in nhanh mode, fixture otherwise.

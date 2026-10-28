@@ -1,5 +1,6 @@
 import { LayoutGrid } from "lucide-react";
 import { HomeFlash } from "../components/HomeFlash";
+import { HomeLooks } from "../components/HomeLooks";
 import {
 	type HeroSlide,
 	HomeForYou,
@@ -7,13 +8,17 @@ import {
 } from "../components/HomeSections";
 import { HomeProducts } from "../components/HomeShowcase";
 import Image from "../components/Photo";
+import { HomeResume } from "../components/RecentlyViewed";
 import Link from "../components/SmartLink";
+import { support } from "../features/content/config";
 import { departmentOf } from "../features/catalog/departments";
 import { readCommerce } from "../server/commerce/read";
+import { siteConfig } from "../server/site/config";
 export const dynamic = "force-dynamic";
 /**
  * Approved homepage (prototype 2026-10-23, after the SHEIN review): short banner with priced picks, free shipping
- * counted from the cart, category circles, new designs, then "Có thể bạn thích".
+ * counted from the cart, category circles, new designs, then "Có thể bạn thích". From 29/10 (mockup A): "Xem tiếp" for
+ * returning shoppers, and "Hôm nay mặc gì?" in place of the category circles once staff have set up looks in the admin.
  */
 export default function Page() {
 	// The whole catalogue (not the default first page of 20): banners and category circles must find a photographed
@@ -84,36 +89,47 @@ export default function Page() {
 				};
 			})
 		: slides;
+	const looks = api.homeLooks(available, categories) ?? [];
 	return (
 		<>
 			{heroSlides.length > 0 && <HomeHero slides={heroSlides} />}
-			<nav className="home-circles" aria-label="Danh mục">
-				{categories.map((c) => {
-					// The category photo staff set in Nhanh, else the first photographed product of the category.
-					const photo = c.image
-						? { url: c.image }
-						: photoOf(available.find((p) => p.categoryId === c.id));
-					return (
-						<Link href={"/san-pham?categoryId=" + c.id} key={c.id}>
-							<span className="home-circle">
-								{photo ? (
-									<Image src={photo.url} alt="" fill sizes="104px" />
-								) : (
-									<span aria-hidden="true">ELIMAZ</span>
-								)}
-							</span>
-							{c.name}
-						</Link>
-					);
-				})}
-				<Link href="/san-pham">
-					<span className="home-circle home-circle-all">
-						<LayoutGrid aria-hidden="true" />
-					</span>
-					Tất cả
-				</Link>
-			</nav>
+			<HomeResume />
+			{looks.length === 0 && (
+				<nav className="home-circles" aria-label="Danh mục">
+					{categories.map((c) => {
+						// The category photo staff set in Nhanh, else the first photographed product of the category.
+						const photo = c.image
+							? { url: c.image }
+							: photoOf(available.find((p) => p.categoryId === c.id));
+						return (
+							<Link href={"/san-pham?categoryId=" + c.id} key={c.id}>
+								<span className="home-circle">
+									{photo ? (
+										<Image src={photo.url} alt="" fill sizes="104px" />
+									) : (
+										<span aria-hidden="true">ELIMAZ</span>
+									)}
+								</span>
+								{c.name}
+							</Link>
+						);
+					})}
+					<Link href="/san-pham">
+						<span className="home-circle home-circle-all">
+							<LayoutGrid aria-hidden="true" />
+						</span>
+						Tất cả
+					</Link>
+				</nav>
+			)}
 			<div className="shell-container home-sections">
+				{looks.length > 0 && (
+					<HomeLooks
+						looks={looks}
+						zalo={support.zalo}
+						freeShipThreshold={siteConfig().freeShipThreshold || undefined}
+					/>
+				)}
 				<HomeFlash />
 				<HomeProducts items={items} categories={categories} />
 				<HomeForYou items={available} />
