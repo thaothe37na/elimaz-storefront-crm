@@ -98,6 +98,11 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 			)}
 			<h1>{view.title}</h1>
 			<p>{view.body}</p>
+			{order.partialReturn && (
+				<p data-testid="order-partial-return">
+					Một phần đơn hàng đã được trả lại ELIMAZ.
+				</p>
+			)}
 			{(order.carrier?.code || order.trackingUrl) && (
 				<div className="order-carrier" data-testid="order-carrier">
 					<span>

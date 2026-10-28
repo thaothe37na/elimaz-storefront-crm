@@ -490,6 +490,7 @@ type Order = {
 	trackingUrl?: string;
 	deliveredAt?: string;
 	statusUpdatedAt?: string;
+	partialReturn?: true;
 	lines: PricedLine[];
 	shippingFee: ShippingFee;
 	shipping?: ShippingOption;
@@ -1199,6 +1200,7 @@ export function createCommerce(config: Config) {
 			...(p.sourceUpdatedAt
 				? { statusUpdatedAt: new Date(p.sourceUpdatedAt * 1000).toISOString() }
 				: {}),
+			...(p.partialReturnAt ? { partialReturn: true as const } : {}),
 		};
 	}
 	type Repo = Parameters<Parameters<typeof store.transaction>[0]>[0];

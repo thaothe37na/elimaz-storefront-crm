@@ -100,6 +100,18 @@ export function createNhanhStore(dataDir: string) {
 					.run(key, value),
 			);
 		},
+		/** Every state row whose key starts with `prefix` (e.g. "order:"), as [key, value]. */
+		stateEntries(prefix: string): [string, string][] {
+			return use((db) =>
+				(
+					db
+						.prepare(
+							"SELECT key, value FROM nhanh_state WHERE key >= ? AND key < ? ORDER BY key",
+						)
+						.all(prefix, `${prefix}\uffff`) as { key: string; value: string }[]
+				).map((r) => [r.key, r.value]),
+			);
+		},
 		// One transaction per page: a failed sync never leaves half a page written.
 		upsertCatalog(
 			models: ModelRow[],

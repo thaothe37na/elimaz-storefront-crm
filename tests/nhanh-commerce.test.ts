@@ -1162,6 +1162,42 @@ describe("COMMERCE_MODE=nhanh", () => {
 		});
 		await expect(api().order("someone-else", ref)).rejects.toThrow(/NOT_FOUND/);
 	});
+	it("shows the shopper a partial return and, when staff delete the order in Nhanh, that it is under review", async () => {
+		const { api, dataDir, settings } = await setup();
+		const c = api();
+		const q = await quoteFor(c);
+		const r = await c.checkout("owner", {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-deleted-key-1",
+		});
+		const ref = r.orderRef as string;
+		const send = (event: string, data: unknown) =>
+			receiveWebhook(
+				new Request("https://shop.test/integrations/nhanh/webhook", {
+					method: "POST",
+					headers: { Authorization: "v".repeat(32) },
+					body: JSON.stringify({ event, businessId: 220244, data }),
+				}),
+				{ token: "v".repeat(32), businessId: 220244, dataDir },
+			);
+		await send("orderUpdate", {
+			info: { id: 9001, status: 60, updatedAt: 1700000100 },
+			channel: { appOrderId: ref },
+		});
+		await send("orderPartialReturn", {
+			info: { id: 9600, status: 54 },
+			originalOrder: { id: 9001, channel: { appOrderId: ref } },
+		});
+		processWebhooks(createNhanhStore(dataDir), settings);
+		expect(await api().order("owner", ref)).toMatchObject({
+			status: "Delivered",
+			partialReturn: true,
+		});
+		await send("orderDelete", [9001]);
+		processWebhooks(createNhanhStore(dataDir), settings);
+		expect((await api().order("owner", ref)).status).toBe("ProcessingReview");
+	});
 	it("reads a Nhanh voucher read-only and sends it as an exact cash order discount plus code", async () => {
 		vi.stubEnv("PROMO_VOUCHER_ENABLED", "1");
 		const { api, fake } = await setup({

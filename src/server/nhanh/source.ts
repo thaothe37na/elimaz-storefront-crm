@@ -15,6 +15,7 @@ import {
 	pickCarrier,
 } from "./mapping";
 import { productCode, productDisplayName } from "./naming";
+import { readOrderProjection } from "./orders";
 import { createNhanhPromotionSource } from "./promotions";
 import { catalogRevision, createNhanhStore } from "./store";
 import { inventoryUpdates, refreshInBackground } from "./sync";
@@ -456,10 +457,7 @@ export function createNhanhSource(
 	}
 
 	function orderProjection(appOrderId: string) {
-		const raw = store.getState(`order:${appOrderId}`);
-		return raw
-			? (JSON.parse(raw) as ReturnType<typeof mapOrderProjection>)
-			: null;
+		return readOrderProjection(store, appOrderId);
 	}
 
 	/**

@@ -39,6 +39,16 @@ export function tokenCheck(
 	);
 }
 
+// A website order deleted in Nhanh: the shopper now sees "đang được đối chiếu" until staff contact them.
+export function websiteOrderDeleted(
+	appOrderIds: string[],
+	notify: Notify = notifyStaff,
+) {
+	void notify(
+		`🗑️ Đơn web ${appOrderIds.join(", ")} đã bị xóa trên Nhanh. Khách đang thấy "Đơn đang được đối chiếu": liên hệ khách và báo kết quả.`,
+	);
+}
+
 // A Nhanh event the site could not apply (kept with its error in the inbox): at most one alert a day.
 export function webhookFailed(
 	store: NhanhStore,

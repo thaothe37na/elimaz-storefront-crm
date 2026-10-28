@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { syncOutcome, webhookFailed } from "./alerts";
+import { syncOutcome, webhookFailed, websiteOrderDeleted } from "./alerts";
 import { createNhanhClient, NhanhError } from "./client";
 import type { NhanhSettings } from "./config";
 import {
@@ -11,6 +11,12 @@ import {
 	type SourceVariant,
 	unitsSold,
 } from "./mapping";
+import {
+	markOrdersDeleted,
+	markPartialReturn,
+	reconcileOrders,
+	saveOrderProjection,
+} from "./orders";
 import type { ModelRow, NhanhStore } from "./store";
 import {
 	markWebhook,
@@ -270,6 +276,13 @@ export async function syncCatalog(
 			e instanceof NhanhError ? e.code : String(e),
 		),
 	);
+	// Order tracking catches up on anything a missed webhook left behind; a failure waits for the next run.
+	await reconcileOrders(client, settings, store).catch((e) =>
+		console.error(
+			"[nhanh] orders",
+			e instanceof NhanhError ? e.code : String(e),
+		),
+	);
 	store.setState("catalogReview", String(reviewCount));
 	return { categories: categories.length, review: reviewCount };
 }
@@ -456,15 +469,16 @@ export function processWebhooks(store: NhanhStore, settings: NhanhSettings) {
 					row.receivedAt,
 				);
 			} else if (row.event === "orderAdd" || row.event === "orderUpdate") {
-				const o = mapOrderProjection(body.data);
-				// Only orders this website created are tracked; keep the newest by source updatedAt.
-				if (o.appOrderId?.startsWith("ELIMAZ-")) {
-					const key = `order:${o.appOrderId}`;
-					const prev = store.getState(key);
-					const prevAt = prev ? (JSON.parse(prev).sourceUpdatedAt ?? 0) : -1;
-					if ((o.sourceUpdatedAt ?? 0) >= prevAt)
-						store.setState(key, JSON.stringify(o));
-				}
+				saveOrderProjection(store, mapOrderProjection(body.data));
+			} else if (row.event === "orderDelete") {
+				const deleted = markOrdersDeleted(
+					store,
+					z.array(int).parse(body.data),
+					row.receivedAt,
+				);
+				if (deleted.length) websiteOrderDeleted(deleted);
+			} else if (row.event === "orderPartialReturn") {
+				markPartialReturn(store, body.data, row.receivedAt);
 			} else if (row.event === "appUninstalled") {
 				store.setState("tokenRevoked", String(now()));
 			}

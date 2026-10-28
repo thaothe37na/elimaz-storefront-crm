@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { z } from "zod";
+import { partialReturnOrderId } from "./orders";
 
 // Nhanh webhooks (POST JSON, header Authorization = verify token set on the app). Docs advise: store first,
 // answer 200 fast, process later; Nhanh retries up to 3 times and disables slow or failing endpoints.
@@ -101,7 +102,10 @@ export async function receiveWebhook(
 	if (config.businessId && businessId !== config.businessId)
 		return { status: 403 };
 	// Answer 200 so Nhanh does not retry, but keep nothing.
-	if (ORDER_EVENTS.has(event) && !isWebsiteOrder(parsed.data.data))
+	if (
+		(ORDER_EVENTS.has(event) && !isWebsiteOrder(parsed.data.data)) ||
+		(event === "orderPartialReturn" && !partialReturnOrderId(parsed.data.data))
+	)
 		return { status: 200, event, ignored: true };
 	const db = inbox(config.dataDir);
 	try {
@@ -162,9 +166,9 @@ export function purgeWebhooks(dataDir: string, now = Date.now()) {
 	try {
 		const isWeb = db
 			.prepare(
-				"SELECT id, payload FROM nhanh_webhook_inbox WHERE event IN ('orderAdd','orderUpdate') AND payload <> '{}'",
+				"SELECT id, event, payload FROM nhanh_webhook_inbox WHERE event IN ('orderAdd','orderUpdate','orderPartialReturn') AND payload <> '{}'",
 			)
-			.all() as { id: string; payload: string }[];
+			.all() as { id: string; event: string; payload: string }[];
 		const drop = db.prepare("DELETE FROM nhanh_webhook_inbox WHERE id=?");
 		let removed = 0;
 		for (const row of isWeb) {
@@ -174,7 +178,11 @@ export function purgeWebhooks(dataDir: string, now = Date.now()) {
 			} catch {
 				data = undefined;
 			}
-			if (!isWebsiteOrder(data)) removed += drop.run(row.id).changes;
+			const website =
+				row.event === "orderPartialReturn"
+					? partialReturnOrderId(data) !== null
+					: isWebsiteOrder(data);
+			if (!website) removed += drop.run(row.id).changes;
 		}
 		const cleared = db
 			.prepare(

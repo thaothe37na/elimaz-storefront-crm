@@ -133,6 +133,8 @@ export const orderSchema = z.strictObject({
 	trackingUrl: z.url().optional(),
 	deliveredAt: z.iso.datetime().optional(),
 	statusUpdatedAt: z.iso.datetime().optional(),
+	/** Staff recorded a partial return for this order in Nhanh. */
+	partialReturn: z.literal(true).optional(),
 	lines: z.array(pricedLineSchema),
 	shippingFee: z.discriminatedUnion("state", [
 		z.strictObject({ state: z.literal("PENDING_CONFIRMATION") }),

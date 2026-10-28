@@ -19,6 +19,8 @@ export const ALLOWED_PATHS = [
 	"shipping/fee",
 	"order/list",
 	"order/add",
+	// Deleted-orders log (read-only): a website order staff delete in Nhanh is shown as under review.
+	"order/deleted",
 	// Promotions are read-only here; coupon updates/batch creation are CRM writes and stay excluded.
 	"promotion/batch",
 	"promotion/couponcode",
