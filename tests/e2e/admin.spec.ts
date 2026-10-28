@@ -2,8 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
 
-// Operator area: staff sign-in, checkout pause blocks new orders on the storefront, product hide/show.
-test("staff pause checkout and hide a product from the website, then restore both", async ({
+// Operator area: staff sign-in, checkout pause blocks new orders on the storefront. What is on sale comes from
+// Nhanh only (owner 28/10): there is no hide switch here, and the product stays on the website.
+test("staff pause checkout and restore it; products are not managed here", async ({
 	page,
 }) => {
 	await page.goto("/quan-tri");
@@ -39,22 +40,8 @@ test("staff pause checkout and hide a product from the website, then restore bot
 	await page.getByRole("button", { name: "Mở lại nhận đơn" }).click();
 	await expect(page.getByText("Đã mở lại nhận đơn.")).toBeVisible();
 
-	page.once("dialog", (d) => d.accept("Ảnh chưa đúng màu"));
-	const row = page.getByRole("row", { name: /Chân váy chữ A xòe/ });
-	await row.getByRole("button", { name: "Ẩn" }).click();
-	await expect(
-		page.getByRole("row", { name: /Đang ẩn: Ảnh chưa đúng màu/ }),
-	).toBeVisible();
+	await expect(page.getByRole("button", { name: "Ẩn" })).toHaveCount(0);
 	const shopper = await page.context().newPage();
-	await shopper.goto("/san-pham/chan-vay-chu-a-xoe");
-	await expect(
-		shopper.getByRole("heading", { name: "Trang này không còn ở đây" }),
-	).toBeVisible();
-	await page
-		.getByRole("row", { name: /Đang ẩn/ })
-		.getByRole("button", { name: "Hiển thị lại" })
-		.click();
-	await expect(page.getByText("Đã hiển thị lại sản phẩm.")).toBeVisible();
 	await shopper.goto("/san-pham/chan-vay-chu-a-xoe");
 	await expect(
 		shopper.getByRole("heading", { level: 1, name: "Chân váy chữ A xòe" }),
