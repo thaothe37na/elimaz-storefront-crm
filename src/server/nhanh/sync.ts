@@ -17,6 +17,15 @@ import {
 	reconcileOrders,
 	saveOrderProjection,
 } from "./orders";
+import {
+	CATALOG_SCHEMA,
+	type CategoryRow,
+	modelFields,
+	readCategory,
+	type VariantFields,
+	variantFields,
+} from "./product-record";
+import { productBrands, productTags, sales30 } from "./state";
 import type { ModelRow, NhanhStore } from "./store";
 import {
 	markWebhook,
@@ -34,6 +43,7 @@ const rawProduct = z
 		name: z.string().default(""),
 		code: z.string().default(""),
 		categoryId: int.optional().nullable(),
+		// Webhook payloads carry category as an object instead of categoryId.
 		category: z
 			.object({ id: int.optional().nullable() })
 			.partial()
@@ -46,27 +56,6 @@ const rawProduct = z
 			})
 			.optional()
 			.nullable(),
-		createdAt: int.positive().optional().nullable(),
-		// "Xuất xứ" in the Nhanh product form (Bảo hành tab).
-		countryName: z.string().trim().max(100).optional().nullable().catch(null),
-		// "Thương hiệu" in the Nhanh product form; names come from product/brand.
-		brandId: int.nonnegative().optional().nullable().catch(null),
-		// The live API may send arrays as JSON strings ("[12,15]") or plain lists ("12,15"), like depotIds;
-		// anything unreadable becomes null (never an exception that would stop the whole sync).
-		tagIds: z
-			.preprocess((v) => {
-				if (typeof v !== "string") return v;
-				try {
-					return v.trim().startsWith("[")
-						? JSON.parse(v)
-						: v.split(",").filter((x) => x.trim());
-				} catch {
-					return null;
-				}
-			}, z.array(int.positive()))
-			.optional()
-			.nullable()
-			.catch(null),
 	})
 	.passthrough();
 
@@ -74,16 +63,13 @@ const rawProduct = z
 export function splitProducts(
 	rows: unknown[],
 	depotId: number,
-	/** product/list rows always describe the labels: no tagIds there means "no labels" (webhooks may omit it). */
+	/** product/list rows describe the product completely; webhook payloads may omit fields (kept as stored). */
 	fullRows = true,
 ) {
 	const models: ModelRow[] = [];
 	const variants: {
 		modelId: number;
-		variant: SourceVariant & {
-			origin?: string | null;
-			brandId?: number | null;
-		};
+		variant: SourceVariant & VariantFields;
 	}[] = [];
 	const review: { id: number; code: string }[] = [];
 	for (const raw of rows) {
@@ -100,22 +86,18 @@ export function splitProducts(
 			code: p.code,
 			categoryId: p.categoryId ?? p.category?.id ?? null,
 			images,
-			createdAt: p.createdAt ?? null,
-			tagIds: p.tagIds ?? (fullRows ? [] : null),
-			origin: p.countryName || (fullRows ? "" : null),
-			brandId: p.brandId || (fullRows ? 0 : null),
+			...modelFields(p, fullRows),
 		};
 		if (parentId === -2) {
 			models.push(model);
 			continue;
 		}
 		try {
-			// Staff may fill "Xuất xứ" on the parent or only on its colour/size SKUs, which can arrive on another
-			// page: each SKU keeps its own and the catalog read picks the parent's, else a SKU's.
+			// Staff may fill a field (e.g. "Xuất xứ") on the parent or only on its colour/size SKUs, which can arrive
+			// on another page: each SKU keeps its own and the catalog read picks the parent's, else a SKU's.
 			const variant = {
 				...mapProduct(raw, depotId),
-				origin: p.countryName || (fullRows ? "" : null),
-				brandId: p.brandId || (fullRows ? 0 : null),
+				...variantFields(p, fullRows),
 			};
 			if (parentId > 0) variants.push({ modelId: parentId, variant });
 			else {
@@ -131,9 +113,6 @@ export function splitProducts(
 }
 
 const now = () => Date.now();
-// Bump to force one full rescan after an upgrade (2: createdAt for "Mới"; 3: every category, incl. paused ones;
-// 4: product label ids for the homepage shelves; 5: origin "Xuất xứ"; 6: brand "Thương hiệu").
-const CATALOG_SCHEMA = "6";
 
 export async function syncCatalog(
 	client: Client,
@@ -147,30 +126,17 @@ export async function syncCatalog(
 			: 0;
 	// Incremental by updatedAt after the first full scan (docs: product updatedAt excludes stock).
 	const filters = last ? { updatedAtFrom: Math.floor(last / 1000) - 300 } : {};
-	const categories: { id: number; name: string; parentId: number | null }[] =
-		[];
-	for await (const page of client.pages<Record<string, unknown>>(
+	const categories: CategoryRow[] = [];
+	for await (const page of client.pages<unknown>(
 		"product/category",
 		// Every category, active or paused: one without products yet is shown as "Sắp ra mắt".
 		{},
 		100,
-	)) {
-		for (const c of page) {
-			const r = z
-				.object({
-					id: int.positive(),
-					name: z.string(),
-					parentId: int.optional().nullable(),
-				})
-				.safeParse(c);
-			if (r.success)
-				categories.push({
-					id: r.data.id,
-					name: r.data.name,
-					parentId: r.data.parentId || null,
-				});
+	))
+		for (const raw of page) {
+			const c = readCategory(raw);
+			if (c) categories.push(c);
 		}
-	}
 	store.replaceCategories(categories);
 	// Labels are optional content: a failure keeps the previous list.
 	await syncTags(client, store).catch((e) =>
@@ -315,7 +281,7 @@ export async function syncTags(client: Client, store: NhanhStore) {
 		}
 	// Rows we cannot read (unexpected shape) must not empty the shelves: keep the previous list then.
 	if (rows > 0 && !tags.length) return;
-	store.setState("productTags", JSON.stringify(tags));
+	productTags.set(store, tags);
 }
 
 /**
@@ -338,8 +304,8 @@ export async function syncBrands(client: Client, store: NhanhStore) {
 			if (r.success && r.data.status !== 2 && r.data.name.trim())
 				brands.push({ id: r.data.id, name: r.data.name.trim() });
 		}
-	if (rows > 0 && !brands.length && store.getState("productBrands")) return;
-	store.setState("productBrands", JSON.stringify(brands));
+	if (rows > 0 && !brands.length && store.getState(productBrands.key)) return;
+	productBrands.set(store, brands);
 }
 
 export function inventoryUpdates(rows: unknown[], depotId: number) {
@@ -544,8 +510,7 @@ export async function syncSales(
 	maxAgeMs = 24 * 3600_000,
 	maxOrders = 20000,
 ) {
-	const prev = store.getState("sales30");
-	if (prev && now() - Number(JSON.parse(prev).at ?? 0) < maxAgeMs) return;
+	if (now() - sales30.get(store).at < maxAgeMs) return;
 	const to = Math.floor(now() / 1000);
 	const orders: unknown[] = [];
 	// order/list spans at most a few weeks per call; walk the month in weekly windows.
@@ -558,13 +523,10 @@ export async function syncSales(
 			orders.push(...page);
 			if (orders.length >= maxOrders) break;
 		}
-	store.setState(
-		"sales30",
-		JSON.stringify({
-			at: now(),
-			byVariant: unitsSold(orders, settings.testOrderNote),
-		}),
-	);
+	sales30.set(store, {
+		at: now(),
+		byVariant: unitsSold(orders, settings.testOrderNote),
+	});
 }
 export function refreshInBackground(
 	client: Client,

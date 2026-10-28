@@ -17,6 +17,7 @@ import {
 import { productCode, productDisplayName } from "./naming";
 import { readOrderProjection } from "./orders";
 import { createNhanhPromotionSource } from "./promotions";
+import { productBrands, productTags, sales30 } from "./state";
 import { catalogRevision, createNhanhStore } from "./store";
 import { inventoryUpdates, refreshInBackground } from "./sync";
 
@@ -176,24 +177,11 @@ export function createNhanhSource(
 
 	function buildCatalog() {
 		const { models, variants, categories, descriptions } = store.readCatalog();
-		const tagNames = new Map(
-			z
-				.array(z.object({ id: z.number(), name: z.string() }))
-				.catch([])
-				.parse(JSON.parse(store.getState("productTags") ?? "[]"))
-				.map((t) => [t.id, t.name]),
-		);
+		const tagNames = new Map(productTags.get(store).map((t) => [t.id, t.name]));
 		const brandNames = new Map(
-			z
-				.array(z.object({ id: z.number(), name: z.string() }))
-				.catch([])
-				.parse(JSON.parse(store.getState("productBrands") ?? "[]"))
-				.map((b) => [b.id, b.name]),
+			productBrands.get(store).map((b) => [b.id, b.name]),
 		);
-		const sold = z
-			.record(z.string(), z.number())
-			.catch({})
-			.parse(JSON.parse(store.getState("sales30") ?? "{}").byVariant ?? {});
+		const sold = sales30.get(store).byVariant;
 		const soldOf = (rows: typeof variants) => {
 			const n = rows.reduce(
 				(sum, x) => sum + (sold[x.variant.sourceVariantId] ?? 0),

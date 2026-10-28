@@ -2,6 +2,14 @@ import { chmodSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import type { SourceVariant } from "./mapping";
+import {
+	MODEL_FIELDS,
+	type CategoryRow,
+	type ModelFields,
+	mergeRecord,
+	VARIANT_FIELDS,
+	type VariantFields,
+} from "./product-record";
 
 // Website-side snapshot of the Nhanh catalog (spec 17: minimal, keyed reads; Nhanh stays the source of truth).
 // Reads are synchronous so server components can render from the last successful sync without a network wait.
@@ -11,22 +19,8 @@ export type ModelRow = {
 	code: string;
 	categoryId: number | null;
 	images: string[];
-	/** Nhanh createdAt (unix seconds) of the model; drives the "Mới" label. */
-	createdAt?: number | null;
-	/** Nhanh label ids (product/list tagIds); names come from product/tags. */
-	tagIds?: number[] | null;
-	/** Nhanh "Xuất xứ" (product/list countryName); "" = none set, null = unknown (webhook rows). */
-	origin?: string | null;
-	/** Nhanh brand id (product/list brandId); 0 = none set, null = unknown (webhook rows). Names from product/brand. */
-	brandId?: number | null;
-};
-export type VariantRow = SourceVariant & {
-	syncedAt: number;
-	/** Nhanh "Xuất xứ" set on this SKU; "" = none, null/absent = unknown (webhook rows keep the stored one). */
-	origin?: string | null;
-	/** Nhanh brand id set on this SKU; 0 = none, null/absent = unknown (webhook rows keep the stored one). */
-	brandId?: number | null;
-};
+} & ModelFields;
+export type VariantRow = SourceVariant & VariantFields & { syncedAt: number };
 export type LocationRow = { id: number; parentId: number | null; name: string };
 
 function open(dataDir: string) {
@@ -46,6 +40,14 @@ CREATE TABLE IF NOT EXISTS nhanh_locations(version TEXT NOT NULL, id INTEGER NOT
 CREATE INDEX IF NOT EXISTS nhanh_locations_parent ON nhanh_locations(version,parent_id);
 CREATE TABLE IF NOT EXISTS nhanh_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
+	// Category fields beyond id/name/parent (order, image, content, status) live in a JSON column added later.
+	const columns = db.prepare("PRAGMA table_info(nhanh_categories)").all() as {
+		name: string;
+	}[];
+	if (!columns.some((c) => c.name === "payload"))
+		db.exec(
+			"ALTER TABLE nhanh_categories ADD COLUMN payload TEXT NOT NULL DEFAULT '{}'",
+		);
 	return db;
 }
 
@@ -117,32 +119,56 @@ export function createNhanhStore(dataDir: string) {
 			models: ModelRow[],
 			variants: {
 				modelId: number;
-				variant: SourceVariant & {
-					origin?: string | null;
-					brandId?: number | null;
-				};
+				variant: SourceVariant & VariantFields;
 			}[],
 			syncedAt: number,
 		) {
 			bump();
 			use((db) =>
 				db.transaction(() => {
-					const m = db.prepare(
-						// Webhook payloads carry no createdAt or tagIds: keep the ones a product scan stored.
-						"INSERT INTO nhanh_models(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=json_set(excluded.payload,'$.createdAt',coalesce(json_extract(excluded.payload,'$.createdAt'),json_extract(nhanh_models.payload,'$.createdAt')),'$.tagIds',coalesce(json_extract(excluded.payload,'$.tagIds'),json_extract(nhanh_models.payload,'$.tagIds')),'$.origin',coalesce(json_extract(excluded.payload,'$.origin'),json_extract(nhanh_models.payload,'$.origin')),'$.brandId',coalesce(json_extract(excluded.payload,'$.brandId'),json_extract(nhanh_models.payload,'$.brandId')))",
+					const getModel = db.prepare(
+						"SELECT payload FROM nhanh_models WHERE id=?",
 					);
-					for (const row of models) m.run(row.id, JSON.stringify(row));
-					const v = db.prepare(
+					const putModel = db.prepare(
+						"INSERT INTO nhanh_models(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",
+					);
+					for (const row of models) {
+						const stored = getModel.get(row.id) as
+							| { payload: string }
+							| undefined;
+						putModel.run(
+							row.id,
+							JSON.stringify(
+								mergeRecord(
+									stored ? JSON.parse(stored.payload) : null,
+									row,
+									MODEL_FIELDS,
+								),
+							),
+						);
+					}
+					const getVariant = db.prepare(
+						"SELECT payload FROM nhanh_variants WHERE id=?",
+					);
+					const putVariant = db.prepare(
+						"INSERT INTO nhanh_variants(id,model_id,payload) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET model_id=excluded.model_id,payload=excluded.payload",
+					);
+					for (const row of variants) {
+						const stored = getVariant.get(row.variant.sourceVariantId) as
+							| { payload: string }
+							| undefined;
+						const prev = stored ? JSON.parse(stored.payload) : null;
 						// Older news never overwrites newer: a sync that started before a webhook, a live stock check
 						// or a delete keeps the newer row (stock, hidden) until a later sync.
-						"INSERT INTO nhanh_variants(id,model_id,payload) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET model_id=excluded.model_id,payload=json_set(excluded.payload,'$.origin',coalesce(json_extract(excluded.payload,'$.origin'),json_extract(nhanh_variants.payload,'$.origin')),'$.brandId',coalesce(json_extract(excluded.payload,'$.brandId'),json_extract(nhanh_variants.payload,'$.brandId'))) WHERE coalesce(json_extract(nhanh_variants.payload,'$.syncedAt'),0)<=json_extract(excluded.payload,'$.syncedAt')",
-					);
-					for (const row of variants)
-						v.run(
+						if (prev && (prev.syncedAt ?? 0) > syncedAt) continue;
+						putVariant.run(
 							row.variant.sourceVariantId,
 							row.modelId,
-							JSON.stringify({ ...row.variant, syncedAt }),
+							JSON.stringify(
+								mergeRecord(prev, { ...row.variant, syncedAt }, VARIANT_FIELDS),
+							),
 						);
+					}
 				})(),
 			);
 		},
@@ -201,17 +227,16 @@ export function createNhanhStore(dataDir: string) {
 				})(),
 			);
 		},
-		replaceCategories(
-			rows: { id: number; name: string; parentId: number | null }[],
-		) {
+		replaceCategories(rows: CategoryRow[]) {
 			bump();
 			use((db) =>
 				db.transaction(() => {
 					db.exec("DELETE FROM nhanh_categories");
 					const ins = db.prepare(
-						"INSERT INTO nhanh_categories(id,name,parent_id) VALUES(?,?,?)",
+						"INSERT INTO nhanh_categories(id,name,parent_id,payload) VALUES(?,?,?,?)",
 					);
-					for (const r of rows) ins.run(r.id, r.name, r.parentId);
+					for (const { id, name, parentId, ...rest } of rows)
+						ins.run(id, name, parentId, JSON.stringify(rest));
 				})(),
 			);
 		},
@@ -235,15 +260,28 @@ export function createNhanhStore(dataDir: string) {
 					modelId: r.modelId,
 					variant: JSON.parse(r.payload) as VariantRow,
 				}));
-				const categories = db
-					.prepare(
-						"SELECT id,name,parent_id parentId FROM nhanh_categories ORDER BY id",
-					)
-					.all() as {
-					id: number;
-					name: string;
-					parentId: number | null;
-				}[];
+				// Rows stored before the payload column read as active, unordered, without image or content.
+				const categories = (
+					db
+						.prepare(
+							"SELECT id,name,parent_id parentId,payload FROM nhanh_categories ORDER BY id",
+						)
+						.all() as {
+						id: number;
+						name: string;
+						parentId: number | null;
+						payload: string;
+					}[]
+				).map(
+					({ payload, ...c }): CategoryRow => ({
+						order: 0,
+						image: "",
+						content: "",
+						status: 1,
+						...c,
+						...JSON.parse(payload),
+					}),
+				);
 				const descriptions = new Map(
 					(
 						db
