@@ -2,8 +2,9 @@ import { chmodSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 
-// Website-side operator settings (spec 07/S10): publication overrides, checkout pause, audit, login throttling.
-// Nhanh stays the owner of products/stock/orders; nothing here changes CRM data.
+// Website-side operator settings (spec 07/S10): checkout pause, audit, login throttling. What is on sale comes from
+// Nhanh only (product status, owner 28/10); nothing here changes CRM data. The old admin_hidden_products table, if
+// present in a data folder, is no longer read.
 function open(dataDir: string) {
 	const dir = resolve(/*turbopackIgnore: true*/ dataDir);
 	mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -14,7 +15,6 @@ function open(dataDir: string) {
 	db.pragma("synchronous = FULL");
 	db.exec(`
 CREATE TABLE IF NOT EXISTS admin_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS admin_hidden_products(slug TEXT PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS admin_audit(id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL CHECK(json_valid(detail)));
 CREATE TABLE IF NOT EXISTS admin_login_attempts(key TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS admin_login_attempts_key ON admin_login_attempts(key, at);
@@ -44,36 +44,6 @@ export function checkoutPause(dataDir: string): CheckoutPause {
 		return row ? (JSON.parse(row.value) as CheckoutPause) : { paused: false };
 	});
 }
-export function hiddenSlugs(dataDir: string): Set<string> {
-	return use(
-		dataDir,
-		(db) =>
-			new Set(
-				(
-					db.prepare("SELECT slug FROM admin_hidden_products").all() as {
-						slug: string;
-					}[]
-				).map((r) => r.slug),
-			),
-	);
-}
-export function hiddenProducts(dataDir: string) {
-	return use(
-		dataDir,
-		(db) =>
-			db
-				.prepare(
-					"SELECT slug, reason, at, by FROM admin_hidden_products ORDER BY at DESC",
-				)
-				.all() as {
-				slug: string;
-				reason: string;
-				at: number;
-				by: string;
-			}[],
-	);
-}
-
 // Every operator change is written together with its audit row.
 export function setCheckoutPause(
 	dataDir: string,
@@ -91,28 +61,6 @@ export function setCheckoutPause(
 			).run(JSON.stringify(value));
 			audit(db, actor, paused ? "checkout.pause" : "checkout.resume", {
 				reason: reason ?? null,
-			});
-		})(),
-	);
-}
-export function setHidden(
-	dataDir: string,
-	actor: string,
-	slug: string,
-	hidden: boolean,
-	reason = "",
-) {
-	use(dataDir, (db) =>
-		db.transaction(() => {
-			if (hidden)
-				db.prepare(
-					"INSERT INTO admin_hidden_products(slug,reason,at,by) VALUES(?,?,?,?) ON CONFLICT(slug) DO UPDATE SET reason=excluded.reason,at=excluded.at,by=excluded.by",
-				).run(slug, reason, Date.now(), actor);
-			else
-				db.prepare("DELETE FROM admin_hidden_products WHERE slug=?").run(slug);
-			audit(db, actor, hidden ? "product.hide" : "product.show", {
-				slug,
-				reason,
 			});
 		})(),
 	);

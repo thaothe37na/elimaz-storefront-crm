@@ -42,7 +42,6 @@ async function setup(
 		dataDir,
 		origin,
 		mode: "fixture",
-		products: () => commerce().catalog({ size: 100 }).items,
 	});
 	const call = (path: string, body?: unknown, cookie = "", from = origin) =>
 		handle(
@@ -189,37 +188,23 @@ describe("operator area", () => {
 			expect.arrayContaining(["login", "checkout.pause", "checkout.resume"]),
 		);
 	});
-	it("hides a model from the web without touching the source catalog", async () => {
+	it("has no web-only hide switch: what is on sale comes from Nhanh (owner 28/10)", async () => {
 		const { call, login, commerce } = await setup();
 		const cookie = await login();
-		const slug = "chan-vay-chu-a-xoe";
-		expect(
-			(await call("product-visibility", { slug, hidden: true }, cookie)).status,
-		).toBe(400);
+		for (const route of ["products", "product-list"])
+			expect((await call(route, undefined, cookie)).status).toBe(404);
 		expect(
 			(
 				await call(
 					"product-visibility",
-					{ slug, hidden: true, reason: "Ảnh chưa đúng màu" },
+					{ slug: "chan-vay-chu-a-xoe", hidden: true, reason: "x" },
 					cookie,
 				)
 			).status,
-		).toBe(200);
-		const api = commerce();
-		expect(api.catalog({ size: 100 }).items.some((p) => p.slug === slug)).toBe(
-			false,
+		).toBe(404);
+		expect(commerce().product("chan-vay-chu-a-xoe").slug).toBe(
+			"chan-vay-chu-a-xoe",
 		);
-		expect(() => api.product(slug)).toThrow(/NOT_FOUND/);
-		expect(() => api.inventory("test-skirt-navy-xl")).toThrow(
-			/VARIANT_UNAVAILABLE/,
-		);
-		const listed = (await (await call("products", undefined, cookie)).json())
-			.data;
-		expect(listed.find((p: { slug: string }) => p.slug === slug)).toMatchObject(
-			{ hidden: true, reason: "Ảnh chưa đúng màu", by: "staff@elimaz.vn" },
-		);
-		await call("product-visibility", { slug, hidden: false }, cookie);
-		expect(commerce().product(slug).slug).toBe(slug);
 	});
 	it("lists orders whose source result is still unknown for staff review", async () => {
 		const { call, login, commerce } = await setup({

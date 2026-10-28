@@ -25,7 +25,6 @@ it("staff move a case through allowed states, ask for information and the custom
 		dataDir,
 		origin,
 		mode: "fixture",
-		products: () => [],
 	});
 	const cookie = (
 		await shop(new Request(origin + "/commerce/v1/categories"), ["categories"])

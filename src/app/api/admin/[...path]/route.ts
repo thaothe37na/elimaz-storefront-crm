@@ -21,14 +21,6 @@ async function handler(
 		campaignCatalog: () => readCommerce().campaignCatalog(),
 		categories: () => readCommerce().categories(),
 		homeProducts: () => readCommerce().catalog({ size: 100 }).items,
-		// Operators see every listed model; hidden ones come from the override table.
-		products: () => {
-			try {
-				return readCommerce().catalog({ size: 100 }).items;
-			} catch {
-				return [];
-			}
-		},
 	})(request, path);
 }
 

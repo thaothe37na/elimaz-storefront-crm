@@ -8,7 +8,6 @@ import {
 	issueSession,
 } from "../src/server/admin/auth";
 import { createAdminHandler } from "../src/server/admin/http";
-import { setHidden } from "../src/server/admin/store";
 import { saveCampaign, setCampaignState } from "../src/server/campaigns/store";
 
 afterEach(() => {
@@ -34,7 +33,6 @@ function setup() {
 		dataDir,
 		origin,
 		mode: "fixture",
-		products: () => products.slice(0, 100),
 		campaignCatalog: () => products,
 	});
 	const call = (path: string) =>
@@ -174,45 +172,4 @@ it("paginates and filters all campaigns with stable ordering, derived status and
 	])
 		expect((await call(`campaigns?${query}`)).status).toBe(400);
 	vi.restoreAllMocks();
-});
-it("paginates full product source including hidden metadata independently from campaigns and preserves legacy array", async () => {
-	const { dataDir, call } = setup();
-	setHidden(dataDir, "staff", "product-150", true, "Ẩn để kiểm tra");
-	const filtered = await (
-		await call("product-list?q=dam&visibility=hidden&page=90&pageSize=10")
-	).json();
-	expect(filtered.data).toMatchObject({
-		total: 1,
-		page: 1,
-		pageSize: 10,
-		items: [
-			{
-				slug: "product-150",
-				name: "Đầm cuối danh sách",
-				code: "C150",
-				hidden: true,
-				reason: "Ẩn để kiểm tra",
-				imageUrl: "http://localhost/media/product.jpg",
-			},
-		],
-	});
-	const visible = await (
-		await call("product-list?visibility=visible&page=99&pageSize=50")
-	).json();
-	expect(visible.data).toMatchObject({ total: 150, page: 3, pageSize: 50 });
-	expect(visible.data.items).toHaveLength(50);
-	const all = await (await call("product-list")).json();
-	expect(all.data.total).toBe(151);
-	expect(all.data.items).toHaveLength(20);
-	const legacy = await (await call("products")).json();
-	expect(Array.isArray(legacy.data)).toBe(true);
-	expect(legacy.data).toHaveLength(101);
-	for (const query of [
-		"visibility=bad",
-		"page=0",
-		"pageSize=15",
-		"pageSize=10&pageSize=20",
-		"oops=1",
-	])
-		expect((await call(`product-list?${query}`)).status).toBe(400);
 });

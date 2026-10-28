@@ -8,7 +8,6 @@ import {
 	issueSession,
 } from "../src/server/admin/auth";
 import { createAdminHandler } from "../src/server/admin/http";
-import { setHidden } from "../src/server/admin/store";
 
 afterEach(() => vi.unstubAllEnvs());
 it("protects campaign endpoints, validates targets and previews beyond the first catalog page", async () => {
@@ -27,7 +26,6 @@ it("protects campaign endpoints, validates targets and previews beyond the first
 		dataDir,
 		origin,
 		mode: "fixture",
-		products: () => products.slice(0, 100),
 		campaignCatalog: () => products,
 	});
 	vi.stubEnv("ADMIN_ACCOUNTS", `staff:${hashPassword("password-long-123")}`);
@@ -139,30 +137,17 @@ it("protects campaign endpoints, validates targets and previews beyond the first
 	expect(
 		(await (await call("campaign-targets?kind=categories")).json()).data.items,
 	).toEqual([{ id: "cat", name: "cat" }]);
-	expect((await (await call("products")).json()).data[0].imageUrl).toBe(
-		"https://image.test/a.jpg",
-	);
 	const page = await (await call("campaign-targets?kind=products")).json();
 	expect(page.data.items).toHaveLength(30);
 	expect(page.data.next).toBe("30");
 	expect((await call("campaign-targets?kind=products&cursor=bad")).status).toBe(
 		400,
 	);
-	setHidden(dataDir, "staff", "p150", true, "test hidden");
-	const hidden = (await (await call("products")).json()).data.find(
-		(p: { slug: string }) => p.slug === "p150",
-	);
-	expect(hidden).toMatchObject({
-		name: "Product 150",
-		code: "C150",
-		imageUrl: "https://image.test/a.jpg",
-		hidden: true,
-	});
 	products[0].galleryByColor.red[0].url = "/media/fixture.jpg";
 	expect(
-		(await (await call("products")).json()).data.find(
-			(p: { slug: string }) => p.slug === "p0",
-		).imageUrl,
+		(
+			await (await call("campaign-targets?kind=products")).json()
+		).data.items.find((p: { id: string }) => p.id === "p0").imageUrl,
 	).toBe(`${origin}/media/fixture.jpg`);
 	expect(
 		(await call("campaigns/save", { ...input, name: "a".repeat(5000) })).status,

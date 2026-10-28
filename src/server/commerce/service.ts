@@ -16,7 +16,7 @@ import type {
 } from "../../features/commerce/contracts";
 import { delivery } from "../../features/content/config";
 import { stripAccents } from "../../features/text";
-import { checkoutPause, hiddenSlugs } from "../admin/store";
+import { checkoutPause } from "../admin/store";
 import { resolveBanners } from "../banners/rules";
 import { bannerSnapshot } from "../banners/store";
 import { campaignPrograms, campaignWindows } from "../campaigns/rules";
@@ -638,9 +638,8 @@ export function createCommerce(config: Config) {
 				upcoming: (): Category[] => structuredClone(upcomingCategories),
 			};
 	const campaignCatalog = catalogSource.products;
-	// Operator publication overrides also prevent buying hidden models.
+	// What is on sale comes from Nhanh only (product status): the website is one more sales channel (owner 28/10).
 	function listProducts() {
-		const hidden = hiddenSlugs(config.dataDir);
 		const categoryNames = new Map(
 			[...catalogSource.categories(), ...catalogSource.upcoming()].map((c) => [
 				c.id,
@@ -648,29 +647,18 @@ export function createCommerce(config: Config) {
 			]),
 		);
 		return withSalePrices(
-			campaignCatalog()
-				.filter((p) => !hidden.has(p.slug))
-				.map(({ specs: nhanhSpecs, ...p }) => {
-					const specs = shownSpecs({ ...p, specs: nhanhSpecs }),
-						categoryName = categoryNames.get(p.categoryId);
-					return {
-						...p,
-						...(categoryName ? { categoryName } : {}),
-						...(specs.length ? { specs } : {}),
-					};
-				}),
+			campaignCatalog().map(({ specs: nhanhSpecs, ...p }) => {
+				const specs = shownSpecs({ ...p, specs: nhanhSpecs }),
+					categoryName = categoryNames.get(p.categoryId);
+				return {
+					...p,
+					...(categoryName ? { categoryName } : {}),
+					...(specs.length ? { specs } : {}),
+				};
+			}),
 		);
 	}
 
-	function variantHidden(variantId: string) {
-		const hidden = hiddenSlugs(config.dataDir);
-		if (!hidden.size) return false;
-		return catalogSource
-			.products()
-			.some(
-				(p) => hidden.has(p.slug) && p.variants.some((v) => v.id === variantId),
-			);
-	}
 	// Operator pause stops new orders only; recovery of already-sent intents keeps working.
 	function assertCheckoutOpen() {
 		if (
@@ -739,12 +727,8 @@ export function createCommerce(config: Config) {
 		if (!p) throw new CommerceError("NOT_FOUND", 404);
 		return p;
 	}
-	function inventory(variantId: string) {
-		if (variantHidden(variantId))
-			throw new CommerceError("VARIANT_UNAVAILABLE", 409);
-		return rawInventory(variantId);
-	}
-	// Listing already excludes hidden models, so product reads skip the per-variant override lookup.
+	const inventory = (variantId: string) => rawInventory(variantId);
+	// Stock and sellability of one SKU as Nhanh reports it (status 3 "Ngừng bán" = unavailable).
 	function rawInventory(variantId: string) {
 		if (nhanh) {
 			const v = sourceRead(() => nhanh.sourceVariant(variantId));

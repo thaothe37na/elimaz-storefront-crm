@@ -26,14 +26,6 @@ type Status = {
 		createdAt: string | null;
 	}[];
 };
-type Product = {
-	slug: string;
-	name: string | null;
-	code: string | null;
-	hidden: boolean;
-	reason?: string;
-	by?: string;
-};
 type ContactRequest = {
 	ref: string;
 	name: string;
@@ -132,7 +124,6 @@ type DryRunOrder = {
 export function AdminConsole() {
 	const [staff, setStaff] = useState<string | null | undefined>(undefined);
 	const [status, setStatus] = useState<Status | null>(null);
-	const [products, setProducts] = useState<Product[]>([]);
 	const [audit, setAudit] = useState<Audit[]>([]);
 	const [contacts, setContacts] = useState<ContactRequest[]>([]);
 	const [cases, setCases] = useState<SupportCaseRow[]>([]);
@@ -141,9 +132,8 @@ export function AdminConsole() {
 	const [busy, setBusy] = useState(false);
 
 	const load = useCallback(async () => {
-		const [s, p, a, c] = await Promise.all([
+		const [s, a, c] = await Promise.all([
 			api<Status>("status"),
-			api<Product[]>("products"),
 			api<Audit[]>("audit"),
 			api<ContactRequest[]>("contact-requests"),
 		]);
@@ -156,7 +146,6 @@ export function AdminConsole() {
 			return;
 		}
 		setStatus(s.data ?? null);
-		setProducts(p.data ?? []);
 		setAudit(a.data ?? []);
 		setContacts(c.data ?? []);
 	}, []);
@@ -487,74 +476,6 @@ export function AdminConsole() {
 					))}
 				</section>
 			)}
-
-			<section className="admin-card" aria-labelledby="admin-products">
-				<h2 id="admin-products">Hiển thị sản phẩm trên web</h2>
-				<p className="muted">
-					Ẩn khỏi website khi ảnh, giá hoặc nội dung chưa đúng. Không thay đổi
-					sản phẩm trên Nhanh.
-				</p>
-				<table className="admin-table">
-					<thead>
-						<tr>
-							<th>Sản phẩm</th>
-							<th>Mã</th>
-							<th>Trạng thái</th>
-							<th />
-						</tr>
-					</thead>
-					<tbody>
-						{products.map((p) => (
-							<tr key={p.slug}>
-								<td>{p.name ?? p.slug}</td>
-								<td>{p.code ?? "—"}</td>
-								<td>
-									{p.hidden ? `Đang ẩn: ${p.reason ?? ""}` : "Đang hiển thị"}
-								</td>
-								<td>
-									{p.hidden ? (
-										<button
-											type="button"
-											className="text-link"
-											disabled={busy}
-											onClick={() =>
-												act(
-													"product-visibility",
-													{ slug: p.slug, hidden: false },
-													"Đã hiển thị lại sản phẩm.",
-												)
-											}
-										>
-											Hiển thị lại
-										</button>
-									) : (
-										<button
-											type="button"
-											className="text-link"
-											disabled={busy}
-											onClick={() => {
-												const reason = window.prompt("Lý do ẩn sản phẩm này?");
-												if (reason?.trim())
-													void act(
-														"product-visibility",
-														{
-															slug: p.slug,
-															hidden: true,
-															reason: reason.trim(),
-														},
-														"Đã ẩn sản phẩm.",
-													);
-											}}
-										>
-											Ẩn
-										</button>
-									)}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</section>
 
 			<section className="admin-card" aria-labelledby="admin-cases">
 				<h2 id="admin-cases">Yêu cầu hỗ trợ</h2>

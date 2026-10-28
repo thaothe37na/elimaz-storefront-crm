@@ -43,21 +43,18 @@ import {
 import {
 	auditLog,
 	checkoutPause,
-	hiddenProducts,
 	loginAllowed,
 	recordAudit,
 	recordFailedLogin,
 	setCheckoutPause,
-	setHidden,
 } from "./store";
 
 // Operator API (Task 11, spec 07/S10): status of the Nhanh connection, orders needing review,
-// checkout pause and web publication. It reads website data only and never writes to Nhanh.
+// checkout pause, campaigns and banners. What is on sale comes from Nhanh only (product status). It reads website data only and never writes to Nhanh.
 type Config = {
 	dataDir: string;
 	origin: string;
 	mode: "fixture" | "nhanh";
-	products: () => AdminProduct[];
 	campaignCatalog?: () => (CampaignProduct & AdminProduct)[];
 	categories?: () => { id: string; name: string }[];
 	/** Products with today's prices (sale prices included), for the home-banner preview. */
@@ -461,113 +458,6 @@ export function createAdminHandler(config: Config) {
 					});
 				}
 				return fail("NOT_FOUND", 404);
-			}
-			if (route === "product-list" && request.method === "GET") {
-				const query = listQuery(request, "visibility", [
-					"all",
-					"visible",
-					"hidden",
-				]);
-				if (!config.campaignCatalog) return fail("CATALOG_UNAVAILABLE", 503);
-				const hidden = new Map(
-					hiddenProducts(config.dataDir).map((h) => [h.slug, h]),
-				);
-				const catalog = config.campaignCatalog();
-				const slugs = new Set(catalog.map((p) => p.slug));
-				const items = catalog.map((p) => {
-					const h = hidden.get(p.slug);
-					return {
-						id: p.id,
-						slug: p.slug,
-						name: p.name,
-						code: p.code ?? null,
-						imageUrl: thumbnail(p, config.origin),
-						hidden: !!h,
-						...(h
-							? { reason: h.reason, at: new Date(h.at).toISOString(), by: h.by }
-							: {}),
-					};
-				});
-				const orphaned = [...hidden.values()]
-					.filter((h) => !slugs.has(h.slug))
-					.map((h) => ({
-						id: h.slug,
-						slug: h.slug,
-						name: null,
-						code: null,
-						imageUrl: null,
-						hidden: true,
-						reason: h.reason,
-						at: new Date(h.at).toISOString(),
-						by: h.by,
-					}));
-				const filtered = [...items, ...orphaned]
-					.filter(
-						(p) =>
-							(query.selected === "all" ||
-								p.hidden === (query.selected === "hidden")) &&
-							(!query.q ||
-								searchText(
-									`${p.name ?? ""} ${p.code ?? ""} ${p.slug} ${p.id}`,
-								).includes(query.q)),
-					)
-					.sort((a, b) => a.slug.localeCompare(b.slug));
-				return json({ data: paginate(filtered, query.page, query.pageSize) });
-			}
-
-			if (route === "products" && request.method === "GET") {
-				const hidden = new Map(
-					hiddenProducts(config.dataDir).map((h) => [h.slug, h]),
-				);
-				const listed = config.products().map((p) => ({
-					slug: p.slug,
-					name: p.name,
-					code: p.code ?? null,
-					imageUrl: thumbnail(p, config.origin),
-					hidden: hidden.has(p.slug),
-				}));
-				const listedSlugs = new Set(listed.map((p) => p.slug));
-				const full = new Map(
-					config.campaignCatalog?.().map((p) => [p.slug, p]) ?? [],
-				);
-				return json({
-					data: [
-						...[...hidden.values()]
-							.filter((h) => !listedSlugs.has(h.slug))
-							.map((h) => ({
-								slug: h.slug,
-								name: full.get(h.slug)?.name ?? null,
-								code: full.get(h.slug)?.code ?? null,
-								imageUrl: thumbnail(full.get(h.slug), config.origin),
-								hidden: true,
-								reason: h.reason,
-								at: new Date(h.at).toISOString(),
-								by: h.by,
-							})),
-						...listed,
-					],
-				});
-			}
-			if (route === "product-visibility" && request.method === "POST") {
-				const input = z
-					.strictObject({
-						slug: z.string().regex(/^[a-z0-9-]{1,120}$/),
-						hidden: z.boolean(),
-						reason: z.string().trim().max(300).optional(),
-					})
-					.refine((x) => !x.hidden || !!x.reason)
-					.safeParse(await body(request));
-				if (!input.success) return fail("INVALID_INPUT", 400);
-				setHidden(
-					config.dataDir,
-					staff.email,
-					input.data.slug,
-					input.data.hidden,
-					input.data.reason,
-				);
-				return json({
-					data: { slug: input.data.slug, hidden: input.data.hidden },
-				});
 			}
 			if (route === "support-cases" && request.method === "GET")
 				return json({ data: listCases(config.dataDir) });
