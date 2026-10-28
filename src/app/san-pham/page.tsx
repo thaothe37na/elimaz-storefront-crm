@@ -1,13 +1,12 @@
 import { Catalog } from "../../components/Catalog";
-import { facetRows } from "../../features/catalog/facets";
-import { catalogFiltersFromSearch } from "../../features/catalog/filters";
+import { redirect } from "next/navigation";
 import {
-	type AttributeKey,
-	attributeLabels,
-	attributeOptions,
-	matchesAttributes,
-} from "../../features/content/products";
-import { catalogAll, readCommerce } from "../../server/commerce/read";
+	catalogFiltersFromSearch,
+	catalogSearch,
+	hasLegacyParams,
+} from "../../features/catalog/filters";
+import { catalogPage } from "../../server/commerce/catalog-page";
+import { readCommerce } from "../../server/commerce/read";
 export const metadata = { title: "Sản phẩm" };
 export const dynamic = "force-dynamic";
 export default async function Page({
@@ -19,34 +18,13 @@ export default async function Page({
 		query = new URLSearchParams();
 	for (const [k, v] of Object.entries(params))
 		if (typeof v === "string") query.set(k, v);
-	// Attribute filters (spec 22/Q02) come from website content, not the catalog API.
-	const attributes: Partial<Record<AttributeKey, string>> = {};
-	for (const key of Object.keys(attributeLabels) as AttributeKey[]) {
-		const value = query.get(key);
-		if (value) attributes[key] = value.slice(0, 60);
-		query.delete(key);
-	}
 	const filters = catalogFiltersFromSearch(query);
+	if (hasLegacyParams(query)) redirect("/san-pham?" + catalogSearch(filters));
 	// 20 a page fills whole rows of the 2-, 4- and 5-column grid (owner 28/10, SHEIN-style).
 	filters.size ??= 20;
 	const api = readCommerce(),
-		categories = api.categories();
-	const attributeFiltered = Object.keys(attributes).length > 0;
-	const page = attributeFiltered
-		? (() => {
-				const items = catalogAll(api, { ...filters, cursor: undefined }).filter(
-					(p) => matchesAttributes(p, attributes),
-				);
-				return { items, next: null, total: items.length };
-			})()
-		: api.catalog(filters);
-	// Facets and filter options count what this category/search/price shows, before the attribute filter.
-	const scope = catalogAll(api, {
-		q: filters.q,
-		categoryId: filters.categoryId,
-		minPrice: filters.minPrice,
-		maxPrice: filters.maxPrice,
-	});
+		categories = api.categories(),
+		page = catalogPage(api, filters);
 	return (
 		<Catalog
 			title={
@@ -59,13 +37,8 @@ export default async function Page({
 			filters={filters}
 			next={page.next}
 			total={page.total}
-			facets={facetRows(
-				scope.filter(
-					(p) => !attributeFiltered || matchesAttributes(p, attributes),
-				),
-			)}
-			attributeOptions={attributeOptions(scope)}
-			attributes={attributes}
+			facets={page.facets}
+			specOptions={page.specOptions}
 		/>
 	);
 }

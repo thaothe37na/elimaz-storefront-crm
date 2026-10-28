@@ -59,7 +59,8 @@ const productSchema = z.object({
 });
 
 export type AttributeNames = { color: string[]; size: string[] };
-const defaultAttributes: AttributeNames = {
+/** Nhanh attribute names that make colour/size SKUs (compared case-insensitively). Others are specifications. */
+export const variantAxes: AttributeNames = {
 	color: ["màu", "màu sắc", "color"],
 	size: ["size", "kích cỡ", "kích thước", "cỡ"],
 };
@@ -67,7 +68,7 @@ const defaultAttributes: AttributeNames = {
 export function mapProduct(
 	input: unknown,
 	depotId: number,
-	attributes = defaultAttributes,
+	attributes = variantAxes,
 ) {
 	const parsed = productSchema.safeParse(input);
 	if (!parsed.success) throw new NhanhError("INVALID_SOURCE_PRODUCT");

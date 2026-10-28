@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { PublicProduct } from "../../features/commerce/contracts";
-import { slugify, stripAccents } from "../../features/text";
+import { type ProductSpec, specKey } from "../../features/catalog/specs";
+import { lowerVi, slugify, stripAccents } from "../../features/text";
+import { variantAxes } from "../nhanh/mapping";
+import type { NhanhAttribute } from "../nhanh/product-record";
 import { productCode, productDisplayName } from "../nhanh/naming";
 import type { NhanhStore } from "../nhanh/store";
 
@@ -79,6 +82,52 @@ function descriptionOf(raw: string | undefined) {
 	return paragraphs.length ? { description: paragraphs } : {};
 }
 
+const axisNames = new Set([...variantAxes.color, ...variantAxes.size]);
+/**
+ * Specifications of a model from its Nhanh attributes, colour/size excluded: the parent's when staff set them
+ * there, else the values its SKUs carry (several when they differ). Attributes and values keep Nhanh's order.
+ */
+export function specsOf(
+	model: { attributes?: NhanhAttribute[] | null },
+	skus: { attributes?: NhanhAttribute[] | null }[],
+): ProductSpec[] {
+	const own = (model.attributes ?? []).filter(
+		(a) => !axisNames.has(lowerVi(a.name)),
+	);
+	const source = own.length
+		? own
+		: skus
+				.flatMap((s) => s.attributes ?? [])
+				.filter((a) => !axisNames.has(lowerVi(a.name)));
+	const rank = (n?: number) => n ?? Number.MAX_SAFE_INTEGER;
+	const sorted = source
+		.map((a, i) => ({ a, i }))
+		.sort(
+			(x, y) =>
+				rank(x.a.order) - rank(y.a.order) ||
+				rank(x.a.orderValue) - rank(y.a.orderValue) ||
+				x.i - y.i,
+		)
+		.map((x) => x.a);
+	const specs = new Map<string, ProductSpec>();
+	for (const a of sorted) {
+		const key = specKey(a.name);
+		const spec = specs.get(key) ?? { key, name: a.name, values: [] };
+		specs.set(key, spec);
+		if (!spec.values.some((v) => lowerVi(v) === lowerVi(a.value)))
+			spec.values.push(a.value);
+	}
+	return [...specs.values()];
+}
+const specsField = (specs: ProductSpec[]) =>
+	specs.length
+		? {
+				specs: specs
+					.slice(0, 30)
+					.map((s) => ({ ...s, values: s.values.slice(0, 20) })),
+			}
+		: {};
+
 export function projectCatalog(
 	snapshot: NhanhSnapshot,
 	lookups: CatalogLookups,
@@ -136,6 +185,12 @@ export function projectCatalog(
 			...originOf(m.origin, byModel.get(m.id) ?? []),
 			...brandOf(m.brandId, byModel.get(m.id) ?? [], brandNames),
 			...soldOf(byModel.get(m.id) ?? []),
+			...specsField(
+				specsOf(
+					m,
+					(byModel.get(m.id) ?? []).map((x) => x.variant),
+				),
+			),
 			galleryByColor,
 			variants: visible.map((v) => ({
 				id: VARIANT_PREFIX + v.sourceVariantId,

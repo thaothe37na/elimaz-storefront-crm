@@ -3,12 +3,13 @@ import { Check, ListFilter } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { FacetRow } from "../features/catalog/facets";
-import { type CatalogFilter, filterValues } from "../features/catalog/filters";
-import type { Category } from "../features/commerce/contracts";
 import {
-	type AttributeKey,
-	attributeLabels,
-} from "../features/content/products";
+	type CatalogFilter,
+	filterValues,
+	SPEC_PARAM,
+} from "../features/catalog/filters";
+import type { SpecOption } from "../features/catalog/specs";
+import type { Category } from "../features/commerce/contracts";
 import { Dialog } from "./Dialog";
 import { QuickFilters } from "./QuickFilters";
 
@@ -21,8 +22,7 @@ export function CatalogControls({
 	filters,
 	total,
 	categories = [],
-	attributeOptions = {},
-	attributes = {},
+	specOptions = [],
 	facets = [],
 }: {
 	filters: CatalogFilter;
@@ -30,8 +30,8 @@ export function CatalogControls({
 	/** In-stock colour/size pairs per product of this category/search, for the Size / Màu chips. */
 	facets?: FacetRow[];
 	categories?: Category[];
-	attributeOptions?: Partial<Record<AttributeKey, string[]>>;
-	attributes?: Partial<Record<AttributeKey, string>>;
+	/** Attribute choices from Nhanh (Chất liệu, Kiểu cổ…): one choice per attribute in the dialog. */
+	specOptions?: SpecOption[];
 }) {
 	const router = useRouter(),
 		path = usePathname(),
@@ -47,8 +47,18 @@ export function CatalogControls({
 	const active = (["minPrice", "maxPrice"] as const).filter(
 		(k) => filters[k] !== undefined,
 	);
-	const activeAttributes = (Object.keys(attributes) as AttributeKey[]).filter(
-		(k) => attributes[k],
+	// Chosen attribute values, named as Nhanh names them (a value no longer offered shows its URL key).
+	const activeSpecs = Object.entries(filters.specs ?? {}).flatMap(
+		([key, values]) =>
+			filterValues(values).map((v) => ({
+				param: SPEC_PARAM + key,
+				key,
+				value: v,
+				label:
+					specOptions
+						.find((o) => o.key === key)
+						?.values.find((x) => x.key === v)?.value ?? v,
+			})),
 	);
 	const label = (k: (typeof active)[number]) =>
 		k === "minPrice"
@@ -118,7 +128,7 @@ export function CatalogControls({
 								"categoryId",
 								"minPrice",
 								"maxPrice",
-								...Object.keys(attributeLabels),
+								...specOptions.map((o) => SPEC_PARAM + o.key),
 							]) {
 								const value = String(data.get(key) ?? "");
 								if (value) next.set(key, value);
@@ -147,25 +157,27 @@ export function CatalogControls({
 								</div>
 							</fieldset>
 						)}
-						{(Object.keys(attributeOptions) as AttributeKey[]).map((key) => (
-							<fieldset key={key}>
-								<legend>{attributeLabels[key]}</legend>
+						{specOptions.map((o) => (
+							<fieldset key={o.key}>
+								<legend>{o.name}</legend>
 								<div className="filter-chips-group">
-									{["", ...(attributeOptions[key] ?? [])].map((v) => (
-										<label className="chip" key={v}>
+									{[{ key: "", value: "Tất cả" }, ...o.values].map((v) => (
+										<label className="chip" key={v.key}>
 											<input
 												type="radio"
-												name={key}
-												value={v}
-												defaultChecked={(attributes[key] ?? "") === v}
+												name={SPEC_PARAM + o.key}
+												value={v.key}
+												defaultChecked={
+													(filters.specs?.[o.key] ?? "") === v.key
+												}
 											/>
-											{v || "Tất cả"}
+											{v.value}
 										</label>
 									))}
 								</div>
 							</fieldset>
 						))}
-						{!attributeOptions.material && (
+						{!specOptions.length && (
 							<div className="filter-note">
 								<strong>Chất liệu</strong>
 								<p>
@@ -255,16 +267,23 @@ export function CatalogControls({
 					</div>
 				</Dialog>
 			</div>
-			{active.length + activeAttributes.length > 0 && (
+			{active.length + activeSpecs.length > 0 && (
 				<div className="filter-chips">
-					{activeAttributes.map((k) => (
+					{activeSpecs.map((s) => (
 						<button
 							type="button"
-							key={k}
-							onClick={() => change(k, "")}
-							aria-label={"Bỏ lọc " + attributes[k]}
+							key={s.param + s.value}
+							onClick={() =>
+								change(
+									s.param,
+									filterValues(filters.specs?.[s.key])
+										.filter((v) => v !== s.value)
+										.join(","),
+								)
+							}
+							aria-label={"Bỏ lọc " + s.label}
 						>
-							{attributes[k]}
+							{s.label}
 						</button>
 					))}
 					{active.map((k) => (
@@ -282,7 +301,8 @@ export function CatalogControls({
 						className="text-link"
 						onClick={() => {
 							const next = new URLSearchParams(query.toString());
-							for (const k of [...active, ...activeAttributes]) next.delete(k);
+							for (const k of [...active, ...activeSpecs.map((s) => s.param)])
+								next.delete(k);
 							go(next);
 						}}
 					>

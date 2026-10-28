@@ -1,4 +1,9 @@
 import { z } from "zod";
+import { type SpecFilter, specKey, specValueKey } from "./specs";
+
+/** URL parameter prefix of attribute filters: "?tt.chat-lieu=linen,tho-han". */
+export const SPEC_PARAM = "tt.";
+const slug = /^[a-z0-9-]{1,80}$/;
 export const catalogFilterSchema = z
 	.strictObject({
 		q: z.string().trim().max(100).optional(),
@@ -21,6 +26,17 @@ export const catalogFilterSchema = z
 				"best-selling",
 			])
 			.optional(),
+		/** Attribute filters (features/catalog/specs.ts): attribute key → value keys joined by ",". */
+		specs: z
+			.record(
+				z.string().regex(slug),
+				z
+					.string()
+					.max(400)
+					.refine((v) => v.split(",").every((x) => slug.test(x))),
+			)
+			.refine((r) => Object.keys(r).length <= 12)
+			.optional(),
 	})
 	.refine(
 		(x) =>
@@ -29,31 +45,55 @@ export const catalogFilterSchema = z
 			x.minPrice <= x.maxPrice,
 	);
 export type CatalogFilter = z.infer<typeof catalogFilterSchema>;
+const plainKeys = [
+	"q",
+	"categoryId",
+	"cursor",
+	"size",
+	"color",
+	"variantSize",
+	"minPrice",
+	"maxPrice",
+	"sort",
+] as const;
+// Filter links shared before attributes came from Nhanh ("?form=Dài tay") keep working.
+const legacy: Record<string, string> = {
+	form: specKey("Kiểu dáng"),
+	material: specKey("Chất liệu"),
+	length: specKey("Độ dài"),
+};
+/** True when the query uses the old attribute parameters; pages redirect those to the current form. */
+export const hasLegacyParams = (search: URLSearchParams) =>
+	Object.keys(legacy).some((k) => search.has(k));
 export function catalogFiltersFromSearch(
 	search: URLSearchParams,
 ): CatalogFilter {
 	const raw: Record<string, unknown> = {};
+	const specs: Record<string, string> = {};
 	for (const [key, value] of search) {
-		if (
-			![
-				"q",
-				"categoryId",
-				"cursor",
-				"size",
-				"color",
-				"variantSize",
-				"minPrice",
-				"maxPrice",
-				"sort",
-			].includes(key)
-		)
-			throw new Error("INVALID_FILTER");
-		if (value !== "")
+		if (value === "") continue;
+		if (key.startsWith(SPEC_PARAM)) specs[key.slice(SPEC_PARAM.length)] = value;
+		else if (legacy[key])
+			specs[legacy[key]] = value.split(",").map(specValueKey).join(",");
+		else if ((plainKeys as readonly string[]).includes(key))
 			raw[key] = ["size", "minPrice", "maxPrice"].includes(key)
 				? Number(value)
 				: value;
+		else throw new Error("INVALID_FILTER");
 	}
+	if (Object.keys(specs).length) raw.specs = specs;
 	return catalogFilterSchema.parse(raw);
+}
+/** The URL query of a filter; catalogFiltersFromSearch reads it back unchanged. */
+export function catalogSearch(filter: Partial<CatalogFilter>) {
+	const query = new URLSearchParams();
+	for (const key of plainKeys) {
+		const v = filter[key];
+		if (v !== undefined && v !== "") query.set(key, String(v));
+	}
+	for (const [key, value] of Object.entries(filter.specs ?? {}))
+		if (value) query.set(SPEC_PARAM + key, value);
+	return query;
 }
 /** "M,L" → ["M", "L"]; empty or absent → []. */
 export const filterValues = (value: string | undefined) =>
@@ -61,3 +101,8 @@ export const filterValues = (value: string | undefined) =>
 		.split(",")
 		.map((x) => x.trim())
 		.filter(Boolean);
+/** The filter's attribute part as lists. */
+export const specFilterOf = (filter: Pick<CatalogFilter, "specs">) =>
+	Object.fromEntries(
+		Object.entries(filter.specs ?? {}).map(([k, v]) => [k, filterValues(v)]),
+	) as SpecFilter;

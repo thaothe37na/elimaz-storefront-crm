@@ -31,6 +31,19 @@ export const productSchema = z.strictObject({
 	origin: z.string().max(100).optional(),
 	/** Nhanh "Thương hiệu"; the product page shows "ELIMAZ" when it is absent. */
 	brand: z.string().max(100).optional(),
+	/** Product specifications from Nhanh attributes (Chất liệu, Kiểu cổ…), colour and size excluded. */
+	specs: z
+		.array(
+			z.strictObject({
+				key: z.string().max(60),
+				name: z.string().max(100),
+				values: z.array(z.string().max(200)).max(20),
+				hidden: z.literal(true).optional(),
+				noFilter: z.literal(true).optional(),
+			}),
+		)
+		.max(30)
+		.optional(),
 	/** Nhanh product labels (e.g. "Must have", "Must try") that place the model on homepage shelves. */
 	labels: z.array(z.string().max(100)).max(20).optional(),
 	/** Units sold in the last 30 days, every sales channel (Nhanh orders, cancelled/returned and test orders excluded). */

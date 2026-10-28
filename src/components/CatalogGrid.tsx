@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { CatalogFilter } from "../features/catalog/filters";
+import { type CatalogFilter, catalogSearch } from "../features/catalog/filters";
 import { commerceRequest } from "../features/commerce/client";
 import {
 	catalogSchema,
@@ -20,9 +20,7 @@ export function CatalogGrid({
 	async function more() {
 		if (!next || status === "loading") return;
 		setStatus("loading");
-		const query = new URLSearchParams();
-		for (const [k, v] of Object.entries({ ...filters, cursor: next }))
-			if (v !== undefined) query.set(k, String(v));
+		const query = catalogSearch({ ...filters, cursor: next });
 		try {
 			const page = await commerceRequest("catalog?" + query, catalogSchema);
 			setItems((old) => [

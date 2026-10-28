@@ -1,10 +1,14 @@
 import { Info } from "lucide-react";
 import type { FacetRow } from "../features/catalog/facets";
-import { type CatalogFilter, filterValues } from "../features/catalog/filters";
+import {
+	type CatalogFilter,
+	catalogSearch,
+	filterValues,
+} from "../features/catalog/filters";
+import type { SpecOption } from "../features/catalog/specs";
 import { colorLabel } from "../features/catalog/swatch";
 import type { Category, PublicProduct } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
-import type { AttributeKey } from "../features/content/products";
 import { CatalogControls } from "./CatalogControls";
 import { CatalogGrid } from "./CatalogGrid";
 import { SearchForm } from "./SearchField";
@@ -20,8 +24,7 @@ export function Catalog({
 	total = items.length,
 	facets = [],
 	description,
-	attributeOptions = {},
-	attributes = {},
+	specOptions = [],
 }: {
 	title: string;
 	items: PublicProduct[];
@@ -34,8 +37,8 @@ export function Catalog({
 	/** In-stock colour/size pairs per product of this category/search (Size / Màu chips, empty-result help). */
 	facets?: FacetRow[];
 	description?: string;
-	attributeOptions?: Partial<Record<AttributeKey, string[]>>;
-	attributes?: Partial<Record<AttributeKey, string>>;
+	/** Attribute filter choices (Chất liệu, Kiểu cổ…) counted over this category/search. */
+	specOptions?: SpecOption[];
 }) {
 	const category = categories.find((c) => c.id === categoryId);
 	const chosenSizes = filterValues(filters.variantSize),
@@ -59,21 +62,9 @@ export function Catalog({
 			: chosenSizes.length
 				? `Chưa có mẫu còn size ${chosenSizes.join(", ")}`
 				: `Chưa có mẫu màu ${chosenColors.map(colorLabel).join(", ")} còn hàng`;
-	const without = (...keys: string[]) => {
-		const next = new URLSearchParams();
-		for (const [k, v] of Object.entries({
-			...filters,
-			...attributes,
-			q: query,
-		}))
-			if (
-				v !== undefined &&
-				v !== "" &&
-				!keys.includes(k) &&
-				k !== "cursor" &&
-				k !== "size"
-			)
-				next.set(k, String(v));
+	const without = (...keys: (keyof CatalogFilter)[]) => {
+		const next = catalogSearch({ ...filters, q: query });
+		for (const k of [...keys, "cursor", "size"]) next.delete(k);
 		const search = next.toString();
 		return (
 			(query !== undefined ? "/tim-kiem" : "/san-pham") +
@@ -141,8 +132,7 @@ export function Catalog({
 				facets={facets}
 				total={total}
 				categories={categories}
-				attributeOptions={attributeOptions}
-				attributes={attributes}
+				specOptions={specOptions}
 			/>
 			{items.length ? (
 				<CatalogGrid

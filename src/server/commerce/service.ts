@@ -7,7 +7,9 @@ import {
 	type CatalogFilter,
 	catalogFilterSchema,
 	filterValues,
+	specFilterOf,
 } from "../../features/catalog/filters";
+import { matchesSpecs } from "../../features/catalog/specs";
 import type {
 	Category,
 	PublicProduct,
@@ -16,6 +18,7 @@ import { delivery } from "../../features/content/config";
 import { stripAccents } from "../../features/text";
 import { checkoutPause, hiddenSlugs } from "../admin/store";
 import { resolveBanners } from "../banners/rules";
+import { displaySpecs, specSettings } from "../catalog/spec-settings";
 import { bannerSnapshot } from "../banners/store";
 import { campaignPrograms, campaignWindows } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
@@ -639,7 +642,15 @@ export function createCommerce(config: Config) {
 	// Operator publication overrides also prevent buying hidden models.
 	function listProducts() {
 		const hidden = hiddenSlugs(config.dataDir);
-		return withSalePrices(campaignCatalog().filter((p) => !hidden.has(p.slug)));
+		const settings = specSettings(config.dataDir);
+		return withSalePrices(
+			campaignCatalog()
+				.filter((p) => !hidden.has(p.slug))
+				.map((p) => {
+					const specs = displaySpecs(p, settings);
+					return specs.length ? { ...p, specs } : p;
+				}),
+		);
 	}
 
 	function variantHidden(variantId: string) {
@@ -1573,6 +1584,7 @@ export function createCommerce(config: Config) {
 					filter.minPrice ?? null,
 					filter.maxPrice ?? null,
 					filter.sort ?? "default",
+					Object.entries(filter.specs ?? {}).sort(),
 					...(promoFlags().campaigns
 						? [
 								campaignRevision(config.dataDir),
@@ -1610,7 +1622,8 @@ export function createCommerce(config: Config) {
 				filter.maxPrice !== undefined;
 			const matches = filter.q ? searchMatcher(filter.q) : null;
 			const colors = filterValues(filter.color),
-				sizes = filterValues(filter.variantSize);
+				sizes = filterValues(filter.variantSize),
+				specs = specFilterOf(filter);
 			const categoryNames = new Map(
 				catalogSource.categories().map((c) => [c.id, c.name]),
 			);
@@ -1627,6 +1640,7 @@ export function createCommerce(config: Config) {
 				(p) =>
 					(!matches || matches(p, categoryNames.get(p.categoryId))) &&
 					(!filter.categoryId || p.categoryId === filter.categoryId) &&
+					matchesSpecs(p, specs) &&
 					(!constrained || p.variants.some(matchesVariant)),
 			);
 			const price = (p: ListedProduct) =>

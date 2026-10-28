@@ -2,6 +2,7 @@
  * Fixture catalogue for local development and tests only (createCommerce refuses fixture mode off localhost).
  * Fixture-only IDs, prices, stock and address codes; never live source mappings.
  */
+import { type ProductSpec, specKey } from "../../features/catalog/specs";
 export type Variant = {
 	id: string;
 	color: string;
@@ -194,6 +195,35 @@ const productCodes: Record<string, string> = {
 	"test-pants-plain": "EQ26.001",
 	"test-skirt-long": "ECV26.001",
 };
+// Specifications as staff would enter them as Nhanh attributes: several per shirt, one long value, and SKUs that
+// differ (two materials). Other fixture models have none, so the name-derived "Kiểu dáng" fallback is tested too.
+const spec = (name: string, ...values: string[]): ProductSpec => ({
+	key: specKey(name),
+	name,
+	values,
+});
+const productSpecs: Record<string, ProductSpec[]> = {
+	"test-shirt-147": [
+		spec("Chất liệu", "Tơ Hàn"),
+		spec("Form dáng", "Regular"),
+		spec("Kiểu cổ", "Cổ đức"),
+		spec("Kiểu tay", "Tay dài măng-sét cài cúc"),
+		spec("Họa tiết", "Trơn màu"),
+	],
+	"test-shirt-brown": [
+		spec(
+			"Chất liệu",
+			"Thô Hàn mềm pha linen thoáng mát, đứng form, ít nhăn khi mặc cả ngày ở văn phòng",
+		),
+		spec("Form dáng", "Slim"),
+		spec("Kiểu cổ", "Cổ đức"),
+		spec("Họa tiết", "Kẻ sọc"),
+	],
+	"test-skirt-long": [
+		spec("Chất liệu", "Chéo Hàn nhập", "Tơ Hàn"),
+		spec("Độ dài", "Qua gối"),
+	],
+};
 export function publicProduct(p: Product) {
 	const galleryByColor: Record<string, { url: string; alt: string }[]> = {};
 	for (const [color, photos] of Object.entries(productPhotos[p.id] ?? {}))
@@ -201,7 +231,13 @@ export function publicProduct(p: Product) {
 			url: `/media/fixture/product-${index}.jpg`,
 			alt: `${p.name} · ${color}`,
 		}));
-	return { ...structuredClone(p), code: productCodes[p.id], galleryByColor };
+	const specs = productSpecs[p.id];
+	return {
+		...structuredClone(p),
+		code: productCodes[p.id],
+		galleryByColor,
+		...(specs ? { specs: structuredClone(specs) } : {}),
+	};
 }
 export const locations = [
 	{ id: 101, parentId: null, name: "Tỉnh/thành thử nghiệm A" },
