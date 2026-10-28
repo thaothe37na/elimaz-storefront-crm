@@ -11,16 +11,11 @@ import {
 import {
 	matchesSpecs,
 	type ProductSpec,
+	shownSpecs,
 	specKey,
 	specOptions,
 } from "../src/features/catalog/specs";
 import { specsOf } from "../src/server/catalog/nhanh-projection";
-import {
-	defaultSpecSettings,
-	displaySpecs,
-	saveSpecSettings,
-	specSettings,
-} from "../src/server/catalog/spec-settings";
 import { createCommerce } from "../src/server/commerce/service";
 
 const spec = (name: string, ...values: string[]): ProductSpec => ({
@@ -57,6 +52,25 @@ describe("specifications from Nhanh attributes", () => {
 		]);
 		expect(specsOf({}, [{ attributes: null }])).toEqual([]);
 	});
+	it("orders attributes by their 'Thứ tự' in Nhanh even though product/list sends 0", () => {
+		const fromList = {
+			attributes: [
+				{ name: "Kiểu cổ", value: "Cổ đức", order: 0 },
+				{ name: "Chất liệu", value: "Linen", order: 0 },
+				{ name: "Họa tiết", value: "Trơn màu", order: 0 },
+			],
+		};
+		expect(
+			specsOf(fromList, [], { "chất liệu": 1, "kiểu cổ": 2 }).map(
+				(s) => s.name,
+			),
+		).toEqual(["Chất liệu", "Kiểu cổ", "Họa tiết"]);
+		expect(specsOf(fromList, []).map((s) => s.name)).toEqual([
+			"Kiểu cổ",
+			"Chất liệu",
+			"Họa tiết",
+		]);
+	});
 	it("matches every chosen attribute, any of its chosen values", () => {
 		const p = {
 			specs: [spec("Chất liệu", "Linen", "Tơ Hàn"), spec("Kiểu cổ", "Cổ đức")],
@@ -68,11 +82,10 @@ describe("specifications from Nhanh attributes", () => {
 		).toBe(false);
 		expect(matchesSpecs({}, { "chat-lieu": ["linen"] })).toBe(false);
 	});
-	it("offers an attribute once it has two values, most common first, skipping excluded ones", () => {
+	it("offers an attribute once it has two values, most common first", () => {
 		const products = [
 			{ specs: [spec("Chất liệu", "Linen"), spec("Kiểu cổ", "Cổ đức")] },
 			{ specs: [spec("Chất liệu", "Linen"), spec("Kiểu cổ", "Cổ đức")] },
-			{ specs: [{ ...spec("Chất liệu", "Kate"), noFilter: true as const }] },
 			{ specs: [spec("Chất liệu", "Tơ Hàn")] },
 		];
 		expect(specOptions(products)).toEqual([
@@ -119,64 +132,19 @@ describe("attribute filters in the URL", () => {
 	});
 });
 
-describe("display settings (admin)", () => {
-	const product = {
-		name: "Sơ mi dài tay cổ đức",
-		specs: [spec("Chất liệu", "Linen"), spec("Kiểu cổ", "Cổ đức")],
-	};
-	it("shows Nhanh's specifications as they are until staff configure them", () => {
-		expect(displaySpecs(product, defaultSpecSettings)).toEqual(product.specs);
-	});
-	it("renames, reorders, hides and removes from filters as configured", () => {
-		const settings = {
-			...defaultSpecSettings,
-			specs: [
-				{ key: "kieu-co", label: "Cổ áo", show: true, filter: false },
-				{ key: "chat-lieu", label: "", show: false, filter: true },
-			],
+describe("what a product shows", () => {
+	it("shows Nhanh's specifications as they are", () => {
+		const product = {
+			name: "Sơ mi dài tay cổ đức",
+			specs: [spec("Chất liệu", "Linen"), spec("Kiểu cổ", "Cổ đức")],
 		};
-		expect(displaySpecs(product, settings)).toEqual([
-			{ ...spec("Kiểu cổ", "Cổ đức"), name: "Cổ áo", noFilter: true },
-			{ ...spec("Chất liệu", "Linen"), hidden: true },
-		]);
+		expect(shownSpecs(product)).toEqual(product.specs);
 	});
-	it("falls back to Kiểu dáng from the name only for products without specifications, and can be turned off", () => {
-		const bare = { name: "Sơ mi dài tay cổ đức" };
-		expect(displaySpecs(bare, defaultSpecSettings)).toEqual([
+	it("falls back to Kiểu dáng from the name only while a product has no specification in Nhanh", () => {
+		expect(shownSpecs({ name: "Sơ mi dài tay cổ đức" })).toEqual([
 			spec("Kiểu dáng", "Dài tay", "Cổ đức"),
 		]);
-		expect(
-			displaySpecs(bare, { ...defaultSpecSettings, nameStyles: false }),
-		).toEqual([]);
-	});
-	it("saves with a revision and refuses a stale save", async () => {
-		const dir = await mkdtemp(join(tmpdir(), "elimaz-specs-"));
-		expect(specSettings(dir)).toEqual(defaultSpecSettings);
-		const saved = saveSpecSettings(
-			dir,
-			{
-				revision: 0,
-				nameStyles: false,
-				specs: [{ key: "chat-lieu", label: "Vải", show: true, filter: true }],
-			},
-			"staff",
-		);
-		expect(saved.revision).toBe(1);
-		expect(specSettings(dir)).toMatchObject({
-			revision: 1,
-			nameStyles: false,
-			specs: [{ key: "chat-lieu", label: "Vải" }],
-		});
-		expect(() =>
-			saveSpecSettings(dir, { revision: 0, specs: [] }, "staff"),
-		).toThrow("REVISION_CONFLICT");
-		expect(() =>
-			saveSpecSettings(
-				dir,
-				{ revision: 1, specs: [{ key: "Chất liệu" }] },
-				"staff",
-			),
-		).toThrow("INVALID_INPUT");
+		expect(shownSpecs({ name: "Set bộ", specs: [] })).toEqual([]);
 	});
 });
 

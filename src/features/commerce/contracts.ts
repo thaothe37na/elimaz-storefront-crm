@@ -40,8 +40,6 @@ export const productSchema = z.strictObject({
 				key: z.string().max(60),
 				name: z.string().max(100),
 				values: z.array(z.string().max(200)).max(20),
-				hidden: z.literal(true).optional(),
-				noFilter: z.literal(true).optional(),
 			}),
 		)
 		.max(30)

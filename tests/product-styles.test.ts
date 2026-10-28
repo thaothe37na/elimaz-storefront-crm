@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { productStyles } from "../src/features/catalog/styles";
-import { matchesSpecs, specOptions } from "../src/features/catalog/specs";
 import {
-	defaultSpecSettings,
-	displaySpecs,
-} from "../src/server/catalog/spec-settings";
+	matchesSpecs,
+	shownSpecs,
+	specOptions,
+} from "../src/features/catalog/specs";
 
 describe("Kiểu dáng from the Nhanh product name (owner 28/10)", () => {
 	it.each([
@@ -42,7 +42,7 @@ describe("Kiểu dáng filter (name fallback for products without Nhanh specific
 		{ code: "B", name: "Sơ mi dài tay cổ đức" },
 		{ code: "C", name: "Sơ mi dài tay vai bồng cô sen" },
 		{ code: "D", name: "Set bộ" },
-	].map((p) => ({ ...p, specs: displaySpecs(p, defaultSpecSettings) }));
+	].map((p) => ({ ...p, specs: shownSpecs(p) }));
 	it("offers each style once, most common first", () => {
 		expect(specOptions(products)[0].values.map((v) => v.value)).toEqual([
 			"Dài tay",
@@ -54,10 +54,7 @@ describe("Kiểu dáng filter (name fallback for products without Nhanh specific
 	it("hides the filter when only one style exists", () => {
 		const one = { name: "Sơ mi cổ đức" };
 		expect(
-			specOptions([
-				{ ...one, specs: displaySpecs(one, defaultSpecSettings) },
-				products[3],
-			]),
+			specOptions([{ ...one, specs: shownSpecs(one) }, products[3]]),
 		).toEqual([]);
 	});
 	it("keeps a product that has the chosen style among several", () => {

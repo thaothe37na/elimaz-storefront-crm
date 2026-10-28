@@ -28,6 +28,8 @@ export type CatalogLookups = {
 	brandNames: Map<number, string>;
 	/** Units sold per SKU id over 30 days. */
 	sold: Record<string, number>;
+	/** Nhanh "Thứ tự" of each attribute by lower-case name (state attributeOrder). */
+	attributeOrder?: Record<string, number>;
 };
 
 /** Label names for a model's Nhanh tag ids; unknown ids (label deleted in Nhanh) are dropped. */
@@ -88,11 +90,13 @@ function descriptionOf(raw: string | undefined) {
 const axisNames = new Set([...variantAxes.color, ...variantAxes.size]);
 /**
  * Specifications of a model from its Nhanh attributes, colour/size excluded: the parent's when staff set them
- * there, else the values its SKUs carry (several when they differ). Attributes and values keep Nhanh's order.
+ * there, else the values its SKUs carry (several when they differ). Attributes follow their "Thứ tự" in Nhanh
+ * (`order`, by lower-case name, from product/detail: product/list always sends 0); values keep Nhanh's order.
  */
 export function specsOf(
 	model: { attributes?: NhanhAttribute[] | null },
 	skus: { attributes?: NhanhAttribute[] | null }[],
+	order: Record<string, number> = {},
 ): ProductSpec[] {
 	const own = (model.attributes ?? []).filter(
 		(a) => !axisNames.has(lowerVi(a.name)),
@@ -102,12 +106,14 @@ export function specsOf(
 		: skus
 				.flatMap((s) => s.attributes ?? [])
 				.filter((a) => !axisNames.has(lowerVi(a.name)));
-	const rank = (n?: number) => n ?? Number.MAX_SAFE_INTEGER;
+	const rank = (n?: number) => (n && n > 0 ? n : Number.MAX_SAFE_INTEGER);
+	const attributeRank = (a: NhanhAttribute) =>
+		rank(a.order || order[lowerVi(a.name)]);
 	const sorted = source
 		.map((a, i) => ({ a, i }))
 		.sort(
 			(x, y) =>
-				rank(x.a.order) - rank(y.a.order) ||
+				attributeRank(x.a) - attributeRank(y.a) ||
 				rank(x.a.orderValue) - rank(y.a.orderValue) ||
 				x.i - y.i,
 		)
@@ -192,6 +198,7 @@ export function projectCatalog(
 				specsOf(
 					m,
 					(byModel.get(m.id) ?? []).map((x) => x.variant),
+					lookups.attributeOrder,
 				),
 			),
 			galleryByColor,

@@ -26,7 +26,7 @@ Ký hiệu cột "Web hiện tại":
 | Thương hiệu | list `brandId`, webhook `brand{id,name}` | "Vũ Gia" trên 6 dòng | ⚠️ bảng "Thông tin sản phẩm" ghi cứng ELIMAZ; ⚠️ webhook gửi `brand{}` nhưng web chỉ đọc `brandId`, nên phải chờ lần quét 10 phút | Một hàm thương hiệu chung; đọc cả `brand{}` |
 | Xuất xứ (countryName) | có | 1 sản phẩm | ✅ | — |
 | Nhãn (tagIds) | có (tên lấy từ product/tags) | 1 nhãn, 0 sản phẩm | ✅ kệ trang chủ Must have/Must try; ⛔ màu nhãn | Bộ sưu tập theo nhãn (thay danh sách fix cứng) |
-| **Thuộc tính** | list/detail: name, value, order, orderValue; webhook: name, value | Chỉ Màu sắc, Kích thước | ✅ màu/size; ⚠️ kiểu dáng đoán từ tên; ⚠️ bộ lọc Kiểu dáng/Chất liệu/Độ dài fix cứng | Đọc mọi thuộc tính theo tên + cài đặt trong admin |
+| **Thuộc tính** | list/detail: name, value, order, orderValue; webhook: name, value | Chỉ Màu sắc, Kích thước | ✅ màu/size; ⚠️ kiểu dáng đoán từ tên; ⚠️ bộ lọc Kiểu dáng/Chất liệu/Độ dài fix cứng | Đọc mọi thuộc tính theo tên; tên, thứ tự, giá trị quản trên Nhanh |
 | Giá bán lẻ, VAT | có | đủ | ✅ (đụng tiền) | — |
 | **Giá cũ** (prices.old) | có | 0 sản phẩm | ⛔ | Giá gạch (đụng tiền, cần duyệt riêng) |
 | Ảnh (avatar, others) | có | 483 có ảnh đại diện | ✅ | — |
@@ -48,7 +48,7 @@ Ký hiệu cột "Web hiện tại":
 | Danh mục: **Thứ tự** | `order` | ⚠️ sắp theo ID (comment trong code nói "theo Nhanh", thực tế không phải) | Sắp theo `order`, rồi theo ID |
 | Danh mục: **Ảnh**, Mô tả chi tiết | `image`, `content` | ⛔ (vòng danh mục trang chủ hiện chữ "ELIMAZ" khi không có ảnh) | Đọc ảnh; mô tả chi tiết có thể dùng cho bảng size theo danh mục |
 | Danh mục: Icon, Hiển thị trang chủ, Mô tả ngắn, SEO | không có | — | Admin web nếu cần |
-| Thuộc tính: tên, mã, danh mục, nhóm, cha, phải nhập, có thể tìm kiếm | **không có endpoint danh sách**; chỉ thấy tên + giá trị trong sản phẩm | — | Cài đặt hiển thị/lọc trong admin web |
+| Thuộc tính: tên, mã, danh mục, nhóm, cha, phải nhập, có thể tìm kiếm | **không có endpoint danh sách**; chỉ thấy tên + giá trị trong sản phẩm | — | Không cần: tên và thứ tự lấy từ thuộc tính trên Nhanh, bộ lọc tự có khi có từ 2 giá trị |
 | Thương hiệu | product/brand | ✅ | — |
 
 ## 3. Tồn kho, kho hàng
@@ -147,7 +147,6 @@ server/catalog/
   nhanh.ts     chuyển bản sao → sản phẩm web (thương hiệu, thuộc tính, cây và thứ tự danh mục, bảng size: tính 1 lần ở server)
   fixture.ts   dữ liệu mẫu, tách khỏi service.ts
   query.ts     lọc (cả thuộc tính), sắp xếp, phân trang, đếm bộ lọc
-server/settings/attributes.ts   cài đặt hiển thị/lọc thuộc tính (admin, có phiên bản + lịch sử)
 features/catalog/  text.ts (một hàm chuẩn hóa), sizes.ts (một thứ tự size), hàm hiển thị thuần
 ```
 
@@ -160,7 +159,7 @@ Phiên bản bản sao tính tự động từ bảng khai báo trường. Thêm
 | 3 | Chuyển phần biến đổi dữ liệu về `catalog/nhanh.ts`: thương hiệu, thuộc tính, bảng size tính ở server | Không | e2e trang chi tiết, bảng size, layout |
 | 4 | Thứ tự, ảnh, cây danh mục từ Nhanh | Không | unit + e2e trang chủ, danh mục |
 | 5 | `catalog/query.ts`: lọc thuộc tính trong luồng danh sách, API nhận tham số mới | Có (sắp theo giá sale) | unit + e2e danh sách + promo |
-| 6 | Admin "Thuộc tính sản phẩm" + danh sách mẫu thiếu thuộc tính | Không | e2e admin |
+| 6 | (Bỏ, chủ shop 28/10: mọi thứ quản trên Nhanh, không làm màn admin thuộc tính) | — | — |
 | 7 | Tách dữ liệu mẫu khỏi `service.ts` | **Có** | **Toàn bộ e2e** |
 
 Giữ nguyên `PublicProduct` và API `/commerce/v1/catalog` tới hết bước 4; bước 5 chỉ thêm tham số tùy chọn.
@@ -196,8 +195,8 @@ Mức kiểm thử:
 | C1 | Danh sách thuộc tính và giá trị theo hàng thật; thử trên 1 mẫu rồi mới nhập hàng loạt | Tôi soạn, nhân viên tạo trên Nhanh |
 | C2 | Bảng "Thông tin sản phẩm" hiện thuộc tính theo thứ tự Nhanh | Web |
 | C3 | Bộ lọc tự sinh theo danh mục | Web |
-| C4 | Admin "Thuộc tính sản phẩm" (hiện, lọc, tên, thứ tự) + danh sách mẫu thiếu thuộc tính | Web |
-| C5 | Kiểu dáng đoán từ tên chỉ là dự phòng, có công tắc tắt | Web |
+| C4 | (Bỏ, chủ shop 28/10) Không có màn admin: tên, thứ tự, giá trị quản trên Nhanh; bộ lọc tự có | — |
+| C5 | Kiểu dáng đoán từ tên chỉ là dự phòng cho mẫu chưa có thuộc tính, tự hết khi nhập đủ | Web |
 
 ### D. Đơn hàng (đụng đơn, kiểm thử đầy đủ)
 

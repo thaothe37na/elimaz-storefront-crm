@@ -9,7 +9,7 @@ import {
 	filterValues,
 	specFilterOf,
 } from "../../features/catalog/filters";
-import { matchesSpecs } from "../../features/catalog/specs";
+import { matchesSpecs, shownSpecs } from "../../features/catalog/specs";
 import type {
 	Category,
 	PublicProduct,
@@ -18,7 +18,6 @@ import { delivery } from "../../features/content/config";
 import { stripAccents } from "../../features/text";
 import { checkoutPause, hiddenSlugs } from "../admin/store";
 import { resolveBanners } from "../banners/rules";
-import { displaySpecs, specSettings } from "../catalog/spec-settings";
 import { bannerSnapshot } from "../banners/store";
 import { campaignPrograms, campaignWindows } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
@@ -642,7 +641,6 @@ export function createCommerce(config: Config) {
 	// Operator publication overrides also prevent buying hidden models.
 	function listProducts() {
 		const hidden = hiddenSlugs(config.dataDir);
-		const settings = specSettings(config.dataDir);
 		const categoryNames = new Map(
 			[...catalogSource.categories(), ...catalogSource.upcoming()].map((c) => [
 				c.id,
@@ -653,7 +651,7 @@ export function createCommerce(config: Config) {
 			campaignCatalog()
 				.filter((p) => !hidden.has(p.slug))
 				.map(({ specs: nhanhSpecs, ...p }) => {
-					const specs = displaySpecs({ ...p, specs: nhanhSpecs }, settings),
+					const specs = shownSpecs({ ...p, specs: nhanhSpecs }),
 						categoryName = categoryNames.get(p.categoryId);
 					return {
 						...p,

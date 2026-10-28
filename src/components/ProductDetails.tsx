@@ -144,7 +144,7 @@ export function ProductDetails({
 	}, [product.id]);
 	const sizes = sortSizes(product.variants.map((v) => v.size));
 	const content = contentFor(product.code);
-	const specs = (product.specs ?? []).filter((s) => !s.hidden);
+	const specs = product.specs ?? [];
 	function changeColor(c: string) {
 		const next = chooseColor(product.variants, c, size);
 		setColor(next.color);
@@ -496,7 +496,7 @@ export function ProductDetails({
 										<dt>Danh mục</dt>
 										<dd>{categoryName}</dd>
 									</div>
-									{/* Specifications from Nhanh attributes (Chất liệu, Kiểu cổ…), in the order set in the admin. */}
+									{/* Specifications from Nhanh attributes (Chất liệu, Kiểu cổ…), in Nhanh's order. */}
 									{specs.map((s) => (
 										<div key={s.key}>
 											<dt>{s.name}</dt>

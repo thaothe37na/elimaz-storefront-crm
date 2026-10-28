@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lowerVi } from "../../features/text";
 import { syncOutcome, webhookFailed, websiteOrderDeleted } from "./alerts";
 import { createNhanhClient, NhanhError } from "./client";
 import type { NhanhSettings } from "./config";
@@ -25,7 +26,7 @@ import {
 	type VariantFields,
 	variantFields,
 } from "./product-record";
-import { productBrands, productTags, sales30 } from "./state";
+import { attributeOrder, productBrands, productTags, sales30 } from "./state";
 import type { ModelRow, NhanhStore } from "./store";
 import {
 	markWebhook,
@@ -365,8 +366,22 @@ export async function syncDescriptions(
 		const r = await client.call<Record<string, unknown>>("product/detail", {
 			filters: { id: m.id },
 		});
-		const d = (r.data ?? {}) as { description?: unknown; content?: unknown };
+		const d = (r.data ?? {}) as {
+			description?: unknown;
+			content?: unknown;
+			attributes?: unknown;
+		};
 		const paragraphs = descriptionParagraphs(d.description);
+		const orders = z
+			.array(z.object({ name: z.string(), order: int }))
+			.catch([])
+			.parse(d.attributes)
+			.filter((a) => a.order > 0 && a.name.trim());
+		if (orders.length)
+			attributeOrder.set(store, {
+				...attributeOrder.get(store),
+				...Object.fromEntries(orders.map((a) => [lowerVi(a.name), a.order])),
+			});
 		store.setState(
 			`desc:${m.id}`,
 			JSON.stringify({

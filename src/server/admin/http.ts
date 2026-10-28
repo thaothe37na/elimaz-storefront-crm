@@ -20,12 +20,6 @@ import {
 import type { PublicProduct } from "../../features/commerce/contracts";
 import { bannerSchema, explainBanners, MAX_BANNERS } from "../banners/rules";
 import { BannerError, bannerSnapshot, saveBanners } from "../banners/store";
-import { specOverview } from "../catalog/spec-admin";
-import {
-	SpecSettingsError,
-	saveSpecSettings,
-	specSettings,
-} from "../catalog/spec-settings";
 import { listContactRequests, markContactHandled } from "../contact/service";
 import { readNhanhSettings, readStoredToken } from "../nhanh/config";
 import { createNhanhStore } from "../nhanh/store";
@@ -68,8 +62,6 @@ type Config = {
 	categories?: () => { id: string; name: string }[];
 	/** Products with today's prices (sale prices included), for the home-banner preview. */
 	homeProducts?: () => PublicProduct[];
-	/** Every listed product with its specifications exactly as Nhanh has them (admin "Thuộc tính sản phẩm"). */
-	specProducts?: () => PublicProduct[];
 };
 type AdminProduct = {
 	slug: string;
@@ -681,29 +673,6 @@ export function createAdminHandler(config: Config) {
 				});
 				return json({ data: saved });
 			}
-			// Product specifications (owner 28/10): values come from Nhanh attributes; staff choose here how the website
-			// names, orders and filters them, and see which products on sale have none yet.
-			if (route === "specs" && request.method === "GET")
-				return json({
-					data: specOverview(
-						config.specProducts?.() ?? [],
-						config.categories?.() ?? [],
-						specSettings(config.dataDir),
-					),
-				});
-			if (route === "specs/save" && request.method === "POST") {
-				const saved = saveSpecSettings(
-					config.dataDir,
-					await body(request),
-					staff.email,
-				);
-				recordAudit(config.dataDir, staff.email, "specs.save", {
-					revision: saved.revision,
-					count: saved.specs.length,
-					nameStyles: saved.nameStyles,
-				});
-				return json({ data: saved });
-			}
 			if (route === "dry-run-orders" && request.method === "GET")
 				return json({ data: dryRunOrders(config.dataDir) });
 			if (route === "audit" && request.method === "GET")
@@ -720,8 +689,6 @@ export function createAdminHandler(config: Config) {
 			if (error instanceof AdminQueryError) return fail("INVALID_INPUT", 400);
 			if (error instanceof CampaignError) return fail(error.code, error.status);
 			if (error instanceof BannerError) return fail(error.code, error.status);
-			if (error instanceof SpecSettingsError)
-				return fail(error.code, error.status);
 			return fail("INTERNAL_ERROR", 500);
 		}
 	};

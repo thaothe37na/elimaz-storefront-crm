@@ -2,7 +2,11 @@
 
 Bản nháp ngày 28/10/2026, chờ chủ shop duyệt. Giá trị lấy từ hàng thật đang bán: 291 mẫu, gồm tên sản phẩm và tiêu đề "CHẤT LIỆU …" trong mô tả. Bổ sung thêm từ bảng thuộc tính chủ shop gửi.
 
-Website đọc thuộc tính **theo tên**: thuộc tính nào nhân viên tạo trên Nhanh thì web tự hiện ở "Thông tin sản phẩm" và tự có bộ lọc. Không cần sửa code. Đổi tên hiển thị, thứ tự, bật/tắt bộ lọc làm ở admin → **Thuộc tính sản phẩm**.
+Mọi thứ quản lý **trên Nhanh**, không có cài đặt nào trong admin web:
+- Thuộc tính nhân viên tạo trên Nhanh thì web tự hiện ở "Thông tin sản phẩm", đúng tên như trên Nhanh.
+- Thứ tự hiện theo ô **"Thứ tự"** của thuộc tính trên Nhanh.
+- Thuộc tính có từ 2 giá trị trở lên thì tự thành bộ lọc ở trang danh sách.
+- Không cần sửa code.
 
 ## 1. Danh sách đề xuất
 
@@ -55,5 +59,5 @@ Ghi chú:
    - Kiểm tra trên Nhanh: các biến thể màu/size, tồn kho, tên sản phẩm **không đổi**.
    - Báo kỹ thuật kiểm tra phía web. Sau vài phút, trang sản phẩm trên web hiện thông số mới.
 3. **Nhập cho các mẫu còn lại:** chọn giá trị ở **sản phẩm cha**.
-   - Danh sách mẫu còn thiếu xem ở admin → Thuộc tính sản phẩm → "Mẫu chưa có thuộc tính".
-4. **Khi đã nhập đủ:** vào admin → Thuộc tính sản phẩm, tắt "Kiểu dáng đọc từ tên sản phẩm".
+   - Mẫu chưa nhập thì trang sản phẩm trên web chưa có các dòng thông tin đó.
+4. **Tự động:** mẫu nào chưa có thuộc tính thì web tạm hiện "Kiểu dáng" đoán từ tên sản phẩm. Nhập xong trên Nhanh thì web tự thay bằng dữ liệu thật, không cần tắt gì.

@@ -29,6 +29,15 @@ const named = z.array(z.object({ id: z.number(), name: z.string() }));
 export const productTags = stateKey("productTags", named, []);
 /** Active brand names ("Thương hiệu") by id, from product/brand. */
 export const productBrands = stateKey("productBrands", named, []);
+/**
+ * "Thứ tự" of each attribute in Nhanh (Sản phẩm → Thuộc tính), keyed by name in lower case. product/list always
+ * sends 0; product/detail sends the real order, so the description pass collects it.
+ */
+export const attributeOrder = stateKey(
+	"attributeOrder",
+	z.record(z.string(), z.number()),
+	{},
+);
 /** Units sold per SKU over the last 30 days, every channel; `at` = when counted. */
 export const sales30 = stateKey(
 	"sales30",

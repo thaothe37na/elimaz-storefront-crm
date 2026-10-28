@@ -21,7 +21,7 @@ import {
 } from "./mapping";
 import { readOrderProjection } from "./orders";
 import { createNhanhPromotionSource } from "./promotions";
-import { productBrands, productTags, sales30 } from "./state";
+import { attributeOrder, productBrands, productTags, sales30 } from "./state";
 import { catalogRevision, createNhanhStore } from "./store";
 import { inventoryUpdates, refreshInBackground } from "./sync";
 
@@ -101,6 +101,7 @@ export function createNhanhSource(
 					productBrands.get(store).map((b) => [b.id, b.name]),
 				),
 				sold: sales30.get(store).byVariant,
+				attributeOrder: attributeOrder.get(store),
 			},
 			{ requireImages: settings.requireImages !== false },
 		);

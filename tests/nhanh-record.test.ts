@@ -12,7 +12,8 @@ import {
 	variantFields,
 } from "../src/server/nhanh/product-record";
 import { createNhanhStore } from "../src/server/nhanh/store";
-import { splitProducts } from "../src/server/nhanh/sync";
+import { attributeOrder } from "../src/server/nhanh/state";
+import { splitProducts, syncDescriptions } from "../src/server/nhanh/sync";
 
 // product/list row as the live API sends it (28/10/2026), with fields staff may fill later.
 const listRow = {
@@ -145,5 +146,31 @@ describe("Nhanh product record", () => {
 	it("ties the snapshot version to the registry, so a new field forces one rescan", () => {
 		expect(CATALOG_SCHEMA).toContain("attributes");
 		expect(CATALOG_SCHEMA.startsWith("7:")).toBe(true);
+	});
+	it("collects each attribute's 'Thứ tự' from product/detail (product/list sends 0)", async () => {
+		const store = createNhanhStore(
+			await mkdtemp(join(tmpdir(), "elimaz-record-")),
+		);
+		const s = splitProducts([{ ...listRow, parentId: -1 }], 228219, true);
+		store.upsertCatalog(s.models, s.variants, 1);
+		const client = {
+			async call() {
+				return {
+					data: {
+						description: "<p>Mô tả</p>",
+						attributes: [
+							{ id: 1, name: "Màu sắc", value: "HỒNG", order: 1 },
+							{ id: 9, name: "Chất liệu", value: "Linen", order: 3 },
+							{ id: 8, name: "Kiểu cổ", value: "", order: 0 },
+						],
+					},
+				};
+			},
+		} as never;
+		expect(await syncDescriptions(client, store)).toBe(1);
+		expect(attributeOrder.get(store)).toEqual({
+			"màu sắc": 1,
+			"chất liệu": 3,
+		});
 	});
 });
