@@ -14,7 +14,7 @@ const photo = async (name: string) =>
 	`data:image/jpeg;base64,${(await readFile(join(root, "public/media/fixture", name))).toString("base64")}`;
 
 export default async function Image() {
-	const [playfair, playfairVi, montserrat, montserratVi, left, right, mark] =
+	const [playfair, playfairVi, montserrat, montserratVi, left, right] =
 		await Promise.all([
 			font("playfair-display", "playfair-display-latin-400-normal.woff"),
 			font("playfair-display", "playfair-display-vietnamese-400-normal.woff"),
@@ -22,7 +22,6 @@ export default async function Image() {
 			font("montserrat", "montserrat-vietnamese-500-normal.woff"),
 			photo("product-2.jpg"),
 			photo("product-1.jpg"),
-			readFile(join(root, "public/brand/monogram-black.png")),
 		]);
 	// Photos are cropped from the top so the product-code label in the corner stays out of frame.
 	const tile = (src: string) => (
@@ -74,12 +73,6 @@ export default async function Image() {
 						color: "#000000",
 					}}
 				>
-					<img
-						src={`data:image/png;base64,${mark.toString("base64")}`}
-						alt=""
-						width={72}
-						height={72}
-					/>
 					THỜI TRANG CÔNG SỞ NỮ
 				</div>
 				<div style={{ display: "flex", flexDirection: "column" }}>

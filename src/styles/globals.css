@@ -357,11 +357,6 @@ textarea:focus-visible {
 	letter-spacing: 0.3em;
 	color: var(--brand);
 }
-.brand-monogram {
-	flex: none;
-	width: 34px;
-	height: 34px;
-}
 .brand-name {
 	display: flex;
 	flex-direction: column;
@@ -6186,10 +6181,6 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 		height: auto;
 		font-size: 27px;
 	}
-	.site-header .brand-monogram {
-		width: 48px;
-		height: 48px;
-	}
 	.site-header .brand-tagline {
 		display: block;
 	}
@@ -7935,10 +7926,6 @@ body:has(.tab-bar) .contact-actions {
 	gap: 8px;
 	font-size: 18px;
 }
-.focus-header .brand-monogram {
-	width: 28px;
-	height: 28px;
-}
 .focus-back {
 	display: inline-flex;
 	align-items: center;
@@ -7978,10 +7965,6 @@ body:has(.tab-bar) .contact-actions {
 	.focus-header .wordmark {
 		gap: 12px;
 		font-size: 24px;
-	}
-	.focus-header .brand-monogram {
-		width: 40px;
-		height: 40px;
 	}
 	.focus-long,
 	.focus-safe span {
