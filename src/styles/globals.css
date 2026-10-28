@@ -348,7 +348,7 @@ textarea:focus-visible {
 	margin: auto;
 	padding: 0 12px;
 }
-/* Brand identity (owner 2026-10-27): the ringed M monogram beside a wide-set ELIMAZ, black on white. */
+/* Brand identity (owner 2026-10-27/28): a wide-set ELIMAZ wordmark, black on white, text only. */
 .wordmark {
 	display: inline-flex;
 	align-items: center;
@@ -362,7 +362,7 @@ textarea:focus-visible {
 	flex-direction: column;
 	gap: 6px;
 }
-/* The trailing letter-space would push the word off-centre against the monogram and tagline. */
+/* The trailing letter-space would push the word off-centre against the tagline. */
 .brand-word {
 	margin-right: -0.3em;
 }

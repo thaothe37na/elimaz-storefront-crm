@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-// "Add to home screen": brand name, colours and the M monogram (also used for the tab icon).
+// "Add to home screen": brand name, colours and the "E" icon in the logo font (also the tab icon; owner 28/10 dropped the M monogram).
 export default function manifest(): MetadataRoute.Manifest {
 	return {
 		name: "ELIMAZ · Thời trang công sở nữ",

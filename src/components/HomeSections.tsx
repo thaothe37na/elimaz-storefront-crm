@@ -72,11 +72,12 @@ export function MiniProduct({
 
 /**
  * One compact banner carousel across the page (owner 28/10: SHEIN-style, low enough that the first screen also shows
- * the categories and products; no tiles repeating the category menu). It moves on by itself every 5 seconds (owner
- * 28/10: "banner phải chạy carousel"), holds while pointed at, focused or touched, while the tab is hidden, and never
- * for shoppers who turned motion off. Phones show two priced picks inside the banner on photo slides.
+ * the categories and products; no tiles repeating the category menu). It moves on by itself every 3.5 seconds (owner
+ * 28/10: "banner phải chạy carousel… chạy nhanh hơn chút"), restarting the count after any change. It does not stop
+ * for a resting mouse (the owner read that as "không tự chạy"); it holds only while pressed or touched, while a
+ * keyboard user is inside it, while the tab is hidden, and never moves for shoppers who turned motion off. Phones show two priced picks inside the banner on photo slides.
  */
-const AUTOPLAY_MS = 5000;
+const AUTOPLAY_MS = 3500;
 export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 	const track = useRef<HTMLDivElement>(null);
 	const [active, setActive] = useState(0);
@@ -94,7 +95,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 			if (!document.hidden) go(activeRef.current + 1);
 		}, AUTOPLAY_MS);
 		return () => clearInterval(timer);
-	}, [slides.length, held]);
+	}, [slides.length, held, active]);
 	function go(index: number) {
 		const node = track.current;
 		if (!node) return;
@@ -109,9 +110,12 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 		<section
 			className="home-hero"
 			aria-label="Nổi bật tại ELIMAZ"
-			onPointerEnter={() => setHeld(true)}
-			onPointerLeave={() => setHeld(false)}
-			onFocus={() => setHeld(true)}
+			onPointerDown={() => setHeld(true)}
+			onPointerUp={() => setHeld(false)}
+			onPointerCancel={() => setHeld(false)}
+			onFocus={(e) => {
+				if (e.target.matches(":focus-visible")) setHeld(true);
+			}}
 			onBlur={(e) => {
 				if (!e.currentTarget.contains(e.relatedTarget as Node | null))
 					setHeld(false);
