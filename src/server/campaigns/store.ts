@@ -241,15 +241,15 @@ export function deleteCampaign(dataDir: string, raw: unknown, actor: string) {
 		db.close();
 	}
 }
-export function campaignAudit(dataDir: string) {
+export function campaignAudit(dataDir: string, limit = 100) {
 	const db = readDatabase(dataDir);
 	if (!db) return [];
 	try {
 		const rows = db
 			.prepare(
-				"SELECT at,actor,action,payload FROM discount_campaign_audit ORDER BY id DESC LIMIT 100",
+				"SELECT at,actor,action,payload FROM discount_campaign_audit ORDER BY id DESC LIMIT ?",
 			)
-			.all() as {
+			.all(limit) as {
 			at: string;
 			actor: string;
 			action: string;

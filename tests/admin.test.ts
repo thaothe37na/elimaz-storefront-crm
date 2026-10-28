@@ -54,7 +54,7 @@ async function setup(
 				},
 				body: body === undefined ? undefined : JSON.stringify(body),
 			}),
-			path.split("/"),
+			path.split("?")[0].split("/"),
 		);
 	const login = async () => {
 		const r = await call("login", {
@@ -187,6 +187,39 @@ describe("operator area", () => {
 		expect(audit).toEqual(
 			expect.arrayContaining(["login", "checkout.pause", "checkout.resume"]),
 		);
+	});
+	it("pages the operator log, newest first, filtered by action and text", async () => {
+		const { call, login } = await setup();
+		const cookie = await login();
+		for (let i = 0; i < 12; i++) {
+			await call(
+				"checkout-pause",
+				{ paused: true, reason: `Kiểm kho ${i}` },
+				cookie,
+			);
+			await call("checkout-pause", { paused: false }, cookie);
+		}
+		const page = async (query: string) =>
+			(await (await call(`audit-list?${query}`, undefined, cookie)).json())
+				.data;
+		const first = await page("pageSize=10");
+		expect(first).toMatchObject({ total: 25, page: 1, pageSize: 10 });
+		expect(first.items).toHaveLength(10);
+		expect(first.items[0].action).toBe("checkout.resume");
+		expect(first.actions).toEqual([
+			"checkout.pause",
+			"checkout.resume",
+			"login",
+		]);
+		expect((await page("pageSize=10&page=3")).items).toHaveLength(5);
+		expect(
+			(await page("action=checkout.pause&q=kiem%20kho%2011")).items,
+		).toMatchObject([{ detail: { reason: "Kiểm kho 11" } }]);
+		for (const bad of ["pageSize=15", "page=0", "action=DROP", "x=1"])
+			expect((await call(`audit-list?${bad}`, undefined, cookie)).status).toBe(
+				400,
+			);
+		expect((await call("audit-list")).status).toBe(401);
 	});
 	it("has no web-only hide switch: what is on sale comes from Nhanh (owner 28/10)", async () => {
 		const { call, login, commerce } = await setup();

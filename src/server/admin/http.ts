@@ -565,6 +565,47 @@ export function createAdminHandler(config: Config) {
 			}
 			if (route === "dry-run-orders" && request.method === "GET")
 				return json({ data: dryRunOrders(config.dataDir) });
+			// Operator log as a paged table (owner 28/10): newest first, filter by action and text.
+			if (route === "audit-list" && request.method === "GET") {
+				const values = strictQuery(request, [
+					"q",
+					"action",
+					"page",
+					"pageSize",
+				]);
+				const action = values.action ?? "all";
+				const page = Number(values.page ?? "1"),
+					pageSize = Number(values.pageSize ?? "20");
+				if (
+					(values.q ?? "").length > 120 ||
+					!/^(all|[a-z]+(\.[a-z]+)*)$/.test(action) ||
+					!Number.isSafeInteger(page) ||
+					page < 1 ||
+					![10, 20, 50].includes(pageSize)
+				)
+					return fail("INVALID_INPUT", 400);
+				const q = searchText((values.q ?? "").trim());
+				const rows = [
+					...auditLog(config.dataDir, 5000),
+					...(promoFlags().campaigns
+						? campaignAudit(config.dataDir, 5000)
+						: []),
+				].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+				const filtered = rows.filter(
+					(r) =>
+						(action === "all" || r.action === action) &&
+						(!q ||
+							searchText(
+								`${r.actor} ${r.action} ${JSON.stringify(r.detail)}`,
+							).includes(q)),
+				);
+				return json({
+					data: {
+						...paginate(filtered, page, pageSize),
+						actions: [...new Set(rows.map((r) => r.action))].sort(),
+					},
+				});
+			}
 			if (route === "audit" && request.method === "GET")
 				return json({
 					data: [
