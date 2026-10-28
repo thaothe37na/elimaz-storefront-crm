@@ -2,7 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cleanOrigin, originOf } from "../src/server/nhanh/source";
+import { cleanOrigin, originOf } from "../src/server/catalog/nhanh-projection";
 import { createNhanhStore } from "../src/server/nhanh/store";
 import { splitProducts } from "../src/server/nhanh/sync";
 

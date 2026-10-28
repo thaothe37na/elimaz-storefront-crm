@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rankForYou } from "../src/features/catalog/for-you";
 import { shelfProducts, shelves } from "../src/features/catalog/shelves";
-import { labelsOf } from "../src/server/nhanh/source";
+import { labelsOf } from "../src/server/catalog/nhanh-projection";
 import { splitProducts } from "../src/server/nhanh/sync";
 
 const [mustHave, mustTry] = shelves;

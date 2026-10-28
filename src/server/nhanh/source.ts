@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { lowerVi, slugify, stripAccents } from "../../features/text";
+import { lowerVi } from "../../features/text";
+import {
+	type BuiltCatalog,
+	projectCatalog,
+	VARIANT_PREFIX,
+} from "../catalog/nhanh-projection";
 import { warmCatalogPhotos } from "../media/warm-photos";
 import { tokenCheck } from "./alerts";
 import { createNhanhClient, NhanhError } from "./client";
@@ -14,102 +19,21 @@ import {
 	pickByUsage,
 	pickCarrier,
 } from "./mapping";
-import { productCode, productDisplayName } from "./naming";
 import { readOrderProjection } from "./orders";
 import { createNhanhPromotionSource } from "./promotions";
 import { productBrands, productTags, sales30 } from "./state";
 import { catalogRevision, createNhanhStore } from "./store";
 import { inventoryUpdates, refreshInBackground } from "./sync";
 
-type BuiltCatalog = {
-	products: (WebProduct & { sourceModelId: number })[];
-	categories: { id: string; name: string }[];
-	upcoming: { id: string; name: string }[];
-};
 const catalogCache = new Map<
 	string,
 	{ revision: string; at: number; value: BuiltCatalog }
 >();
 
-// Adapts the synced Nhanh snapshot to the website catalog model and wraps the few live calls checkout needs.
-export const VARIANT_PREFIX = "nhanh-";
+// Opens the synced Nhanh snapshot as the website catalogue (projection in catalog/nhanh-projection.ts) and wraps
+// the few live calls checkout needs.
+export { VARIANT_PREFIX };
 const int = z.coerce.number().int();
-/** Label names for a model's Nhanh tag ids; unknown ids (label deleted in Nhanh) are dropped. */
-export function labelsOf(
-	tagIds: number[] | null | undefined,
-	names: Map<number, string>,
-) {
-	const labels = (tagIds ?? []).flatMap((id) => {
-		const name = names.get(id);
-		return name ? [name] : [];
-	});
-	return labels.length ? { labels } : {};
-}
-
-export type WebVariant = {
-	id: string;
-	color: string;
-	size: string;
-	unitPrice: number;
-	available: number;
-	sku?: string;
-};
-export type WebProduct = {
-	id: string;
-	slug: string;
-	name: string;
-	code?: string;
-	categoryId: string;
-	variants: WebVariant[];
-	mediaStatus: "AVAILABLE" | "MISSING";
-	description?: string[];
-	listedAt?: string;
-	/** Nhanh "Xuất xứ", e.g. "Việt Nam"; absent when staff have not set it. */
-	origin?: string;
-	/** Nhanh "Thương hiệu" name; absent when staff have not set one (the product page then shows "ELIMAZ"). */
-	brand?: string;
-	/** Nhanh label names (e.g. "Must have", "Must try"). */
-	labels?: string[];
-	/** Units sold in the last 30 days across every channel (all colours/sizes of the model). */
-	soldRecently?: number;
-	galleryByColor: Record<string, { url: string; alt: string }[]>;
-};
-
-const foldName = (s: string) => stripAccents(s).replace(/\s+/g, "");
-/**
- * The live API has sent countryName as the plain and accented names run together ("Viet NamViệt Nam", seen
- * 2026-10-27): keep the accented one. Any other value is shown as staff entered it.
- */
-export function cleanOrigin(value: string) {
-	const v = value.replace(/\s+/g, " ").trim();
-	for (let i = 1; i < v.length; i++) {
-		const a = v.slice(0, i).trim(),
-			b = v.slice(i).trim();
-		if (a && b && foldName(a) === foldName(b))
-			return b.normalize("NFD").length > a.normalize("NFD").length ? b : a;
-	}
-	return v;
-}
-/** Brand name for a model: the parent's brand wins, else the first SKU's; none (or unknown id) = no brand. */
-export function brandOf(
-	model: number | null | undefined,
-	variants: { variant: { brandId?: number | null } }[],
-	names: Map<number, string>,
-) {
-	const id = model || variants.find((v) => v.variant.brandId)?.variant.brandId;
-	const brand = id ? names.get(id) : undefined;
-	return brand ? { brand } : {};
-}
-// The parent's "Xuất xứ" wins; otherwise the first SKU that has one (staff may fill it per SKU only).
-export function originOf(
-	model: string | null | undefined,
-	variants: { variant: { origin?: string | null } }[],
-) {
-	const origin = cleanOrigin(
-		model || variants.find((v) => v.variant.origin)?.variant.origin || "",
-	);
-	return origin ? { origin } : {};
-}
 export function createNhanhSource(
 	settings: NhanhSettings,
 	fetchImpl?: typeof fetch,
@@ -148,13 +72,6 @@ export function createNhanhSource(
 			reason: "catalog not synced yet",
 		});
 
-	function descriptionOf(raw: string | undefined) {
-		const paragraphs = raw
-			? z.array(z.string()).catch([]).parse(JSON.parse(raw).paragraphs)
-			: [];
-		return paragraphs.length ? { description: paragraphs } : {};
-	}
-
 	// The built catalog is reused until the snapshot changes (sync, webhook, admin) or 5 minutes pass:
 	// every page and API call used to rebuild it from SQLite.
 	function catalog() {
@@ -176,91 +93,17 @@ export function createNhanhSource(
 	}
 
 	function buildCatalog() {
-		const { models, variants, categories, descriptions } = store.readCatalog();
-		const tagNames = new Map(productTags.get(store).map((t) => [t.id, t.name]));
-		const brandNames = new Map(
-			productBrands.get(store).map((b) => [b.id, b.name]),
+		return projectCatalog(
+			store.readCatalog(),
+			{
+				tagNames: new Map(productTags.get(store).map((t) => [t.id, t.name])),
+				brandNames: new Map(
+					productBrands.get(store).map((b) => [b.id, b.name]),
+				),
+				sold: sales30.get(store).byVariant,
+			},
+			{ requireImages: settings.requireImages !== false },
 		);
-		const sold = sales30.get(store).byVariant;
-		const soldOf = (rows: typeof variants) => {
-			const n = rows.reduce(
-				(sum, x) => sum + (sold[x.variant.sourceVariantId] ?? 0),
-				0,
-			);
-			return n > 0 ? { soldRecently: n } : {};
-		};
-		const byModel = new Map<number, typeof variants>();
-		for (const v of variants) {
-			const list = byModel.get(v.modelId);
-			if (list) list.push(v);
-			else byModel.set(v.modelId, [v]);
-		}
-		const products: (WebProduct & { sourceModelId: number })[] = [];
-		for (const m of models) {
-			const visible = (byModel.get(m.id) ?? [])
-				.map((x) => x.variant)
-				.filter((v) => v.publication !== "HIDDEN" && v.color && v.size);
-			if (!visible.length) continue;
-			const galleryByColor: WebProduct["galleryByColor"] = {};
-			for (const v of visible) {
-				const color = v.color as string;
-				if (galleryByColor[color]) continue;
-				const urls = v.images.length ? v.images : m.images;
-				if (urls.length)
-					galleryByColor[color] = urls.map((url) => ({
-						url,
-						alt: `${productDisplayName(m.name)} · ${color}`,
-					}));
-			}
-			// Only models with at least one photo are sold on the web (owner decision 22/10); NHANH_REQUIRE_IMAGES=0 lists all.
-			if (
-				settings.requireImages !== false &&
-				!Object.keys(galleryByColor).length
-			)
-				continue;
-			products.push({
-				sourceModelId: m.id,
-				id: `nhanh-model-${m.id}`,
-				slug: `${slugify(m.name) || "san-pham"}-${m.id}`,
-				name: productDisplayName(m.name),
-				...(productCode(m.name, m.code)
-					? { code: productCode(m.name, m.code) }
-					: {}),
-				categoryId: m.categoryId ? `nhanh-cat-${m.categoryId}` : "nhanh-cat-0",
-				mediaStatus: Object.keys(galleryByColor).length
-					? "AVAILABLE"
-					: "MISSING",
-				...descriptionOf(descriptions.get(m.id)),
-				...(m.createdAt
-					? { listedAt: new Date(m.createdAt * 1000).toISOString() }
-					: {}),
-				...labelsOf(m.tagIds, tagNames),
-				...originOf(m.origin, byModel.get(m.id) ?? []),
-				...brandOf(m.brandId, byModel.get(m.id) ?? [], brandNames),
-				...soldOf(byModel.get(m.id) ?? []),
-				galleryByColor,
-				variants: visible.map((v) => ({
-					id: VARIANT_PREFIX + v.sourceVariantId,
-					color: v.color as string,
-					size: v.size as string,
-					unitPrice: v.unitPrice,
-					available: v.publication === "SELLABLE" ? v.available : 0,
-					...(v.code ? { sku: v.code } : {}),
-				})),
-			});
-		}
-		// Names and order come straight from Nhanh (CRM is the source of truth); a category that has no product on
-		// sale yet is listed as upcoming ("Sắp ra mắt") until staff add one.
-		const used = new Set(products.map((p) => p.categoryId));
-		const all = categories.map((c) => ({
-			id: `nhanh-cat-${c.id}`,
-			name: c.name.trim(),
-		}));
-		return {
-			products,
-			categories: all.filter((c) => used.has(c.id)),
-			upcoming: all.filter((c) => !used.has(c.id)),
-		};
 	}
 
 	function sourceVariant(variantId: string) {

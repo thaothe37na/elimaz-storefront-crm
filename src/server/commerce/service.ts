@@ -21,7 +21,6 @@ import { campaignPrograms, campaignWindows } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
 import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
 import { type NhanhSettings, readNhanhSettings } from "../nhanh/config";
-import { mapProduct } from "../nhanh/mapping";
 import { createNhanhSource, VARIANT_PREFIX } from "../nhanh/source";
 import { notifyStaff, vnd } from "../notify/telegram";
 import {
@@ -32,6 +31,14 @@ import {
 	type FlashProgram,
 } from "../promotions/engine";
 import { promoFlags, promotionSource } from "../promotions/source";
+import {
+	categories,
+	locations,
+	type Product,
+	products,
+	publicProduct,
+	upcomingCategories,
+} from "./fixture";
 import { searchMatcher } from "./search";
 
 export class CommerceError extends Error {
@@ -142,213 +149,6 @@ export function validateConfig(value: unknown) {
 		throw new CommerceError("FIXTURE_NOT_ALLOWED", 503);
 	return config;
 }
-export type Variant = {
-	id: string;
-	color: string;
-	size: string;
-	unitPrice: number;
-	available: number;
-};
-type Product = {
-	id: string;
-	slug: string;
-	name: string;
-	categoryId: string;
-	variants: Variant[];
-	mediaStatus: "AVAILABLE" | "MISSING";
-	/** Nhanh "Xuất xứ" in live data; set on one fixture model so both product-page cases are tested. */
-	origin?: string;
-};
-const categories = [
-	{ id: "test-shirts", name: "Sơ mi nữ" },
-	{ id: "test-pants", name: "Quần dài nữ" },
-	{ id: "test-skirts", name: "Chân váy nữ" },
-	{ id: "test-nightwear", name: "Đồ mặc nhà và đồ ngủ nữ" },
-];
-// Categories that exist in the CRM but have nothing on sale yet.
-const upcomingCategories = [
-	{ id: "test-dresses", name: "Đầm công sở nữ" },
-	{ id: "test-vests", name: "Áo vest nữ" },
-];
-// Fixture-only IDs, prices, stock and address codes. Not live source mappings.
-const products: Product[] = [
-	{
-		id: "test-skirt",
-		slug: "chan-vay-chu-a-xoe",
-		name: "Chân váy chữ A xòe",
-		categoryId: "test-skirts",
-		mediaStatus: "AVAILABLE",
-		origin: "Việt Nam",
-		variants: [
-			{
-				id: "test-skirt-navy-xl",
-				color: "Xanh than",
-				size: "XL",
-				unitPrice: 499000,
-				available: 3,
-			},
-			{
-				id: "test-skirt-navy-l",
-				color: "Xanh than",
-				size: "L",
-				unitPrice: 499000,
-				available: 0,
-			},
-			{
-				id: "test-skirt-black-m",
-				color: "Đen",
-				size: "M",
-				unitPrice: 499000,
-				available: 5,
-			},
-		],
-	},
-	{
-		id: "test-shirt",
-		slug: "so-mi-co-duc-dai-tay",
-		name: "Sơ mi cổ đức dài tay",
-		categoryId: "test-shirts",
-		mediaStatus: "AVAILABLE",
-		variants: [
-			{
-				id: "test-shirt-pink-m",
-				color: "Hồng",
-				size: "M",
-				unitPrice: 399000,
-				available: 5,
-			},
-			{
-				id: "test-shirt-orange-l",
-				color: "Cam",
-				size: "L",
-				unitPrice: 399000,
-				available: 2,
-			},
-		],
-	},
-	{
-		id: "test-pants",
-		slug: "quan-suong-khoa-suon",
-		name: "Quần suông khóa sườn",
-		categoryId: "test-pants",
-		mediaStatus: "AVAILABLE",
-		variants: [
-			{
-				id: "test-pants-brown-m",
-				color: "Nâu",
-				size: "M",
-				unitPrice: 499000,
-				available: 4,
-			},
-		],
-	},
-	{
-		id: "test-nightwear",
-		slug: "bo-do-ngu-cao-cap",
-		name: "Bộ đồ ngủ cao cấp",
-		categoryId: "test-nightwear",
-		mediaStatus: "MISSING",
-		variants: [],
-	},
-];
-// Additional staging models reuse the CRM-observed design catalog and local photos.
-// IDs, quantity and availability below are fixture-only, never source inventory.
-products.push(
-	...[
-		{
-			id: "test-shirt-collar",
-			slug: "so-mi-co-sen-mau-be",
-			name: "Sơ mi cổ sen màu be",
-			categoryId: "test-shirts",
-			colors: ["Be"],
-			unitPrice: 399000,
-		},
-		{
-			id: "test-shirt-brown",
-			slug: "so-mi-co-duc-mau-nau",
-			name: "Sơ mi cổ đức màu nâu",
-			categoryId: "test-shirts",
-			colors: ["Nâu"],
-			unitPrice: 399000,
-		},
-		{
-			id: "test-shirt-147",
-			slug: "so-mi-co-duc-ea26-147",
-			name: "Sơ mi cổ đức EA26.147",
-			categoryId: "test-shirts",
-			colors: ["Xanh", "Vàng", "Cam"],
-			unitPrice: 399000,
-		},
-		{
-			id: "test-pants-plain",
-			slug: "quan-suong-tron",
-			name: "Quần suông trơn",
-			categoryId: "test-pants",
-			colors: ["Nâu", "Ghi", "Đen", "Trắng kem"],
-			unitPrice: 499000,
-		},
-		{
-			id: "test-skirt-long",
-			slug: "chan-vay-dang-dai-cap-cao",
-			name: "Chân váy dáng dài cạp cao",
-			categoryId: "test-skirts",
-			colors: ["Xanh than", "Đen"],
-			unitPrice: 499000,
-		},
-	].map((model) => ({
-		id: model.id,
-		slug: model.slug,
-		name: model.name,
-		categoryId: model.categoryId,
-		mediaStatus: "AVAILABLE" as const,
-		variants: model.colors.flatMap((color, index) =>
-			["S", "M", "L"].map((size) => ({
-				id: `${model.id}-${index}-${size.toLowerCase()}`,
-				color,
-				size,
-				unitPrice: model.unitPrice,
-				available: 5,
-			})),
-		),
-	})),
-);
-// Photo numbers per colour; EA26.147 has 3, 2 and 1 photos so the gallery is tested with several per colour.
-const productPhotos: Record<string, Record<string, number | number[]>> = {
-	"test-skirt": { "Xanh than": 4, Đen: 5 },
-	"test-shirt-collar": { Be: 2 },
-	"test-shirt-brown": { Nâu: 3 },
-	"test-shirt-147": { Xanh: [8, 2, 3], Vàng: [9, 4], Cam: 10 },
-	"test-pants-plain": { Nâu: 11, Ghi: 12, Đen: 13, "Trắng kem": 14 },
-	"test-skirt-long": { "Xanh than": 15, Đen: 16 },
-	"test-shirt": { Hồng: 1, Cam: 6 },
-	"test-pants": { Nâu: 7 },
-};
-const productCodes: Record<string, string> = {
-	"test-skirt": "ECV26.002",
-	"test-shirt": "EA26.150",
-	"test-pants": "EQ26.002",
-	"test-nightwear": "BD2026",
-	"test-shirt-collar": "EA26.149",
-	"test-shirt-brown": "EA26.148",
-	"test-shirt-147": "EA26.147",
-	"test-pants-plain": "EQ26.001",
-	"test-skirt-long": "ECV26.001",
-};
-function publicProduct(p: Product) {
-	const galleryByColor: Record<string, { url: string; alt: string }[]> = {};
-	for (const [color, photos] of Object.entries(productPhotos[p.id] ?? {}))
-		galleryByColor[color] = [photos].flat().map((index) => ({
-			url: `/media/fixture/product-${index}.jpg`,
-			alt: `${p.name} · ${color}`,
-		}));
-	return { ...structuredClone(p), code: productCodes[p.id], galleryByColor };
-}
-const locations = [
-	{ id: 101, parentId: null, name: "Tỉnh/thành thử nghiệm A" },
-	{ id: 10101, parentId: 101, name: "Phường thử nghiệm A" },
-	{ id: 202, parentId: null, name: "Tỉnh/thành thử nghiệm B" },
-	{ id: 20201, parentId: 202, name: "Phường thử nghiệm B" },
-];
 const normalize = stripAccents;
 const pendingShippingFee = { state: "PENDING_CONFIRMATION" as const };
 type ShippingFee =
@@ -819,13 +619,23 @@ export function createCommerce(config: Config) {
 	validateConfig(config);
 	const nhanh = config.mode === "nhanh" ? openNhanh(config) : null;
 	const store = sqliteStore(config.dataDir);
-	function campaignCatalog(): PublicProduct[] {
-		return nhanh
-			? sourceRead(() =>
-					nhanh.catalog().products.map(({ sourceModelId, ...p }) => p),
-				)
-			: products.map(readProduct);
-	}
+	// One catalogue source for every read below: Nhanh in production, the fixture locally and in tests.
+	const catalogSource = nhanh
+		? {
+				products: (): PublicProduct[] =>
+					sourceRead(() =>
+						nhanh.catalog().products.map(({ sourceModelId, ...p }) => p),
+					),
+				categories: (): Category[] =>
+					sourceRead(() => nhanh.catalog().categories),
+				upcoming: (): Category[] => sourceRead(() => nhanh.catalog().upcoming),
+			}
+		: {
+				products: (): PublicProduct[] => products.map(readProduct),
+				categories: (): Category[] => structuredClone(categories),
+				upcoming: (): Category[] => structuredClone(upcomingCategories),
+			};
+	const campaignCatalog = catalogSource.products;
 	// Operator publication overrides also prevent buying hidden models.
 	function listProducts() {
 		const hidden = hiddenSlugs(config.dataDir);
@@ -835,12 +645,11 @@ export function createCommerce(config: Config) {
 	function variantHidden(variantId: string) {
 		const hidden = hiddenSlugs(config.dataDir);
 		if (!hidden.size) return false;
-		const all: { slug: string; variants: { id: string }[] }[] = nhanh
-			? sourceRead(() => nhanh.catalog().products)
-			: products;
-		return all.some(
-			(p) => hidden.has(p.slug) && p.variants.some((v) => v.id === variantId),
-		);
+		return catalogSource
+			.products()
+			.some(
+				(p) => hidden.has(p.slug) && p.variants.some((v) => v.id === variantId),
+			);
 	}
 	// Operator pause stops new orders only; recovery of already-sent intents keeps working.
 	function assertCheckoutOpen() {
@@ -1667,14 +1476,8 @@ export function createCommerce(config: Config) {
 			}
 			return settled;
 		},
-		categories: () =>
-			nhanh
-				? sourceRead(() => nhanh.catalog().categories)
-				: structuredClone(categories),
-		upcomingCategories: () =>
-			nhanh
-				? sourceRead(() => nhanh.catalog().upcoming)
-				: structuredClone(upcomingCategories),
+		categories: catalogSource.categories,
+		upcomingCategories: catalogSource.upcoming,
 		/**
 		 * "Dự kiến nhận hàng": the published delivery promise (owner 27/10: 3–5 days), the same for every province, so
 		 * the dates never contradict the policy page. Times measured from delivered Nhanh orders
@@ -1809,9 +1612,7 @@ export function createCommerce(config: Config) {
 			const colors = filterValues(filter.color),
 				sizes = filterValues(filter.variantSize);
 			const categoryNames = new Map(
-				(nhanh ? sourceRead(() => nhanh.catalog().categories) : categories).map(
-					(c) => [c.id, c.name],
-				),
+				catalogSource.categories().map((c) => [c.id, c.name]),
 			);
 			const effectivePrice = (v: ListedProduct["variants"][number]) =>
 				v.saleUnitPrice ?? v.unitPrice;
