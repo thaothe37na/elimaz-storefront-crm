@@ -6,9 +6,9 @@ import type { NhanhSettings } from "./config";
 import {
 	carrierUsage,
 	deliveryTimes,
-	descriptionParagraphs,
 	mapOrderProjection,
 	mapProduct,
+	productText,
 	type SourceVariant,
 	unitsSold,
 } from "./mapping";
@@ -323,6 +323,8 @@ export async function syncInventory(
 	store.setState("inventorySyncedAt", String(startedAt));
 }
 
+/** 2: "Mô tả ngắn" and "Bài viết chi tiết" both show (29/10); 1 (unset) showed the article only without a description. */
+const DESCRIPTION_VERSION = 2;
 // product/list has no description; read product/detail (one call per model) for models on sale only,
 // refreshed at most once a day or after a productUpdate webhook. Read-only.
 export async function syncDescriptions(
@@ -341,7 +343,9 @@ export async function syncDescriptions(
 	for (const m of models) {
 		if (!onSale.has(m.id) || fetched >= limit) continue;
 		const prev = store.getState(`desc:${m.id}`);
-		const at = prev ? Number(JSON.parse(prev).at ?? 0) : 0;
+		const stored = prev ? JSON.parse(prev) : {};
+		// Text read under an older rule (version) is read again once, whatever its age.
+		const at = stored.v === DESCRIPTION_VERSION ? Number(stored.at ?? 0) : 0;
 		if (now() - at < maxAgeMs) continue;
 		const r = await client.call<Record<string, unknown>>("product/detail", {
 			filters: { id: m.id },
@@ -351,7 +355,7 @@ export async function syncDescriptions(
 			content?: unknown;
 			attributes?: unknown;
 		};
-		const paragraphs = descriptionParagraphs(d.description);
+		const paragraphs = productText(d.description, d.content);
 		const orders = z
 			.array(z.object({ name: z.string(), order: int }))
 			.catch([])
@@ -364,12 +368,7 @@ export async function syncDescriptions(
 			});
 		store.setState(
 			`desc:${m.id}`,
-			JSON.stringify({
-				at: now(),
-				paragraphs: paragraphs.length
-					? paragraphs
-					: descriptionParagraphs(d.content),
-			}),
+			JSON.stringify({ v: DESCRIPTION_VERSION, at: now(), paragraphs }),
 		);
 		fetched++;
 	}

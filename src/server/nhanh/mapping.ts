@@ -315,6 +315,18 @@ export function descriptionParagraphs(html: unknown): string[] {
 		.slice(0, 20)
 		.map((l) => l.slice(0, 1000));
 }
+/**
+ * The product page text: Nhanh "Mô tả ngắn" then "Bài viết chi tiết" (owner 29/10: everything staff enter shows),
+ * paragraphs the article repeats from the short description left out; at most 20, as the contract allows.
+ */
+export function productText(description: unknown, content: unknown) {
+	const first = descriptionParagraphs(description);
+	const seen = new Set(first.map((p) => p.toLocaleLowerCase("vi")));
+	const rest = descriptionParagraphs(content).filter(
+		(p) => !seen.has(p.toLocaleLowerCase("vi")),
+	);
+	return [...first, ...rest].slice(0, 20);
+}
 
 /**
  * One delivery choice for the customer (owner decision 22/10): big sites do not ask shoppers to pick a carrier.

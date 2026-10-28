@@ -11,6 +11,7 @@ import {
 	VARIANT_FIELDS,
 	variantFields,
 } from "../src/server/nhanh/product-record";
+import { productText } from "../src/server/nhanh/mapping";
 import { createNhanhStore } from "../src/server/nhanh/store";
 import { attributeOrder } from "../src/server/nhanh/state";
 import { splitProducts, syncDescriptions } from "../src/server/nhanh/sync";
@@ -170,5 +171,42 @@ describe("Nhanh product record", () => {
 			"màu sắc": 1,
 			"chất liệu": 3,
 		});
+	});
+	it("shows Mô tả ngắn then Bài viết chi tiết, without repeats, and re-reads text stored under the old rule", async () => {
+		expect(
+			productText(
+				"<p>[TEST] Mô tả ngắn</p><p>CHẤT LIỆU ĐŨI</p>",
+				"<p>Bài viết chi tiết</p><p>chất liệu đũi</p><p>Form suông</p>",
+			),
+		).toEqual([
+			"[TEST] Mô tả ngắn",
+			"CHẤT LIỆU ĐŨI",
+			"Bài viết chi tiết",
+			"Form suông",
+		]);
+		expect(productText("", "<p>Chỉ có bài viết</p>")).toEqual([
+			"Chỉ có bài viết",
+		]);
+		const store = createNhanhStore(
+			await mkdtemp(join(tmpdir(), "elimaz-record-")),
+		);
+		const s = splitProducts([{ ...listRow, parentId: -1 }], 228219, true);
+		store.upsertCatalog(s.models, s.variants, 1);
+		// Read under the old rule (no version): read again now, whatever its age.
+		store.setState(
+			`desc:${s.models[0].id}`,
+			JSON.stringify({ at: Date.now(), paragraphs: ["Cũ"] }),
+		);
+		const client = {
+			async call() {
+				return { data: { description: "<p>Ngắn</p>", content: "<p>Dài</p>" } };
+			},
+		} as never;
+		expect(await syncDescriptions(client, store)).toBe(1);
+		expect(
+			JSON.parse(store.getState(`desc:${s.models[0].id}`) as string).paragraphs,
+		).toEqual(["Ngắn", "Dài"]);
+		// Fresh under the new rule: not read again today.
+		expect(await syncDescriptions(client, store)).toBe(0);
 	});
 });
