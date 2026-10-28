@@ -1,31 +1,28 @@
 import { expect, test } from "@playwright/test";
 
-// Task 13: behaviours taken from the approved prototype (design-v2/prototype).
-test("home banner has three slides, follows swipe and never autoplays", async ({
+// Task 13: behaviours taken from the approved prototype (design-v2/prototype); since 28/10 (owner) the banner
+// moves on by itself every 3.5 s and still follows a swipe or a dot.
+test("home banner has three slides, auto-plays every 3.5 s and follows swipe and dots", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/");
 	const hero = page.getByRole("region", { name: "Nổi bật tại ELIMAZ" });
 	await expect(hero.locator(".home-hero-slide")).toHaveCount(3);
-	await page.waitForTimeout(4500);
-	expect(
-		await hero.locator(".home-hero-track").evaluate((el) => el.scrollLeft),
-	).toBe(0);
+	const dot = (n: number) =>
+		hero.getByRole("button", { name: `Xem banner ${n}` });
+	await expect(dot(1)).toHaveAttribute("aria-current", "true");
+	await expect(dot(2)).toHaveAttribute("aria-current", "true", {
+		timeout: 6000,
+	});
+	await expect(hero.getByRole("link", { name: "Xem chân váy" })).toBeVisible();
 	// A horizontal swipe is a native scroll of the snap track.
 	await hero
 		.locator(".home-hero-track")
-		.evaluate((el) =>
-			el.scrollTo({ left: el.clientWidth, behavior: "instant" }),
-		);
-	await expect(
-		hero.getByRole("button", { name: "Xem banner 2" }),
-	).toHaveAttribute("aria-current", "true");
-	await expect(hero.getByRole("link", { name: "Xem chân váy" })).toBeVisible();
-	await hero.getByRole("button", { name: "Xem banner 3" }).click();
-	await expect(
-		hero.getByRole("button", { name: "Xem banner 3" }),
-	).toHaveAttribute("aria-current", "true");
+		.evaluate((el) => el.scrollTo({ left: 0, behavior: "instant" }));
+	await expect(dot(1)).toHaveAttribute("aria-current", "true");
+	await dot(3).click();
+	await expect(dot(3)).toHaveAttribute("aria-current", "true");
 });
 test("search clear uses one custom control and keeps focus in the field", async ({
 	page,
