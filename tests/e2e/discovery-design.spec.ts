@@ -59,8 +59,14 @@ test("mobile category menu has image categories and support navigation", async (
 	);
 });
 // "Bộ sưu tập" was removed (owner 28/10): old links land on the product list.
-test("old collection links open the product list", async ({ page }) => {
-	for (const path of ["/bo-suu-tap", "/bo-suu-tap/gam-nhe"]) {
+test("old collection and shelf links open the product list", async ({
+	page,
+}) => {
+	for (const path of [
+		"/bo-suu-tap",
+		"/bo-suu-tap/gam-nhe",
+		"/goi-y/mau-moi-nen-thu",
+	]) {
 		await page.goto(path);
 		await expect(page).toHaveURL(/\/san-pham$/);
 	}
