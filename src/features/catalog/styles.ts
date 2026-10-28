@@ -1,3 +1,5 @@
+import { lowerVi } from "../text";
+
 /**
  * Kiểu dáng read from the product name staff write in Nhanh ("Sơ mi dài tay cổ đức" → Dài tay, Cổ đức), owner 28/10:
  * Nhanh has no style field, and the names already say it. Shown on the product page and offered as a filter.
@@ -29,9 +31,7 @@ const terms: [label: string, phrases: string[]][] = [
 ];
 // Composed and decomposed Vietnamese both arrive from Nhanh; compare whole words only ("cổ v" ≠ "cổ vest").
 const words = (s: string) =>
-	` ${s
-		.normalize("NFC")
-		.toLowerCase()
+	` ${lowerVi(s)
 		.replace(/[^\p{L}\p{N}]+/gu, " ")
 		.trim()} `;
 const phraseTerms = terms.map(

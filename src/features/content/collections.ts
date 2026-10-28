@@ -1,3 +1,4 @@
+import { lowerVi } from "../text";
 // Current approved-updates.js uCollections, including later overrides to the base prototype.
 export const collections = [
 	{
@@ -32,7 +33,7 @@ export const collections = [
 
 type Collection = (typeof collections)[number];
 type Named = { slug: string; name: string; mediaStatus?: string };
-const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("vi");
+const fold = lowerVi;
 
 /**
  * Products of a collection: the curated fixture slugs when they exist, otherwise products picked by name from

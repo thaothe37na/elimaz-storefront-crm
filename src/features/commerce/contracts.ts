@@ -25,7 +25,7 @@ export const productSchema = z.strictObject({
 	mediaStatus: z.enum(["AVAILABLE", "MISSING"]),
 	/** Plain-text paragraphs from Nhanh product/detail (description, else content). */
 	description: z.array(z.string().max(1000)).max(20).optional(),
-	/** When the model was created in Nhanh; newer than NEW_DAYS shows the "Mới" label. */
+	/** When the model was created in Nhanh ("Mới nhất" sorts by it). */
 	listedAt: z.iso.datetime().optional(),
 	/** Nhanh "Xuất xứ" (country of origin), shown only when staff have set it. */
 	origin: z.string().max(100).optional(),

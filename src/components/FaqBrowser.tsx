@@ -2,9 +2,9 @@
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { faq, withFreeShip } from "../features/content/config";
+import { stripAccents } from "../features/text";
 
-const normal = (value: string) =>
-	value.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
+const normal = stripAccents;
 /** FAQ: search across groups, otherwise one group per tab (approved-updates uFaq). */
 export function FaqBrowser({
 	initialGroup,

@@ -13,8 +13,6 @@ export type ProductContent = {
 	care?: string[];
 	/** Số đo trang phục (cm) theo vị trí đo, rồi theo size: { "Vòng eo": { S: "64", M: "68" } }. */
 	measurements?: Record<string, Record<string, string>>;
-	/** Ngày công bố trên website (YYYY-MM-DD); nhãn "Mới" trong NEW_DAYS ngày. */
-	publishedAt?: string;
 	/** Thuộc tính cho bộ lọc: dáng/form, nhóm chất liệu, độ dài. */
 	attributes?: Partial<Record<AttributeKey, string>>;
 };
@@ -24,19 +22,6 @@ export const attributeLabels = {
 	length: "Độ dài",
 } as const;
 export type AttributeKey = keyof typeof attributeLabels;
-export const NEW_DAYS = 30;
-/** "Mới": created in Nhanh (listedAt) or published here (publishedAt) within the last NEW_DAYS days. */
-export function isNew(
-	product: { code?: string; listedAt?: string },
-	now = Date.now(),
-) {
-	const date = Date.parse(
-		product.listedAt ?? contentFor(product.code)?.publishedAt ?? "",
-	);
-	return (
-		Number.isFinite(date) && now - date >= 0 && now - date < NEW_DAYS * 864e5
-	);
-}
 /** Filter options shown only when at least two models carry a value (spec 22/Q02). */
 type AttributeProduct = { code?: string; name: string };
 /** Values a product has for a filter: entered content, plus for Kiểu dáng the styles read from its name. */

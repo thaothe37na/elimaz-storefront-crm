@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
 	createCommerce,
-	normalizeNhanhProduct,
 	toNhanhOrder,
 	validateConfig,
 } from "../src/server/commerce/service";
+import { mapProduct } from "../src/server/nhanh/mapping";
 
 const config = {
 	mode: "fixture" as const,
@@ -235,7 +235,7 @@ describe("fixture API contract", () => {
 		);
 	});
 	it("normalizes upstream product to a whitelist and ignores totals from other depots", () => {
-		const p = normalizeNhanhProduct(
+		const p = mapProduct(
 			{
 				id: 2175,
 				parentId: 2100,
@@ -255,10 +255,10 @@ describe("fixture API contract", () => {
 			7,
 		);
 		expect(p.available).toBe(3);
-		expect(p.retailPrice).toBe(499000);
+		expect(p.unitPrice).toBe(499000);
 		expect(JSON.stringify(p)).not.toMatch(/avgCost|import/);
 		expect(() =>
-			normalizeNhanhProduct(
+			mapProduct(
 				{ id: 2175, prices: { retail: 1.5 }, inventory: { depots: [] } },
 				7,
 			),

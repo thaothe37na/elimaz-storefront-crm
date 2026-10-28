@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lowerVi, slugify, stripAccents } from "../../features/text";
 import { warmCatalogPhotos } from "../media/warm-photos";
 import { tokenCheck } from "./alerts";
 import { createNhanhClient, NhanhError } from "./client";
@@ -42,15 +43,6 @@ export function labelsOf(
 	});
 	return labels.length ? { labels } : {};
 }
-const slugify = (s: string) =>
-	s
-		.toLowerCase()
-		.normalize("NFD")
-		.replace(/[̀-ͯ]/g, "")
-		.replace(/đ/g, "d")
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-|-$/g, "")
-		.slice(0, 80);
 
 export type WebVariant = {
 	id: string;
@@ -81,13 +73,7 @@ export type WebProduct = {
 	galleryByColor: Record<string, { url: string; alt: string }[]>;
 };
 
-const foldName = (s: string) =>
-	s
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.replace(/[đĐ]/g, "d")
-		.replace(/\s+/g, "")
-		.toLowerCase();
+const foldName = (s: string) => stripAccents(s).replace(/\s+/g, "");
 /**
  * The live API has sent countryName as the plain and accented names run together ("Viet NamViệt Nam", seen
  * 2026-10-27): keep the accented one. Any other value is shown as staff entered it.
@@ -434,10 +420,9 @@ export function createNhanhSource(
 	}
 
 	function carrierIdsByName(names: string[]) {
-		const fold = (s: string) => s.trim().toLocaleLowerCase("vi");
 		return names.flatMap((name) => {
 			const hit = Object.entries(carrierNames).find(([, n]) =>
-				fold(n).includes(fold(name)),
+				lowerVi(n).includes(lowerVi(name)),
 			);
 			return hit ? [Number(hit[0])] : [];
 		});

@@ -1,3 +1,4 @@
+import { lowerVi } from "../text";
 /**
  * Homepage shelves driven by Nhanh product labels (owner brief: Must have = best quality and price, Must try = the
  * new collection). Staff put a label on a product in Nhanh; the website only reads it.
@@ -18,7 +19,7 @@ export const shelves = [
 ] as const;
 export type Shelf = (typeof shelves)[number];
 
-const fold = (s: string) => s.toLocaleLowerCase("vi").replace(/[\s_-]+/g, " ");
+const fold = (s: string) => lowerVi(s).replace(/[\s_-]+/g, " ");
 
 /**
  * Products carrying the shelf's label, in catalogue order. "Mẫu mới nên thử" falls back to the newest products

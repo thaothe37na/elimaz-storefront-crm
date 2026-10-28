@@ -1,3 +1,4 @@
+import { lowerVi } from "../text";
 /**
  * Hints per kind of garment, matched on the category name staff give in Nhanh (names, order and which categories
  * exist all come from Nhanh). Used for the menu note, search synonyms and the size-guide measuring steps; a
@@ -70,8 +71,7 @@ export const departments: Department[] = [
 		aliases: "phu kien that lung giay dep tui",
 	},
 ];
-const fold = (s: string) => s.trim().toLowerCase().normalize("NFC");
 export function departmentOf(categoryName: string) {
-	const name = fold(categoryName);
+	const name = lowerVi(categoryName);
 	return departments.find((d) => d.match(name));
 }

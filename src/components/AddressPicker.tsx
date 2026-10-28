@@ -10,16 +10,10 @@ import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { addressSchema } from "../features/checkout/contracts";
 import { commerceRequest } from "../features/commerce/client";
+import { stripAccents } from "../features/text";
 import { Dialog } from "./Dialog";
 
 type Location = { id: number; parentId: number | null; name: string };
-function normalized(value: string) {
-	return value
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.replace(/đ/g, "d")
-		.toLowerCase();
-}
 /** Provinces and wards rarely change: one fetch per list per visit, so reopening the picker is instant. */
 const addressCache = new Map<string, z.infer<typeof addressSchema>>();
 /** Province name from the list already loaded by the picker (checkout's delivery estimate line). */
@@ -132,7 +126,7 @@ export function AddressPicker({
 		if (desktop) focusReturn.current?.focus();
 	};
 	const rows = (step === "city" ? cities : wards).filter((row) =>
-		normalized(row.name).includes(normalized(search)),
+		stripAccents(row.name).includes(stripAccents(search)),
 	);
 	const choose = (row: Location) => {
 		if (step === "city") {

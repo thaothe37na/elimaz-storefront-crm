@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lowerVi } from "../../features/text";
 import { NhanhError } from "./client";
 
 // Pure mappings between Nhanh POS v3 payloads and website DTOs. Whitelist only: never expose cost/import prices.
@@ -62,7 +63,6 @@ const defaultAttributes: AttributeNames = {
 	color: ["màu", "màu sắc", "color"],
 	size: ["size", "kích cỡ", "kích thước", "cỡ"],
 };
-const fold = (s: string) => s.trim().toLowerCase().normalize("NFC");
 
 export function mapProduct(
 	input: unknown,
@@ -83,7 +83,7 @@ export function mapProduct(
 		mode === 1 ? p.prices.retail : p.prices.retail + (p.prices.retailVat ?? 0),
 	);
 	const attr = (names: string[]) =>
-		p.attributes.find((a) => names.includes(fold(a.name)))?.value.trim() ||
+		p.attributes.find((a) => names.includes(lowerVi(a.name)))?.value.trim() ||
 		null;
 	return {
 		sourceVariantId: p.id,

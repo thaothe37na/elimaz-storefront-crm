@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { stripAccents } from "../../features/text";
 import type { Campaign } from "../campaigns/store";
 export class AdminQueryError extends Error {}
 export function strictQuery(request: Request, allowed: readonly string[]) {
@@ -37,13 +38,7 @@ export function listQuery(
 		pageSize: Number(sizeRaw),
 	};
 }
-export function searchText(value: string) {
-	return value
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.replace(/[đĐ]/g, "d")
-		.toLowerCase();
-}
+export const searchText = stripAccents;
 export function paginate<T>(items: T[], page: number, pageSize: number) {
 	const total = items.length;
 	const current = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));

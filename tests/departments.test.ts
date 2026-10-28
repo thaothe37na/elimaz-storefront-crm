@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { departmentOf } from "../src/features/catalog/departments";
-import { isNew } from "../src/features/content/products";
 import { createNhanhStore } from "../src/server/nhanh/store";
 
 describe("garment hints matched on Nhanh category names", () => {
@@ -21,13 +20,7 @@ describe("garment hints matched on Nhanh category names", () => {
 	});
 });
 
-describe('"Mới" label', () => {
-	const now = Date.parse("2026-10-23T00:00:00Z");
-	it("follows the Nhanh creation date, for 30 days", () => {
-		expect(isNew({ listedAt: "2026-10-20T00:00:00Z" }, now)).toBe(true);
-		expect(isNew({ listedAt: "2026-09-01T00:00:00Z" }, now)).toBe(false);
-		expect(isNew({}, now)).toBe(false);
-	});
+describe("Nhanh creation date", () => {
 	it("keeps the creation date when a webhook payload without it updates the model", async () => {
 		const store = createNhanhStore(
 			await mkdtemp(join(tmpdir(), "elimaz-created-")),

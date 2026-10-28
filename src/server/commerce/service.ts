@@ -13,6 +13,7 @@ import type {
 	PublicProduct,
 } from "../../features/commerce/contracts";
 import { delivery } from "../../features/content/config";
+import { stripAccents } from "../../features/text";
 import { checkoutPause, hiddenSlugs } from "../admin/store";
 import { resolveBanners } from "../banners/rules";
 import { bannerSnapshot } from "../banners/store";
@@ -348,12 +349,7 @@ const locations = [
 	{ id: 202, parentId: null, name: "Tỉnh/thành thử nghiệm B" },
 	{ id: 20201, parentId: 202, name: "Phường thử nghiệm B" },
 ];
-const normalize = (s: string) =>
-	s
-		.toLowerCase()
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.replace(/đ/g, "d");
+const normalize = stripAccents;
 const pendingShippingFee = { state: "PENDING_CONFIRMATION" as const };
 type ShippingFee =
 	| typeof pendingShippingFee
@@ -2245,28 +2241,6 @@ function normalizeMobile(value: string) {
 	return /^0\d{9}$/.test(digits) ? digits : "";
 }
 
-// Mapping only: not a live transport. Public DTO never includes costs or credentials.
-export function normalizeNhanhProduct(input: unknown, depotId: number) {
-	try {
-		const v = mapProduct(input, depotId);
-		return {
-			sourceVariantId: v.sourceVariantId,
-			sourceParentId: v.sourceParentId,
-			code: v.code,
-			name: v.name,
-			retailPrice: v.unitPrice,
-			available: v.available,
-			images: v.images,
-		};
-	} catch (e) {
-		if (e instanceof NhanhError)
-			throw new CommerceError(
-				e.code === "INVALID_SOURCE_PRODUCT" ? "INVALID_INPUT" : e.code,
-				e.code === "INVALID_SOURCE_PRODUCT" ? 400 : 503,
-			);
-		throw e;
-	}
-}
 /**
  * Nhanh knows nothing about website campaigns, so CRM staff would see SKU prices below the catalog with no
  * reason given. The order note names the campaign; the price itself is sent once, already reduced.

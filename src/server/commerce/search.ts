@@ -1,12 +1,12 @@
 import { departmentOf } from "../../features/catalog/departments";
+import { SIZE_ORDER } from "../../features/catalog/sizes";
+import { stripAccents as fold } from "../../features/text";
 
 /**
  * Catalog search the way shoppers type (owner brief: search-first): accents optional, word order free, colours and
  * in-stock sizes count, department words ("áo sơ mi", "quần âu") match their products, and words that describe the
  * whole shop ("công sở", "đi dạy", "nữ") never narrow the result.
  */
-export const fold = (s: string) =>
-	s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
 const words = (s: string) =>
 	fold(s)
 		.split(/[^a-z0-9.]+/)
@@ -14,7 +14,7 @@ const words = (s: string) =>
 // Phrases true of every ELIMAZ product; removed before matching.
 const shopWide =
 	/\b(cong so|van phong|di lam|di day|giao vien|nu|dep|moi|mau|size)\b/g;
-const SIZES = new Set(["xs", "s", "m", "l", "xl", "xxl", "2xl", "3xl"]);
+const SIZES = new Set(SIZE_ORDER.map((s) => s.toLowerCase()));
 
 type Searchable = {
 	name: string;
