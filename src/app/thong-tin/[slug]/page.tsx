@@ -99,7 +99,10 @@ export default async function Page({
 				</div>
 				<div className="help-panel">
 					<h3>Hỗ trợ theo đơn hàng</h3>
-					<p>Mở đơn đã đặt để gửi yêu cầu hủy hoặc đổi hàng kèm đúng mã đơn.</p>
+					<p>
+						Mở đơn đã đặt để gửi yêu cầu hủy, đổi hàng hoặc hỏi về đơn, kèm đúng
+						mã đơn.
+					</p>
 					<Link className="button secondary" href="/tra-cuu">
 						Tra cứu đơn hàng
 					</Link>

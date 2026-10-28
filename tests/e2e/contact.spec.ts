@@ -15,7 +15,9 @@ for (const width of [390, 1440]) {
 		await expect(content.getByRole("form")).toHaveCount(0);
 		await expect(content.getByRole("textbox")).toHaveCount(0);
 		await expect(
-			page.getByText("Mở đơn đã đặt để gửi yêu cầu hủy hoặc đổi hàng"),
+			page.getByText(
+				"Mở đơn đã đặt để gửi yêu cầu hủy, đổi hàng hoặc hỏi về đơn",
+			),
 		).toBeVisible();
 		await page.getByRole("link", { name: "Tra cứu đơn hàng" }).click();
 		await expect(page).toHaveURL(/\/tra-cuu/);

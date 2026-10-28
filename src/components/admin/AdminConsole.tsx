@@ -466,7 +466,7 @@ export function AdminConsole() {
 			)}
 
 			<section className="admin-card" aria-labelledby="admin-cases">
-				<h2 id="admin-cases">Yêu cầu hủy, đổi hàng</h2>
+				<h2 id="admin-cases">Yêu cầu về đơn hàng</h2>
 				<p className="muted">
 					Ghi nhận quyết định và trả lời khách. Hủy đơn, tạo đơn đổi hoặc hoàn
 					tiền vẫn thao tác trên Nhanh.
