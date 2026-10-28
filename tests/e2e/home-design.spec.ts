@@ -26,10 +26,8 @@ for (const width of [390, 1440])
 			await expect(hero.locator(".home-hero-picks").first()).toBeHidden();
 			expect((await hero.boundingBox())?.height ?? 999).toBeLessThanOrEqual(300);
 		}
-		// Free shipping is counted from this cart (SITE_FREE_SHIP_THRESHOLD=500000 in e2e).
-		await expect(page.locator(".home-shipping")).toContainText(
-			/Miễn phí giao hàng cho đơn từ 500\.000/,
-		);
+		// Owner 28/10: no free-shipping / size-exchange strip on the home (the red bar at the top already says it).
+		await expect(page.locator(".home-shipping")).toHaveCount(0);
 		const circles = page.getByRole("navigation", { name: "Danh mục" });
 		await expect(circles.getByRole("link", { name: "Tất cả" })).toBeVisible();
 		// Categories reach the first phone screen.
@@ -82,11 +80,6 @@ test("checkout shows what is still missing for free shipping; the homepage only 
 	await expect(
 		page.getByRole("status", { name: "Đã thêm vào giỏ hàng" }),
 	).toBeVisible();
-	await page.goto("/");
-	await expect(page.locator(".home-shipping")).toContainText(
-		/Miễn phí giao hàng cho đơn từ 500\.000/,
-	);
-	await expect(page.locator(".home-shipping")).not.toContainText("Mua thêm");
 	await page.goto("/dat-hang");
 	await expect(page.locator(".checkout-freeship")).toContainText(
 		/Mua thêm .+ để được miễn phí giao hàng/,

@@ -4,7 +4,6 @@ import {
 	type HeroSlide,
 	HomeForYou,
 	HomeHero,
-	HomeShipping,
 	MiniProduct,
 } from "../components/HomeSections";
 import { HomeProducts } from "../components/HomeShowcase";
@@ -13,7 +12,6 @@ import Link from "../components/SmartLink";
 import { departmentOf } from "../features/catalog/departments";
 import { shelfProducts, shelves } from "../features/catalog/shelves";
 import { readCommerce } from "../server/commerce/read";
-import { siteConfig } from "../server/site/config";
 export const dynamic = "force-dynamic";
 /**
  * Approved homepage (prototype 2026-10-23, after the SHEIN review): short banner with priced picks, free shipping
@@ -93,7 +91,6 @@ export default function Page() {
 	return (
 		<>
 			{heroSlides.length > 0 && <HomeHero slides={heroSlides} />}
-			<HomeShipping threshold={siteConfig().freeShipThreshold} />
 			<nav className="home-circles" aria-label="Danh mục">
 				{categories.map((c) => {
 					const photo = photoOf(available.find((p) => p.categoryId === c.id));

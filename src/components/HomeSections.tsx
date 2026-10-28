@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, Repeat, Truck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { rankForYou } from "../features/catalog/for-you";
 import type { PublicProduct } from "../features/commerce/contracts";
@@ -227,27 +227,6 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 	);
 }
 
-/** The shop's free-shipping rule and "Đổi size 7 ngày". The amount still missing is shown in the cart and at checkout. */
-export function HomeShipping({ threshold }: { threshold?: number }) {
-	return (
-		<div className="home-shipping">
-			{threshold ? (
-				<p className="home-shipping-text">
-					<Truck aria-hidden="true" />
-					<span>
-						<strong>Miễn phí giao hàng</strong> cho đơn từ {money(threshold)}
-					</span>
-				</p>
-			) : (
-				<span />
-			)}
-			<Link href="/thong-tin/doi-san-pham" className="home-shipping-swap">
-				<Repeat aria-hidden="true" />
-				Đổi size 7 ngày
-			</Link>
-		</div>
-	);
-}
 
 const RECENT_KEY = "elimaz-recent-v1";
 function recentSlugs(): string[] {
