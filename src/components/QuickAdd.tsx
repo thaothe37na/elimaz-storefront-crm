@@ -77,7 +77,10 @@ export function QuickAdd({
 		[anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
 	const trigger = useRef<HTMLButtonElement>(null);
 	const promotions = usePromotions();
-	const chart = sizeChartFor(product.name.toLowerCase());
+	// The same chart as the product page: chosen by the product's category in Nhanh, never guessed from its name.
+	const chart = product.categoryName
+		? sizeChartFor(product.categoryName)
+		: undefined;
 	const sizes = sortSizes([
 		...new Set(
 			product.variants.filter((v) => v.color === color).map((v) => v.size),

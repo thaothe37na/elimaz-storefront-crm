@@ -94,7 +94,10 @@ export default function Page() {
 			{heroSlides.length > 0 && <HomeHero slides={heroSlides} />}
 			<nav className="home-circles" aria-label="Danh mục">
 				{categories.map((c) => {
-					const photo = photoOf(available.find((p) => p.categoryId === c.id));
+					// The category photo staff set in Nhanh, else the first photographed product of the category.
+					const photo = c.image
+						? { url: c.image }
+						: photoOf(available.find((p) => p.categoryId === c.id));
 					return (
 						<Link href={"/san-pham?categoryId=" + c.id} key={c.id}>
 							<span className="home-circle">

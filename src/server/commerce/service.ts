@@ -643,12 +643,23 @@ export function createCommerce(config: Config) {
 	function listProducts() {
 		const hidden = hiddenSlugs(config.dataDir);
 		const settings = specSettings(config.dataDir);
+		const categoryNames = new Map(
+			[...catalogSource.categories(), ...catalogSource.upcoming()].map((c) => [
+				c.id,
+				c.name,
+			]),
+		);
 		return withSalePrices(
 			campaignCatalog()
 				.filter((p) => !hidden.has(p.slug))
-				.map((p) => {
-					const specs = displaySpecs(p, settings);
-					return specs.length ? { ...p, specs } : p;
+				.map(({ specs: nhanhSpecs, ...p }) => {
+					const specs = displaySpecs({ ...p, specs: nhanhSpecs }, settings),
+						categoryName = categoryNames.get(p.categoryId);
+					return {
+						...p,
+						...(categoryName ? { categoryName } : {}),
+						...(specs.length ? { specs } : {}),
+					};
 				}),
 		);
 	}
@@ -1646,11 +1657,16 @@ export function createCommerce(config: Config) {
 			const price = (p: ListedProduct) =>
 				Math.min(...p.variants.filter(matchesVariant).map(effectivePrice));
 
-			// Newest first: Nhanh model id (creation order); fixture models were appended over time.
-			// Default order is newest first (design: "Mới nhất" is the initial sort); "default" keeps editorial order.
+			// Newest first: the date the model was created in Nhanh, else its Nhanh id (creation order); fixture models
+			// were appended over time. Default order is newest first (design: "Mới nhất" is the initial sort);
+			// "default" keeps editorial order.
 			if (!filter.sort || filter.sort === "newest") {
 				const rank = (p: ListedProduct, i: number) =>
-					p.id.startsWith("nhanh-model-") ? Number(p.id.slice(12)) : i;
+					p.listedAt
+						? Date.parse(p.listedAt)
+						: p.id.startsWith("nhanh-model-")
+							? Number(p.id.slice(12))
+							: i;
 				const order = new Map(rows.map((p, i) => [p.id, rank(p, i)]));
 				rows.sort((a, b) => (order.get(b.id) ?? 0) - (order.get(a.id) ?? 0));
 			}

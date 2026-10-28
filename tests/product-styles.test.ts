@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { productStyles } from "../src/features/catalog/styles";
+import { matchesSpecs, specOptions } from "../src/features/catalog/specs";
 import {
-	attributeOptions,
-	attributeValues,
-	matchesAttributes,
-} from "../src/features/content/products";
+	defaultSpecSettings,
+	displaySpecs,
+} from "../src/server/catalog/spec-settings";
 
 describe("Kiểu dáng from the Nhanh product name (owner 28/10)", () => {
 	it.each([
@@ -36,15 +36,15 @@ describe("Kiểu dáng from the Nhanh product name (owner 28/10)", () => {
 	});
 });
 
-describe("Kiểu dáng filter", () => {
+describe("Kiểu dáng filter (name fallback for products without Nhanh specifications)", () => {
 	const products = [
 		{ code: "A", name: "Sơ mi dài tay cổ đức" },
 		{ code: "B", name: "Sơ mi dài tay cổ đức" },
 		{ code: "C", name: "Sơ mi dài tay vai bồng cô sen" },
 		{ code: "D", name: "Set bộ" },
-	];
+	].map((p) => ({ ...p, specs: displaySpecs(p, defaultSpecSettings) }));
 	it("offers each style once, most common first", () => {
-		expect(attributeOptions(products).form).toEqual([
+		expect(specOptions(products)[0].values.map((v) => v.value)).toEqual([
 			"Dài tay",
 			"Cổ đức",
 			"Cổ sen",
@@ -52,17 +52,23 @@ describe("Kiểu dáng filter", () => {
 		]);
 	});
 	it("hides the filter when only one style exists", () => {
+		const one = { name: "Sơ mi cổ đức" };
 		expect(
-			attributeOptions([{ name: "Sơ mi cổ đức" }, { name: "Set bộ" }]).form,
-		).toBeUndefined();
+			specOptions([
+				{ ...one, specs: displaySpecs(one, defaultSpecSettings) },
+				products[3],
+			]),
+		).toEqual([]);
 	});
 	it("keeps a product that has the chosen style among several", () => {
-		const pick = (form: string) =>
-			products.filter((p) => matchesAttributes(p, { form })).map((p) => p.code);
-		expect(pick("Cổ sen")).toEqual(["C"]);
-		expect(pick("Dài tay")).toEqual(["A", "B", "C"]);
-		expect(pick("Cổ đức")).toEqual(["A", "B"]);
-		expect(products.filter((p) => matchesAttributes(p, {}))).toHaveLength(4);
-		expect(attributeValues(products[3], "form")).toEqual([]);
+		const pick = (value: string) =>
+			products
+				.filter((p) => matchesSpecs(p, { "kieu-dang": [value] }))
+				.map((p) => p.code);
+		expect(pick("co-sen")).toEqual(["C"]);
+		expect(pick("dai-tay")).toEqual(["A", "B", "C"]);
+		expect(pick("co-duc")).toEqual(["A", "B"]);
+		expect(products.filter((p) => matchesSpecs(p, {}))).toHaveLength(4);
+		expect(products[3].specs).toEqual([]);
 	});
 });

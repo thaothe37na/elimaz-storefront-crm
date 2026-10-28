@@ -247,7 +247,11 @@ export function readCategory(raw: unknown): CategoryRow | null {
 		name: c.name,
 		parentId: c.parentId || null,
 		order: c.order && c.order > 0 ? c.order : 0,
-		image: c.image && /^https:\/\//.test(c.image) ? c.image : "",
+		// Only Nhanh's CDN, the image host the website allows (next.config remotePatterns).
+		image:
+			c.image && /^https:\/\/([a-z0-9-]+\.)*nvncdn\.com\//i.test(c.image)
+				? c.image
+				: "",
 		content: c.content?.trim() ?? "",
 		status: c.status ?? 1,
 	};

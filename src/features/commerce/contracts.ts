@@ -21,6 +21,8 @@ export const productSchema = z.strictObject({
 	name: z.string(),
 	code: z.string().min(1).max(100).optional(),
 	categoryId: z.string(),
+	/** Name of the category in Nhanh (size chart, breadcrumbs on cards that have no category list). */
+	categoryName: z.string().max(100).optional(),
 	variants: z.array(variantSchema),
 	mediaStatus: z.enum(["AVAILABLE", "MISSING"]),
 	/** Plain-text paragraphs from Nhanh product/detail (description, else content). */
@@ -54,7 +56,12 @@ export const productSchema = z.strictObject({
 	),
 });
 export const categoriesSchema = z.array(
-	z.strictObject({ id: z.string(), name: z.string() }),
+	z.strictObject({
+		id: z.string(),
+		name: z.string(),
+		/** Nhanh category "Ảnh" (absolute nvncdn.com URL), when staff set one. */
+		image: z.string().optional(),
+	}),
 );
 export const catalogSchema = z.strictObject({
 	items: z.array(productSchema),

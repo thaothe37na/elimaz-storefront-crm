@@ -1,5 +1,8 @@
 import { z } from "zod";
-import type { PublicProduct } from "../../features/commerce/contracts";
+import type {
+	Category,
+	PublicProduct,
+} from "../../features/commerce/contracts";
 import { type ProductSpec, specKey } from "../../features/catalog/specs";
 import { lowerVi, slugify, stripAccents } from "../../features/text";
 import { variantAxes } from "../nhanh/mapping";
@@ -16,8 +19,8 @@ export type WebProduct = PublicProduct;
 export type WebVariant = PublicProduct["variants"][number];
 export type BuiltCatalog = {
 	products: (WebProduct & { sourceModelId: number })[];
-	categories: { id: string; name: string }[];
-	upcoming: { id: string; name: string }[];
+	categories: Category[];
+	upcoming: Category[];
 };
 export type NhanhSnapshot = ReturnType<NhanhStore["readCatalog"]>;
 export type CatalogLookups = {
@@ -202,13 +205,17 @@ export function projectCatalog(
 			})),
 		});
 	}
-	// Names and order come straight from Nhanh (CRM is the source of truth); a category that has no product on
-	// sale yet is listed as upcoming ("Sắp ra mắt") until staff add one.
+	// Names, order ("Thứ tự", unset ones after in Nhanh's id order) and image come straight from Nhanh; a category
+	// that has no product on sale yet is listed as upcoming ("Sắp ra mắt") until staff add one.
 	const used = new Set(products.map((p) => p.categoryId));
-	const all = categories.map((c) => ({
-		id: `nhanh-cat-${c.id}`,
-		name: c.name.trim(),
-	}));
+	const rank = (order: number) => (order > 0 ? order : Number.MAX_SAFE_INTEGER);
+	const all = [...categories]
+		.sort((a, b) => rank(a.order) - rank(b.order) || a.id - b.id)
+		.map((c) => ({
+			id: `nhanh-cat-${c.id}`,
+			name: c.name.trim(),
+			...(c.image ? { image: c.image } : {}),
+		}));
 	return {
 		products,
 		categories: all.filter((c) => used.has(c.id)),

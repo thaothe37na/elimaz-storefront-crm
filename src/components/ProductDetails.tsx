@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { track } from "../features/analytics/track";
 import { addToCart, cartWriteMessage } from "../features/cart/store";
 import type { DeliveryEstimate as DeliveryEstimateValue } from "../features/catalog/delivery";
+import { brandName } from "../features/catalog/brand";
 import { sizeChartFor, sizeHint } from "../features/catalog/size-charts";
 import { soldLabel } from "../features/catalog/sold";
 import { sortSizes } from "../features/catalog/sizes";
@@ -25,11 +26,7 @@ import {
 } from "../features/catalog/variant-selection";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { delivery, support, withFreeShip } from "../features/content/config";
-import {
-	attributeValues,
-	contentFor,
-	modelNote,
-} from "../features/content/products";
+import { contentFor, modelNote } from "../features/content/products";
 import {
 	percentOff,
 	useCountdown,
@@ -147,7 +144,7 @@ export function ProductDetails({
 	}, [product.id]);
 	const sizes = sortSizes(product.variants.map((v) => v.size));
 	const content = contentFor(product.code);
-	const styles = attributeValues(product, "form");
+	const specs = (product.specs ?? []).filter((s) => !s.hidden);
 	function changeColor(c: string) {
 		const next = chooseColor(product.variants, c, size);
 		setColor(next.color);
@@ -233,7 +230,7 @@ export function ProductDetails({
 					/>
 					<section className="product-panel">
 						{/* Brand from Nhanh "Thương hiệu" (owner 28/10: "lấy từ Nhanh"); none set = the shop's own label. */}
-						<p className="product-code">{product.brand ?? "ELIMAZ"}</p>
+						<p className="product-code">{brandName(product)}</p>
 						<h1>{product.name}</h1>
 						{/* SHEIN-style meta line under the title: product code (tap to copy) · rating. */}
 						<div className="product-meta">
@@ -480,7 +477,7 @@ export function ProductDetails({
 								<dl>
 									<div>
 										<dt>Thương hiệu</dt>
-										<dd>ELIMAZ</dd>
+										<dd>{brandName(product)}</dd>
 									</div>
 									{/* Nhanh "Xuất xứ"; only shown for products where staff have set it (owner 2026-10-27). */}
 									{product.origin && (
@@ -499,12 +496,13 @@ export function ProductDetails({
 										<dt>Danh mục</dt>
 										<dd>{categoryName}</dd>
 									</div>
-									{styles.length > 0 && (
-										<div>
-											<dt>Kiểu dáng</dt>
-											<dd>{styles.join(", ")}</dd>
+									{/* Specifications from Nhanh attributes (Chất liệu, Kiểu cổ…), in the order set in the admin. */}
+									{specs.map((s) => (
+										<div key={s.key}>
+											<dt>{s.name}</dt>
+											<dd>{s.values.join(", ")}</dd>
 										</div>
-									)}
+									))}
 									<div>
 										<dt>Màu sắc</dt>
 										<dd>
