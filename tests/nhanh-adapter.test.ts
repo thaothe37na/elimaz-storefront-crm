@@ -378,6 +378,9 @@ describe("Nhanh mapping", () => {
 			"SELLABLE",
 		);
 		expect(() => mapProduct(product, 1)).toThrow(/STALE_SOURCE/);
+		// Just created in Nhanh, never stocked anywhere: zero stock, not a missing permission.
+		const fresh = mapProduct({ ...product, inventory: { depots: [] } }, 228219);
+		expect([fresh.available, fresh.publication]).toEqual([0, "SELLABLE"]);
 	});
 	it("maps every documented order status and sends unknown ones to review", () => {
 		expect(publicOrderStatus(54)).toBe("AwaitingConfirmation");

@@ -74,8 +74,11 @@ export function mapProduct(
 	if (!parsed.success) throw new NhanhError("INVALID_SOURCE_PRODUCT");
 	const p = parsed.data;
 	const depot = p.inventory.depots.find((d) => d.id === depotId);
-	// Token not granted for this depot (ERR_INVALID_DEPOT_ID class) must not read as zero stock.
-	if (!depot) throw new NhanhError("STALE_SOURCE");
+	// Token not granted for this depot (ERR_INVALID_DEPOT_ID class) must not read as zero stock: other depots are
+	// listed but not ours. A SKU no depot has ever held (just created in Nhanh, nothing imported yet) lists none at
+	// all; it is a real zero, so the product shows as sold out instead of being hidden (owner 28/10: what is shown
+	// follows the Nhanh status only).
+	if (!depot && p.inventory.depots.length) throw new NhanhError("STALE_SOURCE");
 	// priceVatMode 2 (Nhanh default) = retail excludes VAT; customer pays retail + retailVat.
 	const mode = p.priceVatMode ?? 2;
 	if (mode === 2 && p.prices.retailVat == null)
@@ -96,7 +99,7 @@ export function mapProduct(
 		size: attr(attributes.size),
 		unitPrice: customerPrice,
 		// Nhanh can report negative sellable stock; anything ≤ 0 is not purchasable.
-		available: Math.max(0, Math.floor(depot.available)),
+		available: Math.max(0, Math.floor(depot?.available ?? 0)),
 		publication: publicationForStatus(p.status ?? 1),
 		weightGrams: p.shipping?.weight ? Math.round(p.shipping.weight) : null,
 		images: [p.images?.avatar, ...(p.images?.others ?? [])].filter(
