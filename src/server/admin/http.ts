@@ -20,7 +20,6 @@ import {
 import type { PublicProduct } from "../../features/commerce/contracts";
 import { bannerSchema, explainBanners, MAX_BANNERS } from "../banners/rules";
 import { BannerError, bannerSnapshot, saveBanners } from "../banners/store";
-import { listContactRequests, markContactHandled } from "../contact/service";
 import { readNhanhSettings, readStoredToken } from "../nhanh/config";
 import { createNhanhStore } from "../nhanh/store";
 import { promoFlags } from "../promotions/source";
@@ -474,20 +473,6 @@ export function createAdminHandler(config: Config) {
 					const code = (e as { code?: string }).code ?? "INVALID_INPUT";
 					return fail(code, (e as { status?: number }).status ?? 400);
 				}
-			}
-			if (route === "contact-requests" && request.method === "GET")
-				return json({ data: listContactRequests(config.dataDir) });
-			if (route === "contact-handled" && request.method === "POST") {
-				const input = z
-					.strictObject({ ref: z.string().regex(/^LH-[0-9A-F]{8}$/) })
-					.safeParse(await body(request));
-				if (!input.success) return fail("INVALID_INPUT", 400);
-				if (!markContactHandled(config.dataDir, input.data.ref))
-					return fail("NOT_FOUND", 404);
-				recordAudit(config.dataDir, staff.email, "contact.handled", {
-					ref: input.data.ref,
-				});
-				return json({ data: { ref: input.data.ref, handled: true } });
 			}
 			// Home banners (owner 28/10): staff choose what the home banner shows; products and prices come from live
 			// data when the page renders, so the preview here runs the same resolver.

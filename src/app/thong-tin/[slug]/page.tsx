@@ -1,6 +1,5 @@
 import { Info } from "lucide-react";
 import { notFound } from "next/navigation";
-import { ContactForm } from "../../../components/ContactForm";
 import { FaqBrowser } from "../../../components/FaqBrowser";
 import Image from "../../../components/Photo";
 import Link from "../../../components/SmartLink";
@@ -98,13 +97,9 @@ export default async function Page({
 						<span>Tư vấn sản phẩm và đơn hàng</span>
 					</a>
 				</div>
-				<p className="muted">
-					Bạn cần hỗ trợ chọn size hoặc tìm thông tin đơn hàng?
-				</p>
-				<ContactForm />
 				<div className="help-panel">
 					<h3>Hỗ trợ theo đơn hàng</h3>
-					<p>Mở đơn đã đặt để gửi yêu cầu hủy hoặc hỗ trợ kèm đúng mã đơn.</p>
+					<p>Mở đơn đã đặt để gửi yêu cầu hủy hoặc đổi hàng kèm đúng mã đơn.</p>
 					<Link className="button secondary" href="/tra-cuu">
 						Tra cứu đơn hàng
 					</Link>

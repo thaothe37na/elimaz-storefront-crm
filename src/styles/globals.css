@@ -5352,34 +5352,6 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 		opacity: 0;
 	}
 }
-/* Contact form (packet 09 Contact) */
-.contact-form,
-.contact-form-sent {
-	display: grid;
-	gap: 14px;
-	padding: 24px 20px;
-	border: 1px solid var(--rule);
-	background: var(--paper);
-}
-.contact-form > h2,
-.contact-form-sent > h2 {
-	font-size: 26px;
-	margin-bottom: var(--space-sm);
-}
-@media (min-width: 1000px) {
-	.contact-form,
-	.contact-form-sent {
-		padding: 32px;
-	}
-}
-.contact-form textarea {
-	width: 100%;
-	min-height: 112px;
-	padding: 12px;
-	border: 1px solid var(--rule);
-	font: inherit;
-	font-size: 16px;
-}
 .checkbox-row {
 	display: flex;
 	gap: 10px;
@@ -8590,14 +8562,8 @@ body:has(.tab-bar) .contact-actions {
 .newsletter-row input::placeholder,
 .faq-search input::placeholder,
 .coupon-row input::placeholder,
-.contact-form textarea::placeholder,
 .support-reply-form textarea::placeholder {
 	font-size: 13px;
-}
-@media (min-width: 1000px) {
-	.contact-form .form-field textarea {
-		font-size: 13px;
-	}
 }
 /* "Sản phẩm gợi ý" on the product page: exactly one full row of the shared grid (2×2 on phones). */
 .related-products > .product-grid > .product-card:nth-child(n + 5) {

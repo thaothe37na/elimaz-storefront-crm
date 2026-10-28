@@ -26,15 +26,6 @@ type Status = {
 		createdAt: string | null;
 	}[];
 };
-type ContactRequest = {
-	ref: string;
-	name: string;
-	mobile: string;
-	orderRef?: string;
-	message: string;
-	createdAt: string;
-	handled: boolean;
-};
 type SupportCaseRow = {
 	ref: string;
 	orderRef: string;
@@ -125,17 +116,15 @@ export function AdminConsole() {
 	const [staff, setStaff] = useState<string | null | undefined>(undefined);
 	const [status, setStatus] = useState<Status | null>(null);
 	const [audit, setAudit] = useState<Audit[]>([]);
-	const [contacts, setContacts] = useState<ContactRequest[]>([]);
 	const [cases, setCases] = useState<SupportCaseRow[]>([]);
 	const [dryRuns, setDryRuns] = useState<DryRunOrder[]>([]);
 	const [message, setMessage] = useState("");
 	const [busy, setBusy] = useState(false);
 
 	const load = useCallback(async () => {
-		const [s, a, c] = await Promise.all([
+		const [s, a] = await Promise.all([
 			api<Status>("status"),
 			api<Audit[]>("audit"),
-			api<ContactRequest[]>("contact-requests"),
 		]);
 		const sc = await api<SupportCaseRow[]>("support-cases");
 		setCases(sc.data ?? []);
@@ -147,7 +136,6 @@ export function AdminConsole() {
 		}
 		setStatus(s.data ?? null);
 		setAudit(a.data ?? []);
-		setContacts(c.data ?? []);
 	}, []);
 	useEffect(() => {
 		api<{ email: string }>("me").then((r) => {
@@ -478,7 +466,7 @@ export function AdminConsole() {
 			)}
 
 			<section className="admin-card" aria-labelledby="admin-cases">
-				<h2 id="admin-cases">Yêu cầu hỗ trợ</h2>
+				<h2 id="admin-cases">Yêu cầu hủy, đổi hàng</h2>
 				<p className="muted">
 					Ghi nhận quyết định và trả lời khách. Hủy đơn, tạo đơn đổi hoặc hoàn
 					tiền vẫn thao tác trên Nhanh.
@@ -611,67 +599,6 @@ export function AdminConsole() {
 					))
 				) : (
 					<p>Chưa có yêu cầu hỗ trợ.</p>
-				)}
-			</section>
-
-			<section className="admin-card" aria-labelledby="admin-contacts">
-				<h2 id="admin-contacts">Yêu cầu liên hệ</h2>
-				{contacts.length ? (
-					<table className="admin-table">
-						<thead>
-							<tr>
-								<th>Mã</th>
-								<th>Khách</th>
-								<th>Nội dung</th>
-								<th />
-							</tr>
-						</thead>
-						<tbody>
-							{contacts.map((c) => (
-								<tr key={c.ref}>
-									<td>
-										{c.ref}
-										<br />
-										<small>{time(c.createdAt)}</small>
-									</td>
-									<td>
-										{c.name}
-										<br />
-										<a href={`tel:${c.mobile}`}>{c.mobile}</a>
-										{c.orderRef ? (
-											<>
-												<br />
-												Đơn {c.orderRef}
-											</>
-										) : null}
-									</td>
-									<td>{c.message}</td>
-									<td>
-										{c.handled ? (
-											"Đã xử lý"
-										) : (
-											<button
-												type="button"
-												className="text-link"
-												disabled={busy}
-												onClick={() =>
-													act(
-														"contact-handled",
-														{ ref: c.ref },
-														"Đã đánh dấu xử lý.",
-													)
-												}
-											>
-												Đánh dấu đã xử lý
-											</button>
-										)}
-									</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				) : (
-					<p>Chưa có yêu cầu liên hệ.</p>
 				)}
 			</section>
 

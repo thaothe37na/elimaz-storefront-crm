@@ -1,23 +1,28 @@
 import { expect, test } from "@playwright/test";
 
-test("contact page sends a general support request and shows its reference", async ({
-	page,
-}) => {
-	await page.goto("/thong-tin/lien-he");
-	const form = page.getByRole("form", { name: "Gửi yêu cầu hỗ trợ" });
-	await form.getByLabel("Họ và tên").fill("Khách thử");
-	await form.getByLabel("Số điện thoại liên hệ").fill("0900000000");
-	await form
-		.getByLabel("Nội dung cần hỗ trợ")
-		.fill("Tôi cần tư vấn size chân váy.");
-	await form.getByRole("button", { name: "Gửi yêu cầu hỗ trợ" }).click();
-	// Consent is required by the browser before anything is sent.
-	await expect(
-		page.getByRole("status").filter({ hasText: "Đã tiếp nhận yêu cầu" }),
-	).toHaveCount(0);
-	await form.getByRole("checkbox").check();
-	await form.getByRole("button", { name: "Gửi yêu cầu hỗ trợ" }).click();
-	await expect(
-		page.getByRole("status").filter({ hasText: "Đã tiếp nhận yêu cầu" }),
-	).toContainText(/LH-[0-9A-F]{8}/);
-});
+// Owner 28/10: general questions go to Zalo; requests about an order (hủy, đổi hàng) start from the order. No form.
+for (const width of [390, 1440]) {
+	test(`contact page points to Zalo and to the order, without a form, at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/thong-tin/lien-he");
+		await expect(
+			page.getByRole("link", { name: /Trò chuyện qua Zalo/ }),
+		).toHaveAttribute("href", /zalo/);
+		// The header search stays; the page itself asks for nothing.
+		const content = page.locator(".contact-page");
+		await expect(content.getByRole("form")).toHaveCount(0);
+		await expect(content.getByRole("textbox")).toHaveCount(0);
+		await expect(
+			page.getByText("Mở đơn đã đặt để gửi yêu cầu hủy hoặc đổi hàng"),
+		).toBeVisible();
+		await page.getByRole("link", { name: "Tra cứu đơn hàng" }).click();
+		await expect(page).toHaveURL(/\/tra-cuu/);
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+	});
+}

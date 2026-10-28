@@ -1,7 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { catalogFiltersFromSearch } from "../../features/catalog/filters";
 import { reasons } from "../../features/support/client";
-import { contactInput, createContactRequest } from "../contact/service";
 import { notifyStaff } from "../notify/telegram";
 import { verifyHuman } from "../security/human-check";
 import { createSupport } from "../support/service";
@@ -104,12 +103,9 @@ export function createHandler(
 			if (
 				request.method === "POST" &&
 				((path.length === 1 &&
-					[
-						"checkouts",
-						"order-lookups",
-						"contact-requests",
-						"service-requests",
-					].includes(resource)) ||
+					["checkouts", "order-lookups", "service-requests"].includes(
+						resource,
+					)) ||
 					(resource === "orders" &&
 						path.length === 3 &&
 						path[2] === "service-requests")) &&
@@ -311,37 +307,6 @@ export function createHandler(
 			} else {
 				if (path.length === 1 && resource === "order-lookups") {
 					data = api.lookupOrder(owner, await readJson(request));
-					return respond({
-						data,
-						meta: {
-							source: config.mode,
-							environment: config.deployment,
-							requestId,
-						},
-					});
-				}
-				if (path.length === 1 && resource === "contact-requests") {
-					const body = await readJson(request);
-					const { repeated, ...created } = createContactRequest(
-						config.dataDir,
-						owner,
-						body,
-					);
-					data = created;
-					const contact = contactInput.safeParse(body);
-					// A repeated send is the same request: staff were told already.
-					if (contact.success && !repeated)
-						void notifyStaff(
-							[
-								`☎️ Yêu cầu liên hệ ${(data as { ref: string }).ref}`,
-								`Khách: ${contact.data.name} · ${contact.data.mobile}`,
-								...(contact.data.orderRef
-									? [`Đơn: ${contact.data.orderRef}`]
-									: []),
-								`Nội dung: ${contact.data.message}`,
-								`Xử lý tại ${config.origin}/quan-tri`,
-							].join("\n"),
-						);
 					return respond({
 						data,
 						meta: {
