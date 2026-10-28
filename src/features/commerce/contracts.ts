@@ -44,6 +44,16 @@ export const productSchema = z.strictObject({
 		)
 		.max(30)
 		.optional(),
+	/** Nhanh "Khối lượng" (gram) of the SKUs on sale: one figure, or the lightest and the heaviest. */
+	weightGrams: z.array(z.number().int().positive()).min(1).max(2).optional(),
+	/** Nhanh package size (Chiều dài/rộng/cao, cm), when staff entered all three. */
+	packageCm: z
+		.strictObject({
+			length: z.number().positive(),
+			width: z.number().positive(),
+			height: z.number().positive(),
+		})
+		.optional(),
 	/** Units sold in the last 30 days, every sales channel (Nhanh orders, cancelled/returned and test orders excluded). */
 	soldRecently: z.number().int().nonnegative().optional(),
 	galleryByColor: z.record(

@@ -496,6 +496,26 @@ export function ProductDetails({
 										<dt>Danh mục</dt>
 										<dd>{categoryName}</dd>
 									</div>
+									{/* Nhanh "Khối lượng" and package size, when staff entered them (owner 29/10). */}
+									{product.weightGrams && (
+										<div>
+											<dt>Khối lượng</dt>
+											<dd>
+												{product.weightGrams
+													.map((g) => `${g.toLocaleString("vi-VN")} g`)
+													.join(" – ")}
+											</dd>
+										</div>
+									)}
+									{product.packageCm && (
+										<div>
+											<dt>Kích thước gói hàng</dt>
+											<dd>
+												{product.packageCm.length} × {product.packageCm.width} ×{" "}
+												{product.packageCm.height} cm
+											</dd>
+										</div>
+									)}
 									{/* Specifications from Nhanh attributes (Chất liệu, Kiểu cổ…), in Nhanh's order. */}
 									{specs.map((s) => (
 										<div key={s.key}>

@@ -3,7 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { brandName } from "../src/features/catalog/brand";
-import { projectCatalog } from "../src/server/catalog/nhanh-projection";
+import {
+	packageOf,
+	projectCatalog,
+	weightOf,
+} from "../src/server/catalog/nhanh-projection";
 import { createCommerce } from "../src/server/commerce/service";
 
 const variant = (id: number, color: string) => ({
@@ -55,6 +59,30 @@ const project = (categories: ReturnType<typeof category>[]) =>
 	);
 
 describe("catalogue display rules from Nhanh", () => {
+	it("weight and package size show as staff entered them (owner 29/10)", () => {
+		const v = (
+			weightGrams: number | null,
+			dimensions: {
+				length: number;
+				width: number;
+				height: number;
+			} | null = null,
+		) => ({ variant: { weightGrams, dimensions } });
+		expect(weightOf([v(300), v(300)])).toEqual({ weightGrams: [300] });
+		expect(weightOf([v(350), v(300), v(null)])).toEqual({
+			weightGrams: [300, 350],
+		});
+		expect(weightOf([v(null)])).toEqual({});
+		const box = { length: 30, width: 25, height: 3 };
+		expect(packageOf(box, [])).toEqual({ packageCm: box });
+		// Not entered on the parent: a SKU's complete size; a partial size is not shown.
+		expect(
+			packageOf({ length: 0, width: 0, height: 0 }, [v(300, box)]),
+		).toEqual({ packageCm: box });
+		expect(packageOf({ length: 30, width: 0, height: 3 }, [v(300)])).toEqual(
+			{},
+		);
+	});
 	it("one brand rule everywhere: Nhanh's brand, else the shop's label", () => {
 		expect(brandName({ brand: "Vũ Gia" })).toBe("Vũ Gia");
 		expect(brandName({})).toBe("ELIMAZ");

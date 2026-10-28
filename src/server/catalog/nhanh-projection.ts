@@ -31,7 +31,6 @@ export type CatalogLookups = {
 	attributeOrder?: Record<string, number>;
 };
 
-
 const foldName = (s: string) => stripAccents(s).replace(/\s+/g, "");
 /**
  * The live API has sent countryName as the plain and accented names run together ("Viet NamViệt Nam", seen
@@ -66,6 +65,34 @@ export function originOf(
 		model || variants.find((v) => v.variant.origin)?.variant.origin || "",
 	);
 	return origin ? { origin } : {};
+}
+
+/** "Khối lượng" of the SKUs (owner 29/10: what staff enter shows): one weight, or the lightest and heaviest. */
+export function weightOf(
+	variants: { variant: { weightGrams?: number | null } }[],
+) {
+	const all = variants.flatMap((v) =>
+		v.variant.weightGrams ? [v.variant.weightGrams] : [],
+	);
+	if (!all.length) return {};
+	const [min, max] = [Math.min(...all), Math.max(...all)];
+	return { weightGrams: min === max ? [min] : [min, max] };
+}
+type Box = { length: number; width: number; height: number } | null | undefined;
+/** Package size: the parent's when complete, else the first SKU's; shown only with all three set. */
+export function packageOf(
+	model: Box,
+	variants: { variant: { dimensions?: Box } }[],
+) {
+	const full = (d: Box) => !!d && d.length > 0 && d.width > 0 && d.height > 0;
+	const box = full(model)
+		? model
+		: variants.find((v) => full(v.variant.dimensions))?.variant.dimensions;
+	return box && full(box)
+		? {
+				packageCm: { length: box.length, width: box.width, height: box.height },
+			}
+		: {};
 }
 
 function descriptionOf(raw: string | undefined) {
@@ -181,6 +208,8 @@ export function projectCatalog(
 			...originOf(m.origin, byModel.get(m.id) ?? []),
 			...brandOf(m.brandId, byModel.get(m.id) ?? [], brandNames),
 			...soldOf(byModel.get(m.id) ?? []),
+			...weightOf(visible.map((variant) => ({ variant }))),
+			...packageOf(m.dimensions, byModel.get(m.id) ?? []),
 			...specsField(
 				specsOf(
 					m,
