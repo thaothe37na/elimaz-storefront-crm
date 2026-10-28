@@ -1,21 +1,19 @@
-import { ArrowRight, LayoutGrid } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 import { HomeFlash } from "../components/HomeFlash";
 import {
 	type HeroSlide,
 	HomeForYou,
 	HomeHero,
-	MiniProduct,
 } from "../components/HomeSections";
 import { HomeProducts } from "../components/HomeShowcase";
 import Image from "../components/Photo";
 import Link from "../components/SmartLink";
 import { departmentOf } from "../features/catalog/departments";
-import { shelfProducts, shelves } from "../features/catalog/shelves";
 import { readCommerce } from "../server/commerce/read";
 export const dynamic = "force-dynamic";
 /**
  * Approved homepage (prototype 2026-10-23, after the SHEIN review): short banner with priced picks, free shipping
- * counted from the cart, category circles, new designs, the two label shelves, then "Có thể bạn thích".
+ * counted from the cart, category circles, new designs, then "Có thể bạn thích".
  */
 export default function Page() {
 	// The whole catalogue (not the default first page of 20): banners and category circles must find a photographed
@@ -86,9 +84,6 @@ export default function Page() {
 				};
 			})
 		: slides;
-	const duo = shelves
-		.map((shelf) => ({ shelf, products: shelfProducts(shelf, available) }))
-		.filter((x) => x.products.length > 0);
 	return (
 		<>
 			{heroSlides.length > 0 && <HomeHero slides={heroSlides} />}
@@ -121,28 +116,6 @@ export default function Page() {
 			<div className="shell-container home-sections">
 				<HomeFlash />
 				<HomeProducts items={items} categories={categories} />
-				{duo.length > 0 && (
-					<section
-						className={`home-duo${duo.length === 1 ? " single" : ""}`}
-						aria-label="Kệ nổi bật"
-					>
-						{duo.map(({ shelf, products }) => (
-							<div key={shelf.slug} className={`home-duo-card ${shelf.slug}`}>
-								<h2>
-									<Link href={"/goi-y/" + shelf.slug}>
-										{shelf.title}
-										<ArrowRight size={16} aria-hidden="true" />
-									</Link>
-								</h2>
-								<div>
-									{products.slice(0, duo.length === 1 ? 8 : 4).map((p) => (
-										<MiniProduct key={p.id} product={p} />
-									))}
-								</div>
-							</div>
-						))}
-					</section>
-				)}
 				<HomeForYou items={available} />
 			</div>
 		</>

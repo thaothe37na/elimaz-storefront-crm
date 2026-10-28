@@ -44,8 +44,6 @@ export const productSchema = z.strictObject({
 		)
 		.max(30)
 		.optional(),
-	/** Nhanh product labels (e.g. "Must have", "Must try") that place the model on homepage shelves. */
-	labels: z.array(z.string().max(100)).max(20).optional(),
 	/** Units sold in the last 30 days, every sales channel (Nhanh orders, cancelled/returned and test orders excluded). */
 	soldRecently: z.number().int().nonnegative().optional(),
 	galleryByColor: z.record(

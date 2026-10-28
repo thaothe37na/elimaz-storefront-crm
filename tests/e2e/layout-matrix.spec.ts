@@ -297,29 +297,3 @@ for (const [width, height] of [
 	});
 
 // Owner 2026-10-25: on phones "Mẫu mới nên thử" is one swipe row showing every product; desktop keeps the grid.
-for (const [width, height] of [
-	[360, 740],
-	[393, 852],
-	[430, 932],
-	[1440, 900],
-] as const)
-	test(`home shelf swipes on phones at ${width}`, async ({ page }) => {
-		await page.setViewportSize({ width, height });
-		await page.goto("/");
-		const row = page.locator(".home-duo-card > div").first();
-		await row.scrollIntoViewIfNeeded();
-		const info = await row.evaluate((el) => ({
-			display: getComputedStyle(el).display,
-			scrollable: el.scrollWidth > el.clientWidth + 1,
-			shown: [...el.children].filter(
-				(c) => getComputedStyle(c).display !== "none",
-			).length,
-			total: el.children.length,
-		}));
-		if (width < 1000) {
-			expect(info.display).toBe("flex");
-			expect(info.scrollable).toBe(true);
-			expect(info.shown).toBe(info.total);
-		} else expect(info.display).toBe("grid");
-		await noSidewaysOverflow(page, `${width}px home shelf`);
-	});

@@ -26,7 +26,7 @@ import {
 	type VariantFields,
 	variantFields,
 } from "./product-record";
-import { attributeOrder, productBrands, productTags, sales30 } from "./state";
+import { attributeOrder, productBrands, sales30 } from "./state";
 import type { ModelRow, NhanhStore } from "./store";
 import {
 	markWebhook,
@@ -139,10 +139,6 @@ export async function syncCatalog(
 			if (c) categories.push(c);
 		}
 	store.replaceCategories(categories);
-	// Labels are optional content: a failure keeps the previous list.
-	await syncTags(client, store).catch((e) =>
-		console.error("[nhanh] tags", e instanceof NhanhError ? e.code : String(e)),
-	);
 	// Brand names are optional content too: a failure keeps the previous list (products then show "ELIMAZ").
 	await syncBrands(client, store).catch((e) =>
 		console.error(
@@ -268,22 +264,6 @@ const inventoryRow = z.object({
 		.array(z.object({ id: int, available: z.coerce.number() }))
 		.optional(),
 });
-/** Label names by id ("nhãn sản phẩm" created by staff in Nhanh), kept in nhanh_state as JSON. */
-export async function syncTags(client: Client, store: NhanhStore) {
-	const tags: { id: number; name: string }[] = [];
-	let rows = 0;
-	for await (const page of client.pages<unknown>("product/tags", {}, 100))
-		for (const raw of page) {
-			rows++;
-			const r = z
-				.object({ id: int.positive(), name: z.string() })
-				.safeParse(raw);
-			if (r.success) tags.push({ id: r.data.id, name: r.data.name.trim() });
-		}
-	// Rows we cannot read (unexpected shape) must not empty the shelves: keep the previous list then.
-	if (rows > 0 && !tags.length) return;
-	productTags.set(store, tags);
-}
 
 /**
  * Brand names by id ("Thương hiệu" set up by staff in Nhanh, owner 28/10: "lấy từ Nhanh"), kept in nhanh_state.

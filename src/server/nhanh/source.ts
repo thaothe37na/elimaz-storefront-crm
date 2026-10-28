@@ -21,7 +21,7 @@ import {
 } from "./mapping";
 import { readOrderProjection } from "./orders";
 import { createNhanhPromotionSource } from "./promotions";
-import { attributeOrder, productBrands, productTags, sales30 } from "./state";
+import { attributeOrder, productBrands, sales30 } from "./state";
 import { catalogRevision, createNhanhStore } from "./store";
 import { inventoryUpdates, refreshInBackground } from "./sync";
 
@@ -96,7 +96,6 @@ export function createNhanhSource(
 		return projectCatalog(
 			store.readCatalog(),
 			{
-				tagNames: new Map(productTags.get(store).map((t) => [t.id, t.name])),
 				brandNames: new Map(
 					productBrands.get(store).map((b) => [b.id, b.name]),
 				),

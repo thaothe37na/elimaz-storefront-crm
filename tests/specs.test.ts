@@ -11,7 +11,6 @@ import {
 import {
 	matchesSpecs,
 	type ProductSpec,
-	shownSpecs,
 	specKey,
 	specOptions,
 } from "../src/features/catalog/specs";
@@ -117,11 +116,11 @@ describe("attribute filters in the URL", () => {
 		});
 		expect(catalogFiltersFromSearch(catalogSearch(f))).toEqual(f);
 	});
-	it("turns old links (?form=Cổ sen) into the attribute filter", () => {
-		const old = new URLSearchParams("form=Cổ sen");
+	it("drops filter parameters from before attributes came from Nhanh", () => {
+		const old = new URLSearchParams("form=Cổ sen&categoryId=test-shirts");
 		expect(hasLegacyParams(old)).toBe(true);
 		expect(catalogSearch(catalogFiltersFromSearch(old)).toString()).toBe(
-			"tt.kieu-dang=co-sen",
+			"categoryId=test-shirts",
 		);
 	});
 	it("refuses keys and values that are not URL slugs", () => {
@@ -129,22 +128,6 @@ describe("attribute filters in the URL", () => {
 			expect(() =>
 				catalogFiltersFromSearch(new URLSearchParams(bad)),
 			).toThrow();
-	});
-});
-
-describe("what a product shows", () => {
-	it("shows Nhanh's specifications as they are", () => {
-		const product = {
-			name: "Sơ mi dài tay cổ đức",
-			specs: [spec("Chất liệu", "Linen"), spec("Kiểu cổ", "Cổ đức")],
-		};
-		expect(shownSpecs(product)).toEqual(product.specs);
-	});
-	it("falls back to Kiểu dáng from the name only while a product has no specification in Nhanh", () => {
-		expect(shownSpecs({ name: "Sơ mi dài tay cổ đức" })).toEqual([
-			spec("Kiểu dáng", "Dài tay", "Cổ đức"),
-		]);
-		expect(shownSpecs({ name: "Set bộ", specs: [] })).toEqual([]);
 	});
 });
 
@@ -170,11 +153,5 @@ describe("catalogue query with attribute filters", () => {
 				cursor: first.next ?? undefined,
 			}),
 		).toThrow("INVALID_INPUT");
-		// A product without specifications shows Kiểu dáng read from its name, filterable like the rest.
-		expect(
-			api
-				.catalog({ specs: { "kieu-dang": "co-sen" } })
-				.items.map((p) => p.slug),
-		).toContain("so-mi-co-sen-mau-be");
 	});
 });

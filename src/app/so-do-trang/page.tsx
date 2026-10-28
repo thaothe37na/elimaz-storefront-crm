@@ -1,5 +1,4 @@
 import Link from "../../components/SmartLink";
-import { shelves } from "../../features/catalog/shelves";
 import { pages, pendingPages } from "../../features/content/config";
 import { guides } from "../../features/content/guides";
 import { readCommerce } from "../../server/commerce/read";
@@ -23,7 +22,6 @@ export default function Page() {
 				...categories.map(
 					(c) => [c.name, "/san-pham?categoryId=" + c.id] as const,
 				),
-				...shelves.map((s) => [s.title, "/goi-y/" + s.slug] as const),
 				["Tìm kiếm", "/tim-kiem"],
 			],
 		},

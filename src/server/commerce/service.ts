@@ -9,7 +9,7 @@ import {
 	filterValues,
 	specFilterOf,
 } from "../../features/catalog/filters";
-import { matchesSpecs, shownSpecs } from "../../features/catalog/specs";
+import { matchesSpecs } from "../../features/catalog/specs";
 import type {
 	Category,
 	PublicProduct,
@@ -647,14 +647,9 @@ export function createCommerce(config: Config) {
 			]),
 		);
 		return withSalePrices(
-			campaignCatalog().map(({ specs: nhanhSpecs, ...p }) => {
-				const specs = shownSpecs({ ...p, specs: nhanhSpecs }),
-					categoryName = categoryNames.get(p.categoryId);
-				return {
-					...p,
-					...(categoryName ? { categoryName } : {}),
-					...(specs.length ? { specs } : {}),
-				};
+			campaignCatalog().map((p) => {
+				const categoryName = categoryNames.get(p.categoryId);
+				return categoryName ? { ...p, categoryName } : p;
 			}),
 		);
 	}

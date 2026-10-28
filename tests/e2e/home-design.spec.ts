@@ -46,14 +46,10 @@ for (const width of [390, 1440])
 		).toHaveAttribute("aria-pressed", "true");
 		await expect(latest.locator(".product-card")).toHaveCount(2);
 		await latest.getByRole("button", { name: "Tất cả", exact: true }).click();
-		// No product carries a Nhanh label in fixtures: only "Mẫu mới nên thử" (newest) shows, never a guessed shelf.
-		const duo = page.getByRole("region", { name: "Kệ nổi bật" });
-		await expect(
-			duo.getByRole("link", { name: "Mẫu mới nên thử" }),
-		).toBeVisible();
-		await expect(
-			duo.getByRole("link", { name: "Giá tốt mỗi ngày" }),
-		).toHaveCount(0);
+		// Label shelves were removed (owner 28/10): no "Kệ nổi bật" on the home.
+		await expect(page.getByRole("region", { name: "Kệ nổi bật" })).toHaveCount(
+			0,
+		);
 		const forYou = page.getByRole("region", { name: "Có thể bạn thích" });
 		await expect(forYou.locator(".product-card").first()).toBeVisible();
 		await expect(
@@ -104,16 +100,4 @@ test("Có thể bạn thích starts with the category the shopper viewed", async
 		.locator(".product-card h3")
 		.first();
 	await expect(first).toContainText(/Quần/);
-});
-
-test("a shelf opens its full list", async ({ page }) => {
-	await page.goto("/goi-y/mau-moi-nen-thu");
-	await expect(
-		page.getByRole("heading", { level: 1, name: "Mẫu mới nên thử" }),
-	).toBeVisible();
-	await expect(page.locator(".product-card").first()).toBeVisible();
-	await page.goto("/goi-y/gia-tot-moi-ngay");
-	await expect(
-		page.getByText(/đang chọn những mẫu giá tốt nhất/),
-	).toBeVisible();
 });

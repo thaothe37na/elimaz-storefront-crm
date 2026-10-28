@@ -1,5 +1,4 @@
 import type { MetadataRoute } from "next";
-import { shelves } from "../features/catalog/shelves";
 import { readCommerce } from "../server/commerce/read";
 export const dynamic = "force-dynamic";
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -10,7 +9,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
 			{ url: origin },
 			{ url: origin + "/san-pham" },
 			{ url: origin + "/danh-muc" },
-			...shelves.map((s) => ({ url: origin + "/goi-y/" + s.slug })),
 			{ url: origin + "/tuyen-dung" },
 			{ url: origin + "/so-do-trang" },
 			...readCommerce()

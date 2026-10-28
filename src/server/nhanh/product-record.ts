@@ -12,17 +12,6 @@ import { z } from "zod";
  */
 const int = z.coerce.number().int();
 const text = z.string().trim().max(500);
-/** The live API may send arrays as JSON strings ("[12,15]") or plain lists ("12,15"), like depotIds. */
-const idList = z.preprocess((v) => {
-	if (typeof v !== "string") return v;
-	try {
-		return v.trim().startsWith("[")
-			? JSON.parse(v)
-			: v.split(",").filter((x) => x.trim());
-	} catch {
-		return null;
-	}
-}, z.array(int.positive()));
 const attribute = z.object({
 	name: z.string().trim().min(1).max(100),
 	value: z.string().trim().max(200),
@@ -46,13 +35,6 @@ const fields = {
 		read: (r: Raw) =>
 			z.coerce.number().int().positive().catch(0).parse(r.createdAt) ||
 			undefined,
-	},
-	/** Nhanh label ids ("Nhãn"); names from product/tags. Homepage shelves. */
-	tagIds: {
-		scope: "model",
-		empty: [] as number[],
-		read: (r: Raw) =>
-			idList.optional().nullable().catch(null).parse(r.tagIds) ?? undefined,
 	},
 	/** "Xuất xứ" as staff typed it (cleaned when shown). Set on the parent or only on SKUs. */
 	origin: {

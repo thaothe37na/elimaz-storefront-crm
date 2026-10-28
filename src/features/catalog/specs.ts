@@ -1,5 +1,4 @@
 import { slugify } from "../text";
-import { productStyles } from "./styles";
 
 /**
  * Product specifications ("thông số": Chất liệu, Kiểu cổ, Form dáng…) as staff enter them as attributes in Nhanh.
@@ -16,22 +15,6 @@ export type ProductSpec = {
 };
 export const specKey = (name: string) => slugify(name, 60) || "thuoc-tinh";
 export const specValueKey = (value: string) => slugify(value, 80) || "khac";
-
-export const NAME_STYLE_KEY = specKey("Kiểu dáng");
-/**
- * The specifications a product shows: its Nhanh attributes; until staff enter any, "Kiểu dáng" read from its name
- * ("Sơ mi dài tay cổ đức" → Dài tay, Cổ đức). Names, order and values are managed in Nhanh only (owner 28/10).
- */
-export function shownSpecs(product: {
-	name: string;
-	specs?: ProductSpec[];
-}): ProductSpec[] {
-	if (product.specs?.length) return product.specs;
-	const styles = productStyles(product.name);
-	return styles.length
-		? [{ key: NAME_STYLE_KEY, name: "Kiểu dáng", values: styles }]
-		: [];
-}
 
 /** Selected filters: attribute key → value keys (any of them matches; every attribute must match). */
 export type SpecFilter = Record<string, string[]>;

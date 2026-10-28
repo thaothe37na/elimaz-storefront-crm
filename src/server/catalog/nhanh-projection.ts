@@ -24,7 +24,6 @@ export type BuiltCatalog = {
 };
 export type NhanhSnapshot = ReturnType<NhanhStore["readCatalog"]>;
 export type CatalogLookups = {
-	tagNames: Map<number, string>;
 	brandNames: Map<number, string>;
 	/** Units sold per SKU id over 30 days. */
 	sold: Record<string, number>;
@@ -32,17 +31,6 @@ export type CatalogLookups = {
 	attributeOrder?: Record<string, number>;
 };
 
-/** Label names for a model's Nhanh tag ids; unknown ids (label deleted in Nhanh) are dropped. */
-export function labelsOf(
-	tagIds: number[] | null | undefined,
-	names: Map<number, string>,
-) {
-	const labels = (tagIds ?? []).flatMap((id) => {
-		const name = names.get(id);
-		return name ? [name] : [];
-	});
-	return labels.length ? { labels } : {};
-}
 
 const foldName = (s: string) => stripAccents(s).replace(/\s+/g, "");
 /**
@@ -143,7 +131,7 @@ export function projectCatalog(
 	options: { requireImages: boolean },
 ): BuiltCatalog {
 	const { models, variants, categories, descriptions } = snapshot;
-	const { tagNames, brandNames, sold } = lookups;
+	const { brandNames, sold } = lookups;
 	const soldOf = (rows: typeof variants) => {
 		const n = rows.reduce(
 			(sum, x) => sum + (sold[x.variant.sourceVariantId] ?? 0),
@@ -190,7 +178,6 @@ export function projectCatalog(
 			...(m.createdAt
 				? { listedAt: new Date(m.createdAt * 1000).toISOString() }
 				: {}),
-			...labelsOf(m.tagIds, tagNames),
 			...originOf(m.origin, byModel.get(m.id) ?? []),
 			...brandOf(m.brandId, byModel.get(m.id) ?? [], brandNames),
 			...soldOf(byModel.get(m.id) ?? []),

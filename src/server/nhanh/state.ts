@@ -25,8 +25,6 @@ export function stateKey<T>(key: string, schema: z.ZodType<T>, fallback: T) {
 }
 
 const named = z.array(z.object({ id: z.number(), name: z.string() }));
-/** Label names ("Nhãn sản phẩm") by id, from product/tags. */
-export const productTags = stateKey("productTags", named, []);
 /** Active brand names ("Thương hiệu") by id, from product/brand. */
 export const productBrands = stateKey("productBrands", named, []);
 /**

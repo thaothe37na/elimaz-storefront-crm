@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type SpecFilter, specKey, specValueKey } from "./specs";
+import type { SpecFilter } from "./specs";
 
 /** URL parameter prefix of attribute filters: "?tt.chat-lieu=linen,tho-han". */
 export const SPEC_PARAM = "tt.";
@@ -56,15 +56,11 @@ const plainKeys = [
 	"maxPrice",
 	"sort",
 ] as const;
-// Filter links shared before attributes came from Nhanh ("?form=Dài tay") keep working.
-const legacy: Record<string, string> = {
-	form: specKey("Kiểu dáng"),
-	material: specKey("Chất liệu"),
-	length: specKey("Độ dài"),
-};
+// Filter parameters from before attributes came from Nhanh ("?form=Dài tay"): the page drops them (redirect).
+const legacy = ["form", "material", "length"];
 /** True when the query uses the old attribute parameters; pages redirect those to the current form. */
 export const hasLegacyParams = (search: URLSearchParams) =>
-	Object.keys(legacy).some((k) => search.has(k));
+	legacy.some((k) => search.has(k));
 export function catalogFiltersFromSearch(
 	search: URLSearchParams,
 ): CatalogFilter {
@@ -73,8 +69,7 @@ export function catalogFiltersFromSearch(
 	for (const [key, value] of search) {
 		if (value === "") continue;
 		if (key.startsWith(SPEC_PARAM)) specs[key.slice(SPEC_PARAM.length)] = value;
-		else if (legacy[key])
-			specs[legacy[key]] = value.split(",").map(specValueKey).join(",");
+		else if (legacy.includes(key)) continue;
 		else if ((plainKeys as readonly string[]).includes(key))
 			raw[key] = ["size", "minPrice", "maxPrice"].includes(key)
 				? Number(value)

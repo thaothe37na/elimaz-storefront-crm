@@ -60,14 +60,12 @@ describe("Nhanh product record", () => {
 		expect(JSON.stringify(v)).not.toMatch(/110000|import/);
 		expect(modelFields(listRow, true)).toMatchObject({
 			createdAt: 1793086753,
-			tagIds: [1],
 		});
 	});
 	it("a full row without a field means 'not set'; a webhook without it means 'unknown'", () => {
 		const bare = { id: 7, parentId: -2, name: "Áo", warranty: [] };
 		expect(modelFields(bare, true)).toEqual({
 			createdAt: null,
-			tagIds: [],
 			origin: "",
 			brandId: 0,
 			attributes: [],
@@ -86,13 +84,13 @@ describe("Nhanh product record", () => {
 		).toBe(4);
 	});
 	it("keeps stored values a newer row does not know, and takes everything it does", () => {
-		const stored = { id: 1, name: "Cũ", origin: "Việt Nam", tagIds: [1] };
+		const stored = { id: 1, name: "Cũ", origin: "Việt Nam", brandId: 1 };
 		expect(
-			mergeRecord(stored, { id: 1, name: "Mới", origin: null, tagIds: [] }, [
+			mergeRecord(stored, { id: 1, name: "Mới", origin: null, brandId: 0 }, [
 				"origin",
-				"tagIds",
+				"brandId",
 			]),
-		).toEqual({ id: 1, name: "Mới", origin: "Việt Nam", tagIds: [] });
+		).toEqual({ id: 1, name: "Mới", origin: "Việt Nam", brandId: 0 });
 	});
 	it("a webhook payload missing fields keeps them in the snapshot; the next full scan clears what staff removed", async () => {
 		const store = createNhanhStore(

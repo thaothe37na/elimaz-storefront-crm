@@ -19,7 +19,10 @@ export default async function Page({
 	for (const [k, v] of Object.entries(params))
 		if (typeof v === "string") query.set(k, v);
 	const filters = catalogFiltersFromSearch(query);
-	if (hasLegacyParams(query)) redirect("/san-pham?" + catalogSearch(filters));
+	if (hasLegacyParams(query)) {
+		const search = catalogSearch(filters).toString();
+		redirect("/san-pham" + (search ? "?" + search : ""));
+	}
 	// 20 a page fills whole rows of the 2-, 4- and 5-column grid (owner 28/10, SHEIN-style).
 	filters.size ??= 20;
 	const api = readCommerce(),

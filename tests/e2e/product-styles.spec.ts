@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// Owner 28/10: specifications come from Nhanh attributes (Chất liệu, Kiểu cổ…), shown in "Thông tin sản phẩm" and
-// offered as filters; a product without any shows Kiểu dáng read from its name. Fixture: EA26.147 has five
+// Owner 28/10: specifications come from Nhanh attributes (Chất liệu, Kiểu cổ…) only, shown in "Thông tin sản phẩm"
+// and offered as filters; a product without any shows none (nothing is guessed from its name). Fixture: EA26.147 has five
 // specifications, "Sơ mi cổ đức màu nâu" one very long value, "Chân váy dáng dài" SKUs with two materials.
 for (const width of [390, 1440]) {
 	test(`specifications and filters at ${width}px`, async ({ page }) => {
@@ -44,9 +44,10 @@ for (const width of [390, 1440]) {
 			"Chéo Hàn nhập, Tơ Hàn",
 		);
 
-		// No Nhanh specification: Kiểu dáng from the name; nothing at all: no row.
+		// No Nhanh specification: no rows, even when the name says "chữ A".
 		await page.goto("/san-pham/chan-vay-chu-a-xoe");
-		await expect(row("Kiểu dáng").locator("dd")).toHaveText("Chữ A, Xòe");
+		await expect(row("Kiểu dáng")).toHaveCount(0);
+		await expect(row("Chất liệu")).toHaveCount(0);
 		await page.goto("/san-pham/bo-do-ngu-cao-cap");
 		await expect(row("Thương hiệu")).toHaveCount(1);
 		await expect(row("Kiểu dáng")).toHaveCount(0);
@@ -57,13 +58,10 @@ for (const width of [390, 1440]) {
 			.getByRole("button", { name: "Lọc sản phẩm", exact: true })
 			.click();
 		const sheet = page.getByRole("dialog", { name: "Bộ lọc" });
-		for (const name of ["Chất liệu", "Form dáng", "Họa tiết", "Kiểu dáng"])
+		for (const name of ["Chất liệu", "Form dáng", "Họa tiết"])
 			await expect(sheet.getByRole("group", { name })).toBeVisible();
-		for (const name of ["Kiểu cổ", "Độ dài", "Kiểu tay"])
+		for (const name of ["Kiểu cổ", "Độ dài", "Kiểu tay", "Kiểu dáng"])
 			await expect(sheet.getByRole("group", { name })).toHaveCount(0);
-		const styles = sheet.getByRole("group", { name: "Kiểu dáng" });
-		for (const s of ["Cổ đức", "Cổ sen", "Dài tay", "Chữ A", "Dáng suông"])
-			await expect(styles.getByText(s, { exact: true })).toBeVisible();
 		await sheet
 			.getByRole("group", { name: "Chất liệu" })
 			.getByText("Tơ Hàn", { exact: true })
@@ -80,25 +78,22 @@ for (const width of [390, 1440]) {
 		await page.getByRole("button", { name: "Bỏ lọc Tơ Hàn" }).click();
 		await expect(page).not.toHaveURL(/tt\./);
 
-		// A link shared before attributes came from Nhanh still works.
+		// A link with an old filter parameter opens the plain list.
 		await page.goto("/san-pham?form=C%E1%BB%95%20sen");
-		await expect(page).toHaveURL(/tt\.kieu-dang=co-sen/);
-		await expect(page.locator(".catalog-toolbar > span")).toHaveText(
-			"1 sản phẩm",
-		);
-		await expect(page.getByText("Sơ mi cổ sen màu be").first()).toBeVisible();
+		await expect(page).toHaveURL(/\/san-pham$/);
 
 		// Inside one category only that category's values are offered.
 		await page.goto("/san-pham?categoryId=test-skirts");
 		await page
 			.getByRole("button", { name: "Lọc sản phẩm", exact: true })
 			.click();
-		const skirtStyles = page
-			.getByRole("dialog", { name: "Bộ lọc" })
-			.getByRole("group", { name: "Kiểu dáng" });
-		await expect(skirtStyles.getByText("Chữ A", { exact: true })).toBeVisible();
-		await expect(skirtStyles.getByText("Cổ đức", { exact: true })).toHaveCount(
-			0,
-		);
+		const skirtSheet = page.getByRole("dialog", { name: "Bộ lọc" });
+		const skirtMaterials = skirtSheet.getByRole("group", { name: "Chất liệu" });
+		await expect(
+			skirtMaterials.getByText("Chéo Hàn nhập", { exact: true }),
+		).toBeVisible();
+		await expect(
+			skirtSheet.getByRole("group", { name: "Họa tiết" }),
+		).toHaveCount(0);
 	});
 }
