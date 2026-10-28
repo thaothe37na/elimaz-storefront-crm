@@ -63,3 +63,25 @@ test("home banner follows the admin list, and falls back to the built-in banners
 			.getByRole("button", { name: "Xem banner 2" }),
 	).toBeVisible();
 });
+
+// Owner 28/10: "banner phải chạy carousel" — it moves on by itself and holds while the shopper points at it.
+test("home banner moves on by itself and holds while pointed at", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.mouse.move(5, 890);
+	await page.goto("/");
+	const hero = page.getByRole("region", { name: "Nổi bật tại ELIMAZ" });
+	await expect(
+		hero.getByRole("button", { name: "Xem banner 2" }),
+	).toHaveAttribute("aria-current", "true", { timeout: 9000 });
+	const box = await hero.boundingBox();
+	await page.mouse.move((box?.x ?? 0) + 200, (box?.y ?? 0) + 100);
+	const held = await hero
+		.locator(".home-hero-dots [aria-current='true']")
+		.getAttribute("aria-label");
+	await page.waitForTimeout(6500);
+	await expect(
+		hero.locator(".home-hero-dots [aria-current='true']"),
+	).toHaveAttribute("aria-label", held ?? "");
+});

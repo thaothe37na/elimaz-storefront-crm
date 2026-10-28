@@ -71,16 +71,30 @@ export function MiniProduct({
 }
 
 /**
- * Approved homepage banner (2026-10-23 prototype): a short swipeable banner so categories and products reach the
- * first phone screen. Phones show two priced picks inside the banner; desktop shows "Mẫu mới ra mắt" beside it.
- */
-/**
  * One compact banner carousel across the page (owner 28/10: SHEIN-style, low enough that the first screen also shows
- * the categories and products; no tiles repeating the category menu).
+ * the categories and products; no tiles repeating the category menu). It moves on by itself every 5 seconds (owner
+ * 28/10: "banner phải chạy carousel"), holds while pointed at, focused or touched, while the tab is hidden, and never
+ * for shoppers who turned motion off. Phones show two priced picks inside the banner on photo slides.
  */
+const AUTOPLAY_MS = 5000;
 export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 	const track = useRef<HTMLDivElement>(null);
 	const [active, setActive] = useState(0);
+	const [held, setHeld] = useState(false);
+	const activeRef = useRef(0);
+	activeRef.current = active;
+	useEffect(() => {
+		if (
+			slides.length < 2 ||
+			held ||
+			matchMedia("(prefers-reduced-motion: reduce)").matches
+		)
+			return;
+		const timer = setInterval(() => {
+			if (!document.hidden) go(activeRef.current + 1);
+		}, AUTOPLAY_MS);
+		return () => clearInterval(timer);
+	}, [slides.length, held]);
 	function go(index: number) {
 		const node = track.current;
 		if (!node) return;
@@ -92,7 +106,17 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 		});
 	}
 	return (
-		<section className="home-hero" aria-label="Nổi bật tại ELIMAZ">
+		<section
+			className="home-hero"
+			aria-label="Nổi bật tại ELIMAZ"
+			onPointerEnter={() => setHeld(true)}
+			onPointerLeave={() => setHeld(false)}
+			onFocus={() => setHeld(true)}
+			onBlur={(e) => {
+				if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+					setHeld(false);
+			}}
+		>
 			<div className="home-hero-banner" aria-roledescription="carousel">
 				<div
 					className="home-hero-track"
@@ -228,7 +252,6 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 		</section>
 	);
 }
-
 
 const RECENT_KEY = "elimaz-recent-v1";
 function recentSlugs(): string[] {
