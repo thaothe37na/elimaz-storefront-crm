@@ -143,7 +143,7 @@ describe("Nhanh product record", () => {
 	});
 	it("ties the snapshot version to the registry, so a new field forces one rescan", () => {
 		expect(CATALOG_SCHEMA).toContain("attributes");
-		expect(CATALOG_SCHEMA.startsWith("7:")).toBe(true);
+		expect(CATALOG_SCHEMA.startsWith("8:")).toBe(true);
 	});
 	it("collects each attribute's 'Thứ tự' from product/detail (product/list sends 0)", async () => {
 		const store = createNhanhStore(

@@ -242,5 +242,6 @@ export function readCategory(raw: unknown): CategoryRow | null {
 /**
  * Snapshot version. It changes whenever the registry does, which forces one full product rescan after an
  * upgrade (a new field is then filled for every product). Bump the number for a change the key list cannot show.
+ * 8: SKUs no depot has held are read as sold out instead of review, so the ones skipped before are read again.
  */
-export const CATALOG_SCHEMA = `7:${keys.join(",")}`;
+export const CATALOG_SCHEMA = `8:${keys.join(",")}`;
