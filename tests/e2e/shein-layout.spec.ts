@@ -79,3 +79,38 @@ test("desktop menu row lists every category and marks the open one", async ({
 	await page.setViewportSize({ width: 1000, height: 900 });
 	expect(await nav.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
 });
+
+test("pointing at a category opens its panel; the chevron opens it without a mouse", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/");
+	const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
+	// textContent: the band shows names in capitals (CSS), the accessible name keeps their case.
+	const name = (
+		(await nav.locator(".desktop-nav-item > a").first().textContent()) ?? ""
+	).trim();
+	const panel = page.locator("#desktop-nav-panel");
+	await nav.getByRole("link", { name, exact: true }).hover();
+	await expect(panel).toBeVisible();
+	await expect(
+		panel.getByRole("link", { name: new RegExp(`^Tất cả ${name}$`, "i") }),
+	).toBeVisible();
+	// Leaving the band and the panel closes it.
+	await page.mouse.move(700, 880);
+	await expect(panel).toHaveCount(0);
+	// Keyboard / touch: the chevron toggles it; Escape closes.
+	await nav
+		.getByRole("button", { name: new RegExp(`^Mở danh mục ${name}$`, "i") })
+		.click();
+	await expect(panel).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(panel).toHaveCount(0);
+	// The row never scrolls sideways at laptop widths.
+	for (const width of [1000, 1280, 1512]) {
+		await page.setViewportSize({ width, height: 900 });
+		expect(await nav.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(
+			true,
+		);
+	}
+});
