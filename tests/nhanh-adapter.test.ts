@@ -529,6 +529,37 @@ describe("Nhanh webhooks", () => {
 		});
 		expect(pendingWebhooks(dataDir)).toHaveLength(1);
 	});
+	it("keeps an identical body sent after the retry window: stock can return to a value it had before", async () => {
+		const dataDir = await mkdtemp(join(tmpdir(), "nhanh-hook-"));
+		let at = Date.parse("2026-10-28T19:47:58+07:00");
+		const cfg = {
+			token: "v".repeat(32),
+			businessId: 220244,
+			dataDir,
+			now: () => at,
+		};
+		const body = (available: number) => ({
+			event: "inventoryChange",
+			businessId: 220244,
+			data: [{ id: 2175, available }],
+		});
+		await receiveWebhook(post(body(1)), cfg);
+		at += 10_000;
+		expect(await receiveWebhook(post(body(1)), cfg)).toMatchObject({
+			duplicate: true,
+		});
+		at += 5 * 60_000;
+		await receiveWebhook(post(body(0)), cfg);
+		at += 5 * 60_000;
+		expect(await receiveWebhook(post(body(1)), cfg)).toMatchObject({
+			duplicate: false,
+		});
+		expect(
+			pendingWebhooks(dataDir).map(
+				(r) => JSON.parse(r.payload).data[0].available,
+			),
+		).toEqual([1, 0, 1]);
+	});
 	it("never stores orders from other channels and clears payloads once applied", async () => {
 		const dataDir = await mkdtemp(join(tmpdir(), "nhanh-hook-"));
 		const cfg = { token: "v".repeat(32), businessId: 220244, dataDir };

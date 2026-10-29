@@ -22,6 +22,9 @@ export const WEBHOOK_EVENTS = [
 const MAX_BYTES = 2 * 1024 * 1024;
 // Processed events are kept (payload cleared) only long enough to dedupe Nhanh's retries.
 const KEEP_PROCESSED_MS = 7 * 24 * 3600_000;
+// Nhanh retries within seconds. The same body arriving later is a new event: stock that goes back to a value it had
+// before ("còn 1" again) sends a byte-identical inventoryChange, which must not be dropped as a retry.
+const RETRY_WINDOW_MS = 2 * 60_000;
 
 // Nhanh sends order events for every order of the business (Live, Facebook, POS…). The website tracks only the
 // orders it created (appOrderId "ELIMAZ-…"), so other orders and their customers' details are never stored.
@@ -49,6 +52,17 @@ function inbox(dataDir: string) {
 	db.pragma("synchronous = FULL");
 	db.exec(
 		"CREATE TABLE IF NOT EXISTS nhanh_webhook_inbox(id TEXT PRIMARY KEY, event TEXT NOT NULL, business_id INTEGER, payload TEXT NOT NULL CHECK(json_valid(payload)), received_at INTEGER NOT NULL, processed_at INTEGER, error TEXT); CREATE INDEX IF NOT EXISTS nhanh_inbox_pending ON nhanh_webhook_inbox(processed_at, received_at)",
+	);
+	// Rows stored before the retry window used the body hash as their id.
+	const columns = db
+		.prepare("PRAGMA table_info(nhanh_webhook_inbox)")
+		.all() as { name: string }[];
+	if (!columns.some((c) => c.name === "hash"))
+		db.exec(
+			"ALTER TABLE nhanh_webhook_inbox ADD COLUMN hash TEXT; UPDATE nhanh_webhook_inbox SET hash=id",
+		);
+	db.exec(
+		"CREATE INDEX IF NOT EXISTS nhanh_inbox_hash ON nhanh_webhook_inbox(hash, received_at)",
 	);
 	return db;
 }
@@ -109,13 +123,25 @@ export async function receiveWebhook(
 		return { status: 200, event, ignored: true };
 	const db = inbox(config.dataDir);
 	try {
-		// Retries carry the same body: dedupe by content hash. Order of events is resolved later by updatedAt.
-		const id = createHash("sha256").update(text).digest("hex");
+		// Retries carry the same body: an identical body inside the retry window is a duplicate. Order of events is
+		// resolved later by arrival time.
+		const hash = createHash("sha256").update(text).digest("hex");
+		const at = (config.now ?? Date.now)();
 		const r = db
-			.prepare(
-				"INSERT INTO nhanh_webhook_inbox(id,event,business_id,payload,received_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
-			)
-			.run(id, event, businessId ?? null, text, (config.now ?? Date.now)());
+			.transaction(() => {
+				const seen = db
+					.prepare(
+						"SELECT 1 FROM nhanh_webhook_inbox WHERE hash=? AND received_at>?",
+					)
+					.get(hash, at - RETRY_WINDOW_MS);
+				if (seen) return { changes: 0 };
+				return db
+					.prepare(
+						"INSERT INTO nhanh_webhook_inbox(id,hash,event,business_id,payload,received_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+					)
+					.run(`${hash}:${at}`, hash, event, businessId ?? null, text, at);
+			})
+			.immediate();
 		if (r.changes)
 			lastReceived.set(
 				resolve(/*turbopackIgnore: true*/ config.dataDir),
