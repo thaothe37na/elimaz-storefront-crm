@@ -50,7 +50,7 @@ test("mobile category menu has image categories and support navigation", async (
 		path: "docs/release/screenshots/menu-design-390.png",
 	});
 	await menu
-		.getByRole("link", { name: "Chân váy nữ Chất liệu dễ mặc mỗi ngày" })
+		.getByRole("link", { name: "Chân váy nữ", exact: true })
 		.click();
 	await expect(page).toHaveURL(/categoryId=test-skirts/);
 	await expect(menu).not.toBeVisible();
