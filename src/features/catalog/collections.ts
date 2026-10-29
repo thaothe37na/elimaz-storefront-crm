@@ -1,13 +1,15 @@
 /**
  * Lists the website fills by itself from Nhanh and the admin (boss's brief, 29/10): no sub-categories, nobody files
  * products into them. "Sản phẩm mới" = models created in Nhanh lately, "Dành cho bạn" = best sellers of the last
- * 30 days, "Siêu ưu đãi" = models in a running discount campaign ticked "Hàng cắt mã" (clearance) in the admin.
+ * 30 days, "Flash Sale" (owner 29/10, third in the menu) = models on a running time-limited sale that is not
+ * clearance, "Siêu ưu đãi" = models in a running discount campaign ticked "Hàng cắt mã" (clearance) in the admin.
  * They are not Nhanh categories: a Nhanh product has one category, and filing a shirt under "Sản phẩm mới" would take
  * it out of "Sơ mi nữ".
  */
 export const COLLECTIONS = [
 	{ key: "moi", name: "Sản phẩm mới" },
 	{ key: "danh-cho-ban", name: "Dành cho bạn" },
+	{ key: "flash-sale", name: "Flash Sale" },
 	{ key: "sieu-uu-dai", name: "Siêu ưu đãi" },
 ] as const;
 export type CollectionKey = (typeof COLLECTIONS)[number]["key"];
@@ -69,9 +71,9 @@ export function collectionRows<T extends Row>(
 			.filter((p) => (p.soldRecently ?? 0) > 0 && inStock(p))
 			.sort((a, b) => (b.soldRecently ?? 0) - (a.soldRecently ?? 0))
 			.slice(0, rules.bestMax);
-	return rows.filter(
-		(p) =>
-			context.clearanceIds.has(p.id) &&
-			p.variants.some((v) => v.saleUnitPrice !== undefined),
-	);
+	const onSale = (p: T) =>
+		p.variants.some((v) => v.saleUnitPrice !== undefined);
+	if (key === "flash-sale")
+		return rows.filter((p) => onSale(p) && !context.clearanceIds.has(p.id));
+	return rows.filter((p) => onSale(p) && context.clearanceIds.has(p.id));
 }

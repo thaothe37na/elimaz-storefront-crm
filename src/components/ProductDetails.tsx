@@ -281,7 +281,7 @@ export function ProductDetails({
 											{sale.kind === "campaign" ? "ƯU ĐÃI" : "FLASH SALE"}
 										</strong>
 										<span>Tiết kiệm {money(price - sale.price)}</span>
-										{countdown && <span>Kết thúc sau {countdown.text}</span>}
+										{countdown && <span>{countdown.label}</span>}
 									</div>
 								</>
 							) : (

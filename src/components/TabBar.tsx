@@ -1,14 +1,17 @@
 "use client";
 import {
 	ArrowRight,
-	ChevronDown,
 	ChevronRight,
 	Heart,
 	House,
 	LayoutGrid,
 	ShoppingBag,
+	Sparkles,
+	Star,
+	Tag,
 	Truck,
 	User,
+	Zap,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -22,7 +25,6 @@ import {
 	type CollectionLink,
 	collectionHref,
 } from "../features/catalog/collections";
-import { departmentOf } from "../features/catalog/departments";
 import type { Category } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { Dialog } from "./Dialog";
@@ -30,6 +32,13 @@ import { focusedPath } from "./FocusedChrome";
 import Image from "./Photo";
 import Link from "./SmartLink";
 
+/** One icon per list the site fills by itself (phone menu). */
+const collectionIcons = {
+	moi: Sparkles,
+	"danh-cho-ban": Star,
+	"flash-sale": Zap,
+	"sieu-uu-dai": Tag,
+} as const;
 /** Pages with their own bottom action bar (product "Thêm vào giỏ", checkout "Đặt hàng") hide the tab bar. */
 const hiddenOn = (path: string) =>
 	/^\/san-pham\/[^/]+/.test(path) ||
@@ -61,7 +70,6 @@ export function TabBar({
 	const path = usePathname();
 	const count = useCart().reduce((n, line) => n + line.quantity, 0);
 	const [menu, setMenu] = useState(false),
-		[expanded, setExpanded] = useState<string | null>(null),
 		[account, setAccount] = useState<string | null | undefined>(undefined);
 	useEffect(() => {
 		if (!menu) return;
@@ -139,98 +147,74 @@ export function TabBar({
 				<div className="menu-body">
 					{collections.length > 0 && (
 						<nav className="menu-collections" aria-label="Gợi ý mua sắm">
-							{collections.map((c) => (
-								<Link
-									key={c.key}
-									href={collectionHref(c.key)}
-									onClick={() => setMenu(false)}
-								>
-									{c.name}
-								</Link>
-							))}
+							{collections.map((c) => {
+								const Icon = collectionIcons[c.key];
+								return (
+									<Link
+										key={c.key}
+										href={collectionHref(c.key)}
+										onClick={() => setMenu(false)}
+										data-sale={
+											c.key === "flash-sale" || c.key === "sieu-uu-dai"
+												? true
+												: undefined
+										}
+									>
+										<Icon aria-hidden="true" />
+										{c.name}
+									</Link>
+								);
+							})}
 						</nav>
 					)}
+					{/* Approved 29/10: one row per top-level category (photo, name), its Nhanh sub-categories as chips right
+					    under it, so every list is one tap away without opening anything. */}
 					<nav className="menu-categories" aria-label="Danh mục sản phẩm">
-						{categoryTree(categories, upcoming).map((c) => {
-							const face = (
-								<>
-									<div className="menu-category-image">
+						{categoryTree(categories, upcoming).map((c) => (
+							<section key={c.id} className="menu-dept">
+								<Link
+									className="menu-dept-head"
+									href={"/san-pham?categoryId=" + c.id}
+									onClick={() => setMenu(false)}
+								>
+									<span className="menu-category-image">
 										{categoryImages[c.id] ? (
 											<Image
 												src={categoryImages[c.id].url}
 												alt=""
 												fill
-												sizes="88px"
+												sizes="56px"
 											/>
 										) : (
-											<span aria-hidden="true">ELIMAZ</span>
+											<span aria-hidden="true">E</span>
 										)}
-									</div>
-									<div>
-										<strong>{c.name}</strong>
-										<span>
-											{c.children.length
-												? c.children
-														.filter((x) => !x.soon)
-														.map((x) => x.name)
-														.join(" · ")
-												: (departmentOf(c.name)?.note ?? "Khám phá sản phẩm")}
-										</span>
-									</div>
-								</>
-							);
-							// A category with sub-categories in Nhanh opens them in place; the others go straight to their list.
-							return c.children.length ? (
-								<div key={c.id} className="menu-group">
-									<button
-										type="button"
-										aria-expanded={expanded === c.id}
-										onClick={() => setExpanded(expanded === c.id ? null : c.id)}
-									>
-										{face}
-										<ChevronDown aria-hidden="true" size={18} />
-									</button>
-									{expanded === c.id && (
-										<ul>
-											<li>
-												<Link
-													href={"/san-pham?categoryId=" + c.id}
-													onClick={() => setMenu(false)}
-												>
-													Tất cả {c.name}
-												</Link>
-											</li>
-											{c.children.map((x) => (
-												<li key={x.id}>
-													{x.soon ? (
-														<span className="is-soon">
-															{x.name}
-															<small>Sắp ra mắt</small>
-														</span>
-													) : (
-														<Link
-															href={"/san-pham?categoryId=" + x.id}
-															onClick={() => setMenu(false)}
-														>
-															{x.name}
-														</Link>
-													)}
-												</li>
-											))}
-										</ul>
-									)}
-								</div>
-							) : (
-								<Link
-									key={c.id}
-									href={"/san-pham?categoryId=" + c.id}
-									onClick={() => setMenu(false)}
-								>
-									{face}
+									</span>
+									<strong>{c.name}</strong>
 									<ChevronRight aria-hidden="true" size={18} />
 								</Link>
-							);
-						})}
+								{c.children.length > 0 && (
+									<ul className="menu-dept-subs">
+										{c.children.map((x) => (
+											<li key={x.id}>
+												{x.soon ? (
+													<span className="is-soon">
+														{x.name}
+														<small>Sắp ra mắt</small>
+													</span>
+												) : (
+													<Link
+														href={"/san-pham?categoryId=" + x.id}
+														onClick={() => setMenu(false)}
+													>
+														{x.name}
+													</Link>
+												)}
+											</li>
+										))}
+									</ul>
+								)}
+							</section>
+						))}
 					</nav>
 					{upcomingTopLevel(categories, upcoming).length > 0 && (
 						<div className="menu-soon">

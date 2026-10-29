@@ -1691,7 +1691,9 @@ export function createCommerce(config: Config) {
 						now: Date.now(),
 						rules: collectionRules(),
 						clearanceIds:
-							filter.collection === "sieu-uu-dai" && promoFlags().campaigns
+							(filter.collection === "sieu-uu-dai" ||
+								filter.collection === "flash-sale") &&
+							promoFlags().campaigns
 								? clearanceProductIds(
 										campaignSnapshot(config.dataDir),
 										campaignCatalog(),

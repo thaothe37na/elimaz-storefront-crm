@@ -129,6 +129,19 @@ describe("lists the site fills by itself", () => {
 			}).map((p) => p.id),
 		).toEqual(["cut"]);
 	});
+	it("Flash Sale: models on a running sale that is not clearance (those are Siêu ưu đãi)", () => {
+		const rows = [
+			row("cut", 90, 0, 1, 199000),
+			row("sale", 9, 0, 1, 299000),
+			row("full-price", 9),
+		];
+		expect(
+			collectionRows("flash-sale", rows, {
+				...context,
+				clearanceIds: new Set(["cut"]),
+			}).map((p) => p.id),
+		).toEqual(["sale"]);
+	});
 	it("the number of new days comes from CATALOG_NEW_DAYS (default 7, bad values ignored)", () => {
 		expect(collectionRules({}).newDays).toBe(7);
 		expect(collectionRules({ CATALOG_NEW_DAYS: "10" }).newDays).toBe(10);

@@ -2406,28 +2406,41 @@ input[type="search"]::-webkit-search-results-button {
 	font-size: 11px;
 	font-weight: 600;
 }
+/* Phone category menu (approved 29/10): one row per top-level category with a round photo, its Nhanh
+   sub-categories as chips under it. */
 .menu-categories {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
 }
-.menu-categories > a {
+.menu-dept {
+	padding: 14px 0;
+	border-bottom: 1px solid var(--rule);
+}
+.menu-dept-head {
 	display: flex;
 	align-items: center;
-	gap: 16px;
-	padding-right: 12px;
-	background: var(--surface);
+	gap: 14px;
+	min-height: 56px;
 }
-.menu-categories > a > div:not(.menu-category-image) {
+.menu-dept-head strong {
 	flex: 1;
 	min-width: 0;
+	font: 21px / 1.2 var(--font-display);
+	color: var(--brand);
+}
+.menu-dept-head > svg {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	color: var(--muted);
 }
 .menu-category-image {
 	position: relative;
 	flex: none;
-	width: 88px;
-	height: 100px;
+	width: 56px;
+	height: 56px;
 	overflow: hidden;
+	border-radius: 50%;
 	background: var(--surface);
 	display: grid;
 	place-items: center;
@@ -2436,26 +2449,31 @@ input[type="search"]::-webkit-search-results-button {
 	object-fit: cover;
 }
 .menu-category-image > span {
-	font: 12px / 1.1 var(--font-display);
-	letter-spacing: 0.08em;
-	text-align: center;
+	font: 18px / 1 var(--font-display);
 	color: var(--brand);
 }
-.menu-categories strong {
-	display: block;
-	font: 22px / 1.2 var(--font-display);
-	color: var(--brand);
+.menu-dept-subs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 10px 0 0 70px;
+	padding: 0;
+	list-style: none;
 }
-.menu-categories span:not(.menu-category-image > span) {
-	display: block;
-	margin-top: 8px;
-	font-size: 10px;
-	line-height: 1.5;
-	color: var(--muted);
+.menu-dept-subs a,
+.menu-dept-subs .is-soon {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 36px;
+	padding: 0 14px;
+	border: 1px solid var(--rule);
+	border-radius: 18px;
+	background: var(--paper);
+	font-size: 13px;
 }
-.menu-categories > a > svg {
-	width: 18px;
-	height: 18px;
+.menu-dept-subs .is-soon {
+	border-style: dashed;
 }
 .menu-all {
 	width: 100%;
@@ -4867,16 +4885,25 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	font-weight: 600;
 	vertical-align: middle;
 }
+/* Owner 29/10: one compact line read left to right, "ƯU ĐÃI · Tiết kiệm 119.700 ₫ · Còn 13 ngày", instead of three
+   items pushed to the edges of a wide band. */
 .pdp-sale-band {
 	display: flex;
 	flex-wrap: wrap;
-	justify-content: space-between;
-	gap: 8px;
+	align-items: center;
+	gap: 4px 0;
+	width: fit-content;
+	max-width: 100%;
 	margin-top: -8px;
-	padding: 12px;
+	padding: 9px 14px;
 	background: var(--sale-paper);
 	color: var(--sale);
-	font-size: 11px;
+	font-size: 12px;
+}
+.pdp-sale-band > * + *::before {
+	content: "·";
+	margin: 0 10px;
+	opacity: 0.6;
 }
 .pdp-sale-band strong {
 	font-weight: 600;
@@ -9931,59 +9958,28 @@ body:has(.tab-bar) .contact-actions {
 /* Phone menu: the three lists as one row of buttons above the categories; a parent opens its sub-categories in place. */
 .menu-collections {
 	display: grid;
-	grid-auto-flow: column;
-	grid-auto-columns: minmax(0, 1fr);
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 8px;
 }
 .menu-collections a {
-	display: grid;
-	place-items: center;
-	min-height: 48px;
-	padding: 0 6px;
-	background: var(--brand);
-	color: var(--paper);
-	font-size: 12px;
-	font-weight: 600;
-	text-align: center;
-}
-.menu-group > button {
 	display: flex;
 	align-items: center;
-	gap: 16px;
-	width: 100%;
-	padding: 0 12px 0 0;
-	border: 0;
+	gap: 10px;
+	min-height: 52px;
+	padding: 0 14px;
 	background: var(--surface);
-	color: inherit;
-	font: inherit;
-	text-align: left;
+	color: var(--ink);
+	font-size: 13px;
+	font-weight: 600;
 }
-.menu-group > button > div:not(.menu-category-image) {
-	flex: 1;
-	min-width: 0;
-}
-.menu-group > button > svg {
+.menu-collections a svg {
+	flex: none;
 	width: 18px;
 	height: 18px;
 }
-.menu-group > button[aria-expanded="true"] > svg {
-	transform: rotate(180deg);
-}
-.menu-group ul {
-	display: grid;
-	margin: 0;
-	padding: 4px 0 0 104px;
-	list-style: none;
-}
-.menu-group li a {
-	display: flex;
-	align-items: center;
-	min-height: 44px;
-	border-bottom: 1px solid var(--rule);
-	font-size: 14px;
-}
-.menu-group li:first-child a {
-	font-weight: 600;
+.menu-collections a[data-sale] {
+	background: var(--soft-sale);
+	color: var(--sale);
 }
 /* Filter sheet: a sub-category chip (Sơ mi nữ under Áo nữ) is lighter, so the Nhanh tree reads at a glance. */
 .chip.is-sub {
@@ -10003,17 +9999,6 @@ body:has(.tab-bar) .contact-actions {
 	letter-spacing: 0.04em;
 	color: var(--muted);
 }
-/* Stronger than ".menu-categories span" (the card subtitle rule), which would shrink it and add a top margin. */
-.menu-categories .menu-group li .is-soon {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-height: 44px;
-	margin: 0;
-	border-bottom: 1px solid var(--rule);
-	font-size: 14px;
-	line-height: 1.4;
-}
 .desktop-nav-panel .is-soon {
 	padding: 6px 0;
 }
@@ -10025,4 +10010,12 @@ body:has(.tab-bar) .contact-actions {
 	border: 1px dashed var(--rule);
 	font-size: 11px;
 	white-space: nowrap;
+}
+/* Nine entries (four lists + five categories) fit one row on small laptops too: tighter spacing below 1280px. */
+@media (min-width: 1000px) and (max-width: 1279px) {
+	.site-header .desktop-nav {
+		gap: 22px;
+		font-size: 12px;
+		letter-spacing: 0.05em;
+	}
 }

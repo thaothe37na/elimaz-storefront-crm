@@ -93,8 +93,14 @@ export function useCountdown(target: string | undefined) {
 	const h = Math.floor(left / 3600_000),
 		m = Math.floor((left % 3600_000) / 60_000),
 		s = Math.floor((left % 60_000) / 1000);
+	const text = [h, m, s].map((x) => String(x).padStart(2, "0")).join(" : ");
 	return {
 		left,
-		text: [h, m, s].map((x) => String(x).padStart(2, "0")).join(" : "),
+		text,
+		// A sale running for days reads "Còn 13 ngày", not "313 : 18 : 19" (owner 29/10); the last day ticks.
+		label:
+			left >= 86_400_000
+				? `Còn ${Math.floor(left / 86_400_000)} ngày`
+				: `Kết thúc sau ${text}`,
 	};
 }
