@@ -9422,6 +9422,16 @@ body:has(.tab-bar) .contact-actions {
 	gap: 12px;
 	margin-top: 12px;
 }
+/* A slim row right under the banner (owner 29/10: the page frame's 48px top/bottom padding left it floating in a
+   146px-high gap); the home sections' own top padding keeps the space before "Hôm nay mặc gì?". */
+.home-resume.shell-container {
+	padding-block: 0;
+}
+@media (min-width: 1000px) {
+	.home-resume.shell-container {
+		margin-top: 16px;
+	}
+}
 .home-resume > b {
 	flex: none;
 	font-size: 12px;
