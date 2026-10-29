@@ -77,3 +77,18 @@ Better Auth + SQLite `customers.sqlite`: đăng ký email/SĐT liên hệ/mật 
 Email chỉ vào test sink private khi loopback staging, không có endpoint đọc thư. Token/mật khẩu không ghi log. Live không đủ secret/HTTPS/mail transport thì dừng. Chưa có transport email live từ cấu hình ứng dụng. Secret staging sinh một lần trong file private; không đổi khi restart.
 
 Đơn tạo khi đăng nhập được cấp cho customer ID đã xác minh, không gộp theo số điện thoại/email. Đăng xuất chặn đọc đơn tài khoản cả trên thiết bị đã đặt. Guest vẫn có quyền riêng theo cookie phiên; phục hồi guest sau mất phiên chưa triển khai.
+
+## Chạy dev trên máy với dữ liệu thật (29/10)
+
+```bash
+npm run dev:data   # chụp sản phẩm, giá, tồn kho, ảnh, danh mục từ elimaz.com (trang công khai) vào .dev-data/
+npm run dev:live   # website dev ở http://127.0.0.1:4175 dùng bản chụp đó
+```
+
+Admin dev (thư mục `apps/admin-nhanh`) ở http://127.0.0.1:4176, trỏ vào website dev; đăng nhập bằng tài khoản `ADMIN_ACCOUNTS` trong `.env.local`.
+Trong Claude Code: cấu hình `elimaz-dev-web` và `elimaz-dev-admin` trong `.claude/launch.json`.
+
+- Chỉ đọc trang công khai: không cần mã Nhanh, không có đơn hàng hay thông tin khách. Đặt hàng ở đây chỉ tạo đơn thử trên máy, không gửi lên Nhanh.
+- Lần chạy `dev:data` đầu tiên tạo sẵn 2 banner và 5 dịp "Hôm nay mặc gì?" như web thật; sửa trong admin dev được giữ lại khi chụp lại dữ liệu.
+- Giá giảm lấy đúng như lúc chụp; muốn số liệu mới thì chạy lại `npm run dev:data` (không cần tắt server).
+- Địa chỉ giao hàng và phí ship là dữ liệu thử ("Tỉnh/thành thử nghiệm A").

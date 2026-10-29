@@ -17,12 +17,13 @@ import type {
 import { delivery } from "../../features/content/config";
 import { stripAccents } from "../../features/text";
 import { checkoutPause } from "../admin/store";
+import { devSnapshot, snapshotPrice } from "./dev-snapshot";
 import { resolveBanners } from "../banners/rules";
 import { bannerSnapshot } from "../banners/store";
-import { resolveLooks } from "../looks/rules";
-import { lookSnapshot } from "../looks/store";
 import { campaignPrograms, campaignWindows } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
+import { resolveLooks } from "../looks/rules";
+import { lookSnapshot } from "../looks/store";
 import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
 import { type NhanhSettings, readNhanhSettings } from "../nhanh/config";
 import { createNhanhSource, VARIANT_PREFIX } from "../nhanh/source";
@@ -623,6 +624,8 @@ export function createCommerce(config: Config) {
 	validateConfig(config);
 	const nhanh = config.mode === "nhanh" ? openNhanh(config) : null;
 	const store = sqliteStore(config.dataDir);
+	// Local development with the real shop's catalogue (FIXTURE_CATALOG_FILE, fixture mode on localhost only).
+	const snapshot = nhanh ? null : devSnapshot();
 	// One catalogue source for every read below: Nhanh in production, the fixture locally and in tests.
 	const catalogSource = nhanh
 		? {
@@ -634,11 +637,17 @@ export function createCommerce(config: Config) {
 					sourceRead(() => nhanh.catalog().categories),
 				upcoming: (): Category[] => sourceRead(() => nhanh.catalog().upcoming),
 			}
-		: {
-				products: (): PublicProduct[] => products.map(readProduct),
-				categories: (): Category[] => structuredClone(categories),
-				upcoming: (): Category[] => structuredClone(upcomingCategories),
-			};
+		: snapshot
+			? {
+					products: (): PublicProduct[] => structuredClone(snapshot.products),
+					categories: (): Category[] => structuredClone(snapshot.categories),
+					upcoming: (): Category[] => [],
+				}
+			: {
+					products: (): PublicProduct[] => products.map(readProduct),
+					categories: (): Category[] => structuredClone(categories),
+					upcoming: (): Category[] => structuredClone(upcomingCategories),
+				};
 	const campaignCatalog = catalogSource.products;
 	// What is on sale comes from Nhanh only (product status): the website is one more sales channel (owner 28/10).
 	function listProducts() {
@@ -736,6 +745,19 @@ export function createCommerce(config: Config) {
 				size: v.size as string,
 				unitPrice: v.unitPrice,
 				available: v.publication === "SELLABLE" ? v.available : 0,
+			};
+		}
+		if (snapshot) {
+			const s = snapshot.products
+				.flatMap((p) => p.variants)
+				.find((v) => v.id === variantId);
+			if (!s) throw new CommerceError("VARIANT_UNAVAILABLE", 409);
+			return {
+				id: variantId,
+				color: s.color,
+				size: s.size,
+				unitPrice: snapshotPrice(s),
+				available: s.available,
 			};
 		}
 		const v = products

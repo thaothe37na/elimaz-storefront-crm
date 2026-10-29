@@ -4,6 +4,8 @@
   "version": "0.1.0",
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1 --port 4175",
+    "dev:data": "node scripts/dev-data.mjs",
+    "dev:live": "FIXTURE_CATALOG_FILE=.dev-data/catalog.json FIXTURE_DATA_DIR=.dev-data PROMO_CAMPAIGNS_ENABLED=1 next dev --hostname 127.0.0.1 --port 4175",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1 --port 4175",
     "typecheck": "tsc --noEmit",

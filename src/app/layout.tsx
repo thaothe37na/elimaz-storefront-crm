@@ -104,6 +104,9 @@ export default function Layout({ children }: { children: ReactNode }) {
 		<html
 			lang="vi"
 			className={`${bodyFont.variable} ${displayFont.variable}`}
+			// Browser extensions add their own classes to <html> before React loads ("mdl-js"); ignore that one
+			// element's attributes so dev mode stops reporting a mismatch the site did not cause. Children are still checked.
+			suppressHydrationWarning
 			// Public Turnstile site key for the "Tôi là con người" check; absent = check off.
 			data-turnstile={turnstileSiteKey()}
 			// Free-shipping threshold for client cards that add to the cart (QuickAdd → AddedToast).
