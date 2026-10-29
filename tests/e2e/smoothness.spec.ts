@@ -62,7 +62,10 @@ test("checkout keeps what was typed after a trip back to the cart", async ({
 		.getByRole("option", { name: "Phường thử nghiệm A", exact: true })
 		.click();
 	await page.goto("/gio-hang");
-	await page.getByRole("link", { name: "Tiếp tục đặt hàng" }).click();
+	await page
+		.locator(".cart-summary")
+		.getByRole("link", { name: /^Đặt hàng \(/ })
+		.click();
 	await expect(page.getByLabel("Họ và tên", { exact: true })).toHaveValue(
 		"Nguyễn Thị Lan",
 	);

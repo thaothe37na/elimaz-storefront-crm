@@ -158,7 +158,7 @@ for (const [width, height] of widths)
 								.getByRole("link", { name: "Đặt hàng" })
 						: page
 								.locator(".cart-summary")
-								.getByRole("link", { name: "Tiếp tục đặt hàng" });
+								.getByRole("link", { name: /^Đặt hàng \(/ });
 				await expect(go).toBeInViewport();
 
 				await page.goto("/dat-hang");

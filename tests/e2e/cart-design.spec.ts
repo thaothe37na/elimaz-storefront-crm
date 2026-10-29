@@ -50,7 +50,7 @@ test("editing color/size merges the target SKU and retains only IDs and quantiti
 	await page.reload();
 	await expect(page.getByText("Đen / M", { exact: true })).toBeVisible();
 });
-test("removal is immediate, can be undone in place, and keeps the cart on screen", async ({
+test("removal asks first, can be undone in place, and keeps the cart on screen", async ({
 	page,
 }) => {
 	await cart(page, [
@@ -63,9 +63,16 @@ test("removal is immediate, can be undone in place, and keeps the cart on screen
 	});
 	await removeShirt.scrollIntoViewIfNeeded();
 	const scrolled = await page.evaluate(() => scrollY);
+	// Owner 29/10: a confirm first; "Giữ lại trong giỏ" changes nothing.
 	await removeShirt.click();
-	// No confirm panel and no "Đang kiểm tra giỏ hàng…" flash: the row goes, the rest stays.
-	await expect(page.getByRole("dialog")).toHaveCount(0);
+	const ask = page.getByRole("dialog", { name: "Xóa sản phẩm này khỏi giỏ?" });
+	await expect(ask).toContainText("Sơ mi cổ đức dài tay");
+	await expect(ask).toContainText("Hồng / M · SL 1");
+	await ask.getByRole("button", { name: "Giữ lại trong giỏ" }).click();
+	await expect(ask).toHaveCount(0);
+	await expect(page.locator(".cart-item")).toHaveCount(2);
+	await removeShirt.click();
+	await ask.getByRole("button", { name: "Xóa", exact: true }).click();
 	await expect(page.locator(".cart-item")).toHaveCount(1);
 	await expect(page.getByText("Đang kiểm tra giỏ hàng…")).toHaveCount(0);
 	// The undo strip sits where the row was (first), focused, and the page did not scroll.
@@ -83,9 +90,11 @@ test("removal is immediate, can be undone in place, and keeps the cart on screen
 		"Sơ mi cổ đức dài tay",
 	);
 	await expect(undo).toHaveCount(0);
+	// "−" at quantity 1 asks too.
 	await page
-		.getByRole("button", { name: "Bỏ Sơ mi cổ đức dài tay", exact: true })
+		.getByRole("button", { name: "Giảm số lượng Sơ mi cổ đức dài tay" })
 		.click();
+	await ask.getByRole("button", { name: "Xóa", exact: true }).click();
 	await expect(page.locator(".cart-item")).toHaveCount(1);
 	// The undo offer disappears by itself after 6 seconds.
 	await expect(undo).toHaveCount(0, { timeout: 8000 });
@@ -118,7 +127,7 @@ test("a stale edit cannot overwrite a quantity changed in another tab", async ({
 	).toBe(2);
 	await other.close();
 });
-test("short stock can be corrected explicitly and unavailable lines block checkout", async ({
+test("short stock must be corrected or unticked; a line no longer sold waits apart and does not block", async ({
 	page,
 }) => {
 	await cart(page, [
@@ -128,14 +137,33 @@ test("short stock can be corrected explicitly and unavailable lines block checko
 	await expect(
 		page.getByText("Chỉ còn 3 sản phẩm; bạn đang chọn 4."),
 	).toBeVisible();
+	// The missing SKU sits under "Tạm hết hàng", cannot be ticked, and is not counted.
+	await expect(page.getByText("Tạm hết hàng (1)")).toBeVisible();
+	await expect(
+		page.getByRole("checkbox", { name: "Chọn mua sản phẩm" }),
+	).toBeDisabled();
+	const order = page
+		.locator(".cart-summary")
+		.getByRole("link", { name: /^Đặt hàng \(/ });
+	await expect(order).toHaveCount(0);
 	await page.getByRole("button", { name: "Cập nhật còn 3" }).click();
+	await expect(order).toHaveText(/Đặt hàng \(3\)/);
+	// Unticking the only line leaves nothing to order.
+	await page
+		.getByRole("checkbox", { name: "Chọn mua Chân váy chữ A xòe" })
+		.uncheck();
+	await expect(order).toHaveCount(0);
 	await expect(
-		page.getByRole("link", { name: "Tiếp tục đặt hàng" }),
-	).toHaveCount(0);
+		page
+			.locator(".cart-summary")
+			.getByRole("button", { name: "Chọn món để đặt hàng" }),
+	).toBeDisabled();
 	await page.getByRole("button", { name: "Bỏ sản phẩm", exact: true }).click();
-	await expect(
-		page.getByRole("link", { name: "Tiếp tục đặt hàng" }),
-	).toBeVisible();
+	await page
+		.getByRole("dialog", { name: "Xóa sản phẩm này khỏi giỏ?" })
+		.getByRole("button", { name: "Xóa", exact: true })
+		.click();
+	await expect(page.locator(".cart-item")).toHaveCount(1);
 });
 for (const width of [390, 1440])
 	test(`cart and variant editor layout at ${width}`, async ({ page }) => {

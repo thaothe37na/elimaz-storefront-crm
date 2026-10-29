@@ -285,7 +285,10 @@ test("cart shows free-shipping progress and checkout applies the same threshold"
 		"aria-valuenow",
 		"500000",
 	);
-	await page.getByRole("link", { name: "Tiếp tục đặt hàng" }).click();
+	await page
+		.locator(".cart-summary")
+		.getByRole("link", { name: /^Đặt hàng \(/ })
+		.click();
 	await page
 		.getByLabel("Họ và tên", { exact: true })
 		.fill("Khách thử freeship");

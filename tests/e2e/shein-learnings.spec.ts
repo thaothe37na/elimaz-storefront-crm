@@ -55,7 +55,7 @@ for (const width of [390, 1440])
 		const bar = page.locator(".cart-total-bar");
 		if (width < 1000) {
 			await expect(bar).toBeVisible();
-			await expect(bar).toContainText("Tạm tính · 1 sản phẩm");
+			await expect(bar).toContainText("Tạm tính (1 món)");
 			// Nothing on the page hides behind the bar.
 			await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
 			const foot = await page.locator(".focus-footer").boundingBox();

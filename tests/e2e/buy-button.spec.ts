@@ -71,7 +71,7 @@ for (const width of [390, 1440]) {
 		const next =
 			width < 1000
 				? page.locator(".cart-total-bar .button")
-				: page.getByRole("link", { name: "Tiếp tục đặt hàng" });
+				: page.getByRole("link", { name: /^Đặt hàng \(/ });
 		await expect(next).toBeVisible();
 		expect(await colours(next)).toEqual([BRICK, "rgb(255, 255, 255)"]);
 

@@ -1,10 +1,11 @@
 "use client";
 import { Check, ChevronDown, Truck } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { cartItems, useTrackOnce } from "../features/analytics/track";
 import { itemsLabel } from "../features/cart/model";
+import { selectedLines, useCartSkip } from "../features/cart/selection";
 import { useCart } from "../features/cart/store";
 import {
 	type DeliveryEstimate as DeliveryEstimateValue,
@@ -79,8 +80,27 @@ export function Checkout({
 	/** Same threshold the server quote applies (site config); unset shows nothing. */
 	freeShipThreshold?: number;
 } = {}) {
-	const cart = useCart(),
-		{ items, status, retry } = useProducts(cart.map((l) => l.variantId)),
+	// Only what was ticked in the cart and can be bought now (owner 29/10); the rest stays in the cart, and the
+	// post-order cleanup removes only what this order bought.
+	const all = useCart(),
+		skip = useCartSkip(),
+		ticked = useMemo(() => selectedLines(all, skip), [all, skip]),
+		{ items, status, retry } = useProducts(ticked.map((l) => l.variantId)),
+		cart = useMemo(
+			() =>
+				status === "ready"
+					? selectedLines(
+							ticked,
+							new Set(),
+							(id) =>
+								!items.some((p) =>
+									p.variants.some((v) => v.id === id && v.available > 0),
+								),
+						)
+					: ticked,
+			[ticked, items, status],
+		),
+		leftInCart = all.length - cart.length,
 		router = useRouter();
 	const [hydrated, setHydrated] = useState(false),
 		[recipient, setRecipient] = useState({
@@ -470,6 +490,14 @@ export function Checkout({
 					x.line.quantity,
 			0,
 		);
+	// List prices of the same lines: the difference to "Tiền hàng" after sale prices is the saving shown in brick.
+	const listTotal = Math.max(
+		merchandise,
+		resolved.reduce(
+			(sum, x) => sum + (x.variant ? x.variant.unitPrice : 0) * x.line.quantity,
+			0,
+		),
+	);
 	const couponAmount = quote
 		? (quote.promotion?.coupon?.amount ?? null)
 		: couponPreview;
@@ -530,6 +558,16 @@ export function Checkout({
 				<button className="button" type="button" onClick={retry}>
 					Thử lại
 				</button>
+			</div>
+		);
+	if (!cart.length && !pending && all.length > 0 && status === "ready")
+		return (
+			<div className="shell-container state-page">
+				<h1>Chưa chọn món nào để đặt</h1>
+				<p>Quay lại giỏ hàng và tích chọn những món bạn muốn mua.</p>
+				<Link className="button full" href="/gio-hang">
+					Quay lại giỏ hàng
+				</Link>
 			</div>
 		);
 	if (!cart.length && !pending)
@@ -684,23 +722,49 @@ export function Checkout({
 														{line.quantity}
 													</p>
 												)}
-												<span>
-													{variant
-														? money(
+												{variant &&
+												unitOf(line.variantId, variant.unitPrice) <
+													variant.unitPrice ? (
+													<span className="checkout-price is-sale">
+														<b>
+															{money(
 																unitOf(line.variantId, variant.unitPrice) *
 																	line.quantity,
-															)
-														: "—"}
-												</span>
+															)}
+														</b>{" "}
+														<s>{money(variant.unitPrice * line.quantity)}</s>
+													</span>
+												) : (
+													<span>
+														{variant
+															? money(
+																	unitOf(line.variantId, variant.unitPrice) *
+																		line.quantity,
+																)
+															: "—"}
+													</span>
+												)}
 											</div>
 										</article>
 									);
 								})}
 							</div>
+							{leftInCart > 0 && status === "ready" && (
+								<p className="checkout-left-note">
+									{leftInCart} món chưa chọn hoặc tạm hết hàng vẫn nằm trong
+									giỏ, không có trong đơn này.
+								</p>
+							)}
 							<div className="line-pair">
 								<span>Tiền hàng</span>
-								<span>{money(merchandise)}</span>
+								<span>{money(listTotal)}</span>
 							</div>
+							{listTotal > merchandise && (
+								<div className="line-pair discount">
+									<span>Giảm giá</span>
+									<span>−{money(listTotal - merchandise)}</span>
+								</div>
+							)}
 							{couponCode && couponAmount != null && (
 								<div className="line-pair discount" data-testid="coupon-line">
 									<span>Mã ưu đãi {couponCode}</span>
@@ -728,6 +792,11 @@ export function Checkout({
 								<span>{payable != null ? "Tổng đơn hàng" : "Tiền hàng"}</span>
 								<span data-testid="checkout-total">{money(totalValue)}</span>
 							</div>
+							{listTotal > merchandise && (
+								<p className="checkout-saved">
+									Bạn tiết kiệm {money(listTotal - merchandise)}
+								</p>
+							)}
 							<p className="checkout-cod">
 								Thanh toán khi nhận hàng (COD) · được kiểm tra hàng trước khi
 								trả tiền

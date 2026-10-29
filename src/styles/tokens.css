@@ -7,7 +7,8 @@
 	--paper: #fff;
 	--surface: #f5f5f5;
 	--rule: #e5e5e5;
-	--error: #a32828;
+	/* One red on the whole site (owner 29/10: "màu đỏ cho nó đồng bộ hết"): errors use the brick of the buy buttons. */
+	--error: #9d3f35;
 	/* Add-to-cart (owner 2026-10-29): brick, the sale red of the top bar and banners. White text 6.6:1. */
 	--buy: #9d3f35;
 	--buy-hover: #7f322a;

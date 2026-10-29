@@ -4835,7 +4835,7 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 }
 /* Flash sale display (design packet 10 / ProductSale). */
 :root {
-	--sale: #9d3f35;
+	--sale: var(--buy);
 	--sale-paper: #f7f7f7;
 }
 .sale-tag {
@@ -9471,4 +9471,382 @@ body:has(.tab-bar) .contact-actions {
 }
 .home-resume i.is-sale {
 	color: var(--sale, #9d3f35);
+}
+
+/* Cart redesign (owner 29/10, approved mockup docs/storefront/gio-hang-banner-2026-10-29): tick what to buy, confirm
+   before removing, sale prices in brick with the list price struck, sold-out lines grouped at the bottom. */
+.cart-tick {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	cursor: pointer;
+	font-size: 13px;
+	font-weight: 600;
+}
+.cart-tick input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+}
+/* A 44px tap area around the 20px box. */
+.cart-tick::before {
+	content: "";
+	position: absolute;
+	inset: -12px;
+}
+.cart-box {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	border: 1.5px solid #8c8c8c;
+	border-radius: 4px;
+	background: var(--paper);
+	transition:
+		background 150ms,
+		border-color 150ms;
+}
+.cart-box svg {
+	width: 14px;
+	height: 14px;
+	color: var(--paper);
+	stroke-width: 3;
+	opacity: 0;
+}
+.cart-box i {
+	width: 10px;
+	height: 2px;
+	background: var(--paper);
+}
+.cart-tick input:checked + .cart-box,
+.cart-tick input:indeterminate + .cart-box {
+	background: var(--brand);
+	border-color: var(--brand);
+}
+.cart-tick input:checked + .cart-box svg {
+	opacity: 1;
+}
+.cart-tick input:focus-visible + .cart-box {
+	outline: 2px solid var(--brand);
+	outline-offset: 2px;
+}
+.cart-tick.is-disabled {
+	cursor: default;
+}
+.cart-tick input:disabled:not(:checked) + .cart-box {
+	background: var(--surface);
+	border-color: #c8c8c8;
+}
+.cart-select-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 14px 0 12px;
+	border-bottom: 1px solid var(--rule);
+}
+.cart-remove-picked {
+	font-size: 12px;
+	color: var(--muted);
+}
+.cart-remove-picked:disabled {
+	opacity: 0.45;
+	text-decoration: none;
+	cursor: default;
+}
+.cart-page .freeship-progress {
+	padding: 12px 14px;
+	background: var(--surface);
+}
+.cart-page .freeship-progress p {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+}
+.cart-page .freeship-progress p svg {
+	width: 15px;
+	height: 15px;
+}
+.freeship-progress.is-free {
+	color: var(--success);
+	font-weight: 600;
+}
+.freeship-progress.is-free > span > span {
+	background: var(--success);
+}
+.cart-item {
+	grid-template-columns: 20px 84px minmax(0, 1fr);
+	gap: 12px;
+	align-items: start;
+}
+.cart-item > .cart-tick {
+	margin-top: 46px;
+}
+.cart-photo {
+	position: relative;
+}
+.cart-off {
+	position: absolute;
+	z-index: 1;
+	left: 0;
+	top: 0;
+	padding: 2px 6px;
+	background: var(--buy);
+	color: var(--paper);
+	font-size: 10.5px;
+	font-weight: 700;
+}
+.cart-item-info {
+	gap: 8px;
+}
+.cart-item-top {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 8px;
+	align-items: start;
+}
+.cart-remove {
+	margin: -8px -8px 0 0;
+	color: #777;
+}
+.cart-remove svg {
+	width: 18px;
+	height: 18px;
+}
+.cart-variant {
+	justify-self: start;
+	align-self: flex-start;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 32px;
+	padding: 4px 8px 4px 12px;
+	border: 1px solid var(--rule);
+	border-radius: 999px;
+	background: var(--paper);
+	font-size: 12px;
+}
+.cart-variant svg {
+	width: 14px;
+	height: 14px;
+}
+.cart-price {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 8px;
+	margin: 0;
+}
+.cart-price strong {
+	font-size: 15px;
+	font-weight: 700;
+}
+.cart-price.is-sale strong {
+	color: var(--buy);
+}
+.cart-price .price-list {
+	margin: 0;
+	font-size: 12px;
+	font-weight: 400;
+}
+.cart-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+}
+.cart-tag {
+	padding: 2px 7px;
+	border: 1px solid color-mix(in srgb, var(--buy) 30%, var(--paper));
+	color: var(--buy);
+	font-size: 11px;
+	font-weight: 600;
+}
+.cart-tag.is-sale {
+	border-color: transparent;
+	background: color-mix(in srgb, var(--buy) 7%, var(--paper));
+}
+.cart-alert {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	margin: 0;
+	padding: 8px 10px;
+	background: color-mix(in srgb, var(--buy) 7%, var(--paper));
+	color: var(--buy);
+	font-size: 12px;
+	font-weight: 600;
+}
+.cart-alert .text-link {
+	min-height: 28px;
+	color: var(--ink);
+	font-size: 12px;
+}
+.cart-item.is-off .cart-photo,
+.cart-item.is-off .cart-price,
+.cart-item.is-off .cart-variant,
+.cart-item.is-off .cart-tags {
+	opacity: 0.55;
+}
+.cart-group-title {
+	margin: 22px 0 0;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--rule);
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 600;
+}
+.line-pair.discount > span:first-child,
+.line-pair.discount > span:last-child {
+	color: var(--buy);
+	font-weight: 600;
+}
+.cart-saved,
+.checkout-saved {
+	justify-self: end;
+	align-self: flex-end;
+	width: fit-content;
+	margin: -4px 0 0 auto;
+	padding: 3px 8px;
+	background: color-mix(in srgb, var(--buy) 7%, var(--paper));
+	color: var(--buy);
+	font-size: 12px;
+	font-weight: 700;
+}
+.cart-summary .button svg {
+	width: 17px;
+	height: 17px;
+}
+.cart-summary button.button:disabled,
+.cart-total-bar button.button:disabled {
+	background: color-mix(in srgb, var(--buy) 40%, var(--paper));
+	border-color: color-mix(in srgb, var(--buy) 40%, var(--paper));
+	cursor: default;
+}
+/* Phone bar: tick all · total and savings · order button */
+.cart-total-bar {
+	grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.cart-total-bar .cart-tick {
+	flex-direction: column;
+	gap: 3px;
+	font-size: 11px;
+}
+.cart-total-text {
+	justify-items: end;
+	text-align: right;
+}
+.cart-total-saved {
+	color: var(--buy);
+	font-weight: 600;
+}
+.cart-total-bar .button {
+	min-width: 0;
+	padding-inline: 16px;
+}
+/* Confirm before removing (bottom sheet on phones like the other dialogs) */
+.cart-confirm {
+	display: grid;
+	gap: 14px;
+}
+.cart-confirm-who {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 12px;
+	align-items: center;
+	padding: 10px;
+	background: var(--surface);
+	font-size: 13px;
+}
+.cart-confirm-who small {
+	display: block;
+	margin-top: 2px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.cart-confirm-who strong {
+	font-weight: 500;
+}
+.cart-confirm-photos {
+	display: flex;
+}
+.cart-confirm-photos > * {
+	width: 44px;
+	height: 59px;
+	object-fit: cover;
+	border: 2px solid var(--paper);
+}
+.cart-confirm-photos > * + * {
+	margin-left: -14px;
+}
+.cart-confirm-photos > :only-child {
+	width: 56px;
+	height: 75px;
+	border: 0;
+}
+.cart-confirm-actions {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+.cart-confirm-actions > :only-child {
+	grid-column: 1 / -1;
+}
+.cart-confirm-actions .button {
+	min-height: 46px;
+	padding-inline: 10px;
+	white-space: normal;
+}
+.cart-confirm-actions svg {
+	width: 16px;
+	height: 16px;
+}
+.cart-confirm-keep {
+	justify-self: center;
+	min-height: 36px;
+	color: var(--muted);
+	font-size: 12.5px;
+}
+/* Checkout order box: sale prices in brick, list price struck, the saving, what stays in the cart */
+.checkout-price.is-sale b {
+	color: var(--buy);
+	font-weight: 700;
+}
+.checkout-price s {
+	color: #999;
+	font-size: 11.5px;
+	font-weight: 400;
+}
+.checkout-left-note {
+	margin: 0;
+	padding: 8px 10px;
+	border: 1px dashed #ccc;
+	color: var(--muted);
+	font-size: 12px;
+}
+@media (min-width: 1000px) {
+	.cart-item {
+		grid-template-columns: 20px 104px minmax(0, 1fr);
+		gap: 16px;
+	}
+	.cart-item > .cart-tick {
+		margin-top: 60px;
+	}
+}
+
+/* Narrow phones (320px) with a large quantity: "Thành tiền" drops under the quantity instead of widening the page. */
+.cart-item .cart-item-actions {
+	flex-wrap: wrap;
+	row-gap: 6px;
+}
+.cart-item .cart-line-total {
+	white-space: nowrap;
+}
+.cart-total-text strong {
+	white-space: nowrap;
 }

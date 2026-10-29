@@ -11,6 +11,7 @@ import {
 	replaceCartLine,
 	writableCartState,
 } from "./model";
+import { carrySkip } from "./selection";
 
 const key = "elimaz-cart-v1",
 	event = "elimaz-cart-change";
@@ -60,42 +61,61 @@ export function cartWriteMessage(error: unknown) {
 		return "Chưa thể cập nhật giỏ lúc này. Vui lòng thử lại sau ít giây.";
 	return null;
 }
-export function addToCart(line: CartLine) {
-	return changeCart((state) => ({
+export async function addToCart(line: CartLine) {
+	await changeCart((state) => ({
 		...state,
 		lines: addCartLine(state.lines, line),
 	}));
+	// Something just added is meant to be bought: it comes in ticked.
+	carrySkip(undefined, line.variantId);
 }
 export function useCart() {
 	const raw = useSyncExternalStore(subscribe, snapshot, () => "");
 	return useMemo(() => parseCart(raw), [raw]);
 }
-export function replaceInCart(
+export async function replaceInCart(
 	expected: CartLine,
 	replacement: CartLine,
 	available: number,
 ) {
-	return changeCart((state) => ({
+	await changeCart((state) => ({
 		...state,
 		lines: replaceCartLine(state.lines, expected, replacement, available),
 	}));
+	if (replacement.variantId !== expected.variantId)
+		carrySkip(expected.variantId, replacement.variantId);
 }
 export function confirmRemoveFromCart(expected: CartLine) {
+	return confirmRemoveManyFromCart([expected]);
+}
+/** "Xóa đã chọn": all lines or none, in one write (a line changed in another tab stops the whole removal). */
+export function confirmRemoveManyFromCart(expected: CartLine[]) {
 	return changeCart((state) => ({
 		...state,
-		lines: removeCartLineChecked(state.lines, expected),
+		lines: expected.reduce(
+			(lines, line) => removeCartLineChecked(lines, line),
+			state.lines,
+		),
 	}));
 }
 /** "Hoàn tác" after a remove: the line goes back where it was (merged if the same SKU was added again meanwhile). */
 export function restoreToCart(line: CartLine, index: number) {
-	return changeCart((state) => {
-		const merged = addCartLine(state.lines, line);
-		if (state.lines.some((l) => l.variantId === line.variantId))
-			return { ...state, lines: merged };
-		const restored = merged.filter((l) => l.variantId !== line.variantId);
-		restored.splice(Math.min(index, restored.length), 0, line);
-		return { ...state, lines: restored };
-	});
+	return restoreManyToCart([{ line, index }]);
+}
+/** Undo of a removal of one or several lines (lowest index first), in one write. */
+export function restoreManyToCart(items: { line: CartLine; index: number }[]) {
+	return changeCart((state) => ({
+		...state,
+		lines: [...items]
+			.sort((a, b) => a.index - b.index)
+			.reduce((lines, { line, index }) => {
+				const merged = addCartLine(lines, line);
+				if (lines.some((l) => l.variantId === line.variantId)) return merged;
+				const restored = merged.filter((l) => l.variantId !== line.variantId);
+				restored.splice(Math.min(index, restored.length), 0, line);
+				return restored;
+			}, state.lines),
+	}));
 }
 // A draft decrement may remain above stock; checkout stays blocked until resolved.
 export function reduceInCart(expected: CartLine) {
