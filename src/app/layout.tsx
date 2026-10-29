@@ -12,6 +12,11 @@ import { NetworkStatus } from "../components/NetworkStatus";
 import { PageTransition } from "../components/PageTransition";
 import { READY_GUARD, ReadyFlag } from "../components/ReadyFlag";
 import { TabBar } from "../components/TabBar";
+import { categoryScope } from "../features/catalog/category-tree";
+import {
+	COLLECTIONS,
+	type CollectionLink,
+} from "../features/catalog/collections";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { announcementLines } from "../features/content/config";
 import { customerAuthAvailable } from "../server/auth/config";
@@ -81,15 +86,21 @@ export default function Layout({ children }: { children: ReactNode }) {
 		[];
 	let upcoming: typeof categories = [];
 	let categoryImages: Record<string, { url: string; alt: string }> = {};
+	let collections: CollectionLink[] = [];
 	try {
 		const api = readCommerce();
 		categories = api.categories();
 		upcoming = api.upcomingCategories();
+		// Only lists that have models now: "Siêu ưu đãi" stays out of the menu while no clearance campaign runs.
+		collections = COLLECTIONS.filter(
+			(c) => api.catalog({ collection: c.key, size: 1 }).total > 0,
+		).map(({ key, name }) => ({ key, name }));
 		const items: PublicProduct[] = api.catalog({ size: 100 }).items;
 		categoryImages = Object.fromEntries(
 			categories.flatMap((c) => {
+				const scope = categoryScope(categories, c.id);
 				const item = items.find(
-					(p) => p.categoryId === c.id && p.mediaStatus === "AVAILABLE",
+					(p) => scope.has(p.categoryId) && p.mediaStatus === "AVAILABLE",
 				);
 				const photo = item
 					? Object.values(item.galleryByColor)[0]?.[0]
@@ -129,6 +140,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 				)}
 				<Header
 					categories={categories}
+					collections={collections}
 					offers={promoFlags().flash}
 					announcements={announcementLines(siteConfig().freeShipThreshold)}
 				/>
@@ -144,6 +156,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 				/>
 				<TabBar
 					categories={categories}
+					collections={collections}
 					upcoming={upcoming}
 					categoryImages={categoryImages}
 					offers={promoFlags().flash}

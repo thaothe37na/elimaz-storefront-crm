@@ -67,6 +67,8 @@ export const categoriesSchema = z.array(
 		name: z.string(),
 		/** Nhanh category "Ảnh" (absolute nvncdn.com URL), when staff set one. */
 		image: z.string().optional(),
+		/** Nhanh "Danh mục cha": the parent's id when this is a sub-category (Áo nữ → Sơ mi nữ). */
+		parentId: z.string().optional(),
 	}),
 );
 export const catalogSchema = z.strictObject({

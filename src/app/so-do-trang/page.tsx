@@ -1,4 +1,8 @@
 import Link from "../../components/SmartLink";
+import {
+	COLLECTIONS,
+	collectionHref,
+} from "../../features/catalog/collections";
 import { pages, pendingPages } from "../../features/content/config";
 import { guides } from "../../features/content/guides";
 import { readCommerce } from "../../server/commerce/read";
@@ -19,6 +23,7 @@ export default function Page() {
 				["Trang chủ", "/"],
 				["Tất cả sản phẩm", "/san-pham"],
 				["Danh mục", "/danh-muc"],
+				...COLLECTIONS.map((c) => [c.name, collectionHref(c.key)] as const),
 				...categories.map(
 					(c) => [c.name, "/san-pham?categoryId=" + c.id] as const,
 				),

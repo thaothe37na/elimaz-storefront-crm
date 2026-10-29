@@ -1,3 +1,4 @@
+import { categoryScope, categoryTree } from "../features/catalog/category-tree";
 import { LayoutGrid } from "lucide-react";
 import { HomeFlash } from "../components/HomeFlash";
 import { HomeLooks } from "../components/HomeLooks";
@@ -96,11 +97,13 @@ export default function Page() {
 			<HomeResume />
 			{looks.length === 0 && (
 				<nav className="home-circles" aria-label="Danh mục">
-					{categories.map((c) => {
-						// The category photo staff set in Nhanh, else the first photographed product of the category.
+					{categoryTree(categories).map((c) => {
+						// The category photo staff set in Nhanh, else the first photographed product of the category (a parent:
+						// of its sub-categories).
+						const scope = categoryScope(categories, c.id);
 						const photo = c.image
 							? { url: c.image }
-							: photoOf(available.find((p) => p.categoryId === c.id));
+							: photoOf(available.find((p) => scope.has(p.categoryId)));
 						return (
 							<Link href={"/san-pham?categoryId=" + c.id} key={c.id}>
 								<span className="home-circle">

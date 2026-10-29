@@ -1,6 +1,7 @@
 "use client";
 import {
 	ArrowRight,
+	ChevronDown,
 	ChevronRight,
 	Heart,
 	House,
@@ -13,6 +14,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { authRequest } from "../features/account/client";
 import { useCart } from "../features/cart/store";
+import { categoryTree } from "../features/catalog/category-tree";
+import {
+	type CollectionLink,
+	collectionHref,
+} from "../features/catalog/collections";
 import { departmentOf } from "../features/catalog/departments";
 import type { Category } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
@@ -33,12 +39,15 @@ const hiddenOn = (path: string) =>
  */
 export function TabBar({
 	categories,
+	collections = [],
 	upcoming = [],
 	categoryImages = {},
 	offers = false,
 	accounts = true,
 }: {
 	categories: Category[];
+	/** Lists the site fills by itself that have models now (Sản phẩm mới, Dành cho bạn, Siêu ưu đãi). */
+	collections?: CollectionLink[];
 	/** Categories created in Nhanh with nothing on sale yet ("Sắp ra mắt"). */
 	upcoming?: Category[];
 	categoryImages?: Record<string, { url: string; alt: string }>;
@@ -49,6 +58,7 @@ export function TabBar({
 	const path = usePathname();
 	const count = useCart().reduce((n, line) => n + line.quantity, 0);
 	const [menu, setMenu] = useState(false),
+		[expanded, setExpanded] = useState<string | null>(null),
 		[account, setAccount] = useState<string | null | undefined>(undefined);
 	useEffect(() => {
 		if (!menu) return;
@@ -124,34 +134,90 @@ export function TabBar({
 				}
 			>
 				<div className="menu-body">
+					{collections.length > 0 && (
+						<nav className="menu-collections" aria-label="Gợi ý mua sắm">
+							{collections.map((c) => (
+								<Link
+									key={c.key}
+									href={collectionHref(c.key)}
+									onClick={() => setMenu(false)}
+								>
+									{c.name}
+								</Link>
+							))}
+						</nav>
+					)}
 					<nav className="menu-categories" aria-label="Danh mục sản phẩm">
-						{categories.map((c) => (
-							<Link
-								key={c.id}
-								href={"/san-pham?categoryId=" + c.id}
-								onClick={() => setMenu(false)}
-							>
-								<div className="menu-category-image">
-									{categoryImages[c.id] ? (
-										<Image
-											src={categoryImages[c.id].url}
-											alt=""
-											fill
-											sizes="88px"
-										/>
-									) : (
-										<span aria-hidden="true">ELIMAZ</span>
+						{categoryTree(categories).map((c) => {
+							const face = (
+								<>
+									<div className="menu-category-image">
+										{categoryImages[c.id] ? (
+											<Image
+												src={categoryImages[c.id].url}
+												alt=""
+												fill
+												sizes="88px"
+											/>
+										) : (
+											<span aria-hidden="true">ELIMAZ</span>
+										)}
+									</div>
+									<div>
+										<strong>{c.name}</strong>
+										<span>
+											{c.children.length
+												? c.children.map((x) => x.name).join(" · ")
+												: (departmentOf(c.name)?.note ?? "Khám phá sản phẩm")}
+										</span>
+									</div>
+								</>
+							);
+							// A category with sub-categories in Nhanh opens them in place; the others go straight to their list.
+							return c.children.length ? (
+								<div key={c.id} className="menu-group">
+									<button
+										type="button"
+										aria-expanded={expanded === c.id}
+										onClick={() => setExpanded(expanded === c.id ? null : c.id)}
+									>
+										{face}
+										<ChevronDown aria-hidden="true" size={18} />
+									</button>
+									{expanded === c.id && (
+										<ul>
+											<li>
+												<Link
+													href={"/san-pham?categoryId=" + c.id}
+													onClick={() => setMenu(false)}
+												>
+													Tất cả {c.name}
+												</Link>
+											</li>
+											{c.children.map((x) => (
+												<li key={x.id}>
+													<Link
+														href={"/san-pham?categoryId=" + x.id}
+														onClick={() => setMenu(false)}
+													>
+														{x.name}
+													</Link>
+												</li>
+											))}
+										</ul>
 									)}
 								</div>
-								<div>
-									<strong>{c.name}</strong>
-									<span>
-										{departmentOf(c.name)?.note ?? "Khám phá sản phẩm"}
-									</span>
-								</div>
-								<ChevronRight aria-hidden="true" size={18} />
-							</Link>
-						))}
+							) : (
+								<Link
+									key={c.id}
+									href={"/san-pham?categoryId=" + c.id}
+									onClick={() => setMenu(false)}
+								>
+									{face}
+									<ChevronRight aria-hidden="true" size={18} />
+								</Link>
+							);
+						})}
 					</nav>
 					{upcoming.length > 0 && (
 						<div className="menu-soon">

@@ -228,17 +228,32 @@ export function projectCatalog(
 			})),
 		});
 	}
-	// Names, order ("Thứ tự", unset ones after in Nhanh's id order) and image come straight from Nhanh; a category
-	// that has no product on sale yet is listed as upcoming ("Sắp ra mắt") until staff add one.
+	// Names, order ("Thứ tự", unset ones after in Nhanh's id order), image and parent ("Danh mục cha") come straight
+	// from Nhanh; a category that has no product on sale yet, itself or in a sub-category, is listed as upcoming
+	// ("Sắp ra mắt") until staff add one. A parent Nhanh does not list (deleted) leaves its children at the top.
+	const known = new Set(categories.map((c) => c.id));
+	const parentOf = (c: (typeof categories)[number]) =>
+		c.parentId && c.parentId !== c.id && known.has(c.parentId)
+			? c.parentId
+			: null;
 	const used = new Set(products.map((p) => p.categoryId));
+	for (const c of categories) {
+		const parent = parentOf(c);
+		if (parent && used.has(`nhanh-cat-${c.id}`))
+			used.add(`nhanh-cat-${parent}`);
+	}
 	const rank = (order: number) => (order > 0 ? order : Number.MAX_SAFE_INTEGER);
 	const all = [...categories]
 		.sort((a, b) => rank(a.order) - rank(b.order) || a.id - b.id)
-		.map((c) => ({
-			id: `nhanh-cat-${c.id}`,
-			name: c.name.trim(),
-			...(c.image ? { image: c.image } : {}),
-		}));
+		.map((c) => {
+			const parent = parentOf(c);
+			return {
+				id: `nhanh-cat-${c.id}`,
+				name: c.name.trim(),
+				...(c.image ? { image: c.image } : {}),
+				...(parent ? { parentId: `nhanh-cat-${parent}` } : {}),
+			};
+		});
 	return {
 		products,
 		categories: all.filter((c) => used.has(c.id)),

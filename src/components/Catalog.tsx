@@ -1,3 +1,5 @@
+import { categoryTree } from "../features/catalog/category-tree";
+import { collectionName } from "../features/catalog/collections";
 import { Info } from "lucide-react";
 import type { FacetRow } from "../features/catalog/facets";
 import {
@@ -41,6 +43,25 @@ export function Catalog({
 	specOptions?: SpecOption[];
 }) {
 	const category = categories.find((c) => c.id === categoryId);
+	// Tabs: inside a category that has sub-categories in Nhanh, "Tất cả <cha>" and its sub-categories; elsewhere the
+	// top-level categories. On a list the site fills itself (Sản phẩm mới…) the tabs narrow that list.
+	const tree = categoryTree(categories);
+	const parent = category
+		? tree.find(
+				(r) =>
+					r.children.length &&
+					(r.id === category.id ||
+						r.children.some((c) => c.id === category.id)),
+			)
+		: undefined;
+	const listName = collectionName(filters.collection);
+	const tabBase = filters.collection
+		? `/san-pham?collection=${filters.collection}`
+		: "/san-pham";
+	const tabHref = (id?: string) =>
+		id
+			? tabBase + (filters.collection ? "&" : "?") + "categoryId=" + id
+			: tabBase;
 	const chosenSizes = filterValues(filters.variantSize),
 		chosenColors = filterValues(filters.color);
 	// Nothing in this colour at this size: say so, and name the colours that size does have (real stock).
@@ -92,10 +113,20 @@ export function Catalog({
 				<span aria-hidden="true">/</span>
 				{query !== undefined ? (
 					<span>Tìm kiếm</span>
+				) : listName ? (
+					<span>{listName}</span>
 				) : category ? (
 					<>
 						<Link href="/san-pham">Sản phẩm</Link>
 						<span aria-hidden="true">/</span>
+						{parent && parent.id !== category.id && (
+							<>
+								<Link href={"/san-pham?categoryId=" + parent.id}>
+									{parent.name}
+								</Link>
+								<span aria-hidden="true">/</span>
+							</>
+						)}
 						<span>{category.name}</span>
 					</>
 				) : (
@@ -114,12 +145,24 @@ export function Catalog({
 				{description && <p className="catalog-description">{description}</p>}
 			</div>
 			<nav className="category-tabs" aria-label="Loại sản phẩm">
-				<Link href="/san-pham" aria-current={!categoryId ? "page" : undefined}>
-					Tất cả
-				</Link>
-				{categories.map((c) => (
+				{parent ? (
 					<Link
-						href={"/san-pham?categoryId=" + c.id}
+						href={tabHref(parent.id)}
+						aria-current={parent.id === categoryId ? "page" : undefined}
+					>
+						Tất cả {parent.name}
+					</Link>
+				) : (
+					<Link
+						href={tabHref()}
+						aria-current={!categoryId ? "page" : undefined}
+					>
+						Tất cả
+					</Link>
+				)}
+				{(parent ? parent.children : tree).map((c) => (
+					<Link
+						href={tabHref(c.id)}
 						key={c.id}
 						aria-current={c.id === categoryId ? "page" : undefined}
 					>

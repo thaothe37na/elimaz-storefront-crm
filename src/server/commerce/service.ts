@@ -9,6 +9,11 @@ import {
 	filterValues,
 	specFilterOf,
 } from "../../features/catalog/filters";
+import { categoryScope } from "../../features/catalog/category-tree";
+import {
+	collectionRows,
+	collectionRules,
+} from "../../features/catalog/collections";
 import { matchesSpecs } from "../../features/catalog/specs";
 import type {
 	Category,
@@ -20,7 +25,11 @@ import { checkoutPause } from "../admin/store";
 import { devSnapshot, snapshotPrice } from "./dev-snapshot";
 import { resolveBanners } from "../banners/rules";
 import { bannerSnapshot } from "../banners/store";
-import { campaignPrograms, campaignWindows } from "../campaigns/rules";
+import {
+	campaignPrograms,
+	campaignWindows,
+	clearanceProductIds,
+} from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
 import { resolveLooks } from "../looks/rules";
 import { lookSnapshot } from "../looks/store";
@@ -1600,6 +1609,7 @@ export function createCommerce(config: Config) {
 				JSON.stringify([
 					filter.q ?? "",
 					filter.categoryId ?? "",
+					filter.collection ?? "",
 					size,
 					filter.color ?? "",
 					filter.variantSize ?? "",
@@ -1649,6 +1659,10 @@ export function createCommerce(config: Config) {
 			const categoryNames = new Map(
 				catalogSource.categories().map((c) => [c.id, c.name]),
 			);
+			// A parent category (Áo nữ) lists its sub-categories' models (Sơ mi nữ, Polo).
+			const inCategory = filter.categoryId
+				? categoryScope(catalogSource.categories(), filter.categoryId)
+				: null;
 			const effectivePrice = (v: ListedProduct["variants"][number]) =>
 				v.saleUnitPrice ?? v.unitPrice;
 			const matchesVariant = (v: ListedProduct["variants"][number]) =>
@@ -1658,20 +1672,38 @@ export function createCommerce(config: Config) {
 				(filter.minPrice === undefined ||
 					effectivePrice(v) >= filter.minPrice) &&
 				(filter.maxPrice === undefined || effectivePrice(v) <= filter.maxPrice);
-			const rows = catalogRows.filter(
+			const filtered = catalogRows.filter(
 				(p) =>
 					(!matches || matches(p, categoryNames.get(p.categoryId))) &&
-					(!filter.categoryId || p.categoryId === filter.categoryId) &&
+					(!inCategory || inCategory.has(p.categoryId)) &&
 					matchesSpecs(p, specs) &&
 					(!constrained || p.variants.some(matchesVariant)),
 			);
+			const rows = filter.collection
+				? collectionRows(filter.collection, filtered, {
+						now: Date.now(),
+						rules: collectionRules(),
+						clearanceIds:
+							filter.collection === "sieu-uu-dai" && promoFlags().campaigns
+								? clearanceProductIds(
+										campaignSnapshot(config.dataDir),
+										campaignCatalog(),
+										Date.now(),
+									)
+								: new Set<string>(),
+					})
+				: filtered;
+			// "Dành cho bạn" opens on its best sellers; every other list on the newest.
+			const sort =
+				filter.sort ??
+				(filter.collection === "danh-cho-ban" ? "best-selling" : undefined);
 			const price = (p: ListedProduct) =>
 				Math.min(...p.variants.filter(matchesVariant).map(effectivePrice));
 
 			// Newest first: the date the model was created in Nhanh, else its Nhanh id (creation order); fixture models
 			// were appended over time. Default order is newest first (design: "Mới nhất" is the initial sort);
 			// "default" keeps editorial order.
-			if (!filter.sort || filter.sort === "newest") {
+			if (!sort || sort === "newest") {
 				const rank = (p: ListedProduct, i: number) =>
 					p.listedAt
 						? Date.parse(p.listedAt)
@@ -1682,17 +1714,17 @@ export function createCommerce(config: Config) {
 				rows.sort((a, b) => (order.get(b.id) ?? 0) - (order.get(a.id) ?? 0));
 			}
 			// Units sold in the last 30 days (all channels), for the search panel's best sellers.
-			if (filter.sort === "best-selling")
+			if (sort === "best-selling")
 				rows.sort((a, b) => (b.soldRecently ?? 0) - (a.soldRecently ?? 0));
-			if (filter.sort === "name-asc")
+			if (sort === "name-asc")
 				rows.sort((a, b) => a.name.localeCompare(b.name, "vi"));
-			if (filter.sort === "price-asc" || filter.sort === "price-desc")
+			if (sort === "price-asc" || sort === "price-desc")
 				rows.sort((a, b) =>
 					!a.variants.length
 						? 1
 						: !b.variants.length
 							? -1
-							: filter.sort === "price-asc"
+							: sort === "price-asc"
 								? price(a) - price(b)
 								: price(b) - price(a),
 				);

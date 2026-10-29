@@ -32,7 +32,7 @@ const variant = (id: number, color: string) => ({
 const category = (id: number, name: string, order = 0, image = "") => ({
 	id,
 	name,
-	parentId: null,
+	parentId: null as number | null,
 	order,
 	image,
 	content: "",
@@ -105,6 +105,31 @@ describe("catalogue display rules from Nhanh", () => {
 			"Quần dài nữ",
 			"Sơ mi nữ",
 			"Đầm",
+		]);
+	});
+	it("a Nhanh parent category (Áo nữ) is listed once a sub-category has products; a missing parent is ignored", () => {
+		const child = (id: number, name: string, parentId: number, order = 0) => ({
+			...category(id, name, order),
+			parentId,
+		});
+		const built = project([
+			category(10, "Váy", 2),
+			child(2, "Chân váy nữ", 10),
+			child(3, "Đầm công sở nữ", 10),
+			category(11, "Áo nữ", 1),
+			child(1, "Sơ mi nữ", 11),
+			child(4, "Set bộ", 99),
+		]);
+		// The model is in Chân váy nữ (2): Váy (its parent) and Chân váy nữ are listed, Áo nữ is upcoming.
+		expect(built.categories).toEqual([
+			{ id: "nhanh-cat-10", name: "Váy" },
+			{ id: "nhanh-cat-2", name: "Chân váy nữ", parentId: "nhanh-cat-10" },
+		]);
+		expect(built.upcoming).toEqual([
+			{ id: "nhanh-cat-11", name: "Áo nữ" },
+			{ id: "nhanh-cat-1", name: "Sơ mi nữ", parentId: "nhanh-cat-11" },
+			{ id: "nhanh-cat-3", name: "Đầm công sở nữ", parentId: "nhanh-cat-10" },
+			{ id: "nhanh-cat-4", name: "Set bộ" },
 		]);
 	});
 	it("gives every listed product its category name, so the size chart follows the category everywhere", async () => {

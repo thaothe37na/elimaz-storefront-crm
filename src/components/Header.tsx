@@ -1,8 +1,13 @@
 "use client";
-import { Heart, ShoppingBag, Truck } from "lucide-react";
+import { ChevronDown, Heart, ShoppingBag, Truck } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
+import { categoryScope, categoryTree } from "../features/catalog/category-tree";
+import {
+	type CollectionLink,
+	collectionHref,
+} from "../features/catalog/collections";
 import type { Category } from "../features/commerce/contracts";
 import { searchSuggestions } from "../features/content/config";
 import { BrandLogo } from "./BrandLogo";
@@ -16,46 +21,125 @@ const FULL_PREFETCH = { kind: "full" } as unknown as Parameters<
 	ReturnType<typeof useRouter>["prefetch"]
 >[1];
 /**
- * Desktop menu row, SHEIN-style (owner 28/10): every category is one click away instead of behind "Danh mục".
- * "Tất cả" is the whole catalogue (newest first); the row scrolls sideways if the categories ever outgrow it.
+ * Desktop menu row (boss's list 29/10): the lists the site fills by itself (Sản phẩm mới, Dành cho bạn, Siêu ưu đãi —
+ * only those with models), then Nhanh's top-level categories. A category with sub-categories in Nhanh (Áo nữ → Sơ mi
+ * nữ, Polo) is a button that opens them in a panel under the band, by click or Enter, never by hover only.
  */
 function DesktopNav({
 	categories,
+	collections,
 	offers,
+	current,
 }: {
 	categories: Category[];
+	collections: CollectionLink[];
 	offers: boolean;
+	/** The open list or category from the URL; null while the URL is not known yet (Suspense fallback). */
+	current: { collection: string | null; categoryId: string | null } | null;
 }) {
+	const [open, setOpen] = useState<string | null>(null);
+	const nav = useRef<HTMLDivElement>(null);
 	const path = usePathname();
-	const categoryId = useSearchParams().get("categoryId");
-	const links: [string, string, boolean][] = [
-		["Tất cả", "/san-pham", path === "/san-pham" && !categoryId],
-		...categories.map(
-			(c) =>
-				[
-					c.name,
-					"/san-pham?categoryId=" + encodeURIComponent(c.id),
-					path === "/san-pham" && categoryId === c.id,
-				] as [string, string, boolean],
-		),
-		...(offers
-			? [
-					["Ưu đãi", "/uu-dai", path.startsWith("/uu-dai")] as [
-						string,
-						string,
-						boolean,
-					],
-				]
-			: []),
-	];
+	useEffect(() => setOpen(null), [path, current?.categoryId]);
+	useEffect(() => {
+		if (!open) return;
+		const away = (e: PointerEvent) => {
+			if (!nav.current?.contains(e.target as Node)) setOpen(null);
+		};
+		const escape = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+		document.addEventListener("pointerdown", away);
+		document.addEventListener("keydown", escape);
+		return () => {
+			document.removeEventListener("pointerdown", away);
+			document.removeEventListener("keydown", escape);
+		};
+	}, [open]);
+	const onList = current && path === "/san-pham";
+	const tree = categoryTree(categories);
+	const panel = tree.find((c) => c.id === open);
 	return (
-		<nav className="desktop-nav" aria-label="Điều hướng chính">
-			{links.map(([name, url, current]) => (
-				<Link key={url} href={url} aria-current={current ? "page" : undefined}>
-					{name}
-				</Link>
-			))}
-		</nav>
+		<div className="desktop-nav-wrap" ref={nav}>
+			<nav className="desktop-nav" aria-label="Điều hướng chính">
+				{collections.map((c) => (
+					<Link
+						key={c.key}
+						href={collectionHref(c.key)}
+						aria-current={
+							onList && current.collection === c.key ? "page" : undefined
+						}
+					>
+						{c.name}
+					</Link>
+				))}
+				{tree.map((c) => {
+					const here =
+						onList &&
+						!!current.categoryId &&
+						categoryScope(categories, c.id).has(current.categoryId);
+					return c.children.length ? (
+						<button
+							key={c.id}
+							type="button"
+							aria-expanded={open === c.id}
+							aria-controls="desktop-nav-panel"
+							data-current={here || undefined}
+							onClick={() => setOpen(open === c.id ? null : c.id)}
+						>
+							{c.name}
+							<ChevronDown aria-hidden="true" />
+						</button>
+					) : (
+						<Link
+							key={c.id}
+							href={"/san-pham?categoryId=" + encodeURIComponent(c.id)}
+							aria-current={here ? "page" : undefined}
+						>
+							{c.name}
+						</Link>
+					);
+				})}
+				{offers && (
+					<Link
+						href="/uu-dai"
+						aria-current={path.startsWith("/uu-dai") ? "page" : undefined}
+					>
+						Ưu đãi
+					</Link>
+				)}
+			</nav>
+			{panel && (
+				<div className="desktop-nav-panel" id="desktop-nav-panel">
+					<Link href={"/san-pham?categoryId=" + encodeURIComponent(panel.id)}>
+						Tất cả {panel.name}
+					</Link>
+					{panel.children.map((c) => (
+						<Link
+							key={c.id}
+							href={"/san-pham?categoryId=" + encodeURIComponent(c.id)}
+							aria-current={
+								onList && current.categoryId === c.id ? "page" : undefined
+							}
+						>
+							{c.name}
+						</Link>
+					))}
+				</div>
+			)}
+		</div>
+	);
+}
+function CurrentDesktopNav(
+	props: Omit<Parameters<typeof DesktopNav>[0], "current">,
+) {
+	const search = useSearchParams();
+	return (
+		<DesktopNav
+			{...props}
+			current={{
+				collection: search.get("collection"),
+				categoryId: search.get("categoryId"),
+			}}
+		/>
 	);
 }
 /**
@@ -65,10 +149,13 @@ function DesktopNav({
  */
 export function Header({
 	categories,
+	collections = [],
 	offers = false,
 	announcements = [],
 }: {
 	categories: Category[];
+	/** Lists the site fills by itself that have models now (features/catalog/collections.ts). */
+	collections?: CollectionLink[];
 	offers?: boolean;
 	announcements?: string[];
 }) {
@@ -227,21 +314,19 @@ export function Header({
 				{/* useSearchParams needs a Suspense boundary; the fallback is the same row without the current marker. */}
 				<Suspense
 					fallback={
-						<nav className="desktop-nav" aria-label="Điều hướng chính">
-							<Link href="/san-pham">Tất cả</Link>
-							{categories.map((c) => (
-								<Link
-									key={c.id}
-									href={"/san-pham?categoryId=" + encodeURIComponent(c.id)}
-								>
-									{c.name}
-								</Link>
-							))}
-							{offers && <Link href="/uu-dai">Ưu đãi</Link>}
-						</nav>
+						<DesktopNav
+							categories={categories}
+							collections={collections}
+							offers={offers}
+							current={null}
+						/>
 					}
 				>
-					<DesktopNav categories={categories} offers={offers} />
+					<CurrentDesktopNav
+						categories={categories}
+						collections={collections}
+						offers={offers}
+					/>
 				</Suspense>
 			</header>
 		</>

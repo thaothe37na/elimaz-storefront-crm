@@ -12,6 +12,8 @@ export const campaignInputSchema = z
 		startsAt: z.iso.datetime(),
 		endsAt: z.iso.datetime(),
 		allowCoupon: z.boolean().default(false),
+		/** "Hàng cắt mã" (boss 29/10): clearance stock; its models are listed under "Siêu ưu đãi". */
+		clearance: z.boolean().optional(),
 	})
 	.refine((x) => Date.parse(x.startsAt) < Date.parse(x.endsAt))
 	.refine((x) =>
@@ -103,6 +105,25 @@ export function campaignPrograms(
 					]
 				: [];
 		});
+}
+/** Models in a running campaign ticked "Hàng cắt mã": the "Siêu ưu đãi" list (campaigns saved before have no tick). */
+export function clearanceProductIds(
+	snapshot: CampaignSnapshot,
+	products: Pick<CampaignProduct, "id" | "categoryId">[],
+	now: number,
+) {
+	const running = snapshot.campaigns.filter(
+		(c) =>
+			c.clearance === true &&
+			c.state === "enabled" &&
+			Date.parse(c.startsAt) <= now &&
+			now < Date.parse(c.endsAt),
+	);
+	return new Set(
+		products
+			.filter((p) => running.some((c) => campaignCovers(c, p)))
+			.map((p) => p.id),
+	);
 }
 /** Start/end of every enabled campaign not yet over, with the variants it covers: a quote ends at the next one. */
 export function campaignWindows(

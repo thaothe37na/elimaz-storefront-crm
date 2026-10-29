@@ -19,6 +19,7 @@ export function catalogPage(
 	const scope = catalogAll(api, {
 		q: filters.q,
 		categoryId: filters.categoryId,
+		collection: filters.collection,
 		minPrice: filters.minPrice,
 		maxPrice: filters.maxPrice,
 	});

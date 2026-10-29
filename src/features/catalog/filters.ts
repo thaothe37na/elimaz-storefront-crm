@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { COLLECTION_KEYS } from "./collections";
 import type { SpecFilter } from "./specs";
 
 /** URL parameter prefix of attribute filters: "?tt.chat-lieu=linen,tho-han". */
@@ -8,6 +9,8 @@ export const catalogFilterSchema = z
 	.strictObject({
 		q: z.string().trim().max(100).optional(),
 		categoryId: z.string().max(80).optional(),
+		/** A list the site fills by itself (features/catalog/collections.ts): moi, danh-cho-ban, sieu-uu-dai. */
+		collection: z.enum(COLLECTION_KEYS).optional(),
 		cursor: z.string().max(2048).optional(),
 		size: z.number().int().min(1).max(100).optional(),
 		/** One colour, or several joined by "," (quick filter chips). */
@@ -48,6 +51,7 @@ export type CatalogFilter = z.infer<typeof catalogFilterSchema>;
 const plainKeys = [
 	"q",
 	"categoryId",
+	"collection",
 	"cursor",
 	"size",
 	"color",

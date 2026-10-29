@@ -9860,3 +9860,124 @@ body:has(.tab-bar) .contact-actions {
 .cart-total-text strong {
 	white-space: nowrap;
 }
+/* Boss's menu (29/10): the lists the site fills by itself, then Nhanh's top-level categories. A category with
+   sub-categories in Nhanh (Áo nữ → Sơ mi nữ, Polo) is a button that opens them in a panel under the black band. */
+@media (min-width: 1000px) {
+	.site-header .desktop-nav button {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 6px 0;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		text-transform: inherit;
+		white-space: nowrap;
+	}
+	.site-header .desktop-nav button svg {
+		width: 14px;
+		height: 14px;
+	}
+	.site-header .desktop-nav button:hover,
+	.site-header .desktop-nav button[aria-expanded="true"],
+	.site-header .desktop-nav button[data-current] {
+		border-bottom-color: var(--paper);
+	}
+	.desktop-nav-panel {
+		position: absolute;
+		top: 100%;
+		left: 0;
+		right: 0;
+		z-index: 5;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 8px 36px;
+		padding: 16px 24px;
+		background: var(--paper);
+		border-bottom: 1px solid var(--rule);
+		box-shadow: 0 12px 24px rgb(0 0 0 / 6%);
+		font-size: 13px;
+	}
+	.desktop-nav-panel a {
+		padding: 6px 0;
+		border-bottom: 1px solid transparent;
+	}
+	.desktop-nav-panel a:first-child {
+		font-weight: 600;
+	}
+	.desktop-nav-panel a:hover,
+	.desktop-nav-panel a[aria-current="page"] {
+		border-bottom-color: var(--brand);
+	}
+}
+@media (min-width: 1000px) and (prefers-reduced-motion: no-preference) {
+	.site-header .desktop-nav button svg {
+		transition: transform 160ms var(--ease-out);
+	}
+}
+@media (min-width: 1000px) {
+	.site-header .desktop-nav button[aria-expanded="true"] svg {
+		transform: rotate(180deg);
+	}
+}
+/* Phone menu: the three lists as one row of buttons above the categories; a parent opens its sub-categories in place. */
+.menu-collections {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	gap: 8px;
+}
+.menu-collections a {
+	display: grid;
+	place-items: center;
+	min-height: 48px;
+	padding: 0 6px;
+	background: var(--brand);
+	color: var(--paper);
+	font-size: 12px;
+	font-weight: 600;
+	text-align: center;
+}
+.menu-group > button {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	width: 100%;
+	padding: 0 12px 0 0;
+	border: 0;
+	background: var(--surface);
+	color: inherit;
+	font: inherit;
+	text-align: left;
+}
+.menu-group > button > div:not(.menu-category-image) {
+	flex: 1;
+	min-width: 0;
+}
+.menu-group > button > svg {
+	width: 18px;
+	height: 18px;
+}
+.menu-group > button[aria-expanded="true"] > svg {
+	transform: rotate(180deg);
+}
+.menu-group ul {
+	display: grid;
+	margin: 0;
+	padding: 4px 0 0 104px;
+	list-style: none;
+}
+.menu-group li a {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	border-bottom: 1px solid var(--rule);
+	font-size: 14px;
+}
+.menu-group li:first-child a {
+	font-weight: 600;
+}

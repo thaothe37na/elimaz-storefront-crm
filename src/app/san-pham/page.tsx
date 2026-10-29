@@ -5,6 +5,7 @@ import {
 	catalogSearch,
 	hasLegacyParams,
 } from "../../features/catalog/filters";
+import { collectionName } from "../../features/catalog/collections";
 import { catalogPage } from "../../server/commerce/catalog-page";
 import { readCommerce } from "../../server/commerce/read";
 export const metadata = { title: "Sản phẩm" };
@@ -31,6 +32,7 @@ export default async function Page({
 	return (
 		<Catalog
 			title={
+				collectionName(filters.collection) ??
 				categories.find((c) => c.id === filters.categoryId)?.name ??
 				(filters.sort === "newest" ? "Thiết kế mới" : "Khám phá sản phẩm")
 			}

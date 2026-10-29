@@ -1,6 +1,10 @@
 import { ArrowRight } from "lucide-react";
 import { ProductCard } from "../../components/ProductCard";
 import Link from "../../components/SmartLink";
+import {
+	categoryScope,
+	categoryTree,
+} from "../../features/catalog/category-tree";
 import { departmentOf } from "../../features/catalog/departments";
 import { readCommerce } from "../../server/commerce/read";
 export const metadata = { title: "Khám phá theo danh mục" };
@@ -14,11 +18,12 @@ export default function Page() {
 		.catalog({ size: 100 })
 		.items.filter((p) => p.mediaStatus === "AVAILABLE");
 	const categories = api.categories();
-	const sections = categories
-		.map((c) => ({
-			...c,
-			products: items.filter((p) => p.categoryId === c.id),
-		}))
+	// One section per top-level category; a parent (Áo nữ) shows its sub-categories' models.
+	const sections = categoryTree(categories)
+		.map((c) => {
+			const scope = categoryScope(categories, c.id);
+			return { ...c, products: items.filter((p) => scope.has(p.categoryId)) };
+		})
 		.filter((c) => c.products.length);
 	const soon = api.upcomingCategories();
 	return (
