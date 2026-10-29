@@ -774,7 +774,7 @@ export function Checkout({
 							<button
 								type="submit"
 								form="checkout-form"
-								className="button"
+								className="button buy"
 								ref={submitButton}
 								disabled={
 									busy ||

@@ -7489,32 +7489,39 @@ body:has(.tab-bar) .contact-actions {
 	font-size: 12px;
 	font-weight: 600;
 }
+/* Plain text on the white card: a grey box here read as a second, muddier background (owner 29/10). */
 .added-toast-ship {
 	margin: 0;
-	padding: 5px 8px;
-	border-radius: 5px;
-	background: var(--surface);
-	font-size: 10.5px;
+	font-size: 11px;
 	line-height: 1.45;
+	color: var(--muted);
 }
 .added-toast-ship strong {
 	color: var(--brand);
 }
 .added-toast-ship > span {
 	display: block;
-	height: 2px;
-	margin-top: 4px;
+	height: 3px;
+	margin-top: 5px;
+	border-radius: 2px;
 	background: var(--rule);
+	overflow: hidden;
 }
 .added-toast-ship > span > span {
 	display: block;
 	height: 100%;
 	background: var(--brand);
 }
-.added-toast .button.full {
+/* "Xem giỏ hàng" beside the brick "Đặt hàng" (mockup A, owner 29/10). */
+.added-toast-actions {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+}
+.added-toast-actions .button {
 	min-height: 0;
-	height: 34px;
-	padding-block: 0;
+	height: 36px;
+	padding: 0 8px;
 	border-radius: 7px;
 	font-size: 12px;
 }
@@ -7524,7 +7531,7 @@ body:has(.tab-bar) .contact-actions {
 	right: 0;
 	bottom: 0;
 	height: 2px;
-	background: var(--brand);
+	background: var(--tint);
 	transform-origin: left;
 	animation: added-toast-timer 5s linear forwards;
 }
@@ -7866,8 +7873,8 @@ body:has(.tab-bar) .contact-actions {
 		padding-bottom: var(--bottom-bar, 96px);
 	}
 }
-/* Quick add from a product card (approved 2026-10-24): bag button on the photo; bottom sheet on phones, a panel
-   over the card from 1000px. */
+/* Quick add from a product card: a white circle with a bag on the photo (home redesign mockup A, owner 29/10);
+   bottom sheet on phones, a panel over the card from 1000px. */
 .quick-add {
 	position: absolute;
 	right: 6px;
@@ -7875,26 +7882,26 @@ body:has(.tab-bar) .contact-actions {
 	z-index: 2;
 	display: grid;
 	place-items: center;
-	width: 38px;
-	height: 30px;
-	border: 1px solid rgb(34 34 34 / 0.14);
-	border-radius: 15px;
-	background: rgb(255 255 255 / 0.96);
+	width: 34px;
+	height: 34px;
+	border-radius: 50%;
+	background: rgb(255 255 255 / 0.94);
 	color: var(--ink);
-	box-shadow: 0 2px 6px rgb(0 0 0 / 0.1);
+	box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+	transition: transform 150ms var(--ease-out);
 }
-.quick-add:hover {
-	border-color: var(--ink);
+.quick-add:active {
+	transform: scale(0.88);
 }
-/* A 44px touch target around the 36px circle. */
+/* A 44px touch target around the 34px circle. */
 .quick-add::before {
 	content: "";
 	position: absolute;
-	inset: -7px -3px;
+	inset: -5px;
 }
 .quick-add svg {
-	width: 20px;
-	height: 20px;
+	width: 18px;
+	height: 18px;
 }
 .quick-add:disabled {
 	opacity: 0.6;

@@ -121,9 +121,14 @@ export function AddedToast({
 					</span>
 				</p>
 			)}
-			<Link href="/gio-hang" className="button full" onClick={onClose}>
-				Xem giỏ hàng ({count})
-			</Link>
+			<div className="added-toast-actions">
+				<Link href="/gio-hang" className="button secondary" onClick={onClose}>
+					Xem giỏ hàng ({count})
+				</Link>
+				<Link href="/dat-hang" className="button buy" onClick={onClose}>
+					Đặt hàng
+				</Link>
+			</div>
 			<span
 				className="added-toast-timer"
 				aria-hidden="true"

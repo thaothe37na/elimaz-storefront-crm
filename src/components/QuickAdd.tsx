@@ -15,22 +15,19 @@ import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
 
-/** Cart with a plus in the basket (SHEIN's quick-add mark, approved 2026-10-24). */
-function CartPlus() {
+/** Bag with a plus (home redesign mockup A, owner 29/10). */
+function BagPlus() {
 	return (
 		<svg
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			strokeWidth="1.8"
+			strokeWidth="1.6"
 			strokeLinecap="round"
 			strokeLinejoin="round"
 			aria-hidden="true"
 		>
-			<path d="M2.5 3h2.2l2.4 11.2a1.6 1.6 0 0 0 1.6 1.3h8.9a1.6 1.6 0 0 0 1.6-1.2L21 6.5H6" />
-			<circle cx="9" cy="20" r="1.3" />
-			<circle cx="17.5" cy="20" r="1.3" />
-			<path d="M13 8.2v4.6M10.7 10.5h4.6" />
+			<path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2M12 11v5M9.5 13.5h5" />
 		</svg>
 	);
 }
@@ -160,7 +157,7 @@ export function QuickAdd({
 				disabled={busy}
 				onClick={start}
 			>
-				<CartPlus />
+				<BagPlus />
 				{className !== "quick-add" && <span>{label}</span>}
 			</button>
 			<Primitive.Root open={open} onOpenChange={setOpen}>

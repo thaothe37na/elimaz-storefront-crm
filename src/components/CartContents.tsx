@@ -529,7 +529,7 @@ export function CartContents({
 						</p>
 						{drawer ? (
 							<Link
-								className="button w-full"
+								className="button buy w-full"
 								href="/gio-hang"
 								onClick={onNavigate}
 							>
@@ -538,7 +538,7 @@ export function CartContents({
 						) : busy ? (
 							// Same size as the button it stands in for, so the summary does not shrink.
 							<span
-								className="button w-full"
+								className="button buy w-full"
 								aria-disabled="true"
 								role="status"
 							>
@@ -549,7 +549,7 @@ export function CartContents({
 								Vui lòng cập nhật các sản phẩm chưa khả dụng trước khi đặt.
 							</p>
 						) : (
-							<Link className="button w-full" href="/dat-hang">
+							<Link className="button buy w-full" href="/dat-hang">
 								Tiếp tục đặt hàng
 							</Link>
 						)}
@@ -586,7 +586,7 @@ export function CartContents({
 							)}
 						</div>
 						{busy ? (
-							<span className="button" aria-disabled="true">
+							<span className="button buy" aria-disabled="true">
 								Đang cập nhật…
 							</span>
 						) : invalid ? (
@@ -594,7 +594,7 @@ export function CartContents({
 								Kiểm tra giỏ
 							</a>
 						) : (
-							<Link className="button" href="/dat-hang">
+							<Link className="button buy" href="/dat-hang">
 								Đặt hàng
 							</Link>
 						)}
