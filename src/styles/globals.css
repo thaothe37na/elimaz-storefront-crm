@@ -9698,11 +9698,14 @@ body:has(.tab-bar) .contact-actions {
 	color: var(--ink);
 	font-size: 12px;
 }
-.cart-item.is-off .cart-photo,
+.cart-item.is-off .cart-photo {
+	opacity: 0.55;
+}
+/* Text stays readable when faded: warm charcoal on Ivory at 0.7 is 5.4:1 (0.55 fell to 3.5:1 with the palette). */
 .cart-item.is-off .cart-price,
 .cart-item.is-off .cart-variant,
 .cart-item.is-off .cart-tags {
-	opacity: 0.55;
+	opacity: 0.7;
 }
 .cart-group-title {
 	margin: 22px 0 0;

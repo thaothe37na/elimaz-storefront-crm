@@ -53,9 +53,10 @@ test("desktop menu row lists every category and marks the open one", async ({
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/");
 	const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
+	// Boss's menu (29/10): the lists the site fills itself, then the categories; no "Tất cả", no "Bộ sưu tập".
 	await expect(
 		nav.getByRole("link", { name: "Tất cả", exact: true }),
-	).toBeVisible();
+	).toHaveCount(0);
 	await expect(nav.getByRole("link", { name: "Bộ sưu tập" })).toHaveCount(0);
 	const circles = page
 		.getByRole("navigation", { name: "Danh mục" })
@@ -72,7 +73,7 @@ test("desktop menu row lists every category and marks the open one", async ({
 		nav.getByRole("link", { name: names[0], exact: true }),
 	).toHaveAttribute("aria-current", "page");
 	await expect(
-		nav.getByRole("link", { name: "Tất cả", exact: true }),
+		nav.getByRole("link", { name: names[1], exact: true }),
 	).not.toHaveAttribute("aria-current", "page");
 	// The row fits without scrolling at the narrowest desktop width.
 	await page.setViewportSize({ width: 1000, height: 900 });

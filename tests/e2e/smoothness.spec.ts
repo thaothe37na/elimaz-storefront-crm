@@ -27,11 +27,12 @@ test("a new page opens at the top without sliding the announcement bar away", as
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/");
+	// The first category of the menu (boss's menu 29/10 has no "Tất cả").
 	await page
 		.getByRole("navigation", { name: "Điều hướng chính" })
-		.getByRole("link", { name: "Tất cả", exact: true })
+		.getByRole("link", { name: "Sơ mi nữ", exact: true })
 		.click();
-	await expect(page).toHaveURL(/\/san-pham$/);
+	await expect(page).toHaveURL(/\/san-pham\?categoryId=/);
 	await expect(page.locator(".loading-page, .page-skeleton")).toHaveCount(0);
 	expect(await page.evaluate(() => scrollY)).toBe(0);
 });
