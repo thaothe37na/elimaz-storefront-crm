@@ -27,11 +27,14 @@ const FULL_PREFETCH = { kind: "full" } as unknown as Parameters<
  */
 function DesktopNav({
 	categories,
+	upcoming = [],
 	collections,
 	offers,
 	current,
 }: {
 	categories: Category[];
+	/** Categories with nothing on sale yet: shown under their parent as "Sắp ra mắt". */
+	upcoming?: Category[];
 	collections: CollectionLink[];
 	offers: boolean;
 	/** The open list or category from the URL; null while the URL is not known yet (Suspense fallback). */
@@ -55,7 +58,7 @@ function DesktopNav({
 		};
 	}, [open]);
 	const onList = current && path === "/san-pham";
-	const tree = categoryTree(categories);
+	const tree = categoryTree(categories, upcoming);
 	const panel = tree.find((c) => c.id === open);
 	return (
 		<div className="desktop-nav-wrap" ref={nav}>
@@ -112,17 +115,24 @@ function DesktopNav({
 					<Link href={"/san-pham?categoryId=" + encodeURIComponent(panel.id)}>
 						Tất cả {panel.name}
 					</Link>
-					{panel.children.map((c) => (
-						<Link
-							key={c.id}
-							href={"/san-pham?categoryId=" + encodeURIComponent(c.id)}
-							aria-current={
-								onList && current.categoryId === c.id ? "page" : undefined
-							}
-						>
-							{c.name}
-						</Link>
-					))}
+					{panel.children.map((c) =>
+						c.soon ? (
+							<span key={c.id} className="is-soon">
+								{c.name}
+								<small>Sắp ra mắt</small>
+							</span>
+						) : (
+							<Link
+								key={c.id}
+								href={"/san-pham?categoryId=" + encodeURIComponent(c.id)}
+								aria-current={
+									onList && current.categoryId === c.id ? "page" : undefined
+								}
+							>
+								{c.name}
+							</Link>
+						),
+					)}
 				</div>
 			)}
 		</div>
@@ -149,11 +159,14 @@ function CurrentDesktopNav(
  */
 export function Header({
 	categories,
+	upcoming = [],
 	collections = [],
 	offers = false,
 	announcements = [],
 }: {
 	categories: Category[];
+	/** Categories created in Nhanh with nothing on sale yet. */
+	upcoming?: Category[];
 	/** Lists the site fills by itself that have models now (features/catalog/collections.ts). */
 	collections?: CollectionLink[];
 	offers?: boolean;
@@ -316,6 +329,7 @@ export function Header({
 					fallback={
 						<DesktopNav
 							categories={categories}
+							upcoming={upcoming}
 							collections={collections}
 							offers={offers}
 							current={null}
@@ -324,6 +338,7 @@ export function Header({
 				>
 					<CurrentDesktopNav
 						categories={categories}
+						upcoming={upcoming}
 						collections={collections}
 						offers={offers}
 					/>

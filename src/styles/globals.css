@@ -9989,3 +9989,40 @@ body:has(.tab-bar) .contact-actions {
 .chip.is-sub {
 	color: var(--muted);
 }
+/* A sub-category Nhanh has with nothing on sale yet ("Sắp ra mắt"): shown under its parent, not a link. */
+.is-soon {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 6px;
+	color: var(--muted);
+	cursor: default;
+}
+.is-soon small {
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	color: var(--muted);
+}
+/* Stronger than ".menu-categories span" (the card subtitle rule), which would shrink it and add a top margin. */
+.menu-categories .menu-group li .is-soon {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	margin: 0;
+	border-bottom: 1px solid var(--rule);
+	font-size: 14px;
+	line-height: 1.4;
+}
+.desktop-nav-panel .is-soon {
+	padding: 6px 0;
+}
+.category-tabs .is-soon {
+	flex: none;
+	align-items: center;
+	min-height: 40px;
+	padding: 8px 14px;
+	border: 1px dashed var(--rule);
+	font-size: 11px;
+	white-space: nowrap;
+}

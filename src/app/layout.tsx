@@ -140,6 +140,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 				)}
 				<Header
 					categories={categories}
+					upcoming={upcoming}
 					collections={collections}
 					offers={promoFlags().flash}
 					announcements={announcementLines(siteConfig().freeShipThreshold)}

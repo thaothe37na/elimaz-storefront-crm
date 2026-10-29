@@ -37,6 +37,7 @@ export default async function Page({
 				(filters.sort === "newest" ? "Thiết kế mới" : "Khám phá sản phẩm")
 			}
 			categories={categories}
+			upcoming={api.upcomingCategories()}
 			categoryId={filters.categoryId}
 			items={page.items}
 			filters={filters}

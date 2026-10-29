@@ -14,7 +14,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { authRequest } from "../features/account/client";
 import { useCart } from "../features/cart/store";
-import { categoryTree } from "../features/catalog/category-tree";
+import {
+	categoryTree,
+	upcomingTopLevel,
+} from "../features/catalog/category-tree";
 import {
 	type CollectionLink,
 	collectionHref,
@@ -148,7 +151,7 @@ export function TabBar({
 						</nav>
 					)}
 					<nav className="menu-categories" aria-label="Danh mục sản phẩm">
-						{categoryTree(categories).map((c) => {
+						{categoryTree(categories, upcoming).map((c) => {
 							const face = (
 								<>
 									<div className="menu-category-image">
@@ -167,7 +170,10 @@ export function TabBar({
 										<strong>{c.name}</strong>
 										<span>
 											{c.children.length
-												? c.children.map((x) => x.name).join(" · ")
+												? c.children
+														.filter((x) => !x.soon)
+														.map((x) => x.name)
+														.join(" · ")
 												: (departmentOf(c.name)?.note ?? "Khám phá sản phẩm")}
 										</span>
 									</div>
@@ -196,12 +202,19 @@ export function TabBar({
 											</li>
 											{c.children.map((x) => (
 												<li key={x.id}>
-													<Link
-														href={"/san-pham?categoryId=" + x.id}
-														onClick={() => setMenu(false)}
-													>
-														{x.name}
-													</Link>
+													{x.soon ? (
+														<span className="is-soon">
+															{x.name}
+															<small>Sắp ra mắt</small>
+														</span>
+													) : (
+														<Link
+															href={"/san-pham?categoryId=" + x.id}
+															onClick={() => setMenu(false)}
+														>
+															{x.name}
+														</Link>
+													)}
 												</li>
 											))}
 										</ul>
@@ -219,11 +232,11 @@ export function TabBar({
 							);
 						})}
 					</nav>
-					{upcoming.length > 0 && (
+					{upcomingTopLevel(categories, upcoming).length > 0 && (
 						<div className="menu-soon">
 							<p className="kicker">SẮP RA MẮT</p>
 							<ul>
-								{upcoming.map((c) => (
+								{upcomingTopLevel(categories, upcoming).map((c) => (
 									<li key={c.id}>{c.name}</li>
 								))}
 							</ul>

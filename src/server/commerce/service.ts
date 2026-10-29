@@ -650,7 +650,7 @@ export function createCommerce(config: Config) {
 			? {
 					products: (): PublicProduct[] => structuredClone(snapshot.products),
 					categories: (): Category[] => structuredClone(snapshot.categories),
-					upcoming: (): Category[] => [],
+					upcoming: (): Category[] => structuredClone(snapshot.upcoming ?? []),
 				}
 			: {
 					products: (): PublicProduct[] => products.map(readProduct),

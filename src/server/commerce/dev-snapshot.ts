@@ -15,6 +15,8 @@ export type DevSnapshot = {
 	takenAt: string;
 	products: PublicProduct[];
 	categories: Category[];
+	/** Categories with nothing on sale yet ("Sắp ra mắt"), when the snapshot has them. */
+	upcoming?: Category[];
 };
 let cached: { file: string; mtime: number; data: DevSnapshot } | null = null;
 export function devSnapshot(

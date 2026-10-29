@@ -19,6 +19,7 @@ export function Catalog({
 	title,
 	items,
 	categories,
+	upcoming = [],
 	categoryId,
 	query,
 	filters = {},
@@ -31,6 +32,8 @@ export function Catalog({
 	title: string;
 	items: PublicProduct[];
 	categories: Category[];
+	/** Sub-categories created in Nhanh with nothing on sale yet: a "Sắp ra mắt" tab under their parent. */
+	upcoming?: Category[];
 	categoryId?: string;
 	query?: string;
 	filters?: CatalogFilter;
@@ -45,7 +48,7 @@ export function Catalog({
 	const category = categories.find((c) => c.id === categoryId);
 	// Tabs: inside a category that has sub-categories in Nhanh, "Tất cả <cha>" and its sub-categories; elsewhere the
 	// top-level categories. On a list the site fills itself (Sản phẩm mới…) the tabs narrow that list.
-	const tree = categoryTree(categories);
+	const tree = categoryTree(categories, upcoming);
 	const parent = category
 		? tree.find(
 				(r) =>
@@ -160,15 +163,22 @@ export function Catalog({
 						Tất cả
 					</Link>
 				)}
-				{(parent ? parent.children : tree).map((c) => (
-					<Link
-						href={tabHref(c.id)}
-						key={c.id}
-						aria-current={c.id === categoryId ? "page" : undefined}
-					>
-						{c.name}
-					</Link>
-				))}
+				{(parent ? parent.children : tree).map((c) =>
+					"soon" in c && c.soon ? (
+						<span key={c.id} className="is-soon" aria-disabled="true">
+							{c.name}
+							<small>Sắp ra mắt</small>
+						</span>
+					) : (
+						<Link
+							href={tabHref(c.id)}
+							key={c.id}
+							aria-current={c.id === categoryId ? "page" : undefined}
+						>
+							{c.name}
+						</Link>
+					),
+				)}
 			</nav>
 			<CatalogControls
 				filters={filters}

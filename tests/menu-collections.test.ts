@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	categoryScope,
 	categoryTree,
+	upcomingTopLevel,
 } from "../src/features/catalog/category-tree";
 import {
 	collectionRows,
@@ -49,6 +50,24 @@ describe("menu: Nhanh parent categories", () => {
 			["Set bộ", []],
 			// Its parent is not listed (no products, deleted): shown at the top level rather than lost.
 			["Đầm", []],
+		]);
+	});
+	it("menus show every Nhanh sub-category: one with nothing on sale yet is marked Sắp ra mắt", () => {
+		const live = [
+			{ id: "quan", name: "Quần nữ" },
+			{ id: "dai", name: "Quần dài nữ", parentId: "quan" },
+		];
+		const upcoming = [
+			{ id: "short", name: "Quần short nữ", parentId: "quan" },
+			{ id: "lot", name: "Đồ lót nữ" },
+		];
+		expect(categoryTree(live, upcoming)[0].children).toEqual([
+			{ id: "dai", name: "Quần dài nữ", parentId: "quan" },
+			{ id: "short", name: "Quần short nữ", parentId: "quan", soon: true },
+		]);
+		// Shown under its parent, so the "Sắp ra mắt" list keeps only the rest.
+		expect(upcomingTopLevel(live, upcoming).map((c) => c.name)).toEqual([
+			"Đồ lót nữ",
 		]);
 	});
 	it("a parent's page lists its sub-categories' models; a sub-category only its own", () => {
