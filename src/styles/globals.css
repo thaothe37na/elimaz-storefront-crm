@@ -9891,14 +9891,27 @@ body:has(.tab-bar) .contact-actions {
 .cart-total-text strong {
 	white-space: nowrap;
 }
-/* Boss's menu (29/10): the lists the site fills by itself, then Nhanh's top-level categories. A category with
-   sub-categories in Nhanh (Áo nữ → Sơ mi nữ, Polo) is a button that opens them in a panel under the black band. */
+/* Desktop menu (owner 29/10, after SHEIN): pointing at a category opens a panel under the black band with its
+   sub-categories and four newest models; entries that do not fit the row go under "Thêm". */
 @media (min-width: 1000px) {
-	.site-header .desktop-nav button {
+	.desktop-nav-wrap {
+		position: relative;
+	}
+	.site-header .desktop-nav {
+		overflow: visible;
+	}
+	.desktop-nav-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		white-space: nowrap;
+	}
+	.site-header .desktop-nav-item > button,
+	.site-header .desktop-nav-more {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		padding: 6px 0;
+		padding: 6px 2px;
 		border: 0;
 		border-bottom: 2px solid transparent;
 		background: none;
@@ -9908,14 +9921,28 @@ body:has(.tab-bar) .contact-actions {
 		text-transform: inherit;
 		white-space: nowrap;
 	}
-	.site-header .desktop-nav button svg {
+	.desktop-nav-item svg,
+	.desktop-nav-more svg {
 		width: 14px;
 		height: 14px;
 	}
-	.site-header .desktop-nav button:hover,
-	.site-header .desktop-nav button[aria-expanded="true"],
-	.site-header .desktop-nav button[data-current] {
+	.site-header .desktop-nav-item[data-open] > a,
+	.site-header .desktop-nav-item[data-current] > a,
+	.site-header .desktop-nav-more[aria-expanded="true"] {
 		border-bottom-color: var(--paper);
+	}
+	.desktop-nav-item[data-open] svg,
+	.desktop-nav-more[aria-expanded="true"] svg {
+		transform: rotate(180deg);
+	}
+	.desktop-nav-measure {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: max-content;
+		height: 0;
+		visibility: hidden;
+		pointer-events: none;
 	}
 	.desktop-nav-panel {
 		position: absolute;
@@ -9923,36 +9950,99 @@ body:has(.tab-bar) .contact-actions {
 		left: 0;
 		right: 0;
 		z-index: 5;
+		padding: 28px 24px 32px;
+		background: var(--paper);
+		border-bottom: 1px solid var(--rule);
+		box-shadow: 0 18px 32px rgb(43 38 36 / 0.08);
+	}
+	.desktop-nav-panel-inner {
+		display: grid;
+		grid-template-columns: 220px minmax(0, 1fr);
+		gap: 48px;
+		width: min(1100px, 100%);
+		margin: auto;
+	}
+	.desktop-nav-subs {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 12px;
+		font-size: 14px;
+	}
+	.desktop-nav-subs .kicker,
+	.desktop-nav-new .kicker {
+		margin: 0 0 4px;
+		color: var(--muted);
+	}
+	.desktop-nav-subs a,
+	.desktop-nav-more-group a {
+		border-bottom: 1px solid transparent;
+	}
+	.desktop-nav-subs a:hover,
+	.desktop-nav-subs a[aria-current="page"],
+	.desktop-nav-more-group a:hover {
+		border-bottom-color: var(--brand);
+	}
+	.desktop-nav-all {
+		font-weight: 600;
+	}
+	.desktop-nav-new > div {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 16px;
+	}
+	.desktop-nav-new a {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		min-width: 0;
+		font-size: 12px;
+	}
+	.desktop-nav-photo {
+		position: relative;
+		aspect-ratio: 3 / 4;
+		overflow: hidden;
+		background: var(--surface);
+	}
+	.desktop-nav-photo img {
+		object-fit: cover;
+	}
+	.desktop-nav-name {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.desktop-nav-price {
+		font-weight: 600;
+	}
+	.desktop-nav-price.is-sale {
+		color: var(--sale);
+	}
+	.desktop-nav-price s {
+		margin-left: 6px;
+		color: var(--muted);
+		font-weight: 400;
+	}
+	.desktop-nav-panel.is-more {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
-		gap: 8px 36px;
-		padding: 16px 24px;
-		background: var(--paper);
-		border-bottom: 1px solid var(--rule);
-		box-shadow: 0 12px 24px rgb(0 0 0 / 6%);
-		font-size: 13px;
+		gap: 24px 48px;
+		font-size: 14px;
 	}
-	.desktop-nav-panel a {
-		padding: 6px 0;
-		border-bottom: 1px solid transparent;
+	.desktop-nav-more-group {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
 	}
-	.desktop-nav-panel a:first-child {
+	.desktop-nav-more-group > a:first-child {
 		font-weight: 600;
-	}
-	.desktop-nav-panel a:hover,
-	.desktop-nav-panel a[aria-current="page"] {
-		border-bottom-color: var(--brand);
 	}
 }
 @media (min-width: 1000px) and (prefers-reduced-motion: no-preference) {
-	.site-header .desktop-nav button svg {
+	.desktop-nav-item svg,
+	.desktop-nav-more svg {
 		transition: transform 160ms var(--ease-out);
-	}
-}
-@media (min-width: 1000px) {
-	.site-header .desktop-nav button[aria-expanded="true"] svg {
-		transform: rotate(180deg);
 	}
 }
 /* Phone menu: the three lists as one row of buttons above the categories; a parent opens its sub-categories in place. */
@@ -9999,9 +10089,6 @@ body:has(.tab-bar) .contact-actions {
 	letter-spacing: 0.04em;
 	color: var(--muted);
 }
-.desktop-nav-panel .is-soon {
-	padding: 6px 0;
-}
 .category-tabs .is-soon {
 	flex: none;
 	align-items: center;
@@ -10018,4 +10105,9 @@ body:has(.tab-bar) .contact-actions {
 		font-size: 12px;
 		letter-spacing: 0.05em;
 	}
+}
+/* The measuring copy matches the real chevron button (2px padding each side). */
+.desktop-nav-measure .desktop-nav-item > svg {
+	box-sizing: content-box;
+	padding: 0 2px;
 }

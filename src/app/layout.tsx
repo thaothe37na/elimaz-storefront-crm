@@ -6,13 +6,13 @@ import "../styles/globals.css";
 import { ContactActions } from "../components/ContactActions";
 import { CookieConsent } from "../components/CookieConsent";
 import { Footer } from "../components/Footer";
-import { Header } from "../components/Header";
+import { Header, type MenuProduct } from "../components/Header";
 import { KeyboardInset } from "../components/KeyboardInset";
 import { NetworkStatus } from "../components/NetworkStatus";
 import { PageTransition } from "../components/PageTransition";
 import { READY_GUARD, ReadyFlag } from "../components/ReadyFlag";
 import { TabBar } from "../components/TabBar";
-import { categoryScope } from "../features/catalog/category-tree";
+import { categoryScope, categoryTree } from "../features/catalog/category-tree";
 import {
 	COLLECTIONS,
 	type CollectionLink,
@@ -87,6 +87,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 	let upcoming: typeof categories = [];
 	let categoryImages: Record<string, { url: string; alt: string }> = {};
 	let collections: CollectionLink[] = [];
+	let previews: Record<string, MenuProduct[]> = {};
 	try {
 		const api = readCommerce();
 		categories = api.categories();
@@ -106,6 +107,36 @@ export default function Layout({ children }: { children: ReactNode }) {
 					? Object.values(item.galleryByColor)[0]?.[0]
 					: undefined;
 				return photo ? [[c.id, photo]] : [];
+			}),
+		);
+		// The desktop menu panel of each top-level category: its four newest photographed models.
+		previews = Object.fromEntries(
+			categoryTree(categories).map((c) => {
+				const scope = categoryScope(categories, c.id);
+				return [
+					c.id,
+					items
+						.filter(
+							(p) =>
+								scope.has(p.categoryId) &&
+								p.mediaStatus === "AVAILABLE" &&
+								p.variants.length > 0,
+						)
+						.slice(0, 4)
+						.map((p) => {
+							const prices = p.variants.map((v) => v.unitPrice);
+							const sales = p.variants.flatMap((v) =>
+								v.saleUnitPrice !== undefined ? [v.saleUnitPrice] : [],
+							);
+							return {
+								slug: p.slug,
+								name: p.name,
+								image: Object.values(p.galleryByColor)[0]?.[0]?.url,
+								price: Math.min(...prices),
+								...(sales.length ? { salePrice: Math.min(...sales) } : {}),
+							};
+						}),
+				];
 			}),
 		);
 	} catch {
@@ -141,6 +172,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 				<Header
 					categories={categories}
 					upcoming={upcoming}
+					previews={previews}
 					collections={collections}
 					offers={promoFlags().flash}
 					announcements={announcementLines(siteConfig().freeShipThreshold)}
