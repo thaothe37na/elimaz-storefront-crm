@@ -1,4 +1,5 @@
 "use client";
+import { categoryTree } from "../features/catalog/category-tree";
 import { Check, ListFilter } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -143,8 +144,18 @@ export function CatalogControls({
 							<fieldset>
 								<legend>Loại sản phẩm</legend>
 								<div className="filter-chips-group">
-									{[{ id: "", name: "Tất cả" }, ...categories].map((c) => (
-										<label className="chip" key={c.id}>
+									{[
+										{ id: "", name: "Tất cả", sub: false },
+										// Nhanh's tree: each parent, then its sub-categories (marked).
+										...categoryTree(categories).flatMap((c) => [
+											{ ...c, sub: false },
+											...c.children.map((x) => ({ ...x, sub: true })),
+										]),
+									].map((c) => (
+										<label
+											className={"chip" + (c.sub ? " is-sub" : "")}
+											key={c.id}
+										>
 											<input
 												type="radio"
 												name="categoryId"

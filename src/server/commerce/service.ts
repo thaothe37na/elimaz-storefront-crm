@@ -1656,8 +1656,15 @@ export function createCommerce(config: Config) {
 			const colors = filterValues(filter.color),
 				sizes = filterValues(filter.variantSize),
 				specs = specFilterOf(filter);
+			// Search reads the category and its Nhanh parent: "áo nữ" finds Sơ mi nữ models.
+			const allCategories = catalogSource.categories();
 			const categoryNames = new Map(
-				catalogSource.categories().map((c) => [c.id, c.name]),
+				allCategories.map((c) => [
+					c.id,
+					[c.name, allCategories.find((x) => x.id === c.parentId)?.name]
+						.filter(Boolean)
+						.join(" "),
+				]),
 			);
 			// A parent category (Áo nữ) lists its sub-categories' models (Sơ mi nữ, Polo).
 			const inCategory = filter.categoryId

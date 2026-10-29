@@ -46,6 +46,14 @@ export default async function Page({
 					api.categories().find((c) => c.id === product.categoryId)?.name ??
 					"Sản phẩm"
 				}
+				parentCategory={(() => {
+					// Nhanh "Danh mục cha" (Áo nữ above Sơ mi nữ) leads the breadcrumb.
+					const all = api.categories();
+					const parentId = all.find(
+						(c) => c.id === product.categoryId,
+					)?.parentId;
+					return all.find((c) => c.id === parentId);
+				})()}
 				initialColor={typeof mau === "string" ? mau : undefined}
 			/>
 			<ProductReviews

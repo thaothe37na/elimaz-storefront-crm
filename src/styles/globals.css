@@ -9985,3 +9985,7 @@ body:has(.tab-bar) .contact-actions {
 .menu-group li:first-child a {
 	font-weight: 600;
 }
+/* Filter sheet: a sub-category chip (Sơ mi nữ under Áo nữ) is lighter, so the Nhanh tree reads at a glance. */
+.chip.is-sub {
+	color: var(--muted);
+}

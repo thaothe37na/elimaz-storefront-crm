@@ -51,12 +51,15 @@ const LOW_STOCK = 3;
 export function ProductDetails({
 	product,
 	categoryName,
+	parentCategory,
 	initialColor,
 	freeShipThreshold,
 	deliveryEstimate = null,
 }: {
 	product: PublicProduct;
 	categoryName: string;
+	/** The category's Nhanh parent (Áo nữ for Sơ mi nữ), shown before it in the breadcrumb. */
+	parentCategory?: { id: string; name: string };
 	initialColor?: string;
 	/** Same threshold the server quote applies; the add-to-cart toast shows what is still missing. */
 	freeShipThreshold?: number;
@@ -216,6 +219,14 @@ export function ProductDetails({
 				<nav className="breadcrumbs" aria-label="Đường dẫn">
 					<Link href="/">Trang chủ</Link>
 					<span aria-hidden="true">/</span>
+					{parentCategory && (
+						<>
+							<Link href={"/san-pham?categoryId=" + parentCategory.id}>
+								{parentCategory.name}
+							</Link>
+							<span aria-hidden="true">/</span>
+						</>
+					)}
 					<Link href={"/san-pham?categoryId=" + product.categoryId}>
 						{categoryName}
 					</Link>

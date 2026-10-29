@@ -158,6 +158,24 @@ describe("home banners", () => {
 			resolve([banner({ kind: "category", categoryId: "missing" })]),
 		).toEqual([]);
 	});
+	it("a parent category banner (Áo nữ) shows its sub-categories' products", () => {
+		const [shown] = resolveBanners(
+			[banner({ kind: "category", categoryId: "tops" })],
+			{
+				products,
+				categories: [
+					{ id: "tops", name: "Áo nữ" },
+					{ id: "shirts", name: "Sơ mi nữ", parentId: "tops" },
+					{ id: "skirts", name: "Chân váy nữ" },
+				] as never,
+				campaigns: { revision: 1, campaigns: [campaign] },
+				now,
+			},
+		);
+		expect(shown).toMatchObject({ href: "/san-pham?categoryId=tops" });
+		expect(JSON.stringify(shown)).toContain("sp-c");
+		expect(JSON.stringify(shown)).not.toContain("sp-a");
+	});
 	it("validates the list and its limits", () => {
 		const ok = { revision: 0, banners: [banner({})] };
 		expect(bannerListSchema.safeParse(ok).success).toBe(true);

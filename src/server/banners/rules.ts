@@ -1,3 +1,4 @@
+import { categoryScope } from "../../features/catalog/category-tree";
 import { z } from "zod";
 import type {
 	Category,
@@ -253,7 +254,10 @@ export function explainBanners(
 			title: category.name,
 			cta: "Xem " + category.name.toLocaleLowerCase("vi"),
 			href: `/san-pham?categoryId=${encodeURIComponent(category.id)}`,
-			pool: products.filter((p) => p.categoryId === category.id),
+			// A parent category (Áo nữ) shows its sub-categories' models.
+			pool: products.filter((p) =>
+				categoryScope(categories, category.id).has(p.categoryId),
+			),
 		});
 	});
 }
