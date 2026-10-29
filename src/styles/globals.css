@@ -7512,7 +7512,7 @@ body:has(.tab-bar) .contact-actions {
 	height: 100%;
 	background: var(--brand);
 }
-/* "Xem giỏ hàng" beside the brick "Đặt hàng" (mockup A, owner 29/10). */
+/* "Xem giỏ hàng" beside the red "Đặt hàng" (mockup A, owner 29/10). */
 .added-toast-actions {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
@@ -7994,8 +7994,10 @@ body:has(.tab-bar) .contact-actions {
 		background: transparent;
 	}
 }
-.product-sold {
-	color: var(--brand);
+/* "Đã bán …" in the site red (owner 29/10), like the other selling signals. */
+.product-sold,
+.search-best-item .search-sold {
+	color: var(--sale);
 	font-weight: 600;
 }
 @media (min-width: 1000px) {
@@ -8774,7 +8776,7 @@ body:has(.tab-bar) .contact-actions {
 	position: absolute;
 	left: 12px;
 	top: 12px;
-	background: var(--sale, #9d3f35);
+	background: var(--sale, #c0392b);
 	color: var(--paper);
 	font-size: 11px;
 	font-weight: 700;
@@ -9303,7 +9305,7 @@ body:has(.tab-bar) .contact-actions {
 .looks-note {
 	margin: 6px 0 0;
 	font-size: 12px;
-	color: var(--sale, #9d3f35);
+	color: var(--sale, #c0392b);
 }
 .looks-note a {
 	color: var(--brand);
@@ -9480,11 +9482,11 @@ body:has(.tab-bar) .contact-actions {
 	font-weight: 700;
 }
 .home-resume i.is-sale {
-	color: var(--sale, #9d3f35);
+	color: var(--sale, #c0392b);
 }
 
 /* Cart redesign (owner 29/10, approved mockup docs/storefront/gio-hang-banner-2026-10-29): tick what to buy, confirm
-   before removing, sale prices in brick with the list price struck, sold-out lines grouped at the bottom. */
+   before removing, sale prices in red with the list price struck, sold-out lines grouped at the bottom. */
 .cart-tick {
 	position: relative;
 	display: inline-flex;
@@ -9822,7 +9824,7 @@ body:has(.tab-bar) .contact-actions {
 	color: var(--muted);
 	font-size: 12.5px;
 }
-/* Checkout order box: sale prices in brick, list price struck, the saving, what stays in the cart */
+/* Checkout order box: sale prices in red, list price struck, the saving, what stays in the cart */
 .checkout-price.is-sale b {
 	color: var(--buy);
 	font-weight: 700;

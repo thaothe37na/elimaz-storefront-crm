@@ -112,15 +112,18 @@ export function SearchPreview({
 										<span>
 											{product.name}
 											<small>
-												{[
-													product.code,
-													soldLabel(product.soldRecently)?.replace(
-														" trong 30 ngày",
-														"",
-													),
-												]
-													.filter(Boolean)
-													.join(" · ")}
+												{product.code}
+												{soldLabel(product.soldRecently) && (
+													<>
+														{product.code && " · "}
+														<span className="search-sold">
+															{soldLabel(product.soldRecently)?.replace(
+																" trong 30 ngày",
+																"",
+															)}
+														</span>
+													</>
+												)}
 											</small>
 										</span>
 									</Link>

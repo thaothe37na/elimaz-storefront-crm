@@ -46,11 +46,11 @@ test("checkout: flash price is charged, voucher skips the sale item and freeship
 		"499.000",
 	);
 	await expect(page.locator("main")).toContainText("848.000");
-	// Owner 29/10: sale prices in brick, the saving spelled out (cart and checkout).
-	const BRICK = "rgb(157, 63, 53)";
+	// Owner 29/10: sale prices in red, the saving spelled out (cart and checkout).
+	const RED = "rgb(192, 57, 43)";
 	const sale = page.locator(".cart-price.is-sale strong").first();
 	await expect(sale).toContainText("449.000");
-	await expect(sale).toHaveCSS("color", BRICK);
+	await expect(sale).toHaveCSS("color", RED);
 	await expect(page.locator(".cart-summary .line-pair.discount")).toContainText(
 		"50.000",
 	);
@@ -60,7 +60,7 @@ test("checkout: flash price is charged, voucher skips the sale item and freeship
 	await page.goto("/dat-hang");
 	const line = page.locator(".checkout-summary .checkout-price.is-sale");
 	await expect(line.locator("b")).toContainText("449.000");
-	await expect(line.locator("b")).toHaveCSS("color", BRICK);
+	await expect(line.locator("b")).toHaveCSS("color", RED);
 	await expect(line.locator("s")).toContainText("499.000");
 	await expect(
 		page.locator(".checkout-summary .line-pair.discount").first(),

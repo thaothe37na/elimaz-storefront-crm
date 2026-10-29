@@ -490,7 +490,7 @@ export function Checkout({
 					x.line.quantity,
 			0,
 		);
-	// List prices of the same lines: the difference to "Tiền hàng" after sale prices is the saving shown in brick.
+	// List prices of the same lines: the difference to "Tiền hàng" after sale prices is the saving shown in red.
 	const listTotal = Math.max(
 		merchandise,
 		resolved.reduce(

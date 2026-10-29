@@ -223,10 +223,10 @@ for (const [width, height, top] of [
 		const buy = page.getByRole("button", { name: "Thêm vào giỏ hàng" }).first();
 		await buy.click();
 		await expect(buy).toContainText("Đã thêm vào giỏ");
-		// Stays brick (owner 29/10); the pointer leaves first, as hover darkens it.
+		// Stays red (owner 29/10); the pointer leaves first, as hover darkens it.
 		await page.mouse.move(0, 0);
 		expect(await buy.evaluate((b) => getComputedStyle(b).backgroundColor)).toBe(
-			"rgb(157, 63, 53)",
+			"rgb(192, 57, 43)",
 		);
 		await spot();
 	});
