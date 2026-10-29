@@ -241,5 +241,6 @@ test("the chosen colour photo has a thin brand-colour frame", async ({
 		const cs = getComputedStyle(b);
 		return [cs.borderTopColor, cs.borderTopWidth, cs.color, cs.boxShadow];
 	});
-	expect(style).toEqual(["rgb(0, 0, 0)", "1px", "rgb(0, 0, 0)", "none"]);
+	// The brand colour of the palette: warm charcoal #2b2624.
+	expect(style).toEqual(["rgb(43, 38, 36)", "1px", "rgb(43, 38, 36)", "none"]);
 });

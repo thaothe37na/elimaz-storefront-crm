@@ -1,18 +1,28 @@
 :root {
-	/* Brand identity (owner 2026-10-27): black logo on white. Neutrals carry no warm cast. */
-	--brand: #000;
-	--tint: #d4d4d4;
-	--ink: #000;
-	--muted: #6b6b6b;
-	--paper: #fff;
-	--surface: #f5f5f5;
-	--rule: #e5e5e5;
-	/* One red on the whole site (owner 29/10: "màu đỏ cho nó đồng bộ hết"): buy buttons, sale prices, the top bar,
-	   "Đã bán", errors. Owner 29/10 evening: brick #9d3f35 "tươi tươi hơn tí" → a warm red of the same family
-	   (not the crimson #c8102e they turned down). White text on it, and it on white, 5.4:1. */
-	--error: #c0392b;
+	/*
+	 * ELIMAZ palette, the boss's "Elegant, Warm & Modern" (29/10) tuned to the bright red the owner chose for the buy
+	 * buttons ("đỏ tươi như bản 4175"). The boss's neutrals stay (Warm Ivory page, Warm Gray lines); its accents were
+	 * cool (Burgundy, Soft Rose, a pink Sale Red, a violet Charcoal) and clashed with a warm red, so each moved to the
+	 * red's own warm family. One red for the top bar, buying, sales and errors, as before ("đồng bộ hết"); the owner
+	 * turned down a darker wine for the top bar ("header trên cùng cũng phải sửa lại màu").
+	 * Contrast on Ivory: ink 14.1:1, muted 5.4:1, red 5.1:1; white on red 5.4:1.
+	 */
+	--brand: #2b2624;
+	--ink: #2b2624;
+	--muted: #6e6560;
+	--paper: #faf8f5;
+	--surface: #f2eeea;
+	--rule: #e7e0da;
+	--tint: #d8cfc8;
+	/* Blush for soft blocks; small red text sits on the lighter one (4.8:1). */
+	--soft: #f6e4df;
+	--soft-sale: #fbefeb;
 	--buy: #c0392b;
 	--buy-hover: #a02f23;
+	--sale: var(--buy);
+	--error: var(--buy);
+	/* Lines and boxes that must stay visible (checkbox edges, 3.4:1). */
+	--edge: #8f857f;
 	--success: #3e6252;
 	--font-display: var(--font-playfair, "Playfair Display"), Georgia, serif;
 	--font-body: var(--font-montserrat, "Montserrat"), Arial, sans-serif;

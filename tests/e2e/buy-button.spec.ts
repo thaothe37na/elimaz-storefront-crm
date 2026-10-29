@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-// Owner 29/10: every add-to-cart and order button is the site red (#c0392b), white text, from the product
+// Owner 29/10: every add-to-cart and order button is the site red (#c0392b), Ivory text (palette), from the product
 // page through the toast and the cart to "Đặt hàng" on the checkout page.
 const RED = "rgb(192, 57, 43)";
+// Text on the red: the palette's Warm Ivory page colour.
+const TEXT = "rgb(250, 248, 245)";
 const colours = (button: import("@playwright/test").Locator) =>
 	button.evaluate((b) => {
 		const cs = getComputedStyle(b);
@@ -16,12 +18,12 @@ for (const width of [390, 1440]) {
 		// Product page: the main button, and on a phone the bottom bar.
 		await page.goto("/san-pham/chan-vay-chu-a-xoe");
 		const buy = page.locator(".buy-row .button");
-		expect(await colours(buy)).toEqual([RED, "rgb(255, 255, 255)"]);
+		expect(await colours(buy)).toEqual([RED, TEXT]);
 		if (width < 1000) {
 			const dock = page.locator(".product-sticky-buy .button");
 			await page.evaluate(() => scrollBy(0, 1600));
 			await expect(dock).toBeVisible();
-			expect(await colours(dock)).toEqual([RED, "rgb(255, 255, 255)"]);
+			expect(await colours(dock)).toEqual([RED, TEXT]);
 		}
 
 		// Quick add from the list: a round bag button on the photo (mockup A), then faded red until a size is
@@ -52,14 +54,14 @@ for (const width of [390, 1440]) {
 			.first()
 			.click();
 		await expect(add).toBeEnabled();
-		expect(await colours(add)).toEqual([RED, "rgb(255, 255, 255)"]);
+		expect(await colours(add)).toEqual([RED, TEXT]);
 		await add.click();
 
 		// The toast: "Xem giỏ hàng" outlined beside a red "Đặt hàng", both on one row.
 		const toast = page.getByRole("status", { name: "Đã thêm vào giỏ hàng" });
 		const order = toast.getByRole("link", { name: "Đặt hàng", exact: true });
 		const view = toast.getByRole("link", { name: /^Xem giỏ hàng/ });
-		expect(await colours(order)).toEqual([RED, "rgb(255, 255, 255)"]);
+		expect(await colours(order)).toEqual([RED, TEXT]);
 		expect((await colours(view))[0]).toBe("rgba(0, 0, 0, 0)");
 		expect(Math.round((await order.boundingBox())!.y)).toBe(
 			Math.round((await view.boundingBox())!.y),
@@ -73,7 +75,7 @@ for (const width of [390, 1440]) {
 				? page.locator(".cart-total-bar .button")
 				: page.getByRole("link", { name: /^Đặt hàng \(/ });
 		await expect(next).toBeVisible();
-		expect(await colours(next)).toEqual([RED, "rgb(255, 255, 255)"]);
+		expect(await colours(next)).toEqual([RED, TEXT]);
 
 		// Checkout: "Đặt hàng" is red (faded while the form is incomplete).
 		await next.click();
