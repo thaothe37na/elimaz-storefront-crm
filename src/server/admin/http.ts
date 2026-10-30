@@ -2,6 +2,16 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { z } from "zod";
+import type { PublicProduct } from "../../features/commerce/contracts";
+import {
+	BANNER_UPLOAD_MAX,
+	BannerImageError,
+	bannerImageExists,
+	bannerImageUrl,
+	storeBannerImage,
+} from "../banners/images";
+import { bannerSchema, explainBanners, MAX_BANNERS } from "../banners/rules";
+import { BannerError, bannerSnapshot, saveBanners } from "../banners/store";
 import {
 	type CampaignProduct,
 	campaignInputSchema,
@@ -17,9 +27,6 @@ import {
 	saveCampaign,
 	setCampaignState,
 } from "../campaigns/store";
-import type { PublicProduct } from "../../features/commerce/contracts";
-import { bannerSchema, explainBanners, MAX_BANNERS } from "../banners/rules";
-import { BannerError, bannerSnapshot, saveBanners } from "../banners/store";
 import {
 	explainLooks,
 	lookSchema,
@@ -103,11 +110,11 @@ const json = (
 const fail = (code: string, status: number) =>
 	json({ error: { code } }, status);
 
-async function body(request: Request) {
+async function body(request: Request, limit = 4096) {
 	if (!request.headers.get("content-type")?.startsWith("application/json"))
 		return null;
 	const text = await request.text();
-	if (text.length > 4096) return null;
+	if (text.length > limit) return null;
 	try {
 		return JSON.parse(text) as unknown;
 	} catch {
@@ -522,6 +529,9 @@ export function createAdminHandler(config: Config) {
 						configured: snapshot.banners !== null,
 						banners: snapshot.banners ?? [],
 						max: MAX_BANNERS,
+						// Uploaded banner pictures live on the website: the admin shows them from here.
+						imageOrigin: new URL(config.origin).origin,
+						uploadMax: BANNER_UPLOAD_MAX,
 						campaigns: campaigns.map((c) => ({
 							id: c.id,
 							name: c.name,
@@ -548,16 +558,45 @@ export function createAdminHandler(config: Config) {
 					},
 				});
 			}
+			// Image banners (owner 29/10): the designer's picture, sent as raw bytes (JPEG/PNG/WebP, up to 8 MB).
+			if (route === "banners/upload" && request.method === "POST") {
+				const type = request.headers.get("content-type") ?? "";
+				if (
+					Number(request.headers.get("content-length") ?? 0) > BANNER_UPLOAD_MAX
+				)
+					return fail("IMAGE_TOO_LARGE", 413);
+				const bytes = Buffer.from(await request.arrayBuffer());
+				try {
+					const stored = await storeBannerImage(config.dataDir, type, bytes);
+					recordAudit(config.dataDir, staff.email, "banners.upload", {
+						id: stored.id,
+						width: stored.width,
+						height: stored.height,
+					});
+					return json({
+						data: {
+							...stored,
+							src: new URL(stored.url, config.origin).href,
+						},
+					});
+				} catch (e) {
+					if (e instanceof BannerImageError) return fail(e.code, e.status);
+					throw e;
+				}
+			}
 			if (route === "banners/preview" && request.method === "POST") {
 				const input = z
 					.strictObject({
 						banners: z.array(bannerSchema).max(MAX_BANNERS),
 					})
-					.safeParse(await body(request));
+					.safeParse(await body(request, 16384));
 				if (!input.success) return fail("INVALID_INPUT", 400);
 				const explained = explainBanners(input.data.banners, {
 					products: config.homeProducts?.() ?? [],
 					categories: config.categories?.() ?? [],
+					hasImage: (id) => bannerImageExists(config.dataDir, id),
+					imageUrl: (id, small) =>
+						new URL(bannerImageUrl(id, small), config.origin).href,
 					campaigns: promoFlags().campaigns
 						? campaignSnapshot(config.dataDir)
 						: { revision: 0, campaigns: [] },
@@ -573,7 +612,7 @@ export function createAdminHandler(config: Config) {
 			if (route === "banners/save" && request.method === "POST") {
 				const saved = saveBanners(
 					config.dataDir,
-					await body(request),
+					await body(request, 16384),
 					staff.email,
 				);
 				recordAudit(config.dataDir, staff.email, "banners.save", {

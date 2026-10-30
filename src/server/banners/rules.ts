@@ -14,8 +14,23 @@ import type { CampaignSnapshot } from "../campaigns/store";
  * - campaign: products the chosen discount campaign covers, at their campaign price; hidden while it is not running.
  * - trending: best sellers of the last 30 days (Nhanh orders); hidden without sales data.
  * - new: newest products. category: newest products of one category.
+ * - image (owner 29/10): a finished banner a designer made ("Flash sale 11.11"), uploaded as one laptop picture and
+ *   optionally one phone picture; a tap goes to a campaign, a category, a product or the offers page.
  */
-export const bannerKinds = ["campaign", "trending", "new", "category"] as const;
+export const bannerKinds = [
+	"campaign",
+	"trending",
+	"new",
+	"category",
+	"image",
+] as const;
+export const bannerLinkKinds = [
+	"campaign",
+	"category",
+	"product",
+	"offers",
+] as const;
+const imageId = z.string().regex(/^[a-f0-9]{32}$/);
 export const MAX_BANNERS = 8;
 export const bannerThemes = ["auto", "red", "black", "light"] as const;
 const text = (max: number) => z.string().trim().max(max).default("");
@@ -38,8 +53,27 @@ export const bannerSchema = z
 		theme: z.enum(bannerThemes).default("auto"),
 		/** Products staff want on the banner first (in this order); the rest is filled automatically. */
 		productIds: z.array(z.string().trim().min(1).max(80)).max(3).default([]),
+		/** Image banners: the uploaded pictures (ids from the upload), what they say, and where a tap goes. */
+		image: z
+			.strictObject({ desktop: imageId, mobile: imageId.optional() })
+			.optional(),
+		alt: text(120),
+		link: z
+			.strictObject({
+				kind: z.enum(bannerLinkKinds),
+				id: z.string().trim().min(1).max(80).optional(),
+			})
+			.optional(),
 	})
 	.refine((b) => b.kind !== "campaign" || !!b.campaignId)
+	.refine(
+		(b) =>
+			b.kind !== "image" ||
+			(!!b.image &&
+				!!b.alt &&
+				!!b.link &&
+				(b.link.kind === "offers" || !!b.link.id)),
+	)
 	.refine((b) => b.kind !== "category" || !!b.categoryId)
 	.refine(
 		(b) =>
@@ -64,6 +98,13 @@ export type BannerItem = {
 };
 export type ResolvedBanner = {
 	id: string;
+	/** Image banners: the designer's pictures (laptop, phone) and their description. */
+	picture?: {
+		desktop: string;
+		desktopSmall: string;
+		mobile: string;
+		alt: string;
+	};
 	kind: Banner["kind"];
 	kicker: string;
 	title: string[];
@@ -84,7 +125,9 @@ export type BannerHidden =
 	| "campaign-missing"
 	| "campaign-not-running"
 	| "category-missing"
-	| "no-products";
+	| "no-products"
+	| "image-missing"
+	| "product-missing";
 export type BannerExplained = {
 	id: string;
 	shown?: ResolvedBanner;
@@ -137,6 +180,10 @@ type Context = {
 	categories: Category[];
 	campaigns: CampaignSnapshot;
 	now: number;
+	/** Whether an uploaded picture is still on the volume (image banners); absent = assume it is. */
+	hasImage?: (id: string) => boolean;
+	/** Public address of an uploaded picture, full width or the phone copy. */
+	imageUrl?: (id: string, small: boolean) => string;
 };
 /** Every banner with what it would show now, or why it is hidden. The home and the admin preview both use it. */
 export function explainBanners(
@@ -144,6 +191,10 @@ export function explainBanners(
 	ctx: Context,
 ): BannerExplained[] {
 	const { products, categories, campaigns, now } = ctx;
+	const imageUrl =
+		ctx.imageUrl ??
+		((id: string, small: boolean) =>
+			`/anh-banner/${id}${small ? "-s" : ""}.webp`);
 	const running = new Set(
 		campaignPrograms(campaigns, products, now).map((p) => p.campaign?.id),
 	);
@@ -194,6 +245,55 @@ export function explainBanners(
 				},
 			};
 		};
+		if (b.kind === "image") {
+			if (!b.image || !b.link) return hide("image-missing");
+			if (!b.enabled) return hide("disabled");
+			if (b.startsAt && now < Date.parse(b.startsAt)) return hide("scheduled");
+			if (b.endsAt && now >= Date.parse(b.endsAt)) return hide("expired");
+			const has = ctx.hasImage ?? (() => true);
+			if (!has(b.image.desktop) || (b.image.mobile && !has(b.image.mobile)))
+				return hide("image-missing");
+			// The picture advertises its target: if the target cannot be bought now, the banner waits too.
+			let href = "/uu-dai";
+			if (b.link.kind === "campaign") {
+				const c = campaigns.campaigns.find((x) => x.id === b.link?.id);
+				if (!c) return hide("campaign-missing");
+				if (!running.has(c.id)) return hide("campaign-not-running");
+				const only = c.targetIds.length === 1 ? c.targetIds[0] : undefined;
+				href =
+					c.scope === "categories" && only
+						? `/san-pham?categoryId=${encodeURIComponent(only)}`
+						: "/uu-dai";
+			} else if (b.link.kind === "category") {
+				const category = categories.find((c) => c.id === b.link?.id);
+				if (!category) return hide("category-missing");
+				href = `/san-pham?categoryId=${encodeURIComponent(category.id)}`;
+			} else if (b.link.kind === "product") {
+				const product = products.find((p) => p.id === b.link?.id);
+				if (!product) return hide("product-missing");
+				href = `/san-pham/${product.slug}`;
+			}
+			return {
+				id: b.id,
+				shown: {
+					id: b.id,
+					kind: b.kind,
+					picture: {
+						desktop: imageUrl(b.image.desktop, false),
+						desktopSmall: imageUrl(b.image.desktop, true),
+						// No phone picture: phones get the laptop one (the admin warns the text gets small).
+						mobile: imageUrl(b.image.mobile ?? b.image.desktop, true),
+						alt: b.alt,
+					},
+					kicker: "",
+					title: [b.alt],
+					cta: "",
+					href,
+					items: [],
+					theme: "light",
+				},
+			};
+		}
 		if (b.kind === "campaign") {
 			const c = campaigns.campaigns.find((x) => x.id === b.campaignId);
 			if (!c) return hide("campaign-missing");
