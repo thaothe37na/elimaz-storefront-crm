@@ -6,7 +6,7 @@ import {
 } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { accessEmails } from "./access";
+import { accessConfig } from "./access";
 
 // Staff sign-in for the operator area, separate from customer accounts (Better Auth).
 // Accounts come from ADMIN_ACCOUNTS="email:salt:hash;..." (scrypt, see scripts/admin-hash.mjs). No account = no access.
@@ -35,9 +35,12 @@ export function parseAccounts(raw = process.env.ADMIN_ACCOUNTS ?? "") {
 	}
 	return map;
 }
-// A staff member has a password account or may sign in through Cloudflare Access (see access.ts).
-export function isStaff(email: string) {
-	return parseAccounts().has(email) || accessEmails().has(email);
+// ADMIN_PASSWORD_LOGIN=off (live, owner 2026-10-31): staff sign in only through Cloudflare Access, which keeps the
+// list of who may enter. Dev has no Cloudflare in front and keeps the password form.
+export function passwordLoginEnabled(
+	env: Record<string, string | undefined> = process.env,
+) {
+	return env.ADMIN_PASSWORD_LOGIN?.trim().toLowerCase() !== "off";
 }
 export function verifyPassword(
 	email: string,
@@ -74,9 +77,14 @@ function secret(dataDir: string) {
 const sign = (payload: string, key: string) =>
 	createHmac("sha256", key).update(payload).digest("base64url");
 
-export function issueSession(dataDir: string, email: string, now = Date.now()) {
+export function issueSession(
+	dataDir: string,
+	email: string,
+	now = Date.now(),
+	via: "password" | "cloudflare" = "password",
+) {
 	const payload = Buffer.from(
-		JSON.stringify({ email, exp: now + SESSION_MS }),
+		JSON.stringify({ email, exp: now + SESSION_MS, via }),
 	).toString("base64url");
 	return `${payload}.${sign(payload, secret(dataDir))}`;
 }
@@ -101,9 +109,14 @@ export function readSession(
 		const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as {
 			email: string;
 			exp: number;
+			via?: string;
 		};
-		// A removed staff account loses access immediately, even with an unexpired cookie.
-		if (data.exp <= now || !isStaff(data.email)) return null;
+		// A removed password account, or Cloudflare sign-in being switched off, ends access immediately.
+		const allowed =
+			data.via === "cloudflare"
+				? !!accessConfig()
+				: passwordLoginEnabled() && parseAccounts().has(data.email);
+		if (data.exp <= now || !allowed) return null;
 		return { email: data.email };
 	} catch {
 		return null;
