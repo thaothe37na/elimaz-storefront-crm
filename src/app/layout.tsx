@@ -7,6 +7,7 @@ import { ContactActions } from "../components/ContactActions";
 import { CookieConsent } from "../components/CookieConsent";
 import { Footer } from "../components/Footer";
 import { Header, type MenuProduct } from "../components/Header";
+import { searchKeywords } from "../features/catalog/search-keywords";
 import { KeyboardInset } from "../components/KeyboardInset";
 import { NetworkStatus } from "../components/NetworkStatus";
 import { PageTransition } from "../components/PageTransition";
@@ -88,6 +89,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 	let categoryImages: Record<string, { url: string; alt: string }> = {};
 	let collections: CollectionLink[] = [];
 	let previews: Record<string, MenuProduct[]> = {};
+	let keywords: string[] = [];
 	try {
 		const api = readCommerce();
 		categories = api.categories();
@@ -108,6 +110,15 @@ export default function Layout({ children }: { children: ReactNode }) {
 					: undefined;
 				return photo ? [[c.id, photo]] : [];
 			}),
+		);
+		// Search hints and chips from this month's best sellers and the categories (no fixed words).
+		keywords = searchKeywords(
+			api.catalog({ sort: "best-selling", size: 100 }).items,
+			// Sub-categories first (Quần dài nữ says more than Quần nữ), then the rest.
+			[
+				...categories.filter((c) => c.parentId),
+				...categories.filter((c) => !c.parentId),
+			].map((c) => c.name),
 		);
 		// The desktop menu panel of each top-level category: its four newest photographed models.
 		previews = Object.fromEntries(
@@ -171,6 +182,8 @@ export default function Layout({ children }: { children: ReactNode }) {
 				)}
 				<Header
 					categories={categories}
+					categoryImages={categoryImages}
+					keywords={keywords}
 					upcoming={upcoming}
 					previews={previews}
 					collections={collections}

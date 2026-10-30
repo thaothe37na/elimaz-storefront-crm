@@ -43,9 +43,18 @@ test("search clear uses one custom control and keeps focus in the field", async 
 	await dialog.getByRole("button", { name: "Xóa từ khóa" }).click();
 	await expect(input).toHaveValue("");
 	await expect(input).toBeFocused();
-	await expect(dialog.getByText("Khám phá nhanh")).toBeVisible();
-	await dialog.getByRole("button", { name: "Chân váy", exact: true }).click();
-	await expect(input).toHaveValue("Chân váy");
+	// Suggestions come from the shop's data (best sellers, categories), not fixed words.
+	await expect(dialog.getByText("Khám phá theo danh mục")).toBeVisible();
+	await expect(
+		dialog
+			.locator(".search-suggestions")
+			.getByRole("link", { name: "Chân váy nữ" }),
+	).toBeVisible();
+	const chip = dialog.locator(".search-keywords button").first();
+	const word = ((await chip.textContent()) ?? "").trim();
+	expect(word.length).toBeGreaterThan(0);
+	await chip.click();
+	await expect(input).toHaveValue(word);
 });
 async function checkout(page: import("@playwright/test").Page) {
 	await page.goto("/");

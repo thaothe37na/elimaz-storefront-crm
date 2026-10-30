@@ -1,4 +1,5 @@
 "use client";
+import { rememberSearch } from "../features/search/recent";
 import { ArrowRight, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type RefObject, useRef, useState } from "react";
@@ -81,7 +82,9 @@ export function SearchForm({
 			onSubmit={(e) => {
 				e.preventDefault();
 				const q = value.trim();
-				if (q) router.push(`/tim-kiem?q=${encodeURIComponent(q)}`);
+				if (!q) return;
+				rememberSearch(q);
+				router.push(`/tim-kiem?q=${encodeURIComponent(q)}`);
 			}}
 		>
 			<SearchField label={label} value={value} onValueChange={setValue} />

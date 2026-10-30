@@ -1,19 +1,19 @@
 "use client";
-import { ArrowRight, ChevronRight, Info } from "lucide-react";
+import { ChevronRight, History, Info, Search } from "lucide-react";
 import { useEffect, useState } from "react";
+import { categoryTree } from "../features/catalog/category-tree";
 import { soldLabel } from "../features/catalog/sold";
+import { forgetSearches, recentSearches } from "../features/search/recent";
 import { commerceRequest } from "../features/commerce/client";
 import {
 	type Category,
 	catalogSchema,
 	type PublicProduct,
 } from "../features/commerce/contracts";
-import { searchSuggestions } from "../features/content/config";
 import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
 
-const suggestions = ["Sơ mi", "Chân váy", "Quần suông"];
 // Best sellers of the last 30 days, fetched once per visit when the empty panel first opens.
 let bestSellers: Promise<PublicProduct[]> | null = null;
 const loadBestSellers = () =>
@@ -30,11 +30,17 @@ const loadBestSellers = () =>
 export function SearchPreview({
 	query,
 	categories = [],
+	keywords = [],
+	categoryImages = {},
 	onQuery,
 	onNavigate,
 }: {
 	query: string;
 	categories?: Category[];
+	/** A photo per category, for the category tiles. */
+	categoryImages?: Record<string, { url: string; alt: string }>;
+	/** Best-seller names and categories from the shop's data (features/catalog/search-keywords.ts). */
+	keywords?: string[];
 	onQuery: (query: string) => void;
 	onNavigate: () => void;
 }) {
@@ -45,7 +51,10 @@ export function SearchPreview({
 		} | null>(null),
 		[status, setStatus] = useState<"loading" | "ready" | "error">("loading"),
 		[revision, setRevision] = useState(0),
-		[best, setBest] = useState<PublicProduct[]>([]);
+		[best, setBest] = useState<PublicProduct[]>([]),
+		[recent, setRecent] = useState<string[]>([]);
+	// Read after mount: the list lives in this browser only (features/search/recent.ts).
+	useEffect(() => setRecent(recentSearches()), []);
 	const term = query.trim();
 	useEffect(() => {
 		if (term) return;
@@ -80,23 +89,95 @@ export function SearchPreview({
 			controller.abort();
 		};
 	}, [term, revision]);
-	if (!term)
+	if (!term) {
+		const tree = categoryTree(categories).flatMap((c) => [c, ...c.children]);
 		return (
-			<section className="search-preview" aria-label="Gợi ý tìm kiếm">
-				<p className="search-label">Gợi ý tìm kiếm</p>
-				<div className="search-keywords">
-					{searchSuggestions.map((q) => (
-						<button type="button" key={q} onClick={() => onQuery(q)}>
-							{q}
-						</button>
-					))}
+			<section
+				className="search-preview search-start"
+				aria-label="Gợi ý tìm kiếm"
+			>
+				<div className="search-start-main">
+					{recent.length > 0 && (
+						<div className="search-block">
+							<div className="search-block-head">
+								<p className="search-label">Tìm gần đây</p>
+								<button
+									type="button"
+									className="search-clear"
+									onClick={() => {
+										forgetSearches();
+										setRecent([]);
+									}}
+								>
+									Xóa
+								</button>
+							</div>
+							<div className="search-keywords">
+								{recent.map((q) => (
+									<button type="button" key={q} onClick={() => onQuery(q)}>
+										<History aria-hidden="true" />
+										{q}
+									</button>
+								))}
+							</div>
+						</div>
+					)}
+					{keywords.length > 0 && (
+						<div className="search-block">
+							<p className="search-label">Gợi ý tìm kiếm</p>
+							<div className="search-keywords">
+								{keywords.map((q) => (
+									<button type="button" key={q} onClick={() => onQuery(q)}>
+										<Search aria-hidden="true" />
+										{q}
+									</button>
+								))}
+							</div>
+						</div>
+					)}
+					{/* Every category Nhanh has with products, parents first: one tap to its list. */}
+					{tree.length > 0 && (
+						<div className="search-block">
+							<p className="search-label">Khám phá theo danh mục</p>
+							<div className="search-suggestions search-cats">
+								{tree.map((c) => (
+									<Link
+										key={c.id}
+										href={"/san-pham?categoryId=" + encodeURIComponent(c.id)}
+										onClick={onNavigate}
+										className="search-cat"
+									>
+										<span className="search-cat-photo">
+											{categoryImages[c.id] ? (
+												<Image
+													src={categoryImages[c.id].url}
+													alt=""
+													fill
+													sizes="44px"
+												/>
+											) : (
+												<span aria-hidden="true">E</span>
+											)}
+										</span>
+										<span className="search-cat-name">{c.name}</span>
+									</Link>
+								))}
+							</div>
+						</div>
+					)}
 				</div>
 				{best.length > 0 && (
-					<>
+					<div className="search-block search-start-best">
 						<p className="search-label">Bán chạy 30 ngày qua</p>
 						<div className="search-best">
 							{best.map((product) => {
 								const photo = Object.values(product.galleryByColor)[0]?.[0];
+								const prices = product.variants.map((v) => v.unitPrice);
+								const sales = product.variants.flatMap((v) =>
+									v.saleUnitPrice !== undefined ? [v.saleUnitPrice] : [],
+								);
+								const price = prices.length ? Math.min(...prices) : undefined;
+								const sale = sales.length ? Math.min(...sales) : undefined;
 								return (
 									<Link
 										key={product.id}
@@ -106,43 +187,38 @@ export function SearchPreview({
 									>
 										<span className="search-best-image">
 											{photo && (
-												<Image src={photo.url} alt="" fill sizes="40px" />
+												<Image src={photo.url} alt="" fill sizes="160px" />
 											)}
 										</span>
-										<span>
-											{product.name}
-											<small>
-												{product.code}
-												{soldLabel(product.soldRecently) && (
-													<>
-														{product.code && " · "}
-														<span className="search-sold">
-															{soldLabel(product.soldRecently)?.replace(
-																" trong 30 ngày",
-																"",
-															)}
-														</span>
-													</>
+										<span className="search-best-name">{product.name}</span>
+										{price !== undefined && (
+											<span
+												className={
+													"search-best-price" +
+													(sale !== undefined ? " is-sale" : "")
+												}
+											>
+												{money(sale ?? price)}
+												{sale !== undefined && <s>{money(price)}</s>}
+											</span>
+										)}
+										{soldLabel(product.soldRecently) && (
+											<small className="search-sold">
+												{soldLabel(product.soldRecently)?.replace(
+													" trong 30 ngày",
+													"",
 												)}
 											</small>
-										</span>
+										)}
 									</Link>
 								);
 							})}
 						</div>
-					</>
+					</div>
 				)}
-				<p className="search-label">Khám phá nhanh</p>
-				<div className="search-suggestions">
-					{suggestions.map((q) => (
-						<button type="button" key={q} onClick={() => onQuery(q)}>
-							{q}
-							<ArrowRight aria-hidden="true" />
-						</button>
-					))}
-				</div>
 			</section>
 		);
+	}
 	const ready = status === "ready" && result?.query === term;
 	const category = (id: string) => categories.find((c) => c.id === id)?.name;
 	return (
