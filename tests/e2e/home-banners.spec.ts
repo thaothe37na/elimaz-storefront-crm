@@ -94,3 +94,120 @@ test("home banner moves on by itself, and holds for keyboard users", async ({
 		hero.locator(".home-hero-dots [aria-current='true']"),
 	).toHaveAttribute("aria-label", held ?? "");
 });
+
+// Owner 29/10: a designer's finished banner is uploaded in the admin and shown as is, in the same frame as the others.
+test("an uploaded designer banner shows whole on phones and laptops and links to its target", async ({
+	page,
+}) => {
+	const sharp = (await import("sharp")).default;
+	const post = (url: string, data: unknown) =>
+		page.request.post(url, { data, headers: { Origin: appOrigin() } });
+	expect(
+		(
+			await post("/api/admin/login", {
+				email: "e2e-admin@elimaz.test",
+				password: "e2e-admin-password-1",
+			})
+		).status(),
+	).toBe(200);
+	const upload = async (width: number, height: number) => {
+		const r = await page.request.post("/api/admin/banners/upload", {
+			data: await sharp({
+				create: { width, height, channels: 3, background: "#111111" },
+			})
+				.png()
+				.toBuffer(),
+			headers: { Origin: appOrigin(), "content-type": "image/png" },
+		});
+		expect(r.status()).toBe(200);
+		return (await r.json()).data as { id: string; width: number };
+	};
+	// Not a picture: refused.
+	expect(
+		(
+			await page.request.post("/api/admin/banners/upload", {
+				data: Buffer.from("<svg/>"),
+				headers: { Origin: appOrigin(), "content-type": "image/png" },
+			})
+		).status(),
+	).toBe(400);
+	const laptop = await upload(2368, 600),
+		phone = await upload(1080, 640);
+	const file = await page.request.get(`/anh-banner/${laptop.id}.webp`);
+	expect(file.headers()["content-type"]).toBe("image/webp");
+	expect(file.headers()["cache-control"]).toContain("immutable");
+	const current = (await (await page.request.get("/api/admin/banners")).json())
+		.data;
+	const saved = await post("/api/admin/banners/save", {
+		revision: current.revision,
+		banners: [
+			{
+				id: "7b2e3d4c-5f60-4b7c-9d8e-0f1a2b3c4d5e",
+				enabled: true,
+				kind: "image",
+				kicker: "",
+				title: "",
+				cta: "",
+				alt: "Flash sale 11.11, giảm đến 50%",
+				image: { desktop: laptop.id, mobile: phone.id },
+				link: { kind: "category", id: "test-skirts" },
+			},
+			{
+				id: "6a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+				enabled: true,
+				kind: "new",
+				kicker: "Bộ mới",
+				title: "Công sở, thanh lịch mỗi ngày",
+				cta: "Xem bộ mới",
+			},
+		],
+	});
+	expect(saved.status()).toBe(200);
+	for (const [width, height, frame] of [
+		[390, 844, 236],
+		[1512, 767, 300],
+	] as const) {
+		await page.setViewportSize({ width, height });
+		await page.goto("/");
+		const hero = page.getByRole("region", { name: "Nổi bật tại ELIMAZ" });
+		const picture = hero.getByRole("img", {
+			name: "Flash sale 11.11, giảm đến 50%",
+		});
+		await expect(picture).toBeVisible();
+		await expect
+			.poll(() =>
+				picture.evaluate((el) => (el as HTMLImageElement).naturalWidth),
+			)
+			.toBeGreaterThan(0);
+		// Phones load the phone picture, laptops the laptop one.
+		expect(
+			await picture.evaluate((el) => (el as HTMLImageElement).currentSrc),
+		).toContain(width < 1000 ? phone.id : laptop.id);
+		await expect(hero.locator(".home-hero-picture")).toHaveAttribute(
+			"href",
+			"/san-pham?categoryId=test-skirts",
+		);
+		// Same frame as the other slides: the carousel does not change height.
+		expect(
+			Math.round((await hero.locator(".is-picture").boundingBox())!.height),
+		).toBe(frame);
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+		await page.screenshot({
+			path: `docs/release/screenshots/image-banner-${width}.png`,
+		});
+	}
+	const latest = (await (await page.request.get("/api/admin/banners")).json())
+		.data;
+	expect(
+		(
+			await post("/api/admin/banners/save", {
+				revision: latest.revision,
+				banners: [],
+			})
+		).status(),
+	).toBe(200);
+});

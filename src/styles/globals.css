@@ -9998,6 +9998,27 @@ body:has(.tab-bar) .contact-actions {
 	}
 }
 
+/* Image banners (owner 29/10): the designer's picture fills the same frame as the other slides (phones 236px high,
+   laptops 300px), so the carousel never changes height; text belongs in the centre safe zone of the picture. */
+.home-hero-slide.is-picture {
+	display: block;
+	padding: 0;
+	background: var(--surface);
+}
+.home-hero-slide.is-picture::after {
+	display: none;
+}
+.home-hero-picture,
+.home-hero-picture picture,
+.home-hero-picture img {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+.home-hero-picture img {
+	object-fit: cover;
+	object-position: center;
+}
 /* Narrow phones (320px) with a large quantity: "Thành tiền" drops under the quantity instead of widening the page. */
 .cart-item .cart-item-actions {
 	flex-wrap: wrap;

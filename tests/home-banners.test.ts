@@ -76,6 +76,7 @@ const banner = (patch: Partial<Banner>): Banner => ({
 	cta: "",
 	theme: "auto",
 	productIds: [],
+	alt: "",
 	...patch,
 });
 const resolve = (banners: Banner[], campaigns = [campaign], at = now) =>
@@ -292,5 +293,80 @@ describe("home banners", () => {
 				cta: "Xem bán chạy",
 			},
 		);
+	});
+});
+
+describe("image banners (owner 29/10)", () => {
+	const pic = "a".repeat(32),
+		phone = "b".repeat(32);
+	const img = (patch: Partial<Banner> = {}) =>
+		banner({
+			kind: "image",
+			image: { desktop: pic, mobile: phone },
+			alt: "Flash sale 11.11, giảm đến 50%",
+			link: { kind: "campaign", id: campaign.id },
+			...patch,
+		});
+	const ctx = (hasImage: (id: string) => boolean = () => true) => ({
+		products,
+		categories,
+		campaigns: { revision: 1, campaigns: [campaign] },
+		now,
+		hasImage,
+	});
+	it("shows the designer's pictures as they are, linking to the target", () => {
+		const [shown] = resolveBanners([img()], ctx());
+		expect(shown.picture).toEqual({
+			desktop: `/anh-banner/${pic}.webp`,
+			desktopSmall: `/anh-banner/${pic}-s.webp`,
+			mobile: `/anh-banner/${phone}-s.webp`,
+			alt: "Flash sale 11.11, giảm đến 50%",
+		});
+		expect(shown.href).toBe("/san-pham?categoryId=skirts");
+		expect(shown.items).toEqual([]);
+		const href = (link: Banner["link"]) =>
+			resolveBanners([img({ link })], ctx())[0]?.href;
+		expect(href({ kind: "category", id: "shirts" })).toBe(
+			"/san-pham?categoryId=shirts",
+		);
+		expect(href({ kind: "product", id: "c" })).toBe("/san-pham/sp-c");
+		expect(href({ kind: "offers" })).toBe("/uu-dai");
+		// No phone picture: phones get the small copy of the laptop one.
+		expect(
+			resolveBanners([img({ image: { desktop: pic } })], ctx())[0].picture
+				?.mobile,
+		).toBe(`/anh-banner/${pic}-s.webp`);
+	});
+	it("hides itself when its picture or its target is gone, or outside its time", () => {
+		const why = (b: Banner, has?: (id: string) => boolean) =>
+			explainBanners([b], ctx(has))[0].hidden;
+		expect(why(img(), (id) => id !== phone)).toBe("image-missing");
+		expect(why(img({ link: { kind: "product", id: "zz" } }))).toBe(
+			"product-missing",
+		);
+		expect(why(img({ link: { kind: "category", id: "zz" } }))).toBe(
+			"category-missing",
+		);
+		expect(
+			explainBanners([img()], {
+				...ctx(),
+				campaigns: {
+					revision: 1,
+					campaigns: [{ ...campaign, state: "paused" }],
+				},
+			})[0].hidden,
+		).toBe("campaign-not-running");
+		expect(why(img({ endsAt: "2026-10-30T00:00:00.000Z" }))).toBe("expired");
+		expect(why(img({ enabled: false }))).toBe("disabled");
+	});
+	it("needs a picture, a description and a target to be saved", () => {
+		const list = (b: Banner) =>
+			bannerListSchema.safeParse({ revision: 0, banners: [b] }).success;
+		expect(list(img())).toBe(true);
+		expect(list(img({ alt: "" }))).toBe(false);
+		expect(list(img({ image: undefined }))).toBe(false);
+		expect(list(img({ link: { kind: "product" } }))).toBe(false);
+		expect(list(img({ link: { kind: "offers" } }))).toBe(true);
+		expect(list(img({ image: { desktop: "../../etc/passwd" } }))).toBe(false);
 	});
 });

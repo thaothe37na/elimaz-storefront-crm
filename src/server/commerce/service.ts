@@ -22,6 +22,7 @@ import type {
 import { delivery } from "../../features/content/config";
 import { stripAccents } from "../../features/text";
 import { checkoutPause } from "../admin/store";
+import { bannerImageExists } from "../banners/images";
 import { devSnapshot, snapshotPrice } from "./dev-snapshot";
 import { resolveBanners } from "../banners/rules";
 import { bannerSnapshot } from "../banners/store";
@@ -1544,6 +1545,7 @@ export function createCommerce(config: Config) {
 			return resolveBanners(banners, {
 				products,
 				categories,
+				hasImage: (id) => bannerImageExists(config.dataDir, id),
 				campaigns: promoFlags().campaigns
 					? campaignSnapshot(config.dataDir)
 					: { revision: 0, campaigns: [] },

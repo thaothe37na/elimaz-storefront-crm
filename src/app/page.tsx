@@ -72,6 +72,17 @@ export default function Page() {
 	const fromAdmin = api.homeBanners(available, categories) ?? [];
 	const heroSlides: HeroSlide[] = fromAdmin.length
 		? fromAdmin.map((b) => {
+				if (b.picture)
+					return {
+						image: { url: b.picture.desktop, alt: b.picture.alt },
+						kicker: "",
+						title: [b.picture.alt],
+						cta: "",
+						href: b.href,
+						picks: [],
+						kind: b.kind,
+						picture: b.picture,
+					};
 				const products = b.items.flatMap(
 					(i) => available.find((p) => p.slug === i.slug) ?? [],
 				);
