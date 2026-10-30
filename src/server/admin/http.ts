@@ -31,7 +31,9 @@ import { readNhanhSettings, readStoredToken } from "../nhanh/config";
 import { createNhanhStore } from "../nhanh/store";
 import { promoFlags } from "../promotions/source";
 import { listCases, staffAction } from "../support/staff";
+import { accessConfig, type CertsFetcher, verifyAccessToken } from "./access";
 import {
+	isStaff,
 	issueSession,
 	readSession,
 	sessionCookie,
@@ -65,6 +67,8 @@ type Config = {
 	categories?: () => { id: string; name: string }[];
 	/** Products with today's prices (sale prices included), for the home-banner preview. */
 	homeProducts?: () => PublicProduct[];
+	/** Cloudflare Access signing keys; tests pass their own. */
+	accessCerts?: CertsFetcher;
 };
 type AdminProduct = {
 	slug: string;
@@ -265,6 +269,26 @@ export function createAdminHandler(config: Config) {
 				}
 				const email = input.data.email.trim().toLowerCase();
 				recordAudit(config.dataDir, email, "login");
+				return json({ data: { email } }, 200, {
+					"Set-Cookie": sessionCookie(
+						issueSession(config.dataDir, email),
+						config.origin,
+					),
+				});
+			}
+			if (route === "sso" && request.method === "POST") {
+				const access = accessConfig();
+				if (!access) return fail("SSO_DISABLED", 404);
+				const input = z
+					.strictObject({ token: z.string().min(1).max(8192) })
+					.safeParse(await body(request));
+				if (!input.success) return fail("SSO_INVALID", 401);
+				const email = await verifyAccessToken(input.data.token, access, {
+					fetcher: config.accessCerts,
+				});
+				if (!email) return fail("SSO_INVALID", 401);
+				if (!isStaff(email)) return fail("NOT_STAFF", 403);
+				recordAudit(config.dataDir, email, "login-cloudflare");
 				return json({ data: { email } }, 200, {
 					"Set-Cookie": sessionCookie(
 						issueSession(config.dataDir, email),
