@@ -3,6 +3,8 @@ import { createPublicKey, verify } from "node:crypto";
 // Staff sign-in through Cloudflare Access (owner 2026-10-31): admin.elimaz.com sits behind Access, which has already
 // checked the person's email with a one-time code. Cloudflare signs that result with the team's keys; the admin
 // forwards the token and it is verified here, so nobody can claim a staff email without passing Cloudflare.
+// Who may enter is decided only by the Access policy in Cloudflare (owner: one list, one place). The token is bound
+// to this application (aud), so a token for any other Cloudflare app is refused.
 // Off unless ADMIN_ACCESS_TEAM_DOMAIN and ADMIN_ACCESS_AUD are set; the password login keeps working either way.
 export type AccessConfig = { teamDomain: string; aud: string };
 type Jwk = JsonWebKey & { kid?: string };
@@ -24,16 +26,6 @@ export function accessConfig(env: Env = process.env): AccessConfig | null {
 	} catch {
 		return null;
 	}
-}
-
-// Staff who may sign in through Cloudflare without a website password: ADMIN_ACCESS_EMAILS="a@x.vn,b@y.vn".
-export function accessEmails(env: Env = process.env) {
-	return new Set(
-		(env.ADMIN_ACCESS_EMAILS ?? "")
-			.split(/[,;\s]+/)
-			.map((email) => email.trim().toLowerCase())
-			.filter(Boolean),
-	);
 }
 
 const CERTS_MS = 3600_000;

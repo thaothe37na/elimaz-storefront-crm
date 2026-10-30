@@ -140,7 +140,6 @@ describe("admin sign-in through Cloudflare", () => {
 		);
 		vi.stubEnv("ADMIN_ACCESS_TEAM_DOMAIN", team);
 		vi.stubEnv("ADMIN_ACCESS_AUD", aud);
-		vi.stubEnv("ADMIN_ACCESS_EMAILS", "chu@elimaz.vn");
 		for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
 		const handle = createAdminHandler({
 			dataDir,
@@ -172,64 +171,75 @@ describe("admin sign-in through Cloudflare", () => {
 			exp: Date.now() / 1000 + 3600,
 			...claims,
 		});
+	const cookieOf = (response: Response) =>
+		response.headers.get("set-cookie")?.split(";")[0] ?? "";
+	const password = { email: "staff@elimaz.vn", password: "mat-khau-du-dai-1" };
 
-	it("signs a listed email in without a password and records it", async () => {
+	it("signs in whoever Cloudflare let through, without a website account, and records it", async () => {
 		const { call } = await setup();
 		const response = await call("sso", { token: fresh() });
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ data: { email: "chu@elimaz.vn" } });
-		const cookie = response.headers.get("set-cookie")?.split(";")[0] ?? "";
-		const me = await call("me", undefined, cookie);
+		const me = await call("me", undefined, cookieOf(response));
 		expect(await me.json()).toEqual({ data: { email: "chu@elimaz.vn" } });
-		const audit = await (await call("audit", undefined, cookie)).json();
+		const audit = await (
+			await call("audit", undefined, cookieOf(response))
+		).json();
 		expect(JSON.stringify(audit)).toContain("login-cloudflare");
-	});
-
-	it("signs in a password account by its email too", async () => {
-		const { call } = await setup();
-		const response = await call("sso", {
-			token: fresh({ email: "staff@elimaz.vn" }),
-		});
-		expect(response.status).toBe(200);
-	});
-
-	it("refuses an email that is not staff, even with a valid Cloudflare token", async () => {
-		const { call } = await setup();
-		const response = await call("sso", {
-			token: fresh({ email: "khach@gmail.com" }),
-		});
-		expect(response.status).toBe(403);
-		expect(response.headers.get("set-cookie")).toBeNull();
 	});
 
 	it("refuses a forged token and a missing one", async () => {
 		const { call } = await setup();
 		for (const body of [
 			{ token: token({}, { key: stranger.privateKey }) },
+			{ token: fresh({ aud: ["another-cloudflare-app"] }) },
 			{ token: "" },
 			{},
 		]) {
 			const response = await call("sso", body);
 			expect(response.status).toBe(401);
+			expect((await response.json()).error.code).toBe("SSO_INVALID");
 			expect(response.headers.get("set-cookie")).toBeNull();
 		}
 	});
 
-	it("is off without the Cloudflare settings, password login unchanged", async () => {
+	it("is off without the Cloudflare settings; the password login works as before (dev)", async () => {
 		const { call } = await setup({ ADMIN_ACCESS_AUD: "" });
 		expect((await call("sso", { token: fresh() })).status).toBe(404);
-		const login = await call("login", {
-			email: "staff@elimaz.vn",
-			password: "mat-khau-du-dai-1",
-		});
+		const login = await call("login", password);
 		expect(login.status).toBe(200);
+		expect((await call("me", undefined, cookieOf(login))).status).toBe(200);
 	});
 
-	it("ends a Cloudflare session when the email is taken off the list", async () => {
+	it("ends Cloudflare sessions when Cloudflare sign-in is switched off", async () => {
 		const { call } = await setup();
 		const response = await call("sso", { token: fresh() });
-		const cookie = response.headers.get("set-cookie")?.split(";")[0] ?? "";
-		vi.stubEnv("ADMIN_ACCESS_EMAILS", "");
-		expect((await call("me", undefined, cookie)).status).toBe(401);
+		vi.stubEnv("ADMIN_ACCESS_AUD", "");
+		expect((await call("me", undefined, cookieOf(response))).status).toBe(401);
+	});
+
+	describe("with the password login switched off (live)", () => {
+		it("refuses the password form, even with the right password", async () => {
+			const { call } = await setup({ ADMIN_PASSWORD_LOGIN: "off" });
+			const login = await call("login", password);
+			expect(login.status).toBe(404);
+			expect((await login.json()).error.code).toBe("PASSWORD_LOGIN_OFF");
+			expect(login.headers.get("set-cookie")).toBeNull();
+		});
+
+		it("ends password sessions opened before the switch", async () => {
+			const { call } = await setup();
+			const login = await call("login", password);
+			vi.stubEnv("ADMIN_PASSWORD_LOGIN", "off");
+			expect((await call("me", undefined, cookieOf(login))).status).toBe(401);
+		});
+
+		it("still signs in through Cloudflare, and says there is no password form when it fails", async () => {
+			const { call } = await setup({ ADMIN_PASSWORD_LOGIN: "off" });
+			expect((await call("sso", { token: fresh() })).status).toBe(200);
+			const refused = await call("sso", { token: "" });
+			expect(refused.status).toBe(401);
+			expect((await refused.json()).error.code).toBe("SSO_REQUIRED");
+		});
 	});
 });

@@ -33,8 +33,8 @@ import { promoFlags } from "../promotions/source";
 import { listCases, staffAction } from "../support/staff";
 import { accessConfig, type CertsFetcher, verifyAccessToken } from "./access";
 import {
-	isStaff,
 	issueSession,
+	passwordLoginEnabled,
 	readSession,
 	sessionCookie,
 	verifyPassword,
@@ -242,6 +242,7 @@ export function createAdminHandler(config: Config) {
 			)
 				return fail("ORIGIN_NOT_ALLOWED", 403);
 			if (route === "login" && request.method === "POST") {
+				if (!passwordLoginEnabled()) return fail("PASSWORD_LOGIN_OFF", 404);
 				const input = z
 					.strictObject({
 						email: z.string().max(200),
@@ -282,16 +283,18 @@ export function createAdminHandler(config: Config) {
 				const input = z
 					.strictObject({ token: z.string().min(1).max(8192) })
 					.safeParse(await body(request));
-				if (!input.success) return fail("SSO_INVALID", 401);
+				// SSO_REQUIRED tells the admin there is no password form to fall back to.
+				const refused = () =>
+					fail(passwordLoginEnabled() ? "SSO_INVALID" : "SSO_REQUIRED", 401);
+				if (!input.success) return refused();
 				const email = await verifyAccessToken(input.data.token, access, {
 					fetcher: config.accessCerts,
 				});
-				if (!email) return fail("SSO_INVALID", 401);
-				if (!isStaff(email)) return fail("NOT_STAFF", 403);
+				if (!email) return refused();
 				recordAudit(config.dataDir, email, "login-cloudflare");
 				return json({ data: { email } }, 200, {
 					"Set-Cookie": sessionCookie(
-						issueSession(config.dataDir, email),
+						issueSession(config.dataDir, email, Date.now(), "cloudflare"),
 						config.origin,
 					),
 				});
