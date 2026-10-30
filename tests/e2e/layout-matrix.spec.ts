@@ -79,7 +79,7 @@ async function noSidewaysOverflow(page: Page, what: string) {
 			// Horizontal scrollers (chips, galleries) may hold items past the edge by design.
 			if (
 				el.closest(
-					".quick-filters, .category-tabs, .gallery, .search-suggestions",
+					".quick-filters, .category-tabs, .gallery, .search-suggestions, .search-keywords",
 				)
 			)
 				return false;
