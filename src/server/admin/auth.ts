@@ -6,6 +6,7 @@ import {
 } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { accessEmails } from "./access";
 
 // Staff sign-in for the operator area, separate from customer accounts (Better Auth).
 // Accounts come from ADMIN_ACCOUNTS="email:salt:hash;..." (scrypt, see scripts/admin-hash.mjs). No account = no access.
@@ -33,6 +34,10 @@ export function parseAccounts(raw = process.env.ADMIN_ACCOUNTS ?? "") {
 			map.set(email.toLowerCase(), { salt, hash });
 	}
 	return map;
+}
+// A staff member has a password account or may sign in through Cloudflare Access (see access.ts).
+export function isStaff(email: string) {
+	return parseAccounts().has(email) || accessEmails().has(email);
 }
 export function verifyPassword(
 	email: string,
@@ -98,7 +103,7 @@ export function readSession(
 			exp: number;
 		};
 		// A removed staff account loses access immediately, even with an unexpired cookie.
-		if (data.exp <= now || !parseAccounts().has(data.email)) return null;
+		if (data.exp <= now || !isStaff(data.email)) return null;
 		return { email: data.email };
 	} catch {
 		return null;
