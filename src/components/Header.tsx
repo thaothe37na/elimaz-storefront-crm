@@ -3,13 +3,13 @@ import { ChevronDown, Heart, ShoppingBag, Truck } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
+import { rememberSearch } from "../features/search/recent";
 import { categoryScope, categoryTree } from "../features/catalog/category-tree";
 import {
 	type CollectionLink,
 	collectionHref,
 } from "../features/catalog/collections";
 import type { Category } from "../features/commerce/contracts";
-import { searchSuggestions } from "../features/content/config";
 import { BrandLogo } from "./BrandLogo";
 import { FocusedHeader, focusedPath, rememberBrowse } from "./FocusedChrome";
 import Image from "./Photo";
@@ -353,6 +353,8 @@ function CurrentDesktopNav(
  */
 export function Header({
 	categories,
+	categoryImages = {},
+	keywords = [],
 	upcoming = [],
 	previews = {},
 	collections = [],
@@ -360,6 +362,10 @@ export function Header({
 	announcements = [],
 }: {
 	categories: Category[];
+	/** A photo per category (Nhanh image, else its newest photographed model), for the search panel. */
+	categoryImages?: Record<string, { url: string; alt: string }>;
+	/** Search hints from what sells now (features/catalog/search-keywords.ts). */
+	keywords?: string[];
 	/** Categories created in Nhanh with nothing on sale yet. */
 	upcoming?: Category[];
 	/** Newest models per top-level category, for the desktop menu panel. */
@@ -398,7 +404,7 @@ export function Header({
 		if (open || query || matchMedia("(prefers-reduced-motion: reduce)").matches)
 			return;
 		const timer = setInterval(
-			() => setHint((i) => (i + 1) % searchSuggestions.length),
+			() => setHint((i) => (i + 1) % Math.max(keywords.length, 1)),
 			4000,
 		);
 		return () => clearInterval(timer);
@@ -447,7 +453,9 @@ export function Header({
 						className="header-search"
 						onSubmit={(e) => {
 							e.preventDefault();
-							const q = query.trim() || searchSuggestions[hint];
+							const q = query.trim() || keywords[hint] || "";
+							if (!q) return;
+							rememberSearch(q);
 							setOpen(false);
 							input.current?.blur();
 							router.push("/tim-kiem?q=" + encodeURIComponent(q));
@@ -469,7 +477,7 @@ export function Header({
 							value={query}
 							onValueChange={setQuery}
 							inputRef={input}
-							placeholder={searchSuggestions[hint]}
+							placeholder={keywords[hint] ?? "Tìm sản phẩm"}
 						/>
 						{open && (
 							<div
@@ -482,6 +490,8 @@ export function Header({
 								<SearchPreview
 									query={query}
 									categories={categories}
+									categoryImages={categoryImages}
+									keywords={keywords}
 									onQuery={(q) => {
 										setQuery(q);
 										input.current?.focus();
