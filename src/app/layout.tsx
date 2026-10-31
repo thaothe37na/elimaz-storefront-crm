@@ -45,6 +45,10 @@ const displayFont = Playfair_Display({
 // Browser UI (mobile address bar, PWA splash) in the brand black.
 // Measuring tools (Coolify env): GA4 "G-…", Microsoft Clarity project id and Meta Pixel id (META_PIXEL_ID, digits).
 // Unset = nothing loads, no cookie bar.
+// ANALYTICS_CONSENT=off: load the tools for everyone, no cookie bar (owner 31/10, temporary while testing).
+function analyticsAskConsent() {
+	return process.env.ANALYTICS_CONSENT?.trim().toLowerCase() !== "off";
+}
 function analyticsIds() {
 	const ga = process.env.GA_MEASUREMENT_ID?.trim() ?? "";
 	const clarity = process.env.CLARITY_PROJECT_ID?.trim() ?? "";
@@ -170,6 +174,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 			data-ga={analyticsIds().ga}
 			data-clarity={analyticsIds().clarity}
 			data-meta={analyticsIds().meta}
+			data-consent={analyticsAskConsent() ? undefined : "off"}
 		>
 			<body>
 				<script

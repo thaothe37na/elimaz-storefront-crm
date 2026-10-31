@@ -35,6 +35,10 @@ declare global {
 	}
 }
 
+/** ANALYTICS_CONSENT=off on the server: the tools run without asking (see layout). */
+export function consentAsked() {
+	return document.documentElement.dataset.consent !== "off";
+}
 export function readConsent(): Consent | null {
 	try {
 		const v = localStorage.getItem(CONSENT_KEY);
@@ -73,7 +77,7 @@ function script(src: string) {
 let loaded = false;
 /** Loads the configured tools once, only after consent. Safe to call any number of times. */
 export function startAnalytics() {
-	if (loaded || readConsent() !== "granted") return;
+	if (loaded || (consentAsked() && readConsent() !== "granted")) return;
 	const { ga, clarity, meta } = ids();
 	if (!ga && !clarity && !meta) return;
 	loaded = true;

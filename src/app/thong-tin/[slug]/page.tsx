@@ -270,7 +270,9 @@ export default async function Page({
 				</Link>
 			</div>
 		);
-	const page = policyPage(slug, siteConfig().freeShipThreshold);
+	const page = policyPage(slug, siteConfig().freeShipThreshold, {
+		askConsent: process.env.ANALYTICS_CONSENT?.trim().toLowerCase() !== "off",
+	});
 	if (!page) notFound();
 	return (
 		<div className="shell-container policy-page">
