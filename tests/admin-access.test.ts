@@ -69,7 +69,10 @@ describe("Cloudflare Access token", () => {
 	it.each([
 		["signed by another key", token({}, { key: stranger.privateKey })],
 		["another application", token({ aud: ["other-app"] })],
-		["another team", token({ iss: "https://evil.cloudflareaccess.com" })],
+		[
+			"not issued by Cloudflare Access",
+			token({ iss: "https://evil.example.com" }),
+		],
 		["expired", token({ exp: now / 1000 - 1 })],
 		["not valid yet", token({ nbf: now / 1000 + 600 })],
 		["without an email", token({ email: undefined })],
@@ -87,6 +90,16 @@ describe("Cloudflare Access token", () => {
 		expect(
 			await verifyAccessToken(value, config, { now, fetcher: certs }),
 		).toBeNull();
+	});
+
+	it("accepts a token issued under the team's previous name (renamed 31/10)", async () => {
+		expect(
+			await verifyAccessToken(
+				token({ iss: "https://fancy-scene-94d9.cloudflareaccess.com" }),
+				config,
+				{ now, fetcher: certs },
+			),
+		).toBe("chu@elimaz.vn");
 	});
 
 	it("keeps the keys for an hour and refetches an unknown key at most once a minute", async () => {
