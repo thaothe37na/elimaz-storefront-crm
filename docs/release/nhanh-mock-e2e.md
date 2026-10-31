@@ -11,7 +11,7 @@ Mục tiêu: chạy hết luồng website ↔ Nhanh POS v3 **trước khi** cấ
 1. `ngrok http --url=https://partly-neutral-troll.ngrok-free.app 127.0.0.1:4175`
 2. Chạy cấu hình `nhanh-mock` (cổng 4199; **không dùng 4190** — `fetch` của Node chặn cổng này).
 3. Chạy cấu hình `elimaz-storefront-nhanh-mock` (COMMERCE_MODE=nhanh, NHANH_BASE_URL=mock, dữ liệu riêng `.nhanh-mock-data/`, secret giả — secret thật trong `.env.local` không bị gửi đi).
-4. Cấp quyền giả: mở `https://partly-neutral-troll.ngrok-free.app/integrations/nhanh/oauth?accessCode=MOCK-ACCESS-CODE`.
+4. Cấp quyền giả: trong cùng một trình duyệt, mở `https://partly-neutral-troll.ngrok-free.app/integrations/nhanh/oauth` trước (đặt cookie state, có hạn 10 phút, dùng một lần; bỏ qua trang nhanh.vn), rồi mở `…/integrations/nhanh/oauth?accessCode=MOCK-ACCESS-CODE`. Mở thẳng link có accessCode mà chưa bắt đầu sẽ bị từ chối (400).
 5. Điều khiển mock: `POST localhost:4199/mock/order-status {"id":9001,"status":59|60}`, `POST localhost:4199/mock/inventory {"productId":…, "available":…}`, `GET localhost:4199/mock/state`.
 
 ## Kết quả
