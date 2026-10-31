@@ -90,6 +90,9 @@ export async function GET(request: Request) {
 				clearOAuthStateCookie,
 			);
 		writeStoredToken(s.settings.dataDir, token);
+		// A fresh grant reconnects a shop whose earlier token was revoked (appUninstalled): without this the revoked
+		// flag outlived the new token and the site stayed disconnected.
+		createNhanhStore(s.settings.dataDir).setState("tokenRevoked", "");
 		return text(
 			"Đã kết nối Nhanh. Có thể đóng trang này.",
 			200,

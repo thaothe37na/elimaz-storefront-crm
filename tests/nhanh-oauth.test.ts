@@ -170,6 +170,8 @@ describe("GET /integrations/nhanh/oauth", () => {
 
 	it("redeems the code once in the browser that started the grant", async () => {
 		const { dataDir, exchange } = await env();
+		// An earlier uninstall left the token marked revoked: the new grant must reconnect the shop.
+		createNhanhStore(dataDir).setState("tokenRevoked", "1793400000000");
 		const start = await GET(
 			new Request("https://elimaz.test/integrations/nhanh/oauth"),
 		);
@@ -178,6 +180,7 @@ describe("GET /integrations/nhanh/oauth", () => {
 		expect(ok.status).toBe(200);
 		expect(exchange).toHaveBeenCalledTimes(1);
 		expect(existsSync(join(dataDir, "nhanh-token.json"))).toBe(true);
+		expect(createNhanhStore(dataDir).getState("tokenRevoked")).toBeFalsy();
 		expect(ok.headers.get("set-cookie")).toContain("Max-Age=0");
 		// Replaying the same cookie with another code: refused before any call to Nhanh.
 		const replay = await callback(cookie, "accessCode=CODE-2");
