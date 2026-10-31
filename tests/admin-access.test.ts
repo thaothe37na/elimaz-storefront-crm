@@ -92,16 +92,6 @@ describe("Cloudflare Access token", () => {
 		).toBeNull();
 	});
 
-	it("accepts a token issued under the team's previous name (renamed 31/10)", async () => {
-		expect(
-			await verifyAccessToken(
-				token({ iss: "https://fancy-scene-94d9.cloudflareaccess.com" }),
-				config,
-				{ now, fetcher: certs },
-			),
-		).toBe("chu@elimaz.vn");
-	});
-
 	it("keeps the keys for an hour and refetches an unknown key at most once a minute", async () => {
 		await verifyAccessToken(token(), config, { now, fetcher: certs });
 		await verifyAccessToken(token(), config, {

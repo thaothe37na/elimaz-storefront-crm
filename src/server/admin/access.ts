@@ -64,19 +64,6 @@ async function keyFor(
 	return key;
 }
 
-function accessIssuer(value: unknown) {
-	try {
-		const url = new URL(String(value));
-		return (
-			url.protocol === "https:" &&
-			url.hostname.endsWith(".cloudflareaccess.com") &&
-			url.origin === String(value)
-		);
-	} catch {
-		return false;
-	}
-}
-
 const part = (value: string) =>
 	JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as Record<
 		string,
@@ -105,10 +92,8 @@ export async function verifyAccessToken(
 		if (!signed) return null;
 		const payload = part(rawPayload);
 		const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-		// The keys come from our team and aud names our application, which is what proves the token. The issuer
-		// keeps the team name at sign-in time, so after a rename (fancy-scene-94d9 -> elimaz, 31/10) older tokens
-		// still carry the old name: only require that it is a Cloudflare Access team.
-		if (!aud.includes(config.aud) || !accessIssuer(payload.iss)) return null;
+		if (!aud.includes(config.aud) || payload.iss !== config.teamDomain)
+			return null;
 		const seconds = now / 1000;
 		if (typeof payload.exp !== "number" || payload.exp <= seconds) return null;
 		if (typeof payload.nbf === "number" && payload.nbf > seconds + 60)
