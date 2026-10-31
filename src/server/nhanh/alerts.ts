@@ -63,3 +63,36 @@ export function webhookFailed(
 		`⚠️ Web chưa áp dụng được một cập nhật từ Nhanh (${event}). Dữ liệu sẽ tự khớp ở lần đồng bộ sau; nếu lặp lại, xem /quan-tri → Webhook lỗi.`,
 	);
 }
+
+// Webhook calls with a wrong verify token. A few are noise (scanners); many in a short time suggest the token leaked
+// or is being guessed. Counted in memory (a flood never writes to disk); the alert goes out at most once an hour.
+const AUTH_FAILURE_LIMIT = 20;
+const AUTH_FAILURE_WINDOW_MS = 10 * 60_000;
+const AUTH_ALERT_GAP_MS = 3600_000;
+let authFailures: number[] = [];
+export function webhookAuthFailed(
+	store: NhanhStore,
+	now = Date.now(),
+	notify: Notify = notifyStaff,
+) {
+	// Keep only the last LIMIT + 1 times: more than LIMIT inside the window is a spike.
+	authFailures = [
+		...authFailures.filter((at) => at > now - AUTH_FAILURE_WINDOW_MS),
+		now,
+	].slice(-(AUTH_FAILURE_LIMIT + 1));
+	if (authFailures.length <= AUTH_FAILURE_LIMIT) return false;
+	if (
+		now - Number(store.getState("webhookAuthAlertAt") ?? 0) <
+		AUTH_ALERT_GAP_MS
+	)
+		return false;
+	store.setState("webhookAuthAlertAt", String(now));
+	void notify(
+		`🔐 Có hơn ${AUTH_FAILURE_LIMIT} lần gọi webhook Nhanh sai mã xác thực trong 10 phút. Mã webhook có thể đã lộ: đổi verify token trên open.nhanh.vn và NHANH_WEBHOOK_TOKEN trên máy chủ cùng lúc.`,
+	);
+	return true;
+}
+/** Tests only: forget counted failures. */
+export function resetWebhookAuthFailures() {
+	authFailures = [];
+}

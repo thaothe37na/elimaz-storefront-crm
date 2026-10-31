@@ -64,6 +64,15 @@ function appOrderIdOf(store: NhanhStore, sourceOrderId: number) {
 	return null;
 }
 
+/** The Nhanh ids among these that are website orders this site tracks and has not yet marked deleted. */
+export function trackedOrderIds(store: NhanhStore, sourceOrderIds: number[]) {
+	return sourceOrderIds.filter((id) => {
+		const appOrderId = appOrderIdOf(store, id);
+		const prev = appOrderId ? readOrderProjection(store, appOrderId) : null;
+		return !!prev && !prev.deletedAt;
+	});
+}
+
 /** orderDelete / order/deleted: the website orders among these Nhanh ids, newly marked (for the staff alert). */
 export function markOrdersDeleted(
 	store: NhanhStore,

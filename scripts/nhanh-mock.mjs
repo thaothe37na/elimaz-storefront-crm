@@ -85,7 +85,9 @@ const routes = {
 	"app/checkaccesstoken": () => ok({ businessId: BUSINESS_ID, expiredAt: Math.floor(Date.now() / 1000) + 31536000 }),
 	"business/depot": () => ok([{ id: DEPOT_ID, name: "Kho ELIMAZ", locationV2: { cityId: 1, wardId: 11, address: "Kho tổng" } }]),
 	"product/category": () => ok(categories),
-	"product/list": () => ok(products.map(withStock), { next: null }),
+	// Reads by ids return only those (webhooks are applied by reading the named products back).
+	"product/list": (b) =>
+		ok(products.filter((p) => !b.filters?.ids || b.filters.ids.includes(p.id)).map(withStock), { next: null }),
 	"product/detail": (b) => ok(products.filter((p) => (b.filters?.ids ?? []).includes(p.id)).map(withStock)),
 	"product/inventory": () =>
 		ok([...stock].map(([productId, available]) => ({ productId, inventory: { depots: [{ id: DEPOT_ID, available }] } })), { next: null }),
@@ -120,7 +122,9 @@ const routes = {
 	"order/list": (b) => {
 		const f = b.filters ?? {};
 		return ok(
-			[...orders.values()].filter((o) => (!f.createdAtFrom || o.createdAt >= f.createdAtFrom) && (!f.createdAtTo || o.createdAt <= f.createdAtTo)).map(orderView),
+			[...orders.values()]
+				.filter((o) => (f.ids ? f.ids.includes(o.id) : (!f.createdAtFrom || o.createdAt >= f.createdAtFrom) && (!f.createdAtTo || o.createdAt <= f.createdAtTo)))
+				.map(orderView),
 			{ next: null },
 		);
 	},

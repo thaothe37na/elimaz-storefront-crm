@@ -146,6 +146,24 @@ function fakeNhanh(overrides: Partial<Record<string, Handler>> = {}) {
 		if (!handler) throw new Error("unexpected path " + path);
 		const result = handler(body);
 		if (result instanceof Error) throw result;
+		// Like Nhanh, a read by ids returns only those ids (that still exist).
+		const wanted = (body.filters as { ids?: number[] } | undefined)?.ids;
+		if (
+			wanted &&
+			(path === "product/list" || path === "order/list") &&
+			Array.isArray((result as { data?: unknown }).data)
+		) {
+			const r = result as { data: Record<string, unknown>[] };
+			r.data = r.data.filter((row) =>
+				wanted.includes(
+					Number(
+						path === "order/list"
+							? (row.info as { id?: number } | undefined)?.id
+							: row.id,
+					),
+				),
+			);
+		}
 		return new Response(JSON.stringify(result), {
 			headers: { "Content-Type": "application/json" },
 		});
@@ -237,6 +255,13 @@ async function setup(
 		});
 	return { api, fake, dataDir, settings };
 }
+const clientFor = (fake: { fetch: typeof fetch }) =>
+	createNhanhClient({
+		appId: 1,
+		businessId: 220244,
+		accessToken: "a".repeat(64),
+		fetch: fake.fetch,
+	});
 const recipient = {
 	name: "Khách thử",
 	mobile: "0900000000",
@@ -991,7 +1016,7 @@ describe("COMMERCE_MODE=nhanh", () => {
 		expect(store.variant(2175)?.available).toBe(7);
 	});
 	it("refuses broken webhooks, keeps unreadable data for review, and hides deleted products", async () => {
-		const { api, dataDir, settings } = await setup();
+		const { api, dataDir, settings, fake } = await setup();
 		const token = "v".repeat(32);
 		const send = (body: string) =>
 			receiveWebhook(
@@ -1021,8 +1046,17 @@ describe("COMMERCE_MODE=nhanh", () => {
 				data: [2175],
 			}),
 		);
+		// Deleted in Nhanh: product/list no longer returns it.
+		const list = fake.routes["product/list"]!;
+		fake.routes["product/list"] = (body) => {
+			const r = list(body) as { data: { id: number }[] };
+			return { ...r, data: r.data.filter((p) => p.id !== 2175) };
+		};
 		const store = createNhanhStore(dataDir);
-		expect(processWebhooks(store, settings)).toBe(1);
+		expect(
+			(await processWebhooks(clientFor(fake), store, settings, { settleMs: 0 }))
+				.applied,
+		).toBe(1);
 		const db = new Database(join(dataDir, "nhanh.sqlite"));
 		const rows = db
 			.prepare(
@@ -1099,18 +1133,29 @@ describe("COMMERCE_MODE=nhanh", () => {
 				status: "Delivered",
 				deliveredAt: "2026-10-20T03:00:00.000Z",
 				sourceUpdatedAt: 1,
+				// Stored before the https rule: never shown as a link.
+				trackingUrl: "javascript:alert(1)",
 			}),
 		);
-		expect((await c.authorizedOrder("owner", ref)).order).toMatchObject({
+		const supportView = (await c.authorizedOrder("owner", ref)).order;
+		expect(supportView).toMatchObject({
 			status: "Delivered",
 			deliveredAt: "2026-10-20T03:00:00.000Z",
 		});
+		expect(supportView.trackingUrl).toBeUndefined();
 		await expect(c.authorizedOrder("someone-else", ref)).rejects.toThrow(
 			/NOT_FOUND/,
 		);
 	});
-	it("shows the tracking status Nhanh sends by webhook, newest update wins, for this website's orders only", async () => {
-		const { api, dataDir } = await setup();
+	it("shows the tracking status Nhanh reports when a webhook names the order, for this website's orders only", async () => {
+		let current: Record<string, unknown> | null = null;
+		const { api, dataDir, settings, fake } = await setup({
+			"order/list": () => ({
+				code: 1,
+				data: current ? [current] : [],
+				paginator: { next: null },
+			}),
+		});
 		const c = api();
 		const q = await quoteFor(c);
 		const r = await c.checkout("owner", {
@@ -1119,11 +1164,7 @@ describe("COMMERCE_MODE=nhanh", () => {
 			idempotencyKey: "nhanh-tracking-key-1",
 		});
 		const ref = r.orderRef as string;
-		const hook = (
-			status: number,
-			updatedAt: number,
-			extra: Record<string, unknown> = {},
-		) =>
+		const hook = (status: number, updatedAt: number) =>
 			receiveWebhook(
 				new Request("https://shop.test/integrations/nhanh/webhook", {
 					method: "POST",
@@ -1135,23 +1176,38 @@ describe("COMMERCE_MODE=nhanh", () => {
 						event: "orderUpdate",
 						businessId: 220244,
 						data: {
-							info: {
-								id: 9001,
-								status,
-								updatedAt,
-								trackingUrl: "https://nhanh.vn/t/9001",
-							},
+							info: { id: 9001, status, updatedAt },
 							channel: { appOrderId: ref },
-							...extra,
 						},
 					}),
 				}),
 				{ token: "v".repeat(32), businessId: 220244, dataDir },
 			);
-		await hook(59, 1700000100, {
+		current = {
+			info: {
+				id: 9001,
+				status: 59,
+				updatedAt: 1700000100,
+				trackingUrl: "https://nhanh.vn/t/9001",
+			},
+			channel: { appOrderId: ref },
 			carrier: { name: "Best Express", carrierCode: "BEST123" },
+		};
+		await hook(59, 1700000100);
+		await hook(56, 1700000000);
+		const store = createNhanhStore(dataDir);
+		const run = await processWebhooks(clientFor(fake), store, settings, {
+			settleMs: 0,
 		});
-		await hook(56, 1700000000); // older event arriving late must not roll the status back
+		expect(run.applied).toBe(2);
+		// Both events about order 9001 became one read.
+		expect(
+			fake.calls.filter(
+				(x) =>
+					x.path === "order/list" &&
+					(x.body.filters as { ids?: number[] }).ids?.[0] === 9001,
+			),
+		).toHaveLength(1);
 		const o = await api().order("owner", ref);
 		expect(o).toMatchObject({
 			status: "InTransit",
@@ -1163,7 +1219,14 @@ describe("COMMERCE_MODE=nhanh", () => {
 		await expect(api().order("someone-else", ref)).rejects.toThrow(/NOT_FOUND/);
 	});
 	it("shows the shopper a partial return and, when staff delete the order in Nhanh, that it is under review", async () => {
-		const { api, dataDir, settings } = await setup();
+		let listed: Record<string, unknown>[] = [];
+		const { api, dataDir, settings, fake } = await setup({
+			"order/list": () => ({
+				code: 1,
+				data: listed,
+				paginator: { next: null },
+			}),
+		});
 		const c = api();
 		const q = await quoteFor(c);
 		const r = await c.checkout("owner", {
@@ -1181,6 +1244,16 @@ describe("COMMERCE_MODE=nhanh", () => {
 				}),
 				{ token: "v".repeat(32), businessId: 220244, dataDir },
 			);
+		listed = [
+			{
+				info: { id: 9001, status: 60, updatedAt: 1700000100 },
+				channel: { appOrderId: ref },
+			},
+			{
+				info: { id: 9600, status: 54, returnFromId: 9001 },
+				channel: { appOrderId: ref },
+			},
+		];
 		await send("orderUpdate", {
 			info: { id: 9001, status: 60, updatedAt: 1700000100 },
 			channel: { appOrderId: ref },
@@ -1189,13 +1262,22 @@ describe("COMMERCE_MODE=nhanh", () => {
 			info: { id: 9600, status: 54 },
 			originalOrder: { id: 9001, channel: { appOrderId: ref } },
 		});
-		processWebhooks(createNhanhStore(dataDir), settings);
+		const process = () =>
+			processWebhooks(clientFor(fake), createNhanhStore(dataDir), settings, {
+				settleMs: 0,
+			});
+		await process();
 		expect(await api().order("owner", ref)).toMatchObject({
 			status: "Delivered",
 			partialReturn: true,
 		});
+		// A delete Nhanh still lists the order for is not applied; once Nhanh no longer returns it, it is.
 		await send("orderDelete", [9001]);
-		processWebhooks(createNhanhStore(dataDir), settings);
+		await process();
+		expect((await api().order("owner", ref)).status).toBe("Delivered");
+		listed = [];
+		await send("orderDelete", [9001, 123456]);
+		await process();
 		expect((await api().order("owner", ref)).status).toBe("ProcessingReview");
 	});
 	it("reads a Nhanh voucher read-only and sends it as an exact cash order discount plus code", async () => {
@@ -1462,5 +1544,311 @@ describe("voucher usage is enforced by the website's own ledger", () => {
 			(await checkout(c, "owner-a", q.id, "ledger-key-dry-1")).status,
 		).toBe("ACCEPTED");
 		expect(held(dataDir)).toBe(0);
+	});
+});
+
+describe("Nhanh webhooks are signals: data is read back from Nhanh", () => {
+	const token = "v".repeat(32);
+	const sender =
+		(dataDir: string, receivedAt?: number) => (event: string, data: unknown) =>
+			receiveWebhook(
+				new Request("https://shop.test/integrations/nhanh/webhook", {
+					method: "POST",
+					headers: { Authorization: token, "Content-Type": "application/json" },
+					body: JSON.stringify({ event, businessId: 220244, data }),
+				}),
+				{
+					token,
+					businessId: 220244,
+					dataDir,
+					...(receivedAt ? { now: () => receivedAt } : {}),
+				},
+			);
+	const inbox = (dataDir: string) => {
+		const db = new Database(join(dataDir, "nhanh.sqlite"), { readonly: true });
+		try {
+			return db
+				.prepare(
+					"SELECT event, processed_at processedAt, error FROM nhanh_webhook_inbox ORDER BY received_at",
+				)
+				.all() as {
+				event: string;
+				processedAt: number | null;
+				error: string | null;
+			}[];
+		} finally {
+			db.close();
+		}
+	};
+	const forgedProduct = {
+		...child(2175, "Xanh than", "XL", 999, 2),
+		name: "Hàng giả",
+		priceVatMode: 1,
+		prices: { retail: 1000, retailVat: 0 },
+	};
+
+	it("a forged productUpdate or inventoryChange body never sets price, name or stock: Nhanh's answer does", async () => {
+		const { dataDir, settings, fake } = await setup();
+		const store = createNhanhStore(dataDir);
+		const before = store.variant(2175)!;
+		expect(before.unitPrice).toBe(499000);
+		const send = sender(dataDir);
+		await send("productUpdate", forgedProduct);
+		await send("inventoryChange", [
+			{ id: 2175, depots: [{ id: 228219, available: 999 }] },
+		]);
+		fake.calls.length = 0;
+		const run = await processWebhooks(clientFor(fake), store, settings, {
+			settleMs: 0,
+		});
+		expect(run.applied).toBe(2);
+		const after = store.variant(2175)!;
+		expect(after.unitPrice).toBe(499000);
+		expect(after.name).toBe("Chân váy chữ A xòe");
+		expect(after.available).toBe(3);
+		// One read for both events, by id.
+		expect(fake.calls.map((c) => c.path)).toEqual(["product/list"]);
+		expect(fake.calls[0].body.filters).toEqual({ ids: [2175] });
+		expect(inbox(dataDir).every((r) => r.processedAt && !r.error)).toBe(true);
+	});
+
+	it("a real price change in Nhanh is applied when a webhook names the product", async () => {
+		const { dataDir, settings, fake } = await setup();
+		const list = fake.routes["product/list"]!;
+		fake.routes["product/list"] = (body) => {
+			const r = list(body) as { data: Record<string, unknown>[] };
+			return {
+				...r,
+				data: r.data.map((p) =>
+					p.id === 2175
+						? { ...p, prices: { retail: 370370, retailVat: 29630 } }
+						: p,
+				),
+			};
+		};
+		await sender(dataDir)("productUpdate", { id: 2175, prices: { retail: 1 } });
+		const store = createNhanhStore(dataDir);
+		await processWebhooks(clientFor(fake), store, settings, { settleMs: 0 });
+		expect(store.variant(2175)?.unitPrice).toBe(400000);
+	});
+
+	it("a forged productDelete for a product Nhanh still has hides nothing", async () => {
+		const { dataDir, settings, fake } = await setup();
+		await sender(dataDir)("productDelete", [2175, 2177]);
+		const store = createNhanhStore(dataDir);
+		const run = await processWebhooks(clientFor(fake), store, settings, {
+			settleMs: 0,
+		});
+		expect(run.applied).toBe(1);
+		expect(store.variant(2175)?.publication).toBe("SELLABLE");
+	});
+
+	it("when the read fails nothing changes, the event waits with a backoff, and is kept for review after 6 hours", async () => {
+		const { dataDir, settings, fake } = await setup();
+		fake.routes["product/list"] = () => ({
+			code: 0,
+			errorCode: "ERR_429",
+			data: { lockedSeconds: 60 },
+		});
+		const store = createNhanhStore(dataDir);
+		await sender(dataDir)("productUpdate", forgedProduct);
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			const run = await processWebhooks(clientFor(fake), store, settings, {
+				settleMs: 0,
+			});
+			expect(run).toMatchObject({ applied: 0, waiting: 1 });
+			expect(run.backoffUntil).toBeGreaterThan(Date.now() + 50_000);
+			expect(store.variant(2175)?.unitPrice).toBe(499000);
+			expect(inbox(dataDir)[0]).toMatchObject({
+				processedAt: null,
+				error: null,
+			});
+			expect(String(errors.mock.calls[0])).toContain("RATE_LIMITED");
+			// Still failing 6 hours on: given up, kept with its error.
+			await sender(dataDir, Date.now() - 7 * 3600_000)("productDelete", [2175]);
+			await processWebhooks(clientFor(fake), store, settings, {
+				settleMs: 0,
+			});
+			expect(
+				inbox(dataDir).find((r) => r.event === "productDelete"),
+			).toMatchObject({
+				error: "REFETCH_FAILED",
+			});
+			expect(store.variant(2175)?.publication).toBe("SELLABLE");
+		} finally {
+			errors.mockRestore();
+		}
+	});
+
+	it("coalesces a burst into one read, waits for events to settle, and caps reads per run", async () => {
+		const { dataDir, settings, fake } = await setup();
+		const store = createNhanhStore(dataDir);
+		const send = sender(dataDir);
+		for (let i = 0; i < 30; i++) {
+			await send("productUpdate", { id: 2175 + (i % 3), i });
+			await send("inventoryChange", [{ id: 2175 + (i % 3), i }]);
+		}
+		fake.calls.length = 0;
+		// Just arrived: nothing is read yet.
+		const early = await processWebhooks(clientFor(fake), store, settings);
+		expect(early).toMatchObject({ applied: 0, waiting: 60, calls: 0 });
+		expect(fake.calls).toHaveLength(0);
+		const run = await processWebhooks(clientFor(fake), store, settings, {
+			settleMs: 0,
+		});
+		expect(run.applied).toBe(60);
+		expect(fake.calls.map((c) => c.path)).toEqual(["product/list"]);
+		expect(
+			(fake.calls[0].body.filters as { ids: number[] }).ids.sort(),
+		).toEqual([2175, 2176, 2177]);
+		// With room for one read, product events go first; the order event waits for the next run.
+		await send("productUpdate", { id: 2175, again: 1 });
+		await send("orderUpdate", {
+			info: { id: 9001, status: 60 },
+			channel: { appOrderId: "ELIMAZ-X" },
+		});
+		fake.calls.length = 0;
+		const capped = await processWebhooks(clientFor(fake), store, settings, {
+			settleMs: 0,
+			maxCalls: 1,
+		});
+		expect(capped).toMatchObject({ applied: 1, waiting: 1, calls: 1 });
+		expect(fake.calls.map((c) => c.path)).toEqual(["product/list"]);
+	});
+
+	it("a forged order webhook never sets the status or tracking link shown to the shopper", async () => {
+		let currentRef = "";
+		const { api, dataDir, settings, fake } = await setup({
+			"order/list": () => ({
+				code: 1,
+				data: [
+					{
+						info: {
+							id: 9001,
+							status: 56,
+							updatedAt: 1700000000,
+							trackingUrl: "https://nhanh.vn/t/9001",
+						},
+						channel: {
+							appOrderId: currentRef,
+						},
+					},
+				],
+				paginator: { next: null },
+			}),
+		});
+		const c = api();
+		const q = await quoteFor(c);
+		const r = await c.checkout("owner", {
+			quoteId: q.id,
+			quoteVersion: 1,
+			idempotencyKey: "nhanh-forged-order-1",
+		});
+		currentRef = r.orderRef as string;
+		await sender(dataDir)("orderUpdate", {
+			info: {
+				id: 9001,
+				status: 60,
+				updatedAt: 1800000000,
+				trackingUrl: "javascript:alert(1)",
+			},
+			channel: { appOrderId: currentRef },
+			carrier: { name: "Giả", carrierCode: "FAKE" },
+		});
+		await processWebhooks(
+			clientFor(fake),
+			createNhanhStore(dataDir),
+			settings,
+			{
+				settleMs: 0,
+			},
+		);
+		const o = await api().order("owner", currentRef);
+		expect(o.status).toBe("Preparing");
+		expect(o.trackingUrl).toBe("https://nhanh.vn/t/9001");
+		expect(o.carrier).toBeUndefined();
+	});
+
+	it("revokes the token on appUninstalled only when Nhanh refuses it", async () => {
+		let answer: unknown = {
+			code: 1,
+			data: { businessId: 220244, expiredAt: 1900000000 },
+		};
+		const { dataDir, settings, fake } = await setup({
+			"app/checkaccesstoken": () => answer,
+		});
+		const store = createNhanhStore(dataDir);
+		const send = sender(dataDir);
+		const process = () =>
+			processWebhooks(clientFor(fake), store, settings, { settleMs: 0 });
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			// Forged: the token still works, the shop stays connected; the event is kept for review.
+			await send("appUninstalled", undefined);
+			await process();
+			expect(store.getState("tokenRevoked")).toBeNull();
+			expect(inbox(dataDir).at(-1)?.error).toBe("NOT_CONFIRMED");
+			const check = fake.calls.find((c) => c.path === "app/checkaccesstoken");
+			expect(check?.body).toEqual({ secretKey: "secret-key" });
+			// Nhanh cannot be reached: nothing is decided, the event waits.
+			answer = new Error("connect ECONNREFUSED");
+			await send("appUninstalled", { retry: 1 });
+			expect((await process()).waiting).toBe(1);
+			expect(store.getState("tokenRevoked")).toBeNull();
+			// Really removed: Nhanh refuses the token.
+			answer = {
+				code: 0,
+				errorCode: "ERR_INVALID_ACCESS_TOKEN",
+				messages: ["accessToken không hợp lệ"],
+			};
+			await send("appUninstalled", { retry: 2 });
+			await processWebhooks(clientFor(fake), store, settings, {
+				settleMs: 0,
+			});
+			expect(store.getState("tokenRevoked")).toBeTruthy();
+		} finally {
+			errors.mockRestore();
+		}
+	});
+
+	it("does not confirm a partial return Nhanh does not link to the order", async () => {
+		const { dataDir, settings, fake } = await setup({
+			"order/list": () => ({
+				code: 1,
+				data: [
+					{
+						info: { id: 9001, status: 60, updatedAt: 1 },
+						channel: { appOrderId: "ELIMAZ-REF1" },
+					},
+					{ info: { id: 9600, status: 54 }, channel: {} },
+				],
+				paginator: { next: null },
+			}),
+		});
+		const store = createNhanhStore(dataDir);
+		store.setState(
+			"order:ELIMAZ-REF1",
+			JSON.stringify({
+				sourceOrderId: 9001,
+				appOrderId: "ELIMAZ-REF1",
+				status: "Delivered",
+				sourceUpdatedAt: 1,
+			}),
+		);
+		await sender(dataDir)("orderPartialReturn", {
+			info: { id: 9600, status: 54 },
+			originalOrder: { id: 9001, channel: { appOrderId: "ELIMAZ-REF1" } },
+		});
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			await processWebhooks(clientFor(fake), store, settings, { settleMs: 0 });
+		} finally {
+			errors.mockRestore();
+		}
+		expect(
+			JSON.parse(store.getState("order:ELIMAZ-REF1")!).partialReturnAt,
+		).toBeUndefined();
+		expect(inbox(dataDir).at(-1)?.error).toBe("NOT_CONFIRMED");
 	});
 });

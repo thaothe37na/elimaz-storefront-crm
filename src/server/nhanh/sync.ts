@@ -15,8 +15,10 @@ import {
 import {
 	markOrdersDeleted,
 	markPartialReturn,
+	partialReturnOrderId,
 	reconcileOrders,
 	saveOrderProjection,
+	trackedOrderIds,
 } from "./orders";
 import {
 	CATALOG_SCHEMA,
@@ -405,59 +407,390 @@ export async function syncCarrierUsage(
 	store.setState("carrierUsage", JSON.stringify({ at: now(), usage }));
 }
 
-// Apply stored webhooks in arrival order. Anything that fails is marked with its error and kept for review.
-export function processWebhooks(store: NhanhStore, settings: NhanhSettings) {
-	const done: string[] = [];
-	for (const row of pendingWebhooks(settings.dataDir, 500)) {
-		try {
-			const body = JSON.parse(row.payload) as { data?: unknown };
-			if (row.event === "productAdd" || row.event === "productUpdate") {
-				const split = splitProducts([body.data], settings.depotId, false);
-				store.upsertCatalog(split.models, split.variants, row.receivedAt);
-				// Content may have changed: refetch descriptions on the next sync.
-				for (const m of split.models)
-					if (store.getState(`desc:${m.id}`))
-						store.setState(`desc:${m.id}`, JSON.stringify({ at: 0 }));
-			} else if (row.event === "productDelete") {
-				store.hideVariants(z.array(int).parse(body.data), row.receivedAt);
-			} else if (row.event === "inventoryChange") {
-				store.setAvailable(
-					inventoryUpdates(
-						z.array(z.unknown()).parse(body.data),
-						settings.depotId,
-					),
-					row.receivedAt,
-				);
-			} else if (row.event === "orderAdd" || row.event === "orderUpdate") {
-				saveOrderProjection(store, mapOrderProjection(body.data));
-			} else if (row.event === "orderDelete") {
-				const deleted = markOrdersDeleted(
-					store,
-					z.array(int).parse(body.data),
-					row.receivedAt,
-				);
-				if (deleted.length) websiteOrderDeleted(deleted);
-			} else if (row.event === "orderPartialReturn") {
-				markPartialReturn(store, body.data, row.receivedAt);
-			} else if (row.event === "appUninstalled") {
-				store.setState("tokenRevoked", String(now()));
-			}
-			markWebhook(settings.dataDir, row.id);
-			done.push(row.id);
-		} catch (e) {
-			markWebhook(
-				settings.dataDir,
-				row.id,
-				e instanceof Error ? e.message.slice(0, 200) : "ERROR",
-			);
-			webhookFailed(store, row.event);
+// Webhooks are signals, never data: the verify token is a static shared secret, so a body could be forged by anyone
+// who learns it (a 1.000 ₫ price, a fake "delivered", a fake uninstall). Each event only names the products or
+// orders that changed; the site reads them back from Nhanh and applies what Nhanh answers. Events wait a few
+// seconds so a burst about the same products becomes one read, and API reads per minute are capped.
+export const WEBHOOK_SETTLE_MS = 3000;
+const WEBHOOK_CALLS_PER_MINUTE = 20;
+// A read that keeps failing (Nhanh down, rate limited) is retried on later runs, then given up and kept for review.
+const WEBHOOK_GIVE_UP_MS = 6 * 3600_000;
+// Nhanh answers these for a token that no longer works (app removed, token replaced or for another business).
+const TOKEN_GONE: ReadonlySet<string> = new Set([
+	"ERR_INVALID_ACCESS_TOKEN",
+	"ERR_INVALID_BUSINESS_ID",
+]);
+const ids = z.array(int.positive());
+const idOf = z
+	.object({
+		id: int.positive().optional(),
+		productId: int.positive().optional(),
+	})
+	.transform((r) => r.productId ?? r.id);
+const orderRow = z.object({
+	info: z.object({
+		id: int.positive(),
+		returnFromId: int.optional().nullable(),
+		originalOrderId: int.optional().nullable(),
+		idReturn: int.optional().nullable(),
+	}),
+	channel: z
+		.object({ appOrderId: z.string().optional().nullable() })
+		.partial()
+		.optional()
+		.nullable(),
+});
+
+type Signal = {
+	products: number[];
+	deleted: number[];
+	stock: number[];
+	orders: number[];
+	deletedOrders: number[];
+	partialReturn?: { returnId: number; originalId: number; appOrderId: string };
+	uninstall?: boolean;
+};
+/** What a stored event asks the site to read back. Throws when the event cannot be read (kept for review). */
+function webhookSignal(
+	event: string,
+	data: unknown,
+	store: NhanhStore,
+): Signal {
+	const s: Signal = {
+		products: [],
+		deleted: [],
+		stock: [],
+		orders: [],
+		deletedOrders: [],
+	};
+	if (event === "productAdd" || event === "productUpdate")
+		s.products.push(z.object({ id: int.positive() }).parse(data).id);
+	else if (event === "productDelete") s.deleted.push(...ids.parse(data));
+	else if (event === "inventoryChange")
+		for (const item of z.array(z.unknown()).parse(data)) {
+			const id = idOf.safeParse(item);
+			if (id.success && id.data) s.stock.push(id.data);
 		}
+	else if (event === "orderAdd" || event === "orderUpdate")
+		s.orders.push(orderRow.parse(data).info.id);
+	// Nhanh sends deletions for every channel's orders: only this site's orders are worth a read.
+	else if (event === "orderDelete")
+		s.deletedOrders.push(...trackedOrderIds(store, ids.parse(data)));
+	else if (event === "orderPartialReturn") {
+		const appOrderId = partialReturnOrderId(data);
+		const r = z
+			.object({
+				info: z.object({ id: int.positive() }),
+				originalOrder: z.object({ id: int.positive() }),
+			})
+			.parse(data);
+		if (!appOrderId) throw new NhanhError("INVALID_SOURCE_ORDER");
+		s.partialReturn = {
+			returnId: r.info.id,
+			originalId: r.originalOrder.id,
+			appOrderId,
+		};
+	} else if (event === "appUninstalled") s.uninstall = true;
+	return s;
+}
+const productIdsOf = (s: Signal) => [...s.products, ...s.deleted, ...s.stock];
+const orderIdsOf = (s: Signal) => [
+	...s.orders,
+	...s.deletedOrders,
+	...(s.partialReturn
+		? [s.partialReturn.returnId, s.partialReturn.originalId]
+		: []),
+];
+const callsFor = (products: Set<number>, orders: Set<number>, token: boolean) =>
+	Math.ceil(products.size / 100) +
+	Math.ceil(orders.size / 100) +
+	(token ? 1 : 0);
+function backoffFor(e: unknown) {
+	const until =
+		e instanceof NhanhError && e.code === "RATE_LIMITED"
+			? Number((e.detail as { unlockedAt?: number } | undefined)?.unlockedAt)
+			: 0;
+	return Number.isFinite(until) && until > now() ? until : now() + 30_000;
+}
+const failCode = (e: unknown) =>
+	e instanceof NhanhError ? e.code : "REFETCH_FAILED";
+
+/**
+ * Applies stored webhooks that have settled (older than `settleMs`): reads the named products (product/list by id,
+ * which carries price, variants and stock) and orders (order/list by id) from Nhanh and applies those answers. A
+ * product or order named as deleted is hidden or marked only when Nhanh no longer returns it; an uninstall revokes
+ * the token only when Nhanh refuses it. When a read fails nothing changes and the events wait for a later run.
+ */
+export async function processWebhooks(
+	client: Client,
+	store: NhanhStore,
+	settings: NhanhSettings,
+	options: { settleMs?: number; maxCalls?: number } = {},
+) {
+	const settleMs = options.settleMs ?? WEBHOOK_SETTLE_MS;
+	const maxCalls = Math.max(1, options.maxCalls ?? WEBHOOK_CALLS_PER_MINUTE);
+	const startedAt = now();
+	const pending = pendingWebhooks(settings.dataDir, 500);
+	const ready = pending.filter((r) => r.receivedAt <= startedAt - settleMs);
+	const result = {
+		applied: 0,
+		waiting: pending.length - ready.length,
+		calls: 0,
+		backoffUntil: 0,
+	};
+	const fail = (row: { id: string; event: string }, error: string) => {
+		markWebhook(settings.dataDir, row.id, error);
+		webhookFailed(store, row.event);
+	};
+	// Coalesce: one set of product ids and one of order ids for every event taken in this run.
+	const batch: {
+		row: (typeof ready)[number];
+		signal: Signal;
+		data: unknown;
+	}[] = [];
+	const productIds = new Set<number>(),
+		orderIds = new Set<number>();
+	let checkToken = false;
+	for (const row of ready) {
+		let signal: Signal, data: unknown;
+		try {
+			data = (JSON.parse(row.payload) as { data?: unknown }).data;
+			signal = webhookSignal(row.event, data, store);
+		} catch (e) {
+			fail(row, e instanceof Error ? e.message.slice(0, 200) : "ERROR");
+			continue;
+		}
+		const p = new Set([...productIds, ...productIdsOf(signal)]);
+		const o = new Set([...orderIds, ...orderIdsOf(signal)]);
+		const token: boolean = checkToken || !!signal.uninstall;
+		if (batch.length && callsFor(p, o, token) > maxCalls) {
+			result.waiting++;
+			continue;
+		}
+		for (const id of p) productIds.add(id);
+		for (const id of o) orderIds.add(id);
+		checkToken = token;
+		batch.push({ row, signal, data });
+	}
+	if (!batch.length) return result;
+
+	const failed = new Set<"products" | "orders" | "token">();
+	const onFail = (part: "products" | "orders" | "token", e: unknown) => {
+		failed.add(part);
+		result.backoffUntil = Math.max(result.backoffUntil, backoffFor(e));
+		console.error("[nhanh-webhook]", part, failCode(e));
+	};
+	const call = <T>(path: Parameters<Client["call"]>[0], body: unknown) => {
+		result.calls++;
+		return client.call<T>(path, body);
+	};
+
+	// Products: price, name, variants and stock all come from product/list, never from the event body.
+	const returned = new Set<number>();
+	if (productIds.size)
+		try {
+			const list = [...productIds];
+			const rows: unknown[] = [];
+			for (let i = 0; i < list.length; i += 100) {
+				const r = await call<unknown[]>("product/list", {
+					filters: { ids: list.slice(i, i + 100) },
+					paginator: { size: 100 },
+				});
+				rows.push(...(r.data ?? []));
+			}
+			const split = splitProducts(rows, settings.depotId);
+			// A colour/size SKU whose model the site has never seen: read the model too, as the catalog sync does.
+			const batchModels = new Set(split.models.map((m) => m.id));
+			const parents = [
+				...new Set(
+					split.variants
+						.map((v) => v.modelId)
+						.filter((id) => !batchModels.has(id)),
+				),
+			];
+			const known = store.knownModels(parents);
+			const missing = parents.filter((id) => !known.has(id));
+			for (let i = 0; i < missing.length; i += 100) {
+				const r = await call<unknown[]>("product/list", {
+					filters: { ids: missing.slice(i, i + 100) },
+					paginator: { size: 100 },
+				});
+				split.models.push(
+					...splitProducts(r.data ?? [], settings.depotId).models,
+				);
+			}
+			store.upsertCatalog(split.models, split.variants, startedAt);
+			// Stock also for SKUs held for review (their price or depot could not be read).
+			store.setAvailable(inventoryUpdates(rows, settings.depotId), startedAt);
+			for (const raw of rows) {
+				const r = rawProduct.safeParse(raw);
+				if (r.success) returned.add(r.data.id);
+			}
+			// Content may have changed: refetch descriptions on the next sync.
+			const edited = new Set(batch.flatMap((b) => b.signal.products));
+			for (const m of split.models)
+				if (edited.has(m.id) && store.getState(`desc:${m.id}`))
+					store.setState(`desc:${m.id}`, JSON.stringify({ at: 0 }));
+			// Deleted in Nhanh: only what Nhanh no longer returns is hidden.
+			const gone = batch
+				.flatMap((b) => b.signal.deleted)
+				.filter((id) => !returned.has(id));
+			if (gone.length) store.hideVariants(gone, startedAt);
+		} catch (e) {
+			onFail("products", e);
+		}
+
+	// Orders: status, carrier and tracking link come from order/list (ids bypass its 31-day window).
+	const orders = new Map<number, z.infer<typeof orderRow>>();
+	if (orderIds.size)
+		try {
+			const list = [...orderIds];
+			for (let i = 0; i < list.length; i += 100) {
+				const r = await call<unknown[]>("order/list", {
+					filters: { ids: list.slice(i, i + 100) },
+					paginator: { size: 100 },
+				});
+				for (const raw of r.data ?? []) {
+					const o = orderRow.safeParse(raw);
+					if (!o.success) continue;
+					orders.set(o.data.info.id, o.data);
+					try {
+						saveOrderProjection(store, mapOrderProjection(raw));
+					} catch {
+						/* a row we cannot read is left to the next order reconcile */
+					}
+				}
+			}
+			const gone = batch
+				.flatMap((b) => b.signal.deletedOrders)
+				.filter((id) => !orders.has(id));
+			const deleted = markOrdersDeleted(store, gone, startedAt);
+			if (deleted.length) websiteOrderDeleted(deleted);
+		} catch (e) {
+			onFail("orders", e);
+		}
+
+	// Uninstall: a token Nhanh still accepts means the event was not Nhanh's; the shop stays connected.
+	let tokenGone = false;
+	if (checkToken)
+		try {
+			await call("app/checkaccesstoken", { secretKey: settings.secretKey });
+		} catch (e) {
+			if (e instanceof NhanhError && TOKEN_GONE.has(e.code)) tokenGone = true;
+			else onFail("token", e);
+		}
+
+	const done: string[] = [];
+	for (const { row, signal, data } of batch) {
+		const needs = [
+			...(productIdsOf(signal).length ? (["products"] as const) : []),
+			...(orderIdsOf(signal).length ? (["orders"] as const) : []),
+			...(signal.uninstall ? (["token"] as const) : []),
+		];
+		if (needs.some((n) => failed.has(n))) {
+			if (row.receivedAt < startedAt - WEBHOOK_GIVE_UP_MS)
+				fail(row, "REFETCH_FAILED");
+			else result.waiting++;
+			continue;
+		}
+		let error: string | undefined;
+		if (signal.partialReturn) {
+			const { returnId, originalId, appOrderId } = signal.partialReturn;
+			const original = orders.get(originalId),
+				ret = orders.get(returnId);
+			const linked =
+				!!original &&
+				!!ret &&
+				original.channel?.appOrderId === appOrderId &&
+				(ret.info.returnFromId === originalId ||
+					ret.info.originalOrderId === originalId ||
+					original.info.idReturn === returnId);
+			if (linked) markPartialReturn(store, data, row.receivedAt);
+			else error = "NOT_CONFIRMED";
+		}
+		if (signal.uninstall) {
+			if (tokenGone) store.setState("tokenRevoked", String(now()));
+			else error = "NOT_CONFIRMED";
+		}
+		if (error) {
+			console.error("[nhanh-webhook]", row.event, error);
+			fail(row, error);
+			continue;
+		}
+		markWebhook(settings.dataDir, row.id);
+		done.push(row.id);
 	}
 	if (done.length) purgeWebhooks(settings.dataDir);
-	return done.length;
+	result.applied = done.length;
+	return result;
 }
 
-const lastWebhookRun = new Map<string, number>();
+// Background webhook runs, one at a time per data dir, within the per-minute read budget and any Nhanh lock.
+const webhookRuns = new Map<
+	string,
+	{
+		lastRun: number;
+		waiting: boolean;
+		backoffUntil: number;
+		calls: number[];
+		running: Promise<unknown> | null;
+	}
+>();
+function processWebhooksInBackground(
+	client: Client,
+	settings: NhanhSettings,
+	store: NhanhStore,
+) {
+	let run = webhookRuns.get(settings.dataDir);
+	if (!run) {
+		run = {
+			lastRun: 0,
+			waiting: false,
+			backoffUntil: 0,
+			calls: [],
+			running: null,
+		};
+		webhookRuns.set(settings.dataDir, run);
+	}
+	const t = now();
+	// Open the inbox only when a webhook arrived since the last run, events are still settling, or (for anything
+	// stored by another process) a minute has passed; not on every request.
+	if (
+		run.running ||
+		t < run.backoffUntil ||
+		t - run.lastRun < 1000 ||
+		!(
+			webhookReceivedAt(settings.dataDir) >= run.lastRun ||
+			run.waiting ||
+			t - run.lastRun >= 60_000
+		)
+	)
+		return run.running;
+	run.calls = run.calls.filter((at) => at > t - 60_000);
+	const budget = WEBHOOK_CALLS_PER_MINUTE - run.calls.length;
+	if (budget <= 0) return null;
+	const current = run;
+	current.lastRun = t;
+	current.running = processWebhooks(client, store, settings, {
+		maxCalls: budget,
+	})
+		.then((r) => {
+			current.waiting = r.waiting > 0;
+			current.backoffUntil = r.backoffUntil;
+			for (let i = 0; i < r.calls; i++) current.calls.push(t);
+		})
+		.catch((e) =>
+			console.error(
+				"[nhanh-webhook]",
+				e instanceof NhanhError ? e.code : "WEBHOOK_RUN_FAILED",
+			),
+		)
+		.finally(() => {
+			current.running = null;
+		});
+	return current.running;
+}
+
 // Single-flight background refresh: pages render from the snapshot while a sync runs.
 let running: Promise<unknown> | null = null;
 /** Delivery times for "Dự kiến nhận hàng": orders created 35–5 days ago (most are delivered by then), daily. */
@@ -528,16 +861,7 @@ export function refreshInBackground(
 	store: NhanhStore,
 	maxAgeMs = 10 * 60000,
 ) {
-	// Open the inbox only when a webhook arrived since the last run (plus a 1-minute fallback for anything
-	// stored by another process), not on every request.
-	const lastRun = lastWebhookRun.get(settings.dataDir) ?? 0;
-	if (
-		webhookReceivedAt(settings.dataDir) >= lastRun ||
-		now() - lastRun >= 60_000
-	) {
-		lastWebhookRun.set(settings.dataDir, now());
-		processWebhooks(store, settings);
-	}
+	void processWebhooksInBackground(client, settings, store);
 	const last = Number(store.getState("catalogSyncedAt") ?? 0);
 	const current = store.getState("catalogSchema") === CATALOG_SCHEMA;
 	if (running || (current && now() - last < maxAgeMs)) return running;

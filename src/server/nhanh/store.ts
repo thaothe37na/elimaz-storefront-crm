@@ -302,6 +302,13 @@ export function createNhanhStore(dataDir: string) {
 				return row ? (JSON.parse(row.payload) as VariantRow) : null;
 			});
 		},
+		/** The ids among these that have a stored model. */
+		knownModels(ids: number[]): Set<number> {
+			return use((db) => {
+				const get = db.prepare("SELECT 1 FROM nhanh_models WHERE id=?");
+				return new Set(ids.filter((id) => get.get(id)));
+			});
+		},
 		locations(version: string, parentId: number | null): LocationRow[] {
 			return use(
 				(db) =>
