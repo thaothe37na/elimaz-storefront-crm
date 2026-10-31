@@ -201,6 +201,9 @@ describe("content security policy", () => {
 			() => t,
 		);
 		const v = { directive: "img-src", blocked: "https://a.example", page: "/" };
+		expect(report({ ...v, directive: "script-src", blocked: "eval" })).toBe(
+			false,
+		);
 		expect(report(v)).toBe(true);
 		expect(report(v)).toBe(false);
 		for (let i = 0; i < 20; i++)

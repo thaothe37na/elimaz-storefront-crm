@@ -6,8 +6,13 @@ import { watchCsp } from "../csp-watch";
 function cspErrors(page: Page) {
 	const errors: string[] = [];
 	page.on("console", (m) => {
-		if (/Content Security Policy|Refused to/i.test(m.text()))
-			errors.push(m.text());
+		const t = m.text();
+		// eval refusals are expected (zod's caught probe, see server/security/csp-report.ts); anything else is not.
+		if (
+			/Content Security Policy|Refused to/i.test(t) &&
+			!/evaluat(e|ing) a string/i.test(t)
+		)
+			errors.push(t);
 	});
 	return errors;
 }

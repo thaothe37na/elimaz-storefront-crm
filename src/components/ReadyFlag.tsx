@@ -1,6 +1,5 @@
 "use client";
 import { useEffect } from "react";
-import "../features/zod-jitless";
 
 /**
  * Forms are handled by React. On a slow connection a shopper can press "Gửi" before React has attached, and the

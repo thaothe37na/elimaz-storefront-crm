@@ -58,6 +58,11 @@ function pathOf(u: string) {
 	}
 }
 
+// `eval` is blocked by the policy (no 'unsafe-eval') but never reported: zod probes `new Function` once per page
+// inside a try/catch to pick its fast path, which is harmless and would otherwise fill the chat. The probe cannot be
+// switched off reliably from app code (it can run before any of our modules on a slow page).
+export const ignoredViolation = (v: Violation) => v.blocked === "eval";
+
 export function createCspReporter(
 	notify: (t: string) => Promise<unknown> = notifyStaff,
 	now = Date.now,
@@ -66,6 +71,7 @@ export function createCspReporter(
 	let windowStart = 0;
 	let sent = 0;
 	return (v: Violation) => {
+		if (ignoredViolation(v)) return false;
 		const key = `${v.directive}|${v.blocked}`;
 		const t = now();
 		if (t - windowStart > 3600_000) {

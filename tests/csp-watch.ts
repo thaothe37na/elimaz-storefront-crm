@@ -6,10 +6,13 @@ export async function watchCsp(page: Page) {
 	await page.addInitScript(() => {
 		const w = window as unknown as { __csp: string[] };
 		w.__csp = [];
+		// eval is blocked but expected: zod's caught `new Function` probe (see server/security/csp-report.ts).
 		document.addEventListener("securitypolicyviolation", (e) =>
-			w.__csp.push(
-				`${e.effectiveDirective} ${e.blockedURI} @ ${location.pathname}`,
-			),
+			e.blockedURI === "eval"
+				? undefined
+				: w.__csp.push(
+						`${e.effectiveDirective} ${e.blockedURI} @ ${location.pathname}`,
+					),
 		);
 	});
 	const all: string[] = [];
