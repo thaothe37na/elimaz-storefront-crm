@@ -179,7 +179,7 @@ export const pages: Record<string, { title: string; sections: Section[] }> = {
 			{
 				title: "Cookie và lưu trữ trên trình duyệt",
 				paragraphs: [
-					"Website dùng cookie cần thiết cho phiên đăng nhập và bảo mật, cùng bộ nhớ trình duyệt để giữ giỏ hàng. Website hiện không dùng cookie quảng cáo hoặc theo dõi của bên thứ ba.",
+					"Website dùng cookie cần thiết cho phiên đăng nhập và bảo mật, cùng bộ nhớ trình duyệt để giữ giỏ hàng. Chỉ khi bạn bấm “Chấp nhận tất cả”, website mới dùng thêm Google Analytics và Microsoft Clarity để hiểu cách trang được sử dụng, và Meta Pixel để đo hiệu quả quảng cáo trên Facebook, Instagram. Các công cụ này chỉ nhận mã sản phẩm, số lượng, giá trị và mã đơn hàng, không nhận họ tên, số điện thoại, địa chỉ hay email của bạn. Bạn có thể đổi lựa chọn ở “Cài đặt cookie” cuối trang.",
 				],
 			},
 			{

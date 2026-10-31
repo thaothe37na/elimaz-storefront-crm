@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-// Measuring tools configured (fake GA4 and Clarity ids): cookie bar, consent and events; separate port and data.
+// Measuring tools configured (fake GA4, Clarity and Meta Pixel ids): cookie bar, consent and events; separate port and data.
 const dataDir = resolve(".test-browser-data", "analytics-" + randomUUID());
 export default defineConfig({
 	testDir: "./tests/e2e-analytics",
@@ -24,6 +24,7 @@ export default defineConfig({
 			SITE_FREE_SHIP_THRESHOLD: "500000",
 			GA_MEASUREMENT_ID: "G-TEST12345",
 			CLARITY_PROJECT_ID: "testclarity1",
+			META_PIXEL_ID: "1234567890123456",
 		},
 		timeout: 120000,
 	},

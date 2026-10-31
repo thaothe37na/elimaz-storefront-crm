@@ -2,7 +2,8 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Shop analytics (GA4 e-commerce events, Microsoft Clarity). Nothing loads or leaves the browser until the shopper
+ * Shop analytics (GA4 e-commerce events, Microsoft Clarity, Meta Pixel for Facebook/Instagram ads). Nothing loads or
+ * leaves the browser until the shopper
  * chooses "Chấp nhận tất cả" in the cookie bar (Nghị định 13/2023), and no event ever carries a name, phone, address or email: only
  * product codes, prices, quantities and the order code.
  */
@@ -17,11 +18,20 @@ export type AnalyticsItem = {
 	item_category?: string;
 };
 type Gtag = (...args: unknown[]) => void;
+type Fbq = ((...args: unknown[]) => void) & {
+	queue?: unknown[];
+	loaded?: boolean;
+	version?: string;
+	push?: Fbq;
+	callMethod?: (...args: unknown[]) => void;
+};
 declare global {
 	interface Window {
 		dataLayer?: unknown[];
 		gtag?: Gtag;
 		clarity?: (...args: unknown[]) => void;
+		fbq?: Fbq;
+		_fbq?: Fbq;
 	}
 }
 
@@ -46,9 +56,11 @@ function ids() {
 	const root = document.documentElement;
 	const ga = root.dataset.ga ?? "";
 	const clarity = root.dataset.clarity ?? "";
+	const meta = root.dataset.meta ?? "";
 	return {
 		ga: /^G-[A-Z0-9]{4,20}$/.test(ga) ? ga : "",
 		clarity: /^[a-z0-9]{6,20}$/.test(clarity) ? clarity : "",
+		meta: /^\d{10,20}$/.test(meta) ? meta : "",
 	};
 }
 function script(src: string) {
@@ -62,8 +74,8 @@ let loaded = false;
 /** Loads the configured tools once, only after consent. Safe to call any number of times. */
 export function startAnalytics() {
 	if (loaded || readConsent() !== "granted") return;
-	const { ga, clarity } = ids();
-	if (!ga && !clarity) return;
+	const { ga, clarity, meta } = ids();
+	if (!ga && !clarity && !meta) return;
 	loaded = true;
 	if (ga) {
 		window.dataLayer = window.dataLayer ?? [];
@@ -85,12 +97,80 @@ export function startAnalytics() {
 			};
 		script(`https://www.clarity.ms/tag/${clarity}`);
 	}
+	if (meta) {
+		// Meta's own loader, written out: calls queue until fbevents.js arrives. Its PageView covers the first page;
+		// later pages (client-side navigation) are sent by trackPageView.
+		const fbq = ((...args: unknown[]) => {
+			if (fbq.callMethod) fbq.callMethod(...args);
+			else fbq.queue?.push(args);
+		}) as Fbq;
+		fbq.push = fbq;
+		fbq.loaded = true;
+		fbq.version = "2.0";
+		fbq.queue = [];
+		window.fbq = window.fbq ?? fbq;
+		window._fbq = window._fbq ?? window.fbq;
+		window.fbq("init", meta);
+		window.fbq("track", "PageView");
+		script("https://connect.facebook.net/en_US/fbevents.js");
+	}
+}
+
+/** Meta Pixel names for the GA4 shop events; other events go to GA only. */
+const META_EVENTS: Record<string, string> = {
+	view_item: "ViewContent",
+	add_to_cart: "AddToCart",
+	begin_checkout: "InitiateCheckout",
+	purchase: "Purchase",
+};
+function metaEvent(event: string, params: Record<string, unknown>) {
+	const name = META_EVENTS[event];
+	if (!name || !window.fbq) return;
+	const items = (params.items as AnalyticsItem[] | undefined) ?? [];
+	const value =
+		typeof params.value === "number"
+			? params.value
+			: items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+	// Only product codes, quantities and amounts: never a name, phone, address or email.
+	const data = {
+		currency: "VND",
+		value,
+		content_type: "product",
+		content_ids: items.map((i) => i.item_id),
+		contents: items.map((i) => ({
+			id: i.item_id,
+			quantity: i.quantity,
+			item_price: i.price,
+		})),
+		num_items: items.reduce((sum, i) => sum + i.quantity, 0),
+	};
+	// The order code as event id lets Meta drop a duplicate purchase.
+	const id =
+		typeof params.transaction_id === "string"
+			? params.transaction_id
+			: undefined;
+	if (id) window.fbq("track", name, data, { eventID: id });
+	else window.fbq("track", name, data);
+}
+
+let lastPage = "";
+/** Meta counts page views itself only on full loads; client-side page changes are sent here (GA does its own). */
+export function trackPageView(path: string) {
+	if (typeof window === "undefined" || !loaded || !window.fbq) return;
+	if (!lastPage) {
+		lastPage = path; // The first page was counted when the pixel started.
+		return;
+	}
+	if (path === lastPage) return;
+	lastPage = path;
+	window.fbq("track", "PageView");
 }
 
 /** One GA4 event; dropped silently when analytics is off, not configured or not accepted. */
 export function track(event: string, params: Record<string, unknown> = {}) {
-	if (typeof window === "undefined" || !loaded || !window.gtag) return;
-	window.gtag("event", event, { currency: "VND", ...params });
+	if (typeof window === "undefined" || !loaded) return;
+	window.gtag?.("event", event, { currency: "VND", ...params });
+	metaEvent(event, params);
 }
 
 /** A purchase is reported once per order code, even if the result page is reloaded or reopened. */
@@ -107,7 +187,7 @@ export function trackPurchase(
 		if (sent.includes(orderRef)) return;
 		localStorage.setItem(key, JSON.stringify([...sent, orderRef].slice(-50)));
 	} catch {
-		/* Storage blocked: report anyway; GA de-duplicates by transaction_id too. */
+		/* Storage blocked: report anyway; GA and Meta de-duplicate by the order code too. */
 	}
 	track("purchase", { transaction_id: orderRef, value, shipping, items });
 }

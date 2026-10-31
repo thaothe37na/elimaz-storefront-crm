@@ -43,13 +43,16 @@ const displayFont = Playfair_Display({
 	variable: "--font-playfair",
 });
 // Browser UI (mobile address bar, PWA splash) in the brand black.
-// Measuring tools (Coolify env): GA4 "G-…" and Microsoft Clarity project id. Unset = nothing loads, no cookie bar.
+// Measuring tools (Coolify env): GA4 "G-…", Microsoft Clarity project id and Meta Pixel id (META_PIXEL_ID, digits).
+// Unset = nothing loads, no cookie bar.
 function analyticsIds() {
 	const ga = process.env.GA_MEASUREMENT_ID?.trim() ?? "";
 	const clarity = process.env.CLARITY_PROJECT_ID?.trim() ?? "";
+	const meta = process.env.META_PIXEL_ID?.trim() ?? "";
 	return {
 		ga: /^G-[A-Z0-9]{4,20}$/.test(ga) ? ga : undefined,
 		clarity: /^[a-z0-9]{6,20}$/.test(clarity) ? clarity : undefined,
+		meta: /^\d{10,20}$/.test(meta) ? meta : undefined,
 	};
 }
 // interactive-widget: Android Chrome shrinks the page for the keyboard (iOS does not; see KeyboardInset).
@@ -166,6 +169,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 			data-free-ship={siteConfig().freeShipThreshold}
 			data-ga={analyticsIds().ga}
 			data-clarity={analyticsIds().clarity}
+			data-meta={analyticsIds().meta}
 		>
 			<body>
 				<script
@@ -213,7 +217,13 @@ export default function Layout({ children }: { children: ReactNode }) {
 				<KeyboardInset />
 				<ReadyFlag />
 				<CookieConsent
-					enabled={!!(analyticsIds().ga || analyticsIds().clarity)}
+					enabled={
+						!!(
+							analyticsIds().ga ||
+							analyticsIds().clarity ||
+							analyticsIds().meta
+						)
+					}
 				/>
 			</body>
 		</html>
