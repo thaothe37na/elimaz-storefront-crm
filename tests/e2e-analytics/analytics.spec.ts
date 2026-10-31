@@ -1,10 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// Measuring tools (GA4 + Clarity) with fake ids. Third-party scripts are stubbed: no request leaves the test.
+// Measuring tools (GA4 + Clarity + Meta Pixel) with fake ids. Third-party scripts are stubbed: no request leaves the test.
 async function stubTools(page: Page) {
 	const requests: string[] = [];
 	await page.route(
-		/googletagmanager\.com|clarity\.ms|google-analytics\.com/,
+		/googletagmanager\.com|clarity\.ms|google-analytics\.com|facebook\.(net|com)/,
 		(route) => {
 			requests.push(route.request().url());
 			return route.fulfill({ contentType: "text/javascript", body: "" });
@@ -14,6 +14,13 @@ async function stubTools(page: Page) {
 }
 const bar = (page: Page) =>
 	page.getByRole("region", { name: "ELIMAZ sử dụng cookie" });
+// The stubbed fbevents.js never takes over, so every Meta Pixel call stays in the loader's queue.
+const pixel = (page: Page) =>
+	page.evaluate(() =>
+		((window.fbq?.queue ?? []) as unknown[][]).map((a) => Array.from(a)),
+	);
+const pixelEvents = async (page: Page) =>
+	(await pixel(page)).filter((a) => a[0] === "track").map((a) => a[1]);
 const events = (page: Page) =>
 	page.evaluate(() =>
 		(window.dataLayer ?? [])
@@ -52,6 +59,15 @@ test("after consent: view, add to cart, checkout and purchase are measured witho
 	expect(requests.some((u) => u.includes("clarity.ms/tag/testclarity1"))).toBe(
 		true,
 	);
+	expect(
+		requests.some((u) => u.includes("connect.facebook.net/en_US/fbevents.js")),
+	).toBe(true);
+	expect(await pixel(page)).toEqual(
+		expect.arrayContaining([
+			["init", "1234567890123456"],
+			["track", "PageView"],
+		]),
+	);
 	await page.goto("/san-pham/chan-vay-chu-a-xoe");
 	await page.getByRole("button", { name: "Chọn size XL" }).click();
 	await page.getByRole("button", { name: "Thêm vào giỏ hàng" }).first().click();
@@ -65,10 +81,22 @@ test("after consent: view, add to cart, checkout and purchase are measured witho
 			expect.objectContaining({ item_id: "test-skirt-navy-xl", quantity: 1 }),
 		],
 	});
+	await expect
+		.poll(() => pixelEvents(page))
+		.toEqual(expect.arrayContaining(["ViewContent", "AddToCart"]));
+	const metaAdd = (await pixel(page)).find((a) => a[1] === "AddToCart")!;
+	expect(metaAdd[2]).toMatchObject({
+		currency: "VND",
+		content_type: "product",
+		content_ids: ["test-skirt-navy-xl"],
+		num_items: 1,
+		value: expect.any(Number),
+	});
 	await page.goto("/dat-hang");
 	await expect
 		.poll(async () => (await events(page)).map((e) => e[1]))
 		.toContain("begin_checkout");
+	await expect.poll(() => pixelEvents(page)).toContain("InitiateCheckout");
 	await page.getByLabel("Họ và tên", { exact: true }).fill("Khách Đo Lường");
 	await page.getByLabel("Số điện thoại", { exact: true }).fill("0912345678");
 	await page
@@ -93,6 +121,16 @@ test("after consent: view, add to cart, checkout and purchase are measured witho
 		.toContain("purchase");
 	const purchase = (await events(page)).find((e) => e[1] === "purchase")!;
 	expect(purchase[2]).toMatchObject({ transaction_id: expect.any(String) });
+	await expect.poll(() => pixelEvents(page)).toContain("Purchase");
+	const metaPurchase = (await pixel(page)).find((a) => a[1] === "Purchase")!;
+	expect(metaPurchase[2]).toMatchObject({
+		currency: "VND",
+		value: expect.any(Number),
+	});
+	// The order code is the event id, so Meta drops a repeat of the same purchase.
+	expect(metaPurchase[3]).toEqual({
+		eventID: (purchase[2] as { transaction_id: string }).transaction_id,
+	});
 	// Reloading the result page never reports the order twice.
 	await page.reload();
 	await expect(
@@ -102,12 +140,37 @@ test("after consent: view, add to cart, checkout and purchase are measured witho
 	expect((await events(page)).filter((e) => e[1] === "purchase")).toHaveLength(
 		0,
 	);
+	expect(await pixelEvents(page)).not.toContain("Purchase");
 	// No name, phone or address ever reaches the data layer or a tool URL.
 	const everything =
 		JSON.stringify(await page.evaluate(() => window.dataLayer)) +
+		JSON.stringify(await pixel(page)) +
 		requests.join(" ");
 	for (const secret of ["0912345678", "Khách Đo Lường", "Phố Riêng Tư"])
 		expect(everything).not.toContain(secret);
+});
+
+test("Meta Pixel counts a page view for each page, also when moving within the site", async ({
+	page,
+}) => {
+	await stubTools(page);
+	await page.goto("/");
+	await bar(page).getByRole("button", { name: "Chấp nhận tất cả" }).click();
+	await expect
+		.poll(
+			async () =>
+				(await pixelEvents(page)).filter((e) => e === "PageView").length,
+		)
+		.toBe(1);
+	// A link inside the site changes the page without a full reload.
+	await page.locator('main a[href^="/san-pham/"]:visible').first().click();
+	await expect(page).toHaveURL(/\/san-pham\//);
+	await expect
+		.poll(
+			async () =>
+				(await pixelEvents(page)).filter((e) => e === "PageView").length,
+		)
+		.toBe(2);
 });
 
 for (const [width, height] of [

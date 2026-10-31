@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
 	CONSENT_KEY,
@@ -7,6 +8,7 @@ import {
 	readConsent,
 	saveConsent,
 	startAnalytics,
+	trackPageView,
 } from "../features/analytics/track";
 
 /**
@@ -15,6 +17,10 @@ import {
  */
 export function CookieConsent({ enabled }: { enabled: boolean }) {
 	const [choice, setChoice] = useState<Consent | null | "unknown">("unknown");
+	const path = usePathname();
+	useEffect(() => {
+		if (enabled && choice === "granted") trackPageView(path);
+	}, [enabled, choice, path]);
 	useEffect(() => {
 		if (!enabled) return;
 		const sync = () => {
@@ -32,9 +38,9 @@ export function CookieConsent({ enabled }: { enabled: boolean }) {
 			<h2 id="cookie-bar-title">ELIMAZ sử dụng cookie</h2>
 			<p>
 				Chúng tôi dùng cookie cần thiết để trang web và giỏ hàng hoạt động, và
-				cookie đo lường để hiểu cách bạn sử dụng trang, từ đó cải thiện trải
-				nghiệm mua sắm. Bạn có thể thay đổi lựa chọn bất cứ lúc nào ở cuối
-				trang.{" "}
+				cookie đo lường, quảng cáo để hiểu cách bạn sử dụng trang và đo hiệu quả
+				quảng cáo, từ đó cải thiện trải nghiệm mua sắm. Bạn có thể thay đổi lựa
+				chọn bất cứ lúc nào ở cuối trang.{" "}
 				<Link href="/thong-tin/bao-mat" className="text-link">
 					Chính sách cookie
 				</Link>
@@ -64,7 +70,7 @@ export function CookieSettingsLink() {
 	const [shown, setShown] = useState(false);
 	useEffect(() => {
 		const root = document.documentElement.dataset;
-		setShown(!!(root.ga || root.clarity));
+		setShown(!!(root.ga || root.clarity || root.meta));
 	}, []);
 	if (!shown) return null;
 	return (
