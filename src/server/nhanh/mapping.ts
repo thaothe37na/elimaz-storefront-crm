@@ -227,16 +227,30 @@ export const carrierNames: Record<number, string> = {
 	29: "SPX",
 };
 
+// The tracking link is shown to shoppers as a link: only an https URL is kept, anything else (javascript:, http:,
+// a relative path, not text) is dropped and no link is shown.
+export function httpsUrl(value: unknown): string | null {
+	if (typeof value !== "string") return null;
+	try {
+		return new URL(value).protocol === "https:" ? value : null;
+	} catch {
+		return null;
+	}
+}
+
 // order/add success: { id, trackingUrl }. Duplicate appOrderId is blocked by Nhanh (appId + appOrderId).
 export function parseOrderAdd(data: unknown) {
 	const r = z
 		.object({
 			id: int.positive(),
-			trackingUrl: z.string().optional().nullable(),
+			trackingUrl: z.unknown().optional(),
 		})
 		.safeParse(data);
 	if (!r.success) throw new NhanhError("INVALID_SOURCE_ORDER");
-	return { sourceOrderId: r.data.id, trackingUrl: r.data.trackingUrl ?? null };
+	return {
+		sourceOrderId: r.data.id,
+		trackingUrl: httpsUrl(r.data.trackingUrl),
+	};
 }
 
 // order/list or order webhook → read-only projection for tracking.
@@ -245,7 +259,7 @@ const orderSchema = z.object({
 		id: int.positive(),
 		status: int,
 		updatedAt: int.optional().nullable(),
-		trackingUrl: z.string().optional().nullable(),
+		trackingUrl: z.unknown().optional(),
 	}),
 	channel: z
 		.object({ appOrderId: z.string().optional().nullable() })
@@ -276,7 +290,7 @@ export function mapOrderProjection(input: unknown) {
 		deliveredAt: o.carrier?.deliveryAt
 			? new Date(o.carrier.deliveryAt * 1000).toISOString()
 			: null,
-		trackingUrl: o.info.trackingUrl ?? null,
+		trackingUrl: httpsUrl(o.info.trackingUrl),
 		sourceUpdatedAt: o.info.updatedAt ?? null,
 	};
 }

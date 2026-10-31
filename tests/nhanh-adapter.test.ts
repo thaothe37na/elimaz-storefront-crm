@@ -14,8 +14,10 @@ import {
 	readStoredToken,
 	writeStoredToken,
 } from "../src/server/nhanh/config";
+import { orderSchema } from "../src/features/checkout/contracts";
 import {
 	carrierChoices,
+	httpsUrl,
 	mapOrderProjection,
 	mapProduct,
 	parseOrderAdd,
@@ -469,6 +471,36 @@ describe("Nhanh mapping", () => {
 			carrierCode: "SPX1",
 			deliveredAt: "2023-11-14T22:13:20.000Z",
 		});
+	});
+	it("keeps a tracking link only when it is https; anything else shows no link", () => {
+		const bad = [
+			"javascript:alert(1)",
+			"JavaScript:alert(1)",
+			"http://nhanh.vn/t/1",
+			"data:text/html,<script>alert(1)</script>",
+			"//evil.test/x",
+			"/orders/1",
+			"",
+			42,
+			null,
+			undefined,
+		];
+		for (const url of bad) {
+			expect(httpsUrl(url)).toBeNull();
+			expect(parseOrderAdd({ id: 1, trackingUrl: url }).trackingUrl).toBeNull();
+			expect(
+				mapOrderProjection({ info: { id: 1, status: 54, trackingUrl: url } })
+					.trackingUrl,
+			).toBeNull();
+			expect(orderSchema.shape.trackingUrl.parse(url)).toBeUndefined();
+		}
+		const good = "https://nhanh.vn/order/tracking?id=9001";
+		expect(httpsUrl(good)).toBe(good);
+		expect(
+			mapOrderProjection({ info: { id: 1, status: 54, trackingUrl: good } })
+				.trackingUrl,
+		).toBe(good);
+		expect(orderSchema.shape.trackingUrl.parse(good)).toBe(good);
 	});
 });
 

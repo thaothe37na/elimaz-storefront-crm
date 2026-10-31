@@ -36,6 +36,7 @@ import { resolveLooks } from "../looks/rules";
 import { lookSnapshot } from "../looks/store";
 import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
 import { type NhanhSettings, readNhanhSettings } from "../nhanh/config";
+import { httpsUrl } from "../nhanh/mapping";
 import { createNhanhSource, VARIANT_PREFIX } from "../nhanh/source";
 import { notifyStaff, vnd } from "../notify/telegram";
 import {
@@ -1101,7 +1102,10 @@ export function createCommerce(config: Config) {
 			...(p.carrierName || p.carrierCode
 				? { carrier: { name: p.carrierName, code: p.carrierCode } }
 				: {}),
-			...(p.trackingUrl ? { trackingUrl: p.trackingUrl } : {}),
+			// Projections stored before the https rule may still hold another scheme.
+			...(httpsUrl(p.trackingUrl)
+				? { trackingUrl: httpsUrl(p.trackingUrl) as string }
+				: {}),
 			...(p.deliveredAt ? { deliveredAt: p.deliveredAt } : {}),
 			...(p.sourceUpdatedAt
 				? { statusUpdatedAt: new Date(p.sourceUpdatedAt * 1000).toISOString() }

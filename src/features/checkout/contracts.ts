@@ -130,7 +130,11 @@ export const orderSchema = z.strictObject({
 	carrier: z
 		.strictObject({ name: z.string().nullable(), code: z.string().nullable() })
 		.optional(),
-	trackingUrl: z.url().optional(),
+	// Rendered as a link: https only; anything else reads as no link rather than failing the whole order.
+	trackingUrl: z
+		.url({ protocol: /^https$/ })
+		.optional()
+		.catch(undefined),
 	deliveredAt: z.iso.datetime().optional(),
 	statusUpdatedAt: z.iso.datetime().optional(),
 	/** Staff recorded a partial return for this order in Nhanh. */
