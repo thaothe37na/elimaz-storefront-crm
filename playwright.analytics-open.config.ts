@@ -26,6 +26,8 @@ export default defineConfig({
 			CLARITY_PROJECT_ID: "testclarity1",
 			META_PIXEL_ID: "1234567890123456",
 			ANALYTICS_CONSENT: "off",
+			// Strictest setting: the tools must still load when the nonce CSP blocks everything else (csp.spec.ts).
+			CSP_MODE: "enforce",
 		},
 		timeout: 120000,
 	},

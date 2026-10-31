@@ -25,7 +25,10 @@ const ANALYTICS = [
 ];
 const TURNSTILE = "https://challenges.cloudflare.com";
 
-export function buildCsp(nonce: string, { dev = false } = {}) {
+export function buildCsp(
+	nonce: string,
+	{ dev = false, reportOnly = false } = {},
+) {
 	const directives: Record<string, string[]> = {
 		"default-src": ["'self'"],
 		// https: is ignored by browsers that know 'strict-dynamic'; it only keeps very old ones working.
@@ -60,7 +63,8 @@ export function buildCsp(nonce: string, { dev = false } = {}) {
 	const policy = Object.entries(directives).map(
 		([k, v]) => `${k} ${v.join(" ")}`,
 	);
-	if (!dev) policy.push("upgrade-insecure-requests");
+	// Browsers ignore (and warn about) upgrade-insecure-requests in a report-only policy.
+	if (!dev && !reportOnly) policy.push("upgrade-insecure-requests");
 	return policy.join("; ");
 }
 

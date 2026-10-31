@@ -12,6 +12,7 @@ export function proxy(request: NextRequest) {
 	).toString("base64");
 	const policy = buildCsp(nonce, {
 		dev: process.env.NODE_ENV === "development",
+		reportOnly: mode === "report",
 	});
 	const requestHeaders = new Headers(request.headers);
 	requestHeaders.set("x-nonce", nonce);
