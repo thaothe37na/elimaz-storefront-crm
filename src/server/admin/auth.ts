@@ -117,7 +117,11 @@ export function readSession(
 				? !!accessConfig()
 				: passwordLoginEnabled() && parseAccounts().has(data.email);
 		if (data.exp <= now || !allowed) return null;
-		return { email: data.email };
+		// The admin needs to know how the session was opened: a Cloudflare one signs out of Cloudflare too.
+		return {
+			email: data.email,
+			via: data.via === "cloudflare" ? "cloudflare" : "password",
+		} as const;
 	} catch {
 		return null;
 	}
