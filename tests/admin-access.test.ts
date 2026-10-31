@@ -184,7 +184,9 @@ describe("admin sign-in through Cloudflare", () => {
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ data: { email: "chu@elimaz.vn" } });
 		const me = await call("me", undefined, cookieOf(response));
-		expect(await me.json()).toEqual({ data: { email: "chu@elimaz.vn" } });
+		expect(await me.json()).toEqual({
+			data: { email: "chu@elimaz.vn", via: "cloudflare" },
+		});
 		const audit = await (
 			await call("audit", undefined, cookieOf(response))
 		).json();
@@ -211,7 +213,10 @@ describe("admin sign-in through Cloudflare", () => {
 		expect((await call("sso", { token: fresh() })).status).toBe(404);
 		const login = await call("login", password);
 		expect(login.status).toBe(200);
-		expect((await call("me", undefined, cookieOf(login))).status).toBe(200);
+		const me = await call("me", undefined, cookieOf(login));
+		expect(await me.json()).toEqual({
+			data: { email: "staff@elimaz.vn", via: "password" },
+		});
 	});
 
 	it("ends Cloudflare sessions when Cloudflare sign-in is switched off", async () => {
