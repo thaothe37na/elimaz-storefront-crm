@@ -1,0 +1,20 @@
+# Secret scan (gitleaks, run in CI on every push). Default rules plus these reviewed false positives (31/10/2026):
+# release checkpoints list sha256 file hashes, the shop's localStorage key names start with "elimaz", and unit
+# tests use made-up provider keys. Anything else that looks like a key fails the build before an image is made.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "sha256 file hashes in release checkpoints"
+paths = ['''^docs/release/checkpoint-\d+\.json$''']
+
+[[allowlists]]
+description = "browser storage key names"
+regexTarget = "match"
+regexes = ['''KEY = "elimaz[-a-z0-9:]*"''']
+
+[[allowlists]]
+description = "made-up keys in unit tests"
+paths = ['''^tests/.*\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''(re_|pm-)12[0-9a-z]*''', '''idempotencyKey: "nhanh-''']

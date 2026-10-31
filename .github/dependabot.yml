@@ -1,0 +1,20 @@
+# Weekly update proposals (go-live audit 31/10/2026): security fixes for npm packages, the pinned GitHub Actions and
+# the Node base image. Each arrives as a pull request; nothing reaches the live site until it is merged and deployed.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
