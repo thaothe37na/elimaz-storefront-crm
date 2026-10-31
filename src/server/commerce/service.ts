@@ -42,6 +42,7 @@ import {
 	applyPromotions,
 	type Coupon,
 	cheapestProgram,
+	couponRemaining,
 	enabledPrograms,
 	type FlashProgram,
 } from "../promotions/engine";
@@ -135,6 +136,8 @@ export type Config = {
 	nhanhFetch?: typeof fetch;
 	// Published freeship threshold (VND, on merchandise after discounts). Defaults to SITE_/NHANH_FREE_SHIP_THRESHOLD.
 	freeShipThreshold?: number | null;
+	// Per-client limits on public endpoints that call Nhanh (commerce/http.ts). Default: on in nhanh mode only.
+	rateLimit?: boolean;
 };
 function envFreeShipThreshold() {
 	const raw =
@@ -388,6 +391,13 @@ function sqliteStore(directory: string) {
 				sentBefore: number,
 				limit: number,
 			): { key: string; row: Store["intents"][string] }[];
+			// Coupon usage ledger: one row per order intent that applied a code, released if that order never
+			// reached Nhanh.
+			couponUses(code: string): number;
+			recordCouponUse(code: string, intentKey: string, orderRef: string): void;
+			releaseCouponUse(intentKey: string): void;
+			// Drops quotes/shipping options expired over two days ago and lookup failures over a day old.
+			purgeExpired(now: number): void;
 		}) => T,
 	): T {
 		mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -402,6 +412,10 @@ function sqliteStore(directory: string) {
 				);
 			db.exec(
 				"CREATE TABLE IF NOT EXISTS stock_locks(variant_id TEXT PRIMARY KEY, holder TEXT NOT NULL, expires_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS order_access(id TEXT NOT NULL, owner TEXT NOT NULL, granted_at INTEGER NOT NULL, PRIMARY KEY(id, owner)); CREATE TABLE IF NOT EXISTS order_lookup_failures(id TEXT NOT NULL, at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS order_lookup_failures_id ON order_lookup_failures(id, at)",
+			);
+			// Add-only: the usage ledger and the expiry indexes the purge reads.
+			db.exec(
+				"CREATE TABLE IF NOT EXISTS coupon_uses(intent_key TEXT PRIMARY KEY, code TEXT NOT NULL, order_ref TEXT NOT NULL, used_at INTEGER NOT NULL, released_at INTEGER); CREATE INDEX IF NOT EXISTS coupon_uses_code ON coupon_uses(code) WHERE released_at IS NULL; CREATE INDEX IF NOT EXISTS quotes_expires ON quotes(json_extract(payload,'$.quote.expiresAt')); CREATE INDEX IF NOT EXISTS shipping_expires ON shipping(json_extract(payload,'$.option.expiresAt'))",
 			);
 			db.exec(
 				"CREATE INDEX IF NOT EXISTS intents_owner_fingerprint ON intents(owner,json_extract(payload,'$.fingerprint')); CREATE INDEX IF NOT EXISTS intents_owner_ref ON intents(owner,json_extract(payload,'$.result.intentRef')); CREATE INDEX IF NOT EXISTS orders_customer ON orders(json_extract(payload,'$.customerId')); CREATE INDEX IF NOT EXISTS orders_owner ON orders(owner)",
@@ -523,6 +537,38 @@ function sqliteStore(directory: string) {
 								.get(owner, intentRef) as { id: string } | undefined;
 							return row?.id;
 						},
+						couponUses(code) {
+							return (
+								db
+									.prepare(
+										"SELECT COUNT(*) n FROM coupon_uses WHERE code=? AND released_at IS NULL",
+									)
+									.get(code) as { n: number }
+							).n;
+						},
+						recordCouponUse(code, intentKey, orderRef) {
+							db.prepare(
+								"INSERT INTO coupon_uses(intent_key,code,order_ref,used_at) VALUES(?,?,?,?) ON CONFLICT(intent_key) DO NOTHING",
+							).run(intentKey, code, orderRef, Date.now());
+						},
+						releaseCouponUse(intentKey) {
+							db.prepare(
+								"UPDATE coupon_uses SET released_at=? WHERE intent_key=? AND released_at IS NULL",
+							).run(Date.now(), intentKey);
+						},
+						purgeExpired(now) {
+							// ISO-8601 UTC strings from toISOString() sort as text in time order.
+							const before = new Date(now - 2 * 86400_000).toISOString();
+							db.prepare(
+								"DELETE FROM quotes WHERE json_extract(payload,'$.quote.expiresAt')<?",
+							).run(before);
+							db.prepare(
+								"DELETE FROM shipping WHERE json_extract(payload,'$.option.expiresAt')<?",
+							).run(before);
+							db.prepare("DELETE FROM order_lookup_failures WHERE at<?").run(
+								now - 86400_000,
+							);
+						},
 						findIntent(owner, field, value) {
 							const jsonPath =
 								field === "fingerprint"
@@ -612,6 +658,8 @@ let flashSnapshot: {
 let flashLoading: Promise<void> | null = null;
 // Live source: settings + stored token + synced catalog must all be present; otherwise unavailable, never fixture.
 const lastRecovery = new Map<string, number>();
+// Expired quotes/shipping options and old lookup failures are cleared at most once an hour per data folder.
+const lastPurge = new Map<string, number>();
 function openNhanh(config: Config) {
 	const read = config.nhanh
 		? { ok: true as const, settings: config.nhanh }
@@ -853,6 +901,8 @@ export function createCommerce(config: Config) {
 	async function promote(
 		lines: PricedLine[],
 		input: { couponCode?: string; usePoints?: number },
+		// Checkout re-reads the coupon past the short lookup cache.
+		options: { freshCoupon?: boolean } = {},
 	) {
 		const flags = promoFlags();
 		const now = Date.now();
@@ -867,12 +917,19 @@ export function createCommerce(config: Config) {
 				? sourceAsync(() => source.flashPrograms(now))
 				: Promise.resolve([]),
 			flags.voucher && code
-				? source.coupon(code).catch((): Coupon | undefined => {
-						lookupFailed = true;
-						return undefined;
-					})
+				? source
+						.coupon(code, { fresh: options.freshCoupon })
+						.catch((): Coupon | undefined => {
+							lookupFailed = true;
+							return undefined;
+						})
 				: Promise.resolve(undefined),
 		]);
+		// Website orders already holding a use of this code, so the quote and the voucher preview say USED_UP exactly
+		// when checkout would refuse; checkout counts again inside its own transaction.
+		const localUses = coupon
+			? store.transaction((repo) => repo.couponUses(coupon.code))
+			: 0;
 		const catalog = snapshot ? campaignCatalog() : [];
 		const programsAt = (campaigns: typeof snapshot, at: number) => [
 			...crmFlash,
@@ -936,6 +993,7 @@ export function createCommerce(config: Config) {
 				flags,
 				flash,
 				findCoupon: (c) => (coupon && coupon.code === c ? coupon : undefined),
+				localUses: () => localUses,
 			},
 		);
 		const out: PricedLine[] = r.lines.map((l) => {
@@ -991,6 +1049,8 @@ export function createCommerce(config: Config) {
 					}
 				: {}),
 			baseFingerprint: JSON.stringify(lines),
+			// The coupon as read for this pricing; its usage is checked again against the ledger at commit.
+			...(coupon && r.coupon ? { coupon } : {}),
 			// Called inside the order's SQLite transaction: campaigns are re-read there, so a campaign paused or
 			// edited after the quote was priced is caught before the order is accepted.
 			validAtCommit: () =>
@@ -1013,10 +1073,14 @@ export function createCommerce(config: Config) {
 			const base = priced(
 				q.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
 			);
-			return await promote(base, {
-				couponCode: q.promotion?.couponCode,
-				usePoints: q.promotion?.usePoints,
-			});
+			return await promote(
+				base,
+				{
+					couponCode: q.promotion?.couponCode,
+					usePoints: q.promotion?.usePoints,
+				},
+				{ freshCoupon: true },
+			);
 		} catch (e) {
 			if (e instanceof CommerceError) return undefined;
 			throw e;
@@ -1046,6 +1110,12 @@ export function createCommerce(config: Config) {
 		};
 	}
 	type Repo = Parameters<Parameters<typeof store.transaction>[0]>[0];
+	// quotes, shipping and order_lookup_failures would otherwise grow forever; cleared on a write, at most hourly.
+	function purgeSometimes(repo: Repo, now = Date.now()) {
+		if (now - (lastPurge.get(config.dataDir) ?? 0) < 3600_000) return;
+		lastPurge.set(config.dataDir, now);
+		repo.purgeExpired(now);
+	}
 	// Same checks for fixture and source checkout: the quote, prices, stock and chosen service are still current.
 	function submittable(
 		repo: Repo,
@@ -1090,6 +1160,17 @@ export function createCommerce(config: Config) {
 				shipment.fullFee ?? shipment.option.customerFee,
 				fresh.merchandiseTotal,
 			) !== q.shippingFee.amount
+		)
+			throw new CommerceError("REQUOTE_REQUIRED", 409);
+		// Voucher usage is enforced here, inside the transaction that creates the order intent (BEGIN IMMEDIATE, so
+		// one checkout at a time across processes): of two checkouts racing for a code's last use, the second sees
+		// the first one's ledger row and is sent back to requote, where the code shows USED_UP.
+		const code = q.promotion?.coupon?.code;
+		if (
+			code &&
+			(!fresh.coupon ||
+				fresh.coupon.code !== code ||
+				couponRemaining(fresh.coupon, repo.couponUses(code)) <= 0)
 		)
 			throw new CommerceError("REQUOTE_REQUIRED", 409);
 		return { q, shipment };
@@ -1294,6 +1375,9 @@ export function createCommerce(config: Config) {
 				},
 				nhanh: { appOrderId: publicRef, createdAt: Date.now(), payload },
 			};
+			// Same transaction as the checks above: the use is held from the moment the order exists.
+			if (q.promotion?.coupon)
+				repo.recordCouponUse(q.promotion.coupon.code, key, publicRef);
 			repo.put("orders", publicRef, {
 				owner,
 				...(customerId ? { customerId } : {}),
@@ -1417,6 +1501,8 @@ export function createCommerce(config: Config) {
 			{ mode: 0o600 },
 		);
 		if (row.nhanh) row.nhanh.dryRun = true;
+		// A dry run never reaches Nhanh, so it does not keep a voucher use.
+		store.transaction((repo) => repo.releaseCouponUse(key));
 		return accept(row, key, { sourceOrderId: 0 });
 	}
 	async function sendNhanh(
@@ -1431,9 +1517,11 @@ export function createCommerce(config: Config) {
 		} catch (e) {
 			if (e instanceof NhanhUnknownOutcome) return row.result; // stays PROCESSING; recover with the same appOrderId
 			const code = e instanceof NhanhError ? e.code : "INTERNAL_ERROR";
+			// Nhanh refused it, so no order exists: the voucher use goes back. An unknown outcome (above) keeps it.
 			store.transaction((repo) => {
 				if (row.nhanh) row.nhanh.failed = code;
 				repo.put("intents", key, row);
+				repo.releaseCouponUse(key);
 			});
 			throw rejected(code);
 		}
@@ -1823,6 +1911,7 @@ export function createCommerce(config: Config) {
 					},
 				}));
 				store.transaction((repo) => {
+					purgeSometimes(repo);
 					for (const row of live) repo.put("shipping", row.option.ref, row);
 				});
 				return { options: live.map((r) => r.option), expiresAt };
@@ -1864,6 +1953,7 @@ export function createCommerce(config: Config) {
 				},
 			}));
 			store.transaction((repo) => {
+				purgeSometimes(repo);
 				for (const row of records) repo.put("shipping", row.option.ref, row);
 			});
 			return { options: records.map((r) => r.option), expiresAt };
@@ -1938,6 +2028,7 @@ export function createCommerce(config: Config) {
 					...(promo.promotion ? { promotion: promo.promotion } : {}),
 					...(body.invoice ? { invoice: body.invoice } : {}),
 				};
+				purgeSometimes(repo);
 				repo.put("quotes", q.id, { owner, quote: q });
 				return q;
 			});
@@ -2008,6 +2099,8 @@ export function createCommerce(config: Config) {
 					sourceOrderRef: orderRef,
 					result,
 				});
+				if (q.promotion?.coupon)
+					repo.recordCouponUse(q.promotion.coupon.code, key, orderRef);
 				return result;
 			});
 		},

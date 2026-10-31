@@ -2,26 +2,23 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { catalogFiltersFromSearch } from "../../features/catalog/filters";
 import { reasons } from "../../features/support/client";
 import { notifyStaff } from "../notify/telegram";
+import { PayloadTooLarge, readCapped } from "../security/body";
+import { clientKey } from "../security/client-ip";
 import { verifyHuman } from "../security/human-check";
+import { rateLimits } from "../security/rate-limit";
 import { createSupport } from "../support/service";
 import { CommerceError, type Config, createCommerce } from "./service";
 
 async function readBytes(request: Request, maximum = 16384) {
-	const reader = request.body?.getReader();
-	if (!reader) throw new CommerceError("INVALID_INPUT");
-	let length = 0;
-	const parts: Uint8Array[] = [];
-	while (true) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		length += value.byteLength;
-		if (length > maximum) {
-			await reader.cancel();
+	try {
+		const bytes = await readCapped(request, maximum);
+		if (!bytes) throw new CommerceError("INVALID_INPUT");
+		return bytes;
+	} catch (e) {
+		if (e instanceof PayloadTooLarge)
 			throw new CommerceError("PAYLOAD_TOO_LARGE", 413);
-		}
-		parts.push(value);
+		throw e;
 	}
-	return Buffer.concat(parts);
 }
 async function readJson(request: Request) {
 	if (!request.headers.get("content-type")?.startsWith("application/json"))
@@ -321,13 +318,40 @@ export function createHandler(
 					!["quotes", "checkouts", "shipping-options"].includes(resource)
 				)
 					throw new CommerceError("METHOD_NOT_ALLOWED", 405);
+				// Shipping options and quotes are open to every visitor (no "Tôi là con người" check) and can cost Nhanh
+				// calls (shipping/fee, coupon lookups): limited per client in nhanh mode. Checkouts already need the human
+				// check.
+				const limits = rateLimits(config.rateLimit ?? config.mode === "nhanh"),
+					client = clientKey(request.headers);
+				if (
+					(resource === "shipping-options" &&
+						!limits.shippingOptions.take(client)) ||
+					(resource === "quotes" && !limits.quotes.take(client))
+				)
+					throw new CommerceError("RATE_LIMITED", 429);
 				const body = await readJson(request);
+				const couponCode = (body as { couponCode?: unknown } | null)
+					?.couponCode;
+				// A client that keeps trying codes that do not exist is stopped here as on the voucher preview.
+				if (
+					resource === "quotes" &&
+					typeof couponCode === "string" &&
+					couponCode.trim() &&
+					limits.couponFailures.blocked(client)
+				)
+					throw new CommerceError("RATE_LIMITED", 429);
 				data =
 					resource === "shipping-options"
 						? await api.shippingOptions(owner, body)
 						: resource === "quotes"
 							? await api.quote(owner, body)
 							: await api.checkout(owner, body, customerId);
+				if (
+					resource === "quotes" &&
+					(data as Awaited<ReturnType<typeof api.quote>>).promotion
+						?.couponError === "NOT_FOUND"
+				)
+					limits.couponFailures.take(client);
 			}
 			return respond({
 				data,

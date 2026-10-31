@@ -6,7 +6,10 @@ import {
 	readEngagement,
 } from "../../../../server/engagement/store";
 import { promoFlags } from "../../../../server/promotions/source";
+import { PayloadTooLarge, readCapped } from "../../../../server/security/body";
+import { clientKey } from "../../../../server/security/client-ip";
 import { verifyHuman } from "../../../../server/security/human-check";
+import { rateLimits } from "../../../../server/security/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const origin = () => process.env.APP_ORIGIN ?? "http://127.0.0.1:4175";
@@ -18,7 +21,16 @@ const headers = {
 const json = (body: unknown, status = 200) =>
 	Response.json(body, { status, headers });
 async function readBody(request: Request) {
-	const text = await request.text();
+	// Streamed with a byte cap (up to 4 bytes per character), then the same 8000-character limit as before.
+	let bytes: Buffer | null;
+	try {
+		bytes = await readCapped(request, 32000);
+	} catch (e) {
+		if (e instanceof PayloadTooLarge)
+			throw new EngagementError("PAYLOAD_TOO_LARGE", 413);
+		throw e;
+	}
+	const text = bytes ? bytes.toString("utf8") : "";
 	if (text.length > 8000) throw new EngagementError("PAYLOAD_TOO_LARGE", 413);
 	try {
 		return JSON.parse(text || "null");
@@ -97,6 +109,17 @@ async function handle(request: Request, path: string[]) {
 	if (resource === "promotions" && method === "POST" && id === "preview") {
 		const flags = promoFlags();
 		if (!flags.voucher) throw new EngagementError("FEATURE_DISABLED", 409);
+		// Each new code costs up to three Nhanh calls and anyone can call this: limited per client, and much more
+		// strictly once the client has tried several codes that do not exist (guessing codes).
+		const limits = rateLimits(
+				(process.env.COMMERCE_MODE ?? "fixture") === "nhanh",
+			),
+			client = clientKey(request.headers);
+		if (
+			limits.couponFailures.blocked(client) ||
+			!limits.couponPreview.take(client)
+		)
+			throw new EngagementError("RATE_LIMITED", 429);
 		const body = z
 			.strictObject({
 				couponCode: z.string().trim().min(1).max(40),
@@ -111,7 +134,9 @@ async function handle(request: Request, path: string[]) {
 					.max(30),
 			})
 			.parse(await readBody(request));
-		return json({ data: await readCommerce().previewPromotion(body) });
+		const preview = await readCommerce().previewPromotion(body);
+		if (preview.couponError === "NOT_FOUND") limits.couponFailures.take(client);
+		return json({ data: preview });
 	}
 	if (resource === "reviews" && method === "GET" && id)
 		return json({ data: store.reviewSummary(id) });

@@ -1,0 +1,60 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST } from "../src/app/api/engagement/[...path]/route";
+import { resetRateLimits } from "../src/server/security/rate-limit";
+
+const origin = "http://127.0.0.1:4175";
+const preview = (body: string, ip = "203.0.113.20") =>
+	POST(
+		new Request(`${origin}/api/engagement/promotions/preview`, {
+			method: "POST",
+			headers: {
+				Origin: origin,
+				"Content-Type": "application/json",
+				"cf-connecting-ip": ip,
+			},
+			body,
+		}),
+		{ params: Promise.resolve({ path: ["promotions", "preview"] }) },
+	);
+const valid = JSON.stringify({
+	couponCode: "WEB50",
+	lines: [{ variantId: "test-shirt-pink-m", quantity: 1 }],
+});
+
+describe("voucher preview endpoint", () => {
+	beforeEach(async () => {
+		resetRateLimits();
+		vi.stubEnv("APP_ORIGIN", origin);
+		vi.stubEnv("PROMO_VOUCHER_ENABLED", "1");
+		vi.stubEnv(
+			"FIXTURE_DATA_DIR",
+			await mkdtemp(join(tmpdir(), "elimaz-eng-route-")),
+		);
+	});
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		resetRateLimits();
+	});
+	it("allows 10 previews a minute per client in nhanh mode, then 429 RATE_LIMITED", async () => {
+		// No Nhanh settings here, so each allowed preview answers 503; the limit is checked before any lookup.
+		vi.stubEnv("COMMERCE_MODE", "nhanh");
+		for (let i = 0; i < 10; i++)
+			expect((await preview(valid)).status).toBe(503);
+		const refused = await preview(valid);
+		expect(refused.status).toBe(429);
+		expect(await refused.json()).toEqual({ error: { code: "RATE_LIMITED" } });
+		expect((await preview(valid, "203.0.113.21")).status).toBe(503);
+	});
+	it("streams the body with a cap and keeps the 8000-character limit", async () => {
+		expect((await preview("x".repeat(40000))).status).toBe(413);
+		expect(
+			(await preview(JSON.stringify({ couponCode: "é".repeat(8001) }))).status,
+		).toBe(413);
+		const ok = await preview(valid);
+		expect(ok.status).toBe(200);
+		expect((await ok.json()).data.couponError).toBe("NOT_FOUND");
+	});
+});

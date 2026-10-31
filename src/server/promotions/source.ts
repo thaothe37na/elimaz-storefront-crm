@@ -23,7 +23,11 @@ export function promoFlags(
 }
 export type PromotionSource = {
 	flashPrograms(now: number): Promise<FlashProgram[]>;
-	coupon(code: string): Promise<Coupon | undefined>;
+	/** fresh: skip any cached answer (checkout). */
+	coupon(
+		code: string,
+		options?: { fresh?: boolean },
+	): Promise<Coupon | undefined>;
 };
 /** Staging-only sample programs, relative to the server clock and named as test data. */
 export function fixturePromotions(): PromotionSource {
@@ -137,6 +141,7 @@ export function mapNhanhCoupon(
 			c.totalCanUsed == null
 				? Number.POSITIVE_INFINITY
 				: c.totalCanUsed - (c.totalUsed ?? 0),
+		usedCount: Math.max(0, c.totalUsed ?? 0),
 		minOrder: b.fromValue || undefined,
 		maxOrder: b.toValue || undefined,
 		productCodes,

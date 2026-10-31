@@ -21,6 +21,7 @@ import {
 } from "./mapping";
 import { readOrderProjection } from "./orders";
 import { createNhanhPromotionSource } from "./promotions";
+import { nhanhReadCache, shippingFeeKey } from "./read-cache";
 import { attributeOrder, productBrands, sales30 } from "./state";
 import { catalogRevision, createNhanhStore } from "./store";
 import { inventoryUpdates, refreshInBackground } from "./sync";
@@ -181,6 +182,12 @@ export function createNhanhSource(
 				locationVersion: "v2",
 			},
 		};
+		// The same cart to the same ward asks the same question: answers are reused for 10 minutes, keyed by the whole
+		// request (depot, weight, value, destination, carrier), so a fee is never reused for another address or parcel.
+		const fee = (body: unknown) =>
+			nhanhReadCache().shippingFee.get(shippingFeeKey(settings, body), () =>
+				client.call<unknown[]>("shipping/fee", body),
+			) as ReturnType<typeof client.call<unknown[]>>;
 		const choices = (rows: unknown) =>
 			carrierChoices(rows, {
 				connection: settings.shipConnection,
@@ -192,7 +199,7 @@ export function createNhanhSource(
 				carrierName: carrierNames[c.carrierId] ?? `Hãng ${c.carrierId}`,
 			}));
 		if (settings.shipConnection === 1) {
-			const r = await client.call<unknown[]>("shipping/fee", { filters });
+			const r = await fee({ filters });
 			const all = choices(r.data);
 			return settings.preferredCarriers?.length
 				? pickCarrier(all, settings.preferredCarriers)
@@ -207,11 +214,7 @@ export function createNhanhSource(
 				? carrierIdsByName(settings.preferredCarriers)
 				: Object.keys(carrierNames).map(Number);
 		const quotes = await Promise.allSettled(
-			ids.map((id) =>
-				client.call<unknown[]>("shipping/fee", {
-					filters: { ...filters, carrier: { id } },
-				}),
-			),
+			ids.map((id) => fee({ filters: { ...filters, carrier: { id } } })),
 		);
 		const rows = quotes.flatMap((q) =>
 			q.status === "fulfilled" && Array.isArray(q.value.data)

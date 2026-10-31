@@ -7,6 +7,7 @@ import {
 } from "../promotions/source";
 import type { createNhanhClient } from "./client";
 import type { NhanhSettings } from "./config";
+import { couponKey, nhanhReadCache } from "./read-cache";
 import type { NhanhStore } from "./store";
 
 // Read-only Nhanh promotion source for the shared engine (spec 22/Q03–Q05). Endpoints: promotion/batch,
@@ -84,9 +85,23 @@ export function createNhanhPromotionSource(
 		return programs;
 	}
 
-	async function coupon(code: string): Promise<Coupon | undefined> {
+	// Each lookup is up to three Nhanh calls and the voucher box is public: an answer ("does not exist" included) is
+	// reused for 60 seconds. Checkout asks with fresh: true so the order sees Nhanh's latest used count; the
+	// website's own usage ledger is read live inside the order transaction either way (commerce/service.ts).
+	async function coupon(
+		code: string,
+		options: { fresh?: boolean } = {},
+	): Promise<Coupon | undefined> {
 		const wanted = code.trim().toUpperCase();
 		if (!/^[A-Z0-9_-]{1,40}$/.test(wanted)) return undefined;
+		return (await nhanhReadCache().coupon.get(
+			couponKey(settings, wanted),
+			() => lookupCoupon(wanted),
+			options,
+		)) as Coupon | undefined;
+	}
+
+	async function lookupCoupon(wanted: string): Promise<Coupon | undefined> {
 		const batches = await client.call<unknown[]>("promotion/batch", {
 			filters: { couponCode: wanted },
 			paginator: { size: 10 },

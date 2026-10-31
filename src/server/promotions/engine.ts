@@ -36,7 +36,10 @@ export type Coupon = {
 	startsAt: string;
 	endsAt: string;
 	active: boolean;
+	/** Uses left according to the source (Nhanh totalCanUsed − totalUsed); Infinity = no limit. */
 	remainingUses: number;
+	/** Uses the source has counted (Nhanh totalUsed); 0 when unknown. */
+	usedCount?: number;
 	minOrder?: number;
 	maxOrder?: number;
 	/** Product codes the coupon applies to; empty = all products. */
@@ -85,6 +88,19 @@ export type EngineResult = {
 	priceValidUntil?: string;
 };
 const t = (iso: string) => Date.parse(iso);
+/**
+ * Uses left once the website's own ledger is counted. Nhanh's order/add does not validate a coupon and may or may not
+ * count web orders in totalUsed, so neither number alone can be trusted:
+ *   allowed = remainingUses + usedCount (Nhanh's limit), used = max(usedCount, localUsed).
+ * max, not a sum: if Nhanh does count web orders, each web use is already inside usedCount and adding the ledger would
+ * count it twice; if it does not, the ledger still blocks reuse. Uses made elsewhere (shop counter) arrive through
+ * usedCount. Result: remainingUses − max(0, localUsed − usedCount).
+ */
+export function couponRemaining(coupon: Coupon, localUsed = 0) {
+	return (
+		coupon.remainingUses - Math.max(0, localUsed - (coupon.usedCount ?? 0))
+	);
+}
 export function activeFlash(programs: FlashProgram[], now: number) {
 	return programs.filter((p) => t(p.startsAt) <= now && now < t(p.endsAt));
 }
@@ -150,6 +166,8 @@ export function applyPromotions(
 		flags: PromoFlags;
 		flash: FlashProgram[];
 		findCoupon: (code: string) => Coupon | undefined;
+		/** Website orders holding a use of this code (the commerce usage ledger). */
+		localUses?: (code: string) => number;
 	},
 ): EngineResult {
 	const running = enabledPrograms(ctx.flash, ctx.flags, ctx.now);
@@ -194,7 +212,7 @@ export function applyPromotions(
 						? "NOT_STARTED"
 						: ctx.now >= t(coupon.endsAt)
 							? "EXPIRED"
-							: coupon.remainingUses <= 0
+							: couponRemaining(coupon, ctx.localUses?.(coupon.code) ?? 0) <= 0
 								? "USED_UP"
 								: coupon.minOrder &&
 										merchandiseBeforeDiscounts < coupon.minOrder

@@ -1268,3 +1268,199 @@ describe("COMMERCE_MODE=nhanh", () => {
 afterEach(() => {
 	vi.unstubAllEnvs();
 });
+
+describe("voucher usage is enforced by the website's own ledger", () => {
+	// A Nhanh coupon allowing `limit` uses; `nhanh.used` is what Nhanh reports as totalUsed (it may or may not count
+	// web orders, which is exactly what the ledger must survive).
+	function couponRoutes(limit: number, nhanh = { used: 0 }) {
+		return {
+			"promotion/batch": () => ({
+				code: 1,
+				data: [
+					{
+						id: 7,
+						startDate: "2026-01-01",
+						endDate: "2099-12-31",
+						status: 1,
+						valueType: 1,
+						value: 20000,
+						depotIds: [],
+					},
+				],
+			}),
+			"promotion/couponcode": () => ({
+				code: 1,
+				data: [
+					{
+						code: "ONCE",
+						status: 1,
+						totalCanUsed: limit,
+						totalUsed: nhanh.used,
+					},
+				],
+			}),
+			"promotion/couponproduct": () => ({
+				code: 1,
+				data: [],
+				paginator: { next: null },
+			}),
+		};
+	}
+	async function couponQuote(
+		c: ReturnType<typeof createCommerce>,
+		owner: string,
+	) {
+		await c.addresses();
+		await c.addresses(1);
+		const lines = [{ variantId: "nhanh-2175", quantity: 1 }];
+		const options = await c.shippingOptions(owner, { lines, recipient });
+		return c.quote(owner, {
+			lines,
+			recipient,
+			shippingOptionRef: options.options[0].ref,
+			couponCode: "once",
+		});
+	}
+	const held = (dataDir: string) => {
+		const db = new Database(join(dataDir, "commerce.sqlite"), {
+			readonly: true,
+		});
+		try {
+			return (
+				db
+					.prepare(
+						"SELECT COUNT(*) n FROM coupon_uses WHERE code='ONCE' AND released_at IS NULL",
+					)
+					.get() as { n: number }
+			).n;
+		} finally {
+			db.close();
+		}
+	};
+	const checkout = (
+		c: ReturnType<typeof createCommerce>,
+		owner: string,
+		quoteId: string,
+		key: string,
+	) => c.checkout(owner, { quoteId, quoteVersion: 1, idempotencyKey: key });
+
+	it("a single-use code works once, then the quote and the voucher preview say USED_UP", async () => {
+		vi.stubEnv("PROMO_VOUCHER_ENABLED", "1");
+		const { api, dataDir } = await setup(couponRoutes(1));
+		const c = api();
+		const first = await couponQuote(c, "owner-a");
+		expect(first.promotion?.coupon).toEqual({ code: "ONCE", amount: 20000 });
+		expect(
+			(await checkout(c, "owner-a", first.id, "ledger-key-single-1")).status,
+		).toBe("ACCEPTED");
+		expect(held(dataDir)).toBe(1);
+		const second = await couponQuote(c, "owner-b");
+		expect(second.promotion?.couponError).toBe("USED_UP");
+		expect(second.promotion?.coupon).toBeUndefined();
+		const preview = await c.previewPromotion({
+			lines: [{ variantId: "nhanh-2175", quantity: 1 }],
+			couponCode: "ONCE",
+		});
+		expect(preview.couponError).toBe("USED_UP");
+	});
+	it("of two checkouts priced for the last use, only the first is accepted", async () => {
+		vi.stubEnv("PROMO_VOUCHER_ENABLED", "1");
+		const { api, fake, dataDir } = await setup(couponRoutes(1));
+		const c = api();
+		// Both shoppers were quoted with the discount before either ordered.
+		const a = await couponQuote(c, "owner-a");
+		const b = await couponQuote(c, "owner-b");
+		expect(b.promotion?.coupon?.amount).toBe(20000);
+		const results = await Promise.allSettled([
+			checkout(c, "owner-a", a.id, "ledger-key-race-a1"),
+			checkout(c, "owner-b", b.id, "ledger-key-race-b1"),
+		]);
+		expect(results.map((r) => r.status).sort()).toEqual([
+			"fulfilled",
+			"rejected",
+		]);
+		const lost = results.find((r) => r.status === "rejected");
+		expect((lost as PromiseRejectedResult).reason).toMatchObject({
+			code: "REQUOTE_REQUIRED",
+		});
+		expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(1);
+		expect(held(dataDir)).toBe(1);
+	});
+	it("a retried checkout (same key or same quote) never counts twice", async () => {
+		vi.stubEnv("PROMO_VOUCHER_ENABLED", "1");
+		const { api, fake, dataDir } = await setup(couponRoutes(1));
+		const c = api();
+		const q = await couponQuote(c, "owner-a");
+		const one = await checkout(c, "owner-a", q.id, "ledger-key-retry-1");
+		const again = await checkout(c, "owner-a", q.id, "ledger-key-retry-1");
+		const otherKey = await checkout(c, "owner-a", q.id, "ledger-key-retry-2");
+		expect(again.intentRef).toBe(one.intentRef);
+		expect(otherKey.intentRef).toBe(one.intentRef);
+		expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(1);
+		expect(held(dataDir)).toBe(1);
+	});
+	it("does not double count when Nhanh counts web orders too (max, not sum)", async () => {
+		vi.stubEnv("PROMO_VOUCHER_ENABLED", "1");
+		const nhanh = { used: 0 };
+		const { api, dataDir } = await setup(couponRoutes(2, nhanh));
+		const c = api();
+		const a = await couponQuote(c, "owner-a");
+		await checkout(c, "owner-a", a.id, "ledger-key-max-a1");
+		nhanh.used = 1; // Nhanh counted the web order
+		// limit 2, Nhanh 1, ledger 1: one use left, not "2 used".
+		const b = await couponQuote(c, "owner-b");
+		expect(b.promotion?.coupon?.amount).toBe(20000);
+		expect(
+			(await checkout(c, "owner-b", b.id, "ledger-key-max-b1")).status,
+		).toBe("ACCEPTED");
+		expect(held(dataDir)).toBe(2);
+		nhanh.used = 2;
+		expect((await couponQuote(c, "owner-c")).promotion?.couponError).toBe(
+			"USED_UP",
+		);
+	});
+	it("an order Nhanh refused gives the use back; a lost answer keeps it", async () => {
+		vi.stubEnv("PROMO_VOUCHER_ENABLED", "1");
+		let outcome: "refuse" | "lost" = "refuse";
+		const { api, dataDir } = await setup({
+			...couponRoutes(1),
+			"order/add": () =>
+				outcome === "refuse"
+					? {
+							code: 0,
+							errorCode: "ERR_INVALID_FORM_FIELDS",
+							messages: { "products.0.id": "invalid" },
+						}
+					: new Error("socket hang up"),
+		});
+		const c = api();
+		const refused = await couponQuote(c, "owner-a");
+		await expect(
+			checkout(c, "owner-a", refused.id, "ledger-key-refused-1"),
+		).rejects.toMatchObject({ code: "REQUOTE_REQUIRED" });
+		expect(held(dataDir)).toBe(0);
+		outcome = "lost";
+		const lost = await couponQuote(c, "owner-a");
+		expect(lost.promotion?.coupon?.amount).toBe(20000);
+		expect(
+			(await checkout(c, "owner-a", lost.id, "ledger-key-lost-1")).status,
+		).toBe("PROCESSING");
+		// The order may exist in Nhanh: the use stays held.
+		expect(held(dataDir)).toBe(1);
+		expect((await couponQuote(c, "owner-b")).promotion?.couponError).toBe(
+			"USED_UP",
+		);
+	});
+	it("a dry run never reaches Nhanh, so it keeps no use", async () => {
+		vi.stubEnv("PROMO_VOUCHER_ENABLED", "1");
+		const { api, dataDir } = await setup(couponRoutes(1), {
+			dryRunOrders: true,
+		});
+		const c = api();
+		const q = await couponQuote(c, "owner-a");
+		expect(
+			(await checkout(c, "owner-a", q.id, "ledger-key-dry-1")).status,
+		).toBe("ACCEPTED");
+		expect(held(dataDir)).toBe(0);
+	});
+});
