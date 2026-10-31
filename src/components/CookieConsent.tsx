@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import {
 	CONSENT_KEY,
 	type Consent,
+	consentAsked,
 	readConsent,
 	saveConsent,
 	startAnalytics,
@@ -24,7 +25,7 @@ export function CookieConsent({ enabled }: { enabled: boolean }) {
 	useEffect(() => {
 		if (!enabled) return;
 		const sync = () => {
-			const c = readConsent();
+			const c = consentAsked() ? readConsent() : "granted";
 			setChoice(c);
 			if (c === "granted") startAnalytics();
 		};
@@ -70,7 +71,9 @@ export function CookieSettingsLink() {
 	const [shown, setShown] = useState(false);
 	useEffect(() => {
 		const root = document.documentElement.dataset;
-		setShown(!!(root.ga || root.clarity || root.meta));
+		setShown(
+			root.consent !== "off" && !!(root.ga || root.clarity || root.meta),
+		);
 	}, []);
 	if (!shown) return null;
 	return (

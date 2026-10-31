@@ -43,3 +43,16 @@ describe("sales policy copy", () => {
 		expect(delivery).toEqual({ minDays: 3, maxDays: 5 });
 	});
 });
+
+describe("privacy page cookie paragraph", () => {
+	const text = (askConsent: boolean) =>
+		JSON.stringify(policyPage("bao-mat", 498000, { askConsent }));
+	it("says the tools wait for consent while the cookie bar is on", () => {
+		expect(text(true)).toContain("Chỉ khi bạn bấm");
+		expect(text(true)).not.toContain("Website cũng dùng Google Analytics");
+	});
+	it("says plainly that the tools run when the bar is off", () => {
+		expect(text(false)).toContain("Website cũng dùng Google Analytics");
+		expect(text(false)).not.toContain("Chỉ khi bạn bấm");
+	});
+});

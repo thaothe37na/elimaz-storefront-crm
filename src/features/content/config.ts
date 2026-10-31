@@ -41,14 +41,29 @@ export function announcementLines(threshold?: number | null) {
 	return announcements.flatMap((text) => withFreeShip(text, threshold) ?? []);
 }
 type Section = { title: string; paragraphs: string[] };
-export function policyPage(slug: string, threshold?: number | null) {
+// Privacy-page cookie paragraph. ANALYTICS_CONSENT=off (owner 31/10, while testing) loads the measuring tools without
+// the cookie bar, so the page must not claim it asks first.
+const COOKIE_TEXT =
+	"Website dùng cookie cần thiết cho phiên đăng nhập và bảo mật, cùng bộ nhớ trình duyệt để giữ giỏ hàng. Chỉ khi bạn bấm “Chấp nhận tất cả”, website mới dùng thêm Google Analytics và Microsoft Clarity để hiểu cách trang được sử dụng, và Meta Pixel để đo hiệu quả quảng cáo trên Facebook, Instagram. Các công cụ này chỉ nhận mã sản phẩm, số lượng, giá trị và mã đơn hàng, không nhận họ tên, số điện thoại, địa chỉ hay email của bạn. Bạn có thể đổi lựa chọn ở “Cài đặt cookie” cuối trang.";
+const COOKIE_TEXT_NO_BAR =
+	"Website dùng cookie cần thiết cho phiên đăng nhập và bảo mật, cùng bộ nhớ trình duyệt để giữ giỏ hàng. Website cũng dùng Google Analytics và Microsoft Clarity để hiểu cách trang được sử dụng, và Meta Pixel để đo hiệu quả quảng cáo trên Facebook, Instagram. Các công cụ này chỉ nhận mã sản phẩm, số lượng, giá trị và mã đơn hàng, không nhận họ tên, số điện thoại, địa chỉ hay email của bạn. Bạn có thể chặn chúng bằng cài đặt trình duyệt, hoặc liên hệ ELIMAZ để rút lại sự đồng ý.";
+export function policyPage(
+	slug: string,
+	threshold?: number | null,
+	{ askConsent = true } = {},
+) {
 	const page = pages[slug];
 	if (!page) return undefined;
 	return {
 		...page,
 		sections: page.sections.flatMap((s) => {
 			const title = withFreeShip(s.title, threshold);
-			const paragraphs = s.paragraphs.map((p) => withFreeShip(p, threshold));
+			const paragraphs = s.paragraphs.map((p) =>
+				withFreeShip(
+					p === COOKIE_TEXT && !askConsent ? COOKIE_TEXT_NO_BAR : p,
+					threshold,
+				),
+			);
 			return title && paragraphs.every((p) => p !== null)
 				? [{ title, paragraphs: paragraphs as string[] }]
 				: [];
@@ -178,9 +193,7 @@ export const pages: Record<string, { title: string; sections: Section[] }> = {
 			},
 			{
 				title: "Cookie và lưu trữ trên trình duyệt",
-				paragraphs: [
-					"Website dùng cookie cần thiết cho phiên đăng nhập và bảo mật, cùng bộ nhớ trình duyệt để giữ giỏ hàng. Chỉ khi bạn bấm “Chấp nhận tất cả”, website mới dùng thêm Google Analytics và Microsoft Clarity để hiểu cách trang được sử dụng, và Meta Pixel để đo hiệu quả quảng cáo trên Facebook, Instagram. Các công cụ này chỉ nhận mã sản phẩm, số lượng, giá trị và mã đơn hàng, không nhận họ tên, số điện thoại, địa chỉ hay email của bạn. Bạn có thể đổi lựa chọn ở “Cài đặt cookie” cuối trang.",
-				],
+				paragraphs: [COOKIE_TEXT],
 			},
 			{
 				title: "Quyền của bạn",
