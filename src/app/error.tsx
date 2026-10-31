@@ -1,6 +1,16 @@
 "use client";
 import { Info } from "lucide-react";
-export default function ErrorPage({ reset }: { reset: () => void }) {
+import { useEffect } from "react";
+import { reportClientError } from "../features/ui/report-error";
+
+export default function ErrorPage({
+	error,
+	reset,
+}: {
+	error: Error & { digest?: string };
+	reset: () => void;
+}) {
+	useEffect(() => reportClientError(error), [error]);
 	return (
 		<div className="shell-container state-page">
 			<Info aria-hidden="true" className="state-icon" />
