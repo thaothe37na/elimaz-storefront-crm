@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { deviceSizes, imageSizes } from "./src/server/media/photo-sizes";
+import { BASELINE_CSP } from "./src/server/security/csp";
 
 // Baseline security headers for every route; HSTS only when served over HTTPS (Caddy in production).
 const https = (process.env.APP_ORIGIN ?? "").startsWith("https://");
@@ -8,6 +9,8 @@ const securityHeaders = [
 	{ key: "X-Frame-Options", value: "DENY" },
 	{ key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
 	{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+	// Always enforced, even with CSP_MODE=report; the full nonce policy comes from src/proxy.ts on pages.
+	{ key: "Content-Security-Policy", value: BASELINE_CSP },
 	...(https ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
 ];
 const config: NextConfig = {
@@ -45,6 +48,9 @@ const config: NextConfig = {
 			// Label shelves were removed too (owner 28/10).
 			{ source: "/goi-y/:slug", destination: "/san-pham", permanent: true },
 		];
+	},
+	async rewrites() {
+		return [{ source: "/.well-known/security.txt", destination: "/api/security-txt" }];
 	},
 	async headers() {
 		return [{ source: "/:path*", headers: securityHeaders }];

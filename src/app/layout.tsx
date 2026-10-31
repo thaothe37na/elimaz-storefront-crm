@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Montserrat, Playfair_Display } from "next/font/google";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { turnstileSiteKey } from "../server/security/human-check";
 import "../styles/globals.css";
@@ -89,7 +90,9 @@ export function generateMetadata(): Metadata {
 			: { index: false, follow: false },
 	};
 }
-export default function Layout({ children }: { children: ReactNode }) {
+export default async function Layout({ children }: { children: ReactNode }) {
+	// CSP nonce from src/proxy.ts (absent when CSP_MODE=off): the one inline script below must carry it.
+	const nonce = (await headers()).get("x-nonce") ?? undefined;
 	let categories: ReturnType<ReturnType<typeof readCommerce>["categories"]> =
 		[];
 	let upcoming: typeof categories = [];
@@ -178,6 +181,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 		>
 			<body>
 				<script
+					nonce={nonce}
 					// Fixed inline guard (no user input): see ReadyFlag.
 					dangerouslySetInnerHTML={{ __html: READY_GUARD }}
 				/>

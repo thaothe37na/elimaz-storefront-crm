@@ -168,6 +168,10 @@ export async function createCustomerAuth(config: Config) {
 			},
 		},
 		advanced: {
+			// The shop is reached only through Cloudflare (Caddy refuses other peers since 31/10/2026), which sets the
+			// visitor's address in CF-Connecting-IP. Without this, rate limits keyed on Cloudflare's edge address or one
+			// shared bucket, so one abuser could lock every customer out of signing in.
+			ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] },
 			cookiePrefix: "elimaz",
 			defaultCookieAttributes: {
 				httpOnly: true,
