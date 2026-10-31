@@ -145,6 +145,20 @@ describe("GET /integrations/nhanh/oauth", () => {
 		expect(r.headers.get("set-cookie")).toContain(`${OAUTH_STATE_COOKIE}=`);
 	});
 
+	it("moves a grant started on another shop domain to APP_ORIGIN first, so the cookie is there on return", async () => {
+		await env();
+		const r = await GET(
+			new Request("https://old.elimaz.test/integrations/nhanh/oauth", {
+				headers: { host: "old.elimaz.test" },
+			}),
+		);
+		expect(r.status).toBe(302);
+		expect(r.headers.get("location")).toBe(
+			"https://elimaz.test/integrations/nhanh/oauth",
+		);
+		expect(r.headers.get("set-cookie")).toBeNull();
+	});
+
 	it("never redeems an accessCode without the state cookie of a grant started here", async () => {
 		const { dataDir, exchange } = await env();
 		const r = await callback();

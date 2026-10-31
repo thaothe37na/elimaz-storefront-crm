@@ -37,6 +37,15 @@ export async function GET(request: Request) {
 	const url = new URL(request.url);
 	const code = url.searchParams.get("accessCode");
 	if (!code) {
+		// The state cookie belongs to one host, and Nhanh returns to APP_ORIGIN: a grant started on another of the
+		// shop's domains (elimaz.com still proxies /integrations) first moves to APP_ORIGIN, or the cookie would be
+		// missing on the way back.
+		const host = request.headers.get("host");
+		if (host && host !== new URL(origin).host)
+			return new Response(null, {
+				status: 302,
+				headers: { ...headers, Location: `${origin}/integrations/nhanh/oauth` },
+			});
 		// The state cookie ties the callback to this browser and this start (oauth-state.ts).
 		const state = newOAuthState(s.settings.secretKey);
 		const returnLink = `${origin}/integrations/nhanh/oauth`;
