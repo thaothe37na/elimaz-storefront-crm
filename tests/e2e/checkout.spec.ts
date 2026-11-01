@@ -63,6 +63,48 @@ test("guest selects location and carrier, submits once and sees uncollected orde
 		),
 	).toEqual([]);
 });
+test("a copied result link opened in another browser says so instead of a lost connection", async ({
+	page,
+	browser,
+}) => {
+	await cart(page);
+	await recipient(page);
+	await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+	await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+	await expect(
+		page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" }),
+	).toBeVisible();
+	const url = page.url();
+	for (const viewport of [
+		{ width: 375, height: 812 },
+		{ width: 1512, height: 767 },
+	]) {
+		const other = await browser.newContext({ baseURL: appOrigin(), viewport });
+		const copy = await other.newPage();
+		for (const link of [url, "/ket-qua-dat-hang?intent=sai-ma"]) {
+			await copy.goto(link);
+			await expect(
+				copy.getByRole("heading", {
+					name: "Không xem được đơn trên trình duyệt này",
+				}),
+			).toBeVisible();
+			await expect(copy.getByText("Kết nối bị gián đoạn")).toHaveCount(0);
+			await expect(copy.getByText("Khách thử checkout")).toHaveCount(0);
+			const lookup = copy.getByRole("link", {
+				name: "Tra cứu đơn bằng số điện thoại",
+			});
+			await expect(lookup).toHaveAttribute("href", "/tra-cuu");
+			const box = await lookup.boundingBox();
+			expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+			expect(
+				await copy.evaluate(
+					() => document.documentElement.scrollWidth <= innerWidth,
+				),
+			).toBe(true);
+		}
+		await other.close();
+	}
+});
 test("desktop anchored selectors reset ward and shipping when province changes", async ({
 	page,
 }) => {

@@ -13,6 +13,7 @@ import {
 } from "../features/checkout/contracts";
 import { clearPending } from "../features/checkout/recovery";
 import { commerceRequest } from "../features/commerce/client";
+import { PublicApiError } from "../features/commerce/contracts";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
 export function CheckoutResult() {
@@ -22,6 +23,9 @@ export function CheckoutResult() {
 		[order, setOrder] = useState<PublicOrder | null>(null),
 		[error, setError] = useState(""),
 		[stillUnknown, setStillUnknown] = useState(false),
+		// The result opens only in the browser that placed the order (it shows the recipient). A copied link opened
+		// anywhere else gets NOT_FOUND, which is not a lost connection.
+		[elsewhere, setElsewhere] = useState(false),
 		[checking, setChecking] = useState(true),
 		[retry, setRetry] = useState(0);
 	const { items } = useProducts(order?.lines.map((l) => l.variantId) ?? []);
@@ -32,6 +36,7 @@ export function CheckoutResult() {
 		setError("");
 		setResult(null);
 		setStillUnknown(false);
+		setElsewhere(false);
 		setChecking(true);
 		async function load() {
 			try {
@@ -78,8 +83,15 @@ export function CheckoutResult() {
 					setStillUnknown(true);
 					setChecking(false);
 				}
-			} catch {
-				if (live) {
+			} catch (e) {
+				if (
+					live &&
+					((e instanceof Error && e.message === "INVALID_REF") ||
+						(e instanceof PublicApiError && e.code === "NOT_FOUND"))
+				) {
+					setElsewhere(true);
+					setChecking(false);
+				} else if (live) {
 					setError(
 						"Chưa kiểm tra được kết quả. Bạn có thể thử lại; không cần đặt thêm đơn.",
 					);
@@ -214,6 +226,22 @@ export function CheckoutResult() {
 			</div>
 		);
 	}
+	if (elsewhere)
+		return (
+			<div className="shell-container state-page order-result">
+				<h1>Không xem được đơn trên trình duyệt này</h1>
+				<p>
+					Kết quả đặt hàng chỉ hiện trên trình duyệt đã đặt đơn, để giữ kín
+					thông tin người nhận. Đơn không bị ảnh hưởng, không cần đặt lại.
+				</p>
+				<Link className="button full" href="/tra-cuu">
+					Tra cứu đơn bằng số điện thoại
+				</Link>
+				<Link className="button secondary full" href="/thong-tin/lien-he">
+					Liên hệ ELIMAZ
+				</Link>
+			</div>
+		);
 	const unknown = !!error || stillUnknown;
 	return (
 		<div className="shell-container state-page order-result">
