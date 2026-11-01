@@ -3,17 +3,17 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { z } from "zod";
+import { categoryScope } from "../../features/catalog/category-tree";
+import {
+	collectionRows,
+	collectionRules,
+} from "../../features/catalog/collections";
 import {
 	type CatalogFilter,
 	catalogFilterSchema,
 	filterValues,
 	specFilterOf,
 } from "../../features/catalog/filters";
-import { categoryScope } from "../../features/catalog/category-tree";
-import {
-	collectionRows,
-	collectionRules,
-} from "../../features/catalog/collections";
 import { matchesSpecs } from "../../features/catalog/specs";
 import type {
 	Category,
@@ -23,9 +23,9 @@ import { delivery } from "../../features/content/config";
 import { stripAccents } from "../../features/text";
 import { checkoutPause } from "../admin/store";
 import { bannerImageExists } from "../banners/images";
-import { devSnapshot, snapshotPrice } from "./dev-snapshot";
 import { resolveBanners } from "../banners/rules";
 import { bannerSnapshot } from "../banners/store";
+import { giftOwner, markGiftUsed } from "../birthday/service";
 import {
 	campaignPrograms,
 	campaignWindows,
@@ -48,6 +48,7 @@ import {
 	type FlashProgram,
 } from "../promotions/engine";
 import { promoFlags, promotionSource } from "../promotions/source";
+import { devSnapshot, snapshotPrice } from "./dev-snapshot";
 import {
 	categories,
 	locations,
@@ -397,6 +398,7 @@ function sqliteStore(directory: string) {
 			couponUses(code: string): number;
 			recordCouponUse(code: string, intentKey: string, orderRef: string): void;
 			releaseCouponUse(intentKey: string): void;
+			couponFor(intentKey: string): string | undefined;
 			// Drops quotes/shipping options expired over two days ago and lookup failures over a day old.
 			purgeExpired(now: number): void;
 		}) => T,
@@ -551,6 +553,15 @@ function sqliteStore(directory: string) {
 							db.prepare(
 								"INSERT INTO coupon_uses(intent_key,code,order_ref,used_at) VALUES(?,?,?,?) ON CONFLICT(intent_key) DO NOTHING",
 							).run(intentKey, code, orderRef, Date.now());
+						},
+						couponFor(intentKey) {
+							return (
+								db
+									.prepare(
+										"SELECT code FROM coupon_uses WHERE intent_key=? AND released_at IS NULL",
+									)
+									.get(intentKey) as { code: string } | undefined
+							)?.code;
 						},
 						releaseCouponUse(intentKey) {
 							db.prepare(
@@ -901,7 +912,7 @@ export function createCommerce(config: Config) {
 	// One pricing path for options, quote and submit: flash price → voucher → points (shared engine, spec 22).
 	async function promote(
 		lines: PricedLine[],
-		input: { couponCode?: string; usePoints?: number },
+		input: { couponCode?: string; usePoints?: number; mobile?: string },
 		// Checkout re-reads the coupon past the short lookup cache.
 		options: { freshCoupon?: boolean } = {},
 	) {
@@ -931,6 +942,13 @@ export function createCommerce(config: Config) {
 		const localUses = coupon
 			? store.transaction((repo) => repo.couponUses(coupon.code))
 			: 0;
+		// A birthday gift code is the customer's own: only an order sent to the phone it was given to may use it. The
+		// voucher box (no phone yet) shows the discount; the quote and checkout carry the phone and decide.
+		const giftPhone = coupon
+			? giftOwner(coupon.code, config.dataDir)
+			: undefined;
+		const otherPhone =
+			!!giftPhone && !!input.mobile && input.mobile !== giftPhone;
 		const catalog = snapshot ? campaignCatalog() : [];
 		const programsAt = (campaigns: typeof snapshot, at: number) => [
 			...crmFlash,
@@ -993,7 +1011,8 @@ export function createCommerce(config: Config) {
 				now,
 				flags,
 				flash,
-				findCoupon: (c) => (coupon && coupon.code === c ? coupon : undefined),
+				findCoupon: (c) =>
+					coupon && !otherPhone && coupon.code === c ? coupon : undefined,
 				localUses: () => localUses,
 			},
 		);
@@ -1021,8 +1040,9 @@ export function createCommerce(config: Config) {
 					...(r.coupon ? { coupon: r.coupon } : {}),
 					...(r.couponError
 						? {
-								couponError:
-									lookupFailed && r.couponError === "NOT_FOUND"
+								couponError: otherPhone
+									? "OTHER_PHONE"
+									: lookupFailed && r.couponError === "NOT_FOUND"
 										? "UNAVAILABLE"
 										: r.couponError,
 							}
@@ -1051,7 +1071,7 @@ export function createCommerce(config: Config) {
 				: {}),
 			baseFingerprint: JSON.stringify(lines),
 			// The coupon as read for this pricing; its usage is checked again against the ledger at commit.
-			...(coupon && r.coupon ? { coupon } : {}),
+			...(coupon && r.coupon && !otherPhone ? { coupon } : {}),
 			// Called inside the order's SQLite transaction: campaigns are re-read there, so a campaign paused or
 			// edited after the quote was priced is caught before the order is accepted.
 			validAtCommit: () =>
@@ -1079,6 +1099,7 @@ export function createCommerce(config: Config) {
 				{
 					couponCode: q.promotion?.couponCode,
 					usePoints: q.promotion?.usePoints,
+					mobile: q.recipient.mobile,
 				},
 				{ freshCoupon: true },
 			);
@@ -1197,6 +1218,9 @@ export function createCommerce(config: Config) {
 				orderRef: row.sourceOrderRef,
 			};
 			repo.put("intents", key, row);
+			// A birthday gift used on this order: noted so the gift run marks it used in Nhanh too.
+			const code = repo.couponFor(key);
+			if (code) markGiftUsed(code, row.sourceOrderRef, config.dataDir);
 			return row.result;
 		});
 	}
@@ -1974,6 +1998,7 @@ export function createCommerce(config: Config) {
 			const promo = await promote(lines, {
 				couponCode: body.couponCode,
 				usePoints: body.usePoints,
+				mobile: body.recipient.mobile,
 			});
 			return store.transaction((repo) => {
 				if (!promo.validAtCommit())
@@ -2103,8 +2128,10 @@ export function createCommerce(config: Config) {
 					sourceOrderRef: orderRef,
 					result,
 				});
-				if (q.promotion?.coupon)
+				if (q.promotion?.coupon) {
 					repo.recordCouponUse(q.promotion.coupon.code, key, orderRef);
+					markGiftUsed(q.promotion.coupon.code, orderRef, config.dataDir);
+				}
 				return result;
 			});
 		},

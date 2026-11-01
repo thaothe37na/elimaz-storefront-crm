@@ -56,8 +56,21 @@ export function createMailSender(
 	config: NonNullable<ReturnType<typeof readMailSettings>>,
 	doFetch: Fetch = (u, i) => fetch(u, i),
 ) {
+	const post = createMailPoster(config, doFetch);
 	return async function send(mail: AuthMail) {
-		const { subject, text, html } = renderAuthMail(mail);
+		await post(mail.email, renderAuthMail(mail));
+	};
+}
+/** Any one email through the configured provider (auth mail above, the birthday gift in server/birthday). */
+export function createMailPoster(
+	config: NonNullable<ReturnType<typeof readMailSettings>>,
+	doFetch: Fetch = (u, i) => fetch(u, i),
+) {
+	return async function post(
+		to: string,
+		{ subject, text, html }: { subject: string; text: string; html: string },
+	) {
+		const mail = { email: to };
 		const request: {
 			url: string;
 			headers: Record<string, string>;

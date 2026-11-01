@@ -1,3 +1,4 @@
+import { stopBirthday } from "../../../../server/birthday/service";
 import { ZodError, z } from "zod";
 import { getVerifiedCustomer } from "../../../../server/auth/access";
 import { readCommerce } from "../../../../server/commerce/read";
@@ -82,6 +83,13 @@ async function handle(request: Request, path: string[]) {
 			const body = (await readBody(request)) as { token?: unknown };
 			return json({ data: store.unsubscribe(String(body?.token ?? "")) });
 		}
+	}
+	// "Hủy nhận quà sinh nhật" link in the gift email (server/birthday).
+	if (resource === "birthday" && method === "POST" && id === "stop") {
+		const body = (await readBody(request)) as { token?: unknown };
+		return json({
+			data: { stopped: stopBirthday(String(body?.token ?? "")) },
+		});
 	}
 	if (resource === "promotions" && method === "GET" && !id) {
 		// Public display data only; quote/checkout recompute everything server-side.

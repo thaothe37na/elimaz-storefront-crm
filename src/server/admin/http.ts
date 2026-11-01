@@ -12,6 +12,8 @@ import {
 } from "../banners/images";
 import { bannerSchema, explainBanners, MAX_BANNERS } from "../banners/rules";
 import { BannerError, bannerSnapshot, saveBanners } from "../banners/store";
+import { giftSettingsSchema } from "../birthday/rules";
+import { adminBirthdays, birthdays, runGiftsNow } from "../birthday/service";
 import {
 	type CampaignProduct,
 	campaignInputSchema,
@@ -704,6 +706,52 @@ export function createAdminHandler(config: Config) {
 					count: saved.looks.length,
 				});
 				return json({ data: saved });
+			}
+			// "Sinh nhật khách" (owner 01/11/2026): gift settings, who gets a code when, and the gifts to send by hand.
+			if (route === "birthdays" && request.method === "GET") {
+				const values = strictQuery(request, ["view"]);
+				const view = values.view ?? "week";
+				if (!["week", "month", "manual"].includes(view))
+					return fail("INVALID_INPUT", 400);
+				return json({
+					data: adminBirthdays(
+						view as "week" | "month" | "manual",
+						config.dataDir,
+					),
+				});
+			}
+			if (route === "birthdays/settings" && request.method === "POST") {
+				const parsed = giftSettingsSchema.safeParse(await body(request));
+				if (!parsed.success) return fail("INVALID_INPUT", 400);
+				birthdays(config.dataDir).saveSettings(parsed.data);
+				recordAudit(
+					config.dataDir,
+					staff.email,
+					"birthdays.settings",
+					parsed.data,
+				);
+				return json({ data: parsed.data });
+			}
+			if (route === "birthdays/run" && request.method === "POST") {
+				const run = await runGiftsNow(config.dataDir);
+				recordAudit(config.dataDir, staff.email, "birthdays.run", {
+					due: run.due,
+					given: run.given,
+					failed: run.failed.length,
+				});
+				return json({ data: run });
+			}
+			if (route === "birthdays/manual" && request.method === "POST") {
+				const parsed = z
+					.strictObject({ code: z.string().regex(/^[A-Z0-9]{4,20}$/) })
+					.safeParse(await body(request));
+				if (!parsed.success) return fail("INVALID_INPUT", 400);
+				if (!birthdays(config.dataDir).markManual(parsed.data.code, Date.now()))
+					return fail("NOT_FOUND", 404);
+				recordAudit(config.dataDir, staff.email, "birthdays.manual", {
+					code: parsed.data.code,
+				});
+				return json({ data: { ok: true } });
 			}
 			if (route === "dry-run-orders" && request.method === "GET")
 				return json({ data: dryRunOrders(config.dataDir) });

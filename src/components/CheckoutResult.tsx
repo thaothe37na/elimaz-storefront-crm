@@ -14,6 +14,7 @@ import {
 import { clearPending } from "../features/checkout/recovery";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
+import { BirthdayGift } from "./BirthdayGift";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
 export function CheckoutResult() {
@@ -124,6 +125,7 @@ export function CheckoutResult() {
 					Đơn {result.orderRef} đã được tiếp nhận. ELIMAZ sẽ liên hệ xác nhận
 					trong bước tiếp theo.
 				</p>
+				{order && <BirthdayGift orderRef={result.orderRef} />}
 				<div className="order-next-steps">
 					<strong>Điều gì diễn ra tiếp theo?</strong>
 					<ol>

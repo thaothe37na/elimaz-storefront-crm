@@ -2,7 +2,9 @@ import { z } from "zod";
 
 // Nhanh POS Open API v3 transport (https://developers.nhanh.group/pos/).
 // Every call is POST + JSON to {base}/v3.0/{path}?appId=&businessId= with the access token in Authorization.
-// Website scope is read + order/add only (spec 19). Nothing here can edit, cancel or delete CRM data.
+// Website scope is read + order/add, plus the birthday gift coupons (owner 01/11/2026: "voucher tạo trong nhanh"):
+// promotion/batchadd creates one gift campaign and promotion/couponupdate marks its codes given or used. Nothing here
+// can edit, cancel or delete orders, products or customers.
 export const ALLOWED_PATHS = [
 	"app/checkaccesstoken",
 	"business/depot",
@@ -19,13 +21,20 @@ export const ALLOWED_PATHS = [
 	"order/add",
 	// Deleted-orders log (read-only): a website order staff delete in Nhanh is shown as under review.
 	"order/deleted",
-	// Promotions are read-only here; coupon updates/batch creation are CRM writes and stay excluded.
+	// Promotions are read here; the two writes below serve only the birthday gift (server/birthday).
 	"promotion/batch",
 	"promotion/couponcode",
 	"promotion/couponproduct",
 	"promotion/pricelist",
 	"promotion/pricelistproduct",
+	"promotion/batchadd",
+	"promotion/couponupdate",
 ] as const;
+const WRITE_PATHS: readonly string[] = [
+	"order/add",
+	"promotion/batchadd",
+	"promotion/couponupdate",
+];
 export type NhanhPath = (typeof ALLOWED_PATHS)[number];
 
 export class NhanhError extends Error {
@@ -86,8 +95,8 @@ export function createNhanhClient(options: NhanhClientOptions) {
 		if (locked && locked > now())
 			throw new NhanhError("RATE_LIMITED", { unlockedAt: locked });
 		const url = `${base}/v3.0/${path}?appId=${options.appId}&businessId=${options.businessId}`;
-		const write = path === "order/add";
-		// Refused before any network call, so a read-only trial can never create an order in Nhanh.
+		const write = WRITE_PATHS.includes(path);
+		// Refused before any network call, so a read-only trial can never write to Nhanh.
 		if (write && options.readOnly) throw new NhanhError("NHANH_READ_ONLY");
 		let response: Response;
 		try {

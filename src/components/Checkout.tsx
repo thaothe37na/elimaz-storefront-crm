@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { cartItems, useTrackOnce } from "../features/analytics/track";
+import { dropGiftCode, readGiftCode } from "../features/birthday/gift-link";
 import { itemsLabel } from "../features/cart/model";
 import { selectedLines, useCartSkip } from "../features/cart/selection";
 import { useCart } from "../features/cart/store";
@@ -56,6 +57,8 @@ const couponMessages: Record<string, string> = {
 	NO_ELIGIBLE_ITEMS:
 		"Mã không áp dụng cho sản phẩm trong giỏ (kể cả sản phẩm đang ưu đãi).",
 	UNAVAILABLE: "Chưa kiểm tra được mã lúc này. Vui lòng thử lại sau.",
+	OTHER_PHONE:
+		"Mã quà sinh nhật chỉ dùng cho đơn giao tới số điện thoại được tặng mã.",
 	FEATURE_DISABLED: "Hiện chưa áp dụng mã ưu đãi trên website.",
 };
 const couponMessage = (code: string) =>
@@ -136,7 +139,8 @@ export function Checkout({
 		[couponPreview, setCouponPreview] = useState<number | null>(null),
 		[couponError, setCouponError] = useState(""),
 		[couponBusy, setCouponBusy] = useState(false),
-		[couponOpen, setCouponOpen] = useState(false);
+		[couponOpen, setCouponOpen] = useState(false),
+		[giftCode, setGiftCode] = useState<string | null>(null);
 	const promos = usePromotions();
 	const priceBaseline = useRef<
 			{ variantId: string; unitPrice: number }[] | null
@@ -337,8 +341,20 @@ export function Checkout({
 			}
 		}
 	}
-	async function applyCoupon() {
-		const code = couponInput.trim().toUpperCase();
+	// A birthday gift link opened in this browser (GiftLink): its code is applied once, as if typed.
+	const giftTried = useRef(false);
+	useEffect(() => {
+		if (giftTried.current || !promos?.flags.voucher || !cart.length) return;
+		giftTried.current = true;
+		const code = readGiftCode();
+		if (!code || couponCode) return;
+		setGiftCode(code);
+		setCouponInput(code);
+		setCouponOpen(true);
+		void applyCoupon(code);
+	});
+	async function applyCoupon(typed = couponInput) {
+		const code = typed.trim().toUpperCase();
 		if (!code || couponBusy) return;
 		setCouponBusy(true);
 		setCouponError("");
@@ -362,6 +378,8 @@ export function Checkout({
 						: "UNAVAILABLE");
 			if (failure || !body?.data?.coupon) {
 				setCouponError(couponMessage(failure || "NOT_FOUND"));
+				// A gift link whose code is spent or over stops being offered.
+				if (code === giftCode && failure !== "UNAVAILABLE") dropGiftCode();
 				return;
 			}
 			setCouponCode(code);
@@ -592,7 +610,8 @@ export function Checkout({
 			{couponCode ? (
 				<div className="coupon-applied" role="status">
 					<span>
-						Đã áp dụng <strong>{couponCode}</strong>
+						{couponCode === giftCode ? "Quà sinh nhật" : "Đã áp dụng"}{" "}
+						<strong>{couponCode}</strong>
 						{couponAmount != null && <> · −{money(couponAmount)}</>}
 					</span>
 					<button type="button" className="text-link" onClick={removeCoupon}>

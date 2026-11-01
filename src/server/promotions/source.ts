@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fixtureGiftCoupon } from "../birthday/service";
 import type { Coupon, FlashProgram, PromoFlags } from "./engine";
 
 /**
@@ -57,7 +58,8 @@ export function fixturePromotions(): PromotionSource {
 			];
 		},
 		async coupon(code) {
-			if (code !== "ELIMAZTHU10") return undefined;
+			// Birthday gift codes made locally by the fixture issuer (server/birthday).
+			if (code !== "ELIMAZTHU10") return fixtureGiftCoupon(code);
 			return {
 				code,
 				valueType: 2,

@@ -72,7 +72,7 @@ describe("Nhanh client", () => {
 		).toBe("t".repeat(64));
 		expect(calls[0].url).not.toContain("t".repeat(16));
 	});
-	it("allows only read endpoints plus order/add; no edit/delete/cancel exists", async () => {
+	it("allows only read endpoints plus order/add and the gift coupon writes; no edit/delete/cancel exists", async () => {
 		expect(ALLOWED_PATHS).toContain("order/add");
 		for (const forbidden of [
 			"order/edit",

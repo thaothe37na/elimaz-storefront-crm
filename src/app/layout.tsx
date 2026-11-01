@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Montserrat, Playfair_Display } from "next/font/google";
 import { headers } from "next/headers";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { turnstileSiteKey } from "../server/security/human-check";
 import "../styles/globals.css";
 import { ContactActions } from "../components/ContactActions";
 import { CookieConsent } from "../components/CookieConsent";
 import { Footer } from "../components/Footer";
+import { GiftLink } from "../components/GiftLink";
 import { Header, type MenuProduct } from "../components/Header";
-import { searchKeywords } from "../features/catalog/search-keywords";
 import { KeyboardInset } from "../components/KeyboardInset";
 import { NetworkStatus } from "../components/NetworkStatus";
 import { PageTransition } from "../components/PageTransition";
@@ -19,6 +19,7 @@ import {
 	COLLECTIONS,
 	type CollectionLink,
 } from "../features/catalog/collections";
+import { searchKeywords } from "../features/catalog/search-keywords";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { announcementLines } from "../features/content/config";
 import { customerAuthAvailable } from "../server/auth/config";
@@ -225,6 +226,9 @@ export default async function Layout({ children }: { children: ReactNode }) {
 				<NetworkStatus />
 				<KeyboardInset />
 				<ReadyFlag />
+				<Suspense>
+					<GiftLink />
+				</Suspense>
 				<CookieConsent
 					enabled={
 						!!(

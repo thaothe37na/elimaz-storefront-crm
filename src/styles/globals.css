@@ -10268,3 +10268,123 @@ body:has(.tab-bar) .contact-actions {
 		white-space: nowrap;
 	}
 }
+/* Birthday gift card on the order result page (owner 01/11/2026). */
+.birthday-gift {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 20px 16px;
+	background: var(--soft);
+	border: 1px solid var(--tint);
+}
+.birthday-gift-head {
+	display: flex;
+	gap: 12px;
+	align-items: flex-start;
+}
+.birthday-gift-head > svg {
+	flex: none;
+	width: 28px;
+	height: 28px;
+	color: var(--buy);
+	stroke-width: 1.5;
+}
+.birthday-gift-head h2 {
+	font: 600 19px / 1.3 var(--font-display);
+	margin: 0 0 4px;
+}
+.birthday-gift-head p,
+.birthday-gift.is-saved p {
+	margin: 0;
+	font-size: 13px;
+	color: var(--ink);
+}
+.birthday-gift-date {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
+.birthday-gift-date label,
+.birthday-gift-email {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 12px;
+	font-weight: 500;
+}
+.birthday-gift-date select,
+.birthday-gift-email input {
+	min-height: 48px;
+	width: 100%;
+	padding: 0 12px;
+	border: 1px solid var(--edge);
+	background: #fff;
+	color: var(--ink);
+	font-size: 14px;
+	font-weight: 400;
+}
+.birthday-gift-channels {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+.birthday-gift-channels legend {
+	padding: 0;
+	margin-bottom: 6px;
+	font-size: 12px;
+	font-weight: 500;
+}
+.birthday-gift-channels .checkbox-row span {
+	overflow-wrap: anywhere;
+}
+.birthday-gift .field-error {
+	margin: 0;
+}
+.birthday-gift-skip {
+	align-self: center;
+	min-height: 44px;
+	background: none;
+	border: 0;
+	color: var(--muted);
+	font-size: 13px;
+}
+.birthday-gift-note {
+	margin: 0;
+	font-size: 11px;
+	color: var(--muted);
+}
+.birthday-gift.is-saved {
+	flex-direction: row;
+	gap: 12px;
+	align-items: flex-start;
+	padding: 16px;
+}
+.birthday-gift-done {
+	flex: none;
+	width: 24px;
+	height: 24px;
+	color: var(--success);
+}
+.birthday-gift.is-saved strong {
+	display: block;
+	margin-bottom: 4px;
+	font-size: 14px;
+}
+.birthday-gift-known {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	margin: 0;
+	font-size: 13px;
+	color: var(--ink);
+}
+.birthday-gift-known svg {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	color: var(--buy);
+}

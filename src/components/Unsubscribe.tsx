@@ -3,17 +3,32 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Link from "./SmartLink";
 export function Unsubscribe() {
-	const token = useSearchParams().get("token") ?? "";
+	const params = useSearchParams();
+	// ?qua= is the birthday gift email's link; ?token= the newsletter's.
+	const gift = params.has("qua");
+	const token = (gift ? params.get("qua") : params.get("token")) ?? "";
 	const [state, setState] = useState<"idle" | "sending" | "done" | "error">(
 		"idle",
 	);
 	return (
 		<div className="state-page">
-			<h1>{state === "done" ? "Đã hủy nhận tin" : "Hủy nhận tin từ ELIMAZ"}</h1>
+			<h1>
+				{gift
+					? state === "done"
+						? "Đã hủy nhận quà sinh nhật"
+						: "Hủy nhận quà sinh nhật"
+					: state === "done"
+						? "Đã hủy nhận tin"
+						: "Hủy nhận tin từ ELIMAZ"}
+			</h1>
 			<p>
-				{state === "done"
-					? "ELIMAZ sẽ không gửi email tin tức tới địa chỉ này nữa."
-					: "Bạn sẽ không nhận email về bộ sưu tập và ưu đãi. Email về đơn hàng (nếu có) không bị ảnh hưởng."}
+				{gift
+					? state === "done"
+						? "ELIMAZ sẽ không gửi mã quà sinh nhật cho bạn nữa."
+						: "Bạn sẽ không nhận mã quà sinh nhật qua Zalo và email nữa. Mã đã nhận vẫn dùng được tới hết hạn."
+					: state === "done"
+						? "ELIMAZ sẽ không gửi email tin tức tới địa chỉ này nữa."
+						: "Bạn sẽ không nhận email về bộ sưu tập và ưu đãi. Email về đơn hàng (nếu có) không bị ảnh hưởng."}
 			</p>
 			{state !== "done" && (
 				<button
@@ -22,13 +37,26 @@ export function Unsubscribe() {
 					disabled={!token || state === "sending"}
 					onClick={async () => {
 						setState("sending");
-						const r = await fetch("/api/engagement/newsletter/unsubscribe", {
-							method: "POST",
-							credentials: "same-origin",
-							headers: { "Content-Type": "application/json" },
-							body: JSON.stringify({ token }),
-						}).catch(() => null);
-						setState(r?.ok ? "done" : "error");
+						const r = await fetch(
+							gift
+								? "/api/engagement/birthday/stop"
+								: "/api/engagement/newsletter/unsubscribe",
+							{
+								method: "POST",
+								credentials: "same-origin",
+								headers: { "Content-Type": "application/json" },
+								body: JSON.stringify({ token }),
+							},
+						).catch(() => null);
+						const ok =
+							r?.ok &&
+							(!gift ||
+								(
+									(await r.json().catch(() => null)) as {
+										data?: { stopped?: boolean };
+									} | null
+								)?.data?.stopped);
+						setState(ok ? "done" : "error");
 					}}
 				>
 					Xác nhận hủy nhận tin

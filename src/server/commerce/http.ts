@@ -1,6 +1,12 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { catalogFiltersFromSearch } from "../../features/catalog/filters";
 import { reasons } from "../../features/support/client";
+import {
+	BirthdayError,
+	birthdayView,
+	declineBirthday,
+	saveBirthday,
+} from "../birthday/service";
 import { notifyStaff } from "../notify/telegram";
 import { PayloadTooLarge, readCapped } from "../security/body";
 import { clientKey } from "../security/client-ip";
@@ -110,6 +116,46 @@ export function createHandler(
 			)
 				throw new CommerceError("HUMAN_CHECK_FAILED", 403);
 			const url = new URL(request.url);
+			// Birthday gift card on the order result page (server/birthday): same access as the order itself.
+			if (
+				resource === "orders" &&
+				path.length === 3 &&
+				path[2] === "birthday"
+			) {
+				const { order } = await api.authorizedOrder(owner, path[1], customerId);
+				const recipient = order.recipient;
+				try {
+					if (request.method === "GET")
+						data = birthdayView(recipient, config.dataDir);
+					else if (request.method === "POST") {
+						const body = await readJson(request);
+						data =
+							body &&
+							typeof body === "object" &&
+							(body as { decline?: unknown }).decline === true &&
+							Object.keys(body).length === 1
+								? declineBirthday(recipient, order.publicRef, config.dataDir)
+								: saveBirthday(
+										recipient,
+										order.publicRef,
+										body,
+										config.dataDir,
+									);
+					} else throw new CommerceError("METHOD_NOT_ALLOWED", 405);
+				} catch (e) {
+					if (e instanceof BirthdayError)
+						throw new CommerceError(e.code, e.status);
+					throw e;
+				}
+				return respond({
+					data,
+					meta: {
+						source: config.mode,
+						environment: config.deployment,
+						requestId,
+					},
+				});
+			}
 			const supportRoute =
 				(resource === "orders" &&
 					path.length >= 3 &&
