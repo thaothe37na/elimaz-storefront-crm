@@ -177,6 +177,7 @@ export const pages: Record<string, { title: string; sections: Section[] }> = {
 				paragraphs: [
 					"Khi đặt hàng: họ tên, số điện thoại, địa chỉ nhận hàng và ghi chú do khách cung cấp. Khi tạo tài khoản: họ tên, email, số điện thoại liên hệ và mật khẩu (chỉ lưu dạng đã mã hóa). Khi gửi yêu cầu hỗ trợ: nội dung và ảnh đính kèm.",
 					"Website không thu thập thông tin thẻ hoặc tài khoản thanh toán. Giỏ hàng chỉ lưu mã sản phẩm và số lượng trên trình duyệt của bạn.",
+					"Quà sinh nhật (không bắt buộc): sau khi đặt hàng, nếu bạn chọn nhận quà, ELIMAZ lưu ngày và tháng sinh (không lưu năm) cùng số điện thoại và email của đơn, chỉ để gửi mã quà sinh nhật qua Zalo hoặc email bạn chọn. Bạn bỏ nhận bất cứ lúc nào bằng liên kết trong tin hoặc nhắn Zalo ELIMAZ.",
 				],
 			},
 			{
