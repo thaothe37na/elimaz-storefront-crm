@@ -142,8 +142,15 @@ test("the search panel offers keywords before typing and searches the shown hint
 	expect(hint).toBeTruthy();
 	await input.click();
 	await expect(form.getByText("Gợi ý tìm kiếm")).toBeVisible();
-	await form.getByRole("button", { name: "Sơ mi cổ đức", exact: true }).click();
-	await expect(input).toHaveValue("Sơ mi cổ đức");
+	// The chips are this month's best sellers and the categories (search-keywords.ts, 30/10), not fixed words.
+	const chip = form
+		.getByRole("region", { name: "Gợi ý tìm kiếm" })
+		.getByRole("button")
+		.first();
+	const word = (await chip.textContent())?.trim() ?? "";
+	expect(word).toBeTruthy();
+	await chip.click();
+	await expect(input).toHaveValue(word);
 	await input.fill("");
 	await input.press("Enter");
 	await expect(page).toHaveURL(/tim-kiem\?q=/);
