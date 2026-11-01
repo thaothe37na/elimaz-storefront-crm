@@ -1,0 +1,220 @@
+import { expect, type Page, test } from "@playwright/test";
+
+// Birthday gift, end to end (owner 01/11/2026): order → leave the birthday on the result page → the gift run gives a
+// code (fixture campaign) → the gift link applies it at checkout, only for the phone it was given to → staff see it
+// used. Vouchers are on in this suite; the scheduler is off, so the test runs the gift itself as staff.
+const PHONE = "0900000007";
+const ORIGIN = "http://127.0.0.1:4177";
+// Tomorrow in Vietnam, so the gift is due today with "send 30 days before".
+const tomorrow = new Date(Date.now() + 7 * 3600000 + 86400000);
+const DAY = tomorrow.getUTCDate(),
+	MONTH = tomorrow.getUTCMonth() + 1;
+
+async function order(page: Page, mobile: string, expectGift?: string) {
+	await page.goto("/");
+	await page.evaluate(() =>
+		localStorage.setItem(
+			"elimaz-cart-v1",
+			JSON.stringify({
+				version: 1,
+				lines: [{ variantId: "test-shirt-pink-m", quantity: 1 }],
+			}),
+		),
+	);
+	await page.goto("/dat-hang");
+	if (expectGift)
+		await expect(page.locator(".coupon-applied")).toContainText(
+			`Quà sinh nhật ${expectGift}`,
+		);
+	await page.getByLabel("Họ và tên", { exact: true }).fill("Nguyễn Thị Lan");
+	await page.getByLabel("Số điện thoại", { exact: true }).fill(mobile);
+	await page.getByLabel("Email (không bắt buộc)").fill("lan@example.com");
+	await page
+		.getByLabel("Số nhà, tên đường", { exact: true })
+		.fill("Địa chỉ thử nghiệm");
+	await page
+		.getByRole("button", { name: "Tỉnh / thành phố", exact: true })
+		.click();
+	await page
+		.getByRole("option", { name: "Tỉnh/thành thử nghiệm A", exact: true })
+		.click();
+	await page
+		.getByRole("option", { name: "Phường thử nghiệm A", exact: true })
+		.click();
+	await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+}
+async function staff(page: Page) {
+	const login = await page.request.post("/api/admin/login", {
+		headers: { Origin: ORIGIN },
+		data: { email: "e2e-admin@elimaz.test", password: "e2e-admin-password-1" },
+	});
+	expect(login.ok()).toBe(true);
+	return {
+		get: async (path: string) =>
+			(await (await page.request.get(`/api/admin/${path}`)).json()).data,
+		post: async (path: string, data: unknown) => {
+			const r = await page.request.post(`/api/admin/${path}`, {
+				headers: { Origin: ORIGIN },
+				data,
+			});
+			expect(r.ok()).toBe(true);
+			return (await r.json()).data;
+		},
+	};
+}
+
+test("birthday saved after an order becomes a gift code that only works for that phone", async ({
+	page,
+}) => {
+	const admin = await staff(page);
+	await admin.post("birthdays/settings", {
+		enabled: true,
+		amount: 50000,
+		daysBefore: 30,
+		validDays: 40,
+		minLeadDays: 0,
+		minOrder: 0,
+	});
+
+	// 1. Order, then the card on the result page.
+	await order(page, PHONE);
+	await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+	await expect(
+		page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" }),
+	).toBeVisible();
+	const resultUrl = page.url();
+	const card = page.locator(".birthday-gift");
+	await expect(
+		card.getByRole("heading", { name: "Nhận quà sinh nhật từ ELIMAZ" }),
+	).toBeVisible();
+	await expect(card).toContainText(
+		"Trước sinh nhật 30 ngày, bạn nhận mã giảm 50.000 ₫",
+	);
+	await expect(card.getByText("Zalo số 0900 ••• 007")).toBeVisible();
+	await expect(card.getByText("Email la•••@example.com")).toBeVisible();
+	await card.getByRole("button", { name: "Nhận quà sinh nhật" }).click();
+	await expect(card.getByRole("alert")).toHaveText(
+		"Chọn ngày và tháng sinh để nhận quà.",
+	);
+	await card.getByLabel("Ngày sinh").selectOption("31");
+	await card.getByLabel("Tháng sinh").selectOption("4");
+	await card.getByRole("button", { name: "Nhận quà sinh nhật" }).click();
+	await expect(card.getByRole("alert")).toHaveText("Tháng 4 không có ngày 31.");
+	await card.getByLabel("Ngày sinh").selectOption(String(DAY));
+	await card.getByLabel("Tháng sinh").selectOption(String(MONTH));
+	await card.getByRole("button", { name: "Nhận quà sinh nhật" }).click();
+	await expect(page.locator(".birthday-gift.is-saved")).toContainText(
+		`Đã lưu sinh nhật ${DAY}/${MONTH}`,
+	);
+	await expect(page.locator(".birthday-gift.is-saved")).toContainText(
+		"qua Zalo và email.",
+	);
+	// Reopened: one line, never asked again.
+	await page.goto(resultUrl);
+	await expect(page.locator(".birthday-gift-known")).toHaveText(
+		`Quà sinh nhật ${DAY}/${MONTH} của bạn đã được ghi nhận.`,
+	);
+
+	// 2. The gift run (normally 9:00–21:00 by itself): no Zalo/email here, so it waits for staff.
+	const run = await admin.post("birthdays/run", {});
+	expect(run).toMatchObject({ due: 1, given: 1 });
+	const manual = await admin.get("birthdays?view=manual");
+	const gift = manual.gifts.find(
+		(g: { fullPhone: string }) => g.fullPhone === PHONE,
+	);
+	expect(gift).toMatchObject({ zalo: "off", mail: "off", needsManual: true });
+	expect(gift.message).toContain(`/?qua=${gift.code}`);
+	expect(
+		(await admin.post("birthdays/run", {})).given,
+		"a second run gives nothing new",
+	).toBe(0);
+
+	// 3. The gift link: the code is applied at checkout by itself; another phone cannot use it.
+	await page.goto(`/?qua=${gift.code}`);
+	await expect(page).toHaveURL(/\/$/);
+	await order(page, "0900000008", gift.code);
+	await expect(page.locator(".checkout-coupon [role=alert]")).toHaveText(
+		"Mã quà sinh nhật chỉ dùng cho đơn giao tới số điện thoại được tặng mã.",
+	);
+	// The right phone first, then the code again (the box is still open).
+	await page.getByLabel("Số điện thoại", { exact: true }).fill(PHONE);
+	await page.getByLabel("Mã ưu đãi").fill(gift.code);
+	await page.getByRole("button", { name: "Áp dụng" }).click();
+	await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+	const summary = page.locator(".checkout-summary");
+	await expect(summary.getByTestId("coupon-line")).toContainText("50.000");
+	await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+	await expect(
+		page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" }),
+	).toBeVisible();
+
+	// 4. Staff see the code used on that order; it cannot be used again.
+	const week = await admin.get("birthdays?view=week");
+	const used = week.gifts.find((g: { code: string }) => g.code === gift.code);
+	expect(used.usedOrder).toBeTruthy();
+	await expect(page.locator(".order-result")).toContainText(
+		`Đơn ${used.usedOrder} đã được tiếp nhận`,
+	);
+	expect(used.needsManual).toBe(false);
+	// The gift link is still kept in this browser: the next checkout tries it and says it is used.
+	await page.evaluate(() =>
+		localStorage.setItem(
+			"elimaz-cart-v1",
+			JSON.stringify({
+				version: 1,
+				lines: [{ variantId: "test-shirt-pink-m", quantity: 1 }],
+			}),
+		),
+	);
+	await page.goto("/dat-hang");
+	await expect(page.locator(".checkout-coupon [role=alert]")).toHaveText(
+		"Mã ưu đãi đã hết lượt sử dụng.",
+	);
+	expect(
+		await page.evaluate(() => localStorage.getItem("elimaz-gift-v1")),
+	).toBeNull();
+});
+
+for (const viewport of [
+	{ width: 375, height: 812 },
+	{ width: 1512, height: 767 },
+])
+	test(`birthday card fits ${viewport.width}px and "Không, cảm ơn" is remembered`, async ({
+		page,
+	}) => {
+		await page.setViewportSize(viewport);
+		const admin = await staff(page);
+		await admin.post("birthdays/settings", {
+			enabled: true,
+			amount: 50000,
+			daysBefore: 7,
+			validDays: 14,
+			minLeadDays: 30,
+			minOrder: 0,
+		});
+		const phone = viewport.width < 500 ? "0900000011" : "0900000012";
+		await order(page, phone);
+		await page.getByLabel("Email (không bắt buộc)").fill("");
+		await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+		await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+		const card = page.locator(".birthday-gift");
+		await expect(card).toBeVisible();
+		// No email on the order: an optional box instead of the email tick.
+		await expect(card.getByLabel("Thêm email (không bắt buộc)")).toBeVisible();
+		const box = await card.boundingBox();
+		expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+		const url = page.url();
+		await card.getByRole("button", { name: "Không, cảm ơn" }).click();
+		await expect(card).toHaveCount(0);
+		await page.goto(url);
+		await expect(
+			page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" }),
+		).toBeVisible();
+		await expect(page.locator(".birthday-gift")).toHaveCount(0);
+		await expect(page.locator(".birthday-gift-known")).toHaveCount(0);
+	});

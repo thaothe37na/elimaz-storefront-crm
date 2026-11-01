@@ -379,7 +379,8 @@ export function Checkout({
 			if (failure || !body?.data?.coupon) {
 				setCouponError(couponMessage(failure || "NOT_FOUND"));
 				// A gift link whose code is spent or over stops being offered.
-				if (code === giftCode && failure !== "UNAVAILABLE") dropGiftCode();
+				if (code === readGiftCode() && failure !== "UNAVAILABLE")
+					dropGiftCode();
 				return;
 			}
 			setCouponCode(code);

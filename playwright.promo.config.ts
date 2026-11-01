@@ -26,6 +26,10 @@ export default defineConfig({
 			PROMO_FLASH_ENABLED: "1",
 			LOYALTY_ENABLED: "1",
 			LOYALTY_POINT_VALUE: "1000",
+			// The birthday flow test signs in as staff and runs the gift itself.
+			ADMIN_ACCOUNTS:
+				"e2e-admin@elimaz.test:0123456789abcdef0123456789abcdef:69b0d4717b204b86f4a4ec1919ac7aaaa1359ae90d527b7818c017033299db81a1e6e2b1f1182aa87fd081ff2ae33c300f0c17ea9c51a104ab084bcdd897c9ad",
+			BIRTHDAY_SCHEDULER: "off",
 		},
 		timeout: 120000,
 	},
