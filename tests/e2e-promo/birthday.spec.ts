@@ -118,12 +118,22 @@ test("birthday saved after an order becomes a gift code that only works for that
 	// 2. The gift run (normally 9:00–21:00 by itself): no Zalo/email here, so it waits for staff.
 	const run = await admin.post("birthdays/run", {});
 	expect(run).toMatchObject({ due: 1, given: 1 });
-	const manual = await admin.get("birthdays?view=manual");
-	const gift = manual.gifts.find(
-		(g: { fullPhone: string }) => g.fullPhone === PHONE,
+	// The admin tabs: the gift waits in "Cần nhắn" with its message, and the customer list says so too.
+	const todo = await admin.get(
+		"birthdays/todo?q=0900000007&page=1&pageSize=20",
 	);
-	expect(gift).toMatchObject({ zalo: "off", mail: "off", needsManual: true });
+	expect(todo.total).toBe(1);
+	const gift = todo.rows[0];
+	expect(gift).toMatchObject({ fullPhone: PHONE, zalo: true, mail: true });
 	expect(gift.message).toContain(`/?qua=${gift.code}`);
+	expect(await admin.get("birthdays")).toMatchObject({
+		summary: { saved: 1, todo: 1 },
+	});
+	const listed = await admin.get(
+		"birthdays/customers?state=manual&page=1&pageSize=50",
+	);
+	expect(listed).toMatchObject({ total: 1, states: { manual: 1 } });
+	expect(listed.rows[0]).toMatchObject({ code: gift.code, state: "manual" });
 	expect(
 		(await admin.post("birthdays/run", {})).given,
 		"a second run gives nothing new",
@@ -149,13 +159,19 @@ test("birthday saved after an order becomes a gift code that only works for that
 	).toBeVisible();
 
 	// 4. Staff see the code used on that order; it cannot be used again.
-	const week = await admin.get("birthdays?view=week");
-	const used = week.gifts.find((g: { code: string }) => g.code === gift.code);
+	const after = await admin.get(
+		"birthdays/customers?q=0900000007&page=1&pageSize=50",
+	);
+	const used = after.rows[0];
+	expect(used).toMatchObject({ code: gift.code, state: "used" });
 	expect(used.usedOrder).toBeTruthy();
 	await expect(page.locator(".order-result")).toContainText(
 		`Đơn ${used.usedOrder} đã được tiếp nhận`,
 	);
-	expect(used.needsManual).toBe(false);
+	expect(
+		(await admin.get("birthdays/todo?page=1&pageSize=20")).total,
+		"a used code is not waiting to be messaged",
+	).toBe(0);
 	// The gift link is still kept in this browser: the next checkout tries it and says it is used.
 	await page.evaluate(() =>
 		localStorage.setItem(
