@@ -313,3 +313,118 @@ test("desktop submit sits with the sticky order summary rather than below the lo
 			.boundingBox();
 	expect(button!.y).toBeLessThan(summary!.y + summary!.height + 80);
 });
+// 02/11/2026: Nhanh's stock API answered 500 for a few minutes. The refusal came before any order was started, so the
+// shopper goes back to the form and "Đặt hàng" works again; nothing is left waiting to be re-sent.
+test("a stock check that cannot reach the warehouse leaves the form ready to order again", async ({
+	page,
+}) => {
+	await cart(page);
+	await recipient(page);
+	await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+	let submitted = 0;
+	await page.route("**/commerce/v1/checkouts", async (route) => {
+		submitted++;
+		if (submitted === 1)
+			await route.fulfill({
+				status: 503,
+				contentType: "application/json",
+				body: JSON.stringify({ error: { code: "STOCK_CHECK_UNAVAILABLE" } }),
+			});
+		else await route.continue();
+	});
+	await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+	await expect(page.locator(".checkout-error")).toHaveText(
+		"Chưa xác nhận được tồn kho với kho hàng ELIMAZ, đơn chưa được tạo. Vui lòng bấm Đặt hàng lại sau ít giây.",
+	);
+	await expect(
+		page.getByRole("heading", { name: "Kiểm tra đơn đang gửi" }),
+	).toHaveCount(0);
+	expect(
+		await page.evaluate(() =>
+			sessionStorage.getItem("elimaz-checkout-pending-v1"),
+		),
+	).toBeNull();
+	await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+	await expect(
+		page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" }),
+	).toBeVisible();
+	expect(submitted).toBe(2);
+});
+// The owner's case on 02/11: sent 2, the answer was lost, then the cart went down to 1. "Kiểm tra lại đơn" may only
+// look up the earlier request; it must never order the 2 the page no longer shows.
+test("after the cart changes, checking a lost request never orders the old cart", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await page.evaluate(() =>
+		localStorage.setItem(
+			"elimaz-cart-v1",
+			JSON.stringify({
+				version: 1,
+				lines: [{ variantId: "test-skirt-navy-xl", quantity: 2 }],
+			}),
+		),
+	);
+	await page.goto("/dat-hang");
+	await recipient(page);
+	await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+	await expect(
+		page.getByRole("button", { name: "Đặt hàng", exact: true }),
+	).toBeEnabled();
+	const bodies: Record<string, unknown>[] = [];
+	await page.route("**/commerce/v1/checkouts", async (route) => {
+		bodies.push(JSON.parse(route.request().postData()!));
+		// The first request never reaches the server: its outcome is unknown to the page.
+		if (bodies.length === 1) await route.abort("failed");
+		else await route.continue();
+	});
+	await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+	await expect(
+		page.getByRole("heading", { name: "Kiểm tra đơn đang gửi" }),
+	).toBeVisible();
+	await expect(
+		page.getByText("Giỏ hàng đã thay đổi sau lần gửi này"),
+	).toHaveCount(0);
+	// Back in the cart the shopper keeps one.
+	await page.evaluate(() =>
+		localStorage.setItem(
+			"elimaz-cart-v1",
+			JSON.stringify({
+				version: 1,
+				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+			}),
+		),
+	);
+	await page.reload();
+	await expect(
+		page.getByRole("heading", { name: "Kiểm tra đơn đang gửi" }),
+	).toBeVisible();
+	await expect(
+		page.getByText(
+			"Giỏ hàng đã thay đổi sau lần gửi này. Kiểm tra lại chỉ xem lần gửi trước đã thành đơn chưa, không đặt theo giỏ cũ.",
+		),
+	).toBeVisible();
+	await page
+		.getByRole("button", { name: "Kiểm tra lại đơn", exact: true })
+		.click();
+	await expect(
+		page.getByText(
+			"Lần gửi trước chưa tạo đơn. Giỏ hàng đã thay đổi, vui lòng chọn lại dịch vụ giao hàng rồi bấm Đặt hàng.",
+		),
+	).toBeVisible();
+	expect(bodies[1]).toMatchObject({
+		idempotencyKey: bodies[0].idempotencyKey,
+		resumeOnly: true,
+	});
+	await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+	await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+	await expect(
+		page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" }),
+	).toBeVisible();
+	expect(bodies).toHaveLength(3);
+	expect(bodies[2].idempotencyKey).not.toBe(bodies[0].idempotencyKey);
+	await page.getByText("Sản phẩm và chi tiết tiền", { exact: true }).click();
+	await expect(page.locator(".result-detail .line-pair").first()).toContainText(
+		"× 1",
+	);
+});

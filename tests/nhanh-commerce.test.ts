@@ -538,6 +538,59 @@ describe("COMMERCE_MODE=nhanh", () => {
 			).rejects.toMatchObject({ code: "STOCK_CHECK_UNAVAILABLE" });
 			expect(fake.calls.some((x) => x.path === "order/add")).toBe(false);
 		});
+		it("answers a retry of a started order from its record even while Nhanh stock cannot be read", async () => {
+			let down = false,
+				left = 2;
+			const { api, fake } = await setup({
+				"product/inventory": (b) =>
+					down && (b.filters as { ids?: number[] }).ids
+						? { code: 0, errorCode: "ERR_500", messages: ["down"] }
+						: inventory(() => left)(b),
+			});
+			const c = api();
+			const q = await quoteAs(c, "owner");
+			const first = await checkoutAs(c, "owner", q.id, "started-order-key-1");
+			// Sold out since (another shopper's check brings the web stock to 0), then Nhanh stops answering.
+			left = 0;
+			const other = await quoteAs(c, "owner-b");
+			await expect(
+				checkoutAs(c, "owner-b", other.id, "started-order-key-b"),
+			).rejects.toMatchObject({ code: "INSUFFICIENT_AVAILABLE" });
+			down = true;
+			// Only STOCK_CHECK_UNAVAILABLE for orders never started: the shopper's retry is safe to treat as "not sent".
+			await expect(
+				checkoutAs(c, "owner", q.id, "started-order-key-1"),
+			).resolves.toMatchObject({ intentRef: first.intentRef });
+			expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(1);
+		});
+		it("resumeOnly never starts an order: the cart changed since the request was sent", async () => {
+			const { api, fake } = await setup({
+				"product/inventory": inventory(() => 2),
+			});
+			const c = api();
+			const q = await quoteAs(c, "owner", 2);
+			const calls = fake.calls.length;
+			await expect(
+				c.checkout("owner", {
+					quoteId: q.id,
+					quoteVersion: 1,
+					idempotencyKey: "resume-only-key-1",
+					resumeOnly: true,
+				}),
+			).rejects.toMatchObject({ code: "NOT_STARTED" });
+			expect(fake.calls.slice(calls).map((x) => x.path)).toEqual([]);
+			// A request that did start is still answered.
+			const first = await checkoutAs(c, "owner", q.id, "resume-only-key-2");
+			await expect(
+				c.checkout("owner", {
+					quoteId: q.id,
+					quoteVersion: 1,
+					idempotencyKey: "resume-only-key-2",
+					resumeOnly: true,
+				}),
+			).resolves.toMatchObject({ intentRef: first.intentRef });
+			expect(fake.calls.filter((x) => x.path === "order/add")).toHaveLength(1);
+		});
 		it("sells the last unit once when two shoppers check out at the same time", async () => {
 			let left = 1;
 			const { api, fake } = await setup({

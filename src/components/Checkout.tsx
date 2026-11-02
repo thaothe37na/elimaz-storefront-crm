@@ -26,6 +26,7 @@ import {
 	priceDifferences,
 } from "../features/checkout/price-review";
 import {
+	cartChangedSince,
 	clearPending,
 	keepPending,
 	type PendingCheckout,
@@ -402,7 +403,14 @@ export function Checkout({
 	}
 	// The server says no order was created (Nhanh refused it, or points are not open yet) and keeps that answer for
 	// the quote, so the next try needs a fresh quote and key. An unknown outcome never lands here: it is PROCESSING.
-	const sourceRefused = ["ORDER_NOT_CREATED", "INTEGRATION_REVIEW"];
+	const sourceRefused = [
+		"ORDER_NOT_CREATED",
+		"INTEGRATION_REVIEW",
+		"NOT_STARTED",
+	];
+	// Refused before any order was started (the server decides a retry of a started order first): the same quote can
+	// be sent again with a new key, so the shopper goes back to the form with its "Đặt hàng" button.
+	const notStarted = ["STOCK_CHECK_UNAVAILABLE", "CHECKOUT_BUSY"];
 	function message(e: unknown) {
 		const code = e instanceof PublicApiError ? e.code : "";
 		if (isHumanCheckCode(code))
@@ -417,6 +425,8 @@ export function Checkout({
 			return "Một sản phẩm không còn đủ số lượng. Vui lòng kiểm tra lại giỏ hàng.";
 		if (code === "CHECKOUT_PAUSED")
 			return "ELIMAZ đang tạm dừng nhận đơn trên website, đơn chưa được tạo. Vui lòng quay lại sau hoặc nhắn ELIMAZ qua Zalo.";
+		if (code === "NOT_STARTED")
+			return "Lần gửi trước chưa tạo đơn. Giỏ hàng đã thay đổi, vui lòng chọn lại dịch vụ giao hàng rồi bấm Đặt hàng.";
 		if (sourceRefused.includes(code))
 			return "Kho hàng ELIMAZ chưa nhận đơn này nên đơn chưa được tạo. Vui lòng kiểm tra lại thông tin rồi bấm Đặt hàng lại.";
 		// Same key, so trying again later can never make a second order.
@@ -424,14 +434,19 @@ export function Checkout({
 			return "Kho hàng ELIMAZ đang bận. Vui lòng đợi ít phút rồi bấm Đặt hàng lại; ELIMAZ không tạo đơn trùng.";
 		return "Chưa xác định được kết quả gửi đơn. Vui lòng kiểm tra lại bằng nút bên dưới; đừng đặt thêm đơn mới.";
 	}
-	async function send(saved: PendingCheckout) {
+	async function send(saved: PendingCheckout, resumeOnly = false) {
 		if (submitting.current) return;
 		submitting.current = true;
 		setBusy(true);
 		setError("");
 		try {
 			const result = await commerceRequest("checkouts", checkoutResultSchema, {
-				body: saved,
+				body: {
+					quoteId: saved.quoteId,
+					quoteVersion: saved.quoteVersion,
+					idempotencyKey: saved.idempotencyKey,
+					...(resumeOnly ? { resumeOnly: true } : {}),
+				},
 			});
 			try {
 				sessionStorage.removeItem(DRAFT_KEY);
@@ -460,6 +475,10 @@ export function Checkout({
 				setSourceNotice(message(e));
 				setError("");
 				setRetryShipping((x) => x + 1);
+			} else if (e instanceof PublicApiError && notStarted.includes(e.code)) {
+				clearPending();
+				setPending(null);
+				setError(message(e));
 			} else setError(message(e));
 			// A failed "Tôi là con người" check keeps the pending request and its idempotency key on purpose: a
 			// retry ("Kiểm tra lại đơn") resends the same key, so it can never create a second order even if an
@@ -521,6 +540,7 @@ export function Checkout({
 		? (quote.promotion?.coupon?.amount ?? null)
 		: couponPreview;
 	const count = cart.reduce((s, l) => s + l.quantity, 0);
+	const cartChanged = !!pending && cartChangedSince(pending, cart);
 	// The server compares the merchandise total after flash prices and the coupon with the threshold.
 	const forFreeShip =
 		quote?.merchandiseTotal ?? merchandise - (couponAmount ?? 0);
@@ -882,6 +902,12 @@ export function Checkout({
 					<section className="checkout-form checkout-recovery">
 						<h2>Kiểm tra đơn đang gửi</h2>
 						<p>Giữ nguyên yêu cầu để tránh tạo trùng đơn.</p>
+						{cartChanged && (
+							<p className="notice">
+								Giỏ hàng đã thay đổi sau lần gửi này. Kiểm tra lại chỉ xem lần
+								gửi trước đã thành đơn chưa, không đặt theo giỏ cũ.
+							</p>
+						)}
 						{error && (
 							<p role="alert" className="field-error">
 								{error}
@@ -893,7 +919,7 @@ export function Checkout({
 						<button
 							className="button"
 							type="button"
-							onClick={() => send(pending)}
+							onClick={() => send(pending, cartChanged)}
 							disabled={busy}
 						>
 							{busy ? "Đang kiểm tra…" : "Kiểm tra lại đơn"}
@@ -940,6 +966,10 @@ export function Checkout({
 								quoteId: quote.id,
 								quoteVersion: quote.version,
 								idempotencyKey: crypto.randomUUID(),
+								lines: quote.lines.map((l) => ({
+									variantId: l.variantId,
+									quantity: l.quantity,
+								})),
 							};
 							try {
 								keepPending(saved);

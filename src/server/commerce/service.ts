@@ -118,6 +118,8 @@ const checkoutInput = z.strictObject({
 	quoteId: z.uuid(),
 	quoteVersion: positive,
 	idempotencyKey: z.string().regex(/^[a-zA-Z0-9_-]{16,100}$/),
+	// Only look up an order this request already started; never start one (the cart changed since it was sent).
+	resumeOnly: z.literal(true).optional(),
 });
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 	const result = schema.safeParse(value);
@@ -1233,8 +1235,9 @@ export function createCommerce(config: Config) {
 		fingerprint: string,
 		customerId?: string,
 	) {
-		const fresh = await freshForLive(source, owner, body.quoteId);
-		// A retry of an order already started (same key or same content) resumes it: no new stock check or lock.
+		// A retry of an order already started (same key or same content) resumes it: no new stock check or lock. The
+		// replay is decided before asking Nhanh, so STOCK_CHECK_UNAVAILABLE and CHECKOUT_BUSY always mean that no
+		// order was started and the shopper may simply try again.
 		const replay = store.transaction(
 			(repo) =>
 				!!(
@@ -1242,8 +1245,20 @@ export function createCommerce(config: Config) {
 					repo.findIntent(owner, "fingerprint", fingerprint)
 				),
 		);
+		if (replay)
+			return createNhanhOrder(
+				source,
+				owner,
+				body,
+				key,
+				fingerprint,
+				undefined,
+				customerId,
+			);
+		if (body.resumeOnly) throw new CommerceError("NOT_STARTED", 409);
+		const fresh = await freshForLive(source, owner, body.quoteId);
 		const lines = fresh?.lines ?? [];
-		if (replay || !lines.length)
+		if (!lines.length)
 			return createNhanhOrder(
 				source,
 				owner,
@@ -2085,6 +2100,7 @@ export function createCommerce(config: Config) {
 				if (existing) {
 					return recoverIntent(repo, existing, key, customerId);
 				}
+				if (body.resumeOnly) throw new CommerceError("NOT_STARTED", 409);
 				assertCheckoutOpen();
 				const { q } = submittable(repo, body, owner, fresh);
 				const orderRef = "TEST-" + randomUUID(),
