@@ -14,6 +14,8 @@ export type GiftRun = {
 	given: number;
 	sent: { zalo: number; mail: number };
 	failed: string[];
+	/** Due today but no website order of theirs has been delivered yet. */
+	waitingDelivery?: number;
 };
 const errText = (e: unknown) =>
 	(e instanceof Error ? e.message : String(e)).slice(0, 80);
@@ -23,6 +25,8 @@ export async function runBirthdayGifts(deps: {
 	issuer: () => Issuer;
 	senders: Senders;
 	origin: string;
+	/** Of these phones, the ones with a delivered website order (deliveredPhones); the others wait. */
+	delivered: (phones: string[]) => Set<string>;
 	now?: number;
 }): Promise<GiftRun> {
 	const { store, senders, origin } = deps;
@@ -43,7 +47,7 @@ export async function runBirthdayGifts(deps: {
 		let issuer: Issuer | undefined;
 		const getIssuer = () => (issuer ??= deps.issuer());
 		if (settings.enabled) {
-			const due = store.savedBirthdays().flatMap((b) => {
+			const reached = store.savedBirthdays().flatMap((b) => {
 				if (b.day === null || b.month === null) return [];
 				const gift = dueGift(
 					{ day: b.day, month: b.month, savedDay: vnDay(b.created_at) },
@@ -52,7 +56,13 @@ export async function runBirthdayGifts(deps: {
 				);
 				return gift && !store.gift(b.phone, gift.year) ? [{ b, gift }] : [];
 			});
+			// Only customers who received a website order; the others are tried again on every run until the birthday.
+			const delivered = reached.length
+				? deps.delivered(reached.map((d) => d.b.phone))
+				: new Set<string>();
+			const due = reached.filter((d) => delivered.has(d.b.phone));
 			run.due = due.length;
+			run.waitingDelivery = reached.length - due.length;
 			// One campaign per sending day and window (a late run can mix windows).
 			const groups = new Map<number, typeof due>();
 			for (const d of due)

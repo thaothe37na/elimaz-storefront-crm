@@ -1,8 +1,11 @@
+import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import Database from "better-sqlite3";
 
 // Birthday gift, end to end (owner 01/11/2026): order → leave the birthday on the result page → the gift run gives a
 // code (fixture campaign) → the gift link applies it at checkout, only for the phone it was given to → staff see it
-// used. Vouchers are on in this suite; the scheduler is off, so the test runs the gift itself as staff.
+// used. Vouchers are on in this suite; the scheduler is off, so the test runs the gift itself as staff. The gift waits
+// for a delivered order (owner 02/11/2026).
 const PHONE = "0900000007";
 const ORIGIN = "http://127.0.0.1:4177";
 // Tomorrow in Vietnam, so the gift is due today with "send 30 days before".
@@ -115,7 +118,24 @@ test("birthday saved after an order becomes a gift code that only works for that
 		`Quà sinh nhật ${DAY}/${MONTH} của bạn đã được ghi nhận.`,
 	);
 
-	// 2. The gift run (normally 9:00–21:00 by itself): no Zalo/email here, so it waits for staff.
+	// 2. The gift run (normally 9:00–21:00 by itself). The order is not delivered yet: no gift, staff see why.
+	expect(await admin.post("birthdays/run", {})).toMatchObject({
+		due: 0,
+		given: 0,
+		waitingDelivery: 1,
+	});
+	expect(
+		await admin.get("birthdays/customers?q=0900000007&page=1&pageSize=50"),
+	).toMatchObject({ rows: [{ state: "unconfirmed" }] });
+	// The order arrives (in Nhanh mode the delivered status comes from Nhanh; a fixture order carries it itself).
+	const db = new Database(
+		join(process.env.E2E_PROMO_DATA_DIR!, "commerce.sqlite"),
+	);
+	db.prepare(
+		"UPDATE orders SET payload=json_set(payload,'$.order.status','Delivered') WHERE json_extract(payload,'$.order.recipient.mobile')=?",
+	).run(PHONE);
+	db.close();
+	// No Zalo/email here, so the code waits for staff to message it.
 	const run = await admin.post("birthdays/run", {});
 	expect(run).toMatchObject({ due: 1, given: 1 });
 	// The admin tabs: the gift waits in "Cần nhắn" with its message, and the customer list says so too.

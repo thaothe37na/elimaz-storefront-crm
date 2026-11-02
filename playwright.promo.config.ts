@@ -2,7 +2,11 @@ import { defineConfig, devices } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 // Promotions switched ON (spec 22) against fixture programmes; separate port and data so the default suite stays flag-off.
-const dataDir = resolve(".test-browser-data", "promo-" + randomUUID());
+// Kept in the environment so the test workers (which load this file again) reach the same folder.
+const dataDir = (process.env.E2E_PROMO_DATA_DIR ??= resolve(
+	".test-browser-data",
+	"promo-" + randomUUID(),
+));
 export default defineConfig({
 	testDir: "./tests/e2e-promo",
 	fullyParallel: false,

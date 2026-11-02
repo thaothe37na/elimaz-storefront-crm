@@ -1,6 +1,7 @@
 import { stripAccents } from "../../features/text";
 import { readNhanhSettings } from "../nhanh/config";
 import type { Coupon } from "../promotions/engine";
+import { deliveredPhones } from "./delivered";
 import { fixtureIssuer, type Issuer, nhanhIssuer } from "./issuer";
 import { runBirthdayGifts } from "./job";
 import {
@@ -182,6 +183,8 @@ export function runGiftsNow(dataDir?: string, now?: number) {
 		issuer: () => issuerFor(store),
 		senders: createSenders(store),
 		origin: origin(),
+		delivered: (phones) =>
+			deliveredPhones(phones, dataDir ?? birthdayDataDir()),
 		now,
 	}).then((run) => {
 		store.setKv(
@@ -195,6 +198,7 @@ export function runGiftsNow(dataDir?: string, now?: number) {
 export type CustomerState =
 	| "manual"
 	| "due"
+	| "unconfirmed"
 	| "waiting"
 	| "given"
 	| "used"
@@ -208,23 +212,30 @@ function customerList(
 	store: BirthdayStore,
 	settings: GiftSettings,
 	today: number,
+	dataDir: string = birthdayDataDir(),
 ) {
+	const saved = store.allSaved();
+	// The gift waits for a delivered website order (deliveredPhones): shown as its own state, not "due".
+	const delivered = deliveredPhones(
+		saved.map((b) => b.phone),
+		dataDir,
+	);
 	const { y } = ymd(today);
 	const order: Record<CustomerState, number> = {
 		manual: 0,
 		due: 1,
-		given: 2,
-		waiting: 3,
-		used: 4,
-		expired: 5,
-		stopped: 6,
+		unconfirmed: 2,
+		given: 3,
+		waiting: 4,
+		used: 5,
+		expired: 6,
+		stopped: 7,
 	};
 	const gifts = new Map(
 		store.allGifts().map((g) => [`${g.phone}~${g.year}`, g] as const),
 	);
 	const giftOf = (phone: string, year: number) => gifts.get(`${phone}~${year}`);
-	return store
-		.allSaved()
+	return saved
 		.flatMap((b) => {
 			if (!b.day || !b.month) return [];
 			const { day, month } = b;
@@ -258,7 +269,12 @@ function customerList(
 					}) ?? y + 1;
 				bday = birthdayIn(year, day, month);
 				sendOn = bday - settings.daysBefore;
-				state = sendOn <= today ? "due" : "waiting";
+				state =
+					sendOn > today
+						? "waiting"
+						: delivered.has(b.phone)
+							? "due"
+							: "unconfirmed";
 			}
 			if (b.stopped_at) state = "stopped";
 			return [
@@ -317,7 +333,7 @@ export function adminOverview(dataDir?: string, now = Date.now()) {
 	const settings = store.settings();
 	const today = vnDay(now);
 	const { y } = ymd(today);
-	const customers = customerList(store, settings, today);
+	const customers = customerList(store, settings, today, dataDir);
 	const given = store.givenBetween(
 		Math.floor(Date.UTC(y, 0, 1) / 86400000),
 		Math.floor(Date.UTC(y + 1, 0, 1) / 86400000) - 1,
@@ -402,6 +418,7 @@ export function adminTodo(
 export const CUSTOMER_STATES = [
 	"manual",
 	"due",
+	"unconfirmed",
 	"waiting",
 	"given",
 	"used",
@@ -422,9 +439,12 @@ export function adminCustomers(
 	now = Date.now(),
 ) {
 	const store = birthdays(dataDir);
-	const list = customerList(store, store.settings(), vnDay(now)).filter((c) =>
-		matches(query.q, c.name, c.fullPhone),
-	);
+	const list = customerList(
+		store,
+		store.settings(),
+		vnDay(now),
+		dataDir,
+	).filter((c) => matches(query.q, c.name, c.fullPhone));
 	// Each filter's count is taken with the other filters applied, so the numbers match what a click shows.
 	const inMonth = list.filter((c) => !query.month || c.month === query.month);
 	const inState = list.filter(
@@ -544,7 +564,7 @@ export function adminBirthdays(
 		yearStart,
 		Math.floor(Date.UTC(y + 1, 0, 1) / 86400000) - 1,
 	);
-	const customers = customerList(store, settings, today);
+	const customers = customerList(store, settings, today, dataDir);
 	const soon = customers.filter(
 		(c) => c.state === "due" || (c.state === "waiting" && c.sendIn <= 30),
 	);

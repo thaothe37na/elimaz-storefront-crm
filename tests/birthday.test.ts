@@ -1,7 +1,9 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
+import { deliveredPhones } from "../src/server/birthday/delivered";
 import {
 	fixtureIssuer,
 	type Issuer,
@@ -38,6 +40,9 @@ const s = DEFAULT_GIFT_SETTINGS;
 const at = (y: number, m: number, d: number, h = 10) =>
 	Date.UTC(y, m - 1, d, h - 7); // h o'clock in Vietnam
 const tmp = () => mkdtemp(join(tmpdir(), "elimaz-birthday-"));
+
+// Every phone counts as having a delivered order, except in the test of that rule.
+const everyone = (phones: string[]) => new Set(phones);
 
 describe("birthday dates", () => {
 	it("is due from 7 days before the birthday until the birthday, for 14 days", () => {
@@ -234,6 +239,7 @@ describe("birthday gift run", () => {
 					},
 				},
 				origin: "https://elimaz.com.vn",
+				delivered: everyone,
 				now: at(2026, 3, 5),
 			});
 		const first = await run();
@@ -290,6 +296,7 @@ describe("birthday gift run", () => {
 			issuer: () => issuer,
 			senders: {},
 			origin: "https://elimaz.com.vn",
+			delivered: everyone,
 			now: at(2026, 3, 5),
 		};
 		expect((await runBirthdayGifts(deps)).given).toBe(0);
@@ -333,6 +340,7 @@ describe("staff list", () => {
 			issuer: () => issuer,
 			senders: {},
 			origin: "https://elimaz.com.vn",
+			delivered: everyone,
 			now: at(2026, 3, 5),
 		});
 		store.markUsed(
@@ -367,6 +375,115 @@ describe("staff list", () => {
 	});
 });
 
+describe("only customers who received an order", () => {
+	it("counts a website order Nhanh reports delivered, never a cancelled or deleted one", async () => {
+		const dir = await tmp();
+		const commerce = new Database(join(dir, "commerce.sqlite"));
+		commerce.exec(
+			"CREATE TABLE orders(id TEXT PRIMARY KEY, owner TEXT NOT NULL, payload TEXT NOT NULL)",
+		);
+		const order = (ref: string, mobile: string, status: string) =>
+			commerce
+				.prepare("INSERT INTO orders VALUES(?,?,?)")
+				.run(
+					ref,
+					"o",
+					JSON.stringify({
+						order: { publicRef: ref, status, recipient: { mobile } },
+					}),
+				);
+		order("ELIMAZ-a", "0900000001", "AwaitingConfirmation"); // Nhanh: delivered
+		order("ELIMAZ-b", "0900000002", "Delivered"); // fixture order, no Nhanh projection
+		order("ELIMAZ-c", "0900000003", "AwaitingConfirmation"); // Nhanh: cancelled
+		order("ELIMAZ-d", "0900000004", "AwaitingConfirmation"); // Nhanh: delivered, then deleted
+		order("ELIMAZ-e1", "0900000005", "AwaitingConfirmation"); // cancelled, then a second order delivered
+		order("ELIMAZ-e2", "0900000005", "AwaitingConfirmation");
+		commerce.close();
+		const nhanh = new Database(join(dir, "nhanh.sqlite"));
+		nhanh.exec(
+			"CREATE TABLE nhanh_state(key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+		);
+		const projection = (ref: string, p: object) =>
+			nhanh
+				.prepare("INSERT INTO nhanh_state VALUES(?,?)")
+				.run(`order:${ref}`, JSON.stringify(p));
+		projection("ELIMAZ-a", { status: "Delivered" });
+		projection("ELIMAZ-c", { status: "Cancelled" });
+		projection("ELIMAZ-d", { status: "Delivered", deletedAt: 1 });
+		projection("ELIMAZ-e1", { status: "Cancelled" });
+		projection("ELIMAZ-e2", { status: "Delivered" });
+		nhanh.close();
+		const phones = [
+			"0900000001",
+			"0900000002",
+			"0900000003",
+			"0900000004",
+			"0900000005",
+			"0900000006",
+		];
+		expect([...deliveredPhones(phones, dir, dir)].sort()).toEqual([
+			"0900000001",
+			"0900000002",
+			"0900000005",
+		]);
+		expect(deliveredPhones(phones, await tmp()).size, "no orders yet").toBe(0);
+	});
+
+	it("gives the gift only once an order arrived, and staff see who is waiting for one", async () => {
+		const dir = await tmp();
+		const store = birthdays(dir);
+		for (const [phone, name] of [
+			["0900000001", "Lan"],
+			["0900000002", "Mai"],
+		])
+			store.save({
+				phone,
+				name,
+				email: null,
+				day: 10,
+				month: 3,
+				zalo: true,
+				mail: false,
+				orderRef: "ELZ-1",
+				now: at(2026, 1, 1),
+			});
+		const { issuer } = fakeIssuer();
+		const delivered = new Set(["0900000001"]);
+		const run = await runBirthdayGifts({
+			store,
+			issuer: () => issuer,
+			senders: {},
+			origin: "https://elimaz.com.vn",
+			delivered: (phones) => new Set(phones.filter((p) => delivered.has(p))),
+			now: at(2026, 3, 5),
+		});
+		expect(run).toMatchObject({ due: 1, given: 1, waitingDelivery: 1 });
+		expect(store.gift("0900000002", 2026)).toBeUndefined();
+		// No commerce data in this folder: Mai has no delivered order, so the list says she waits for one.
+		const list = adminCustomers(
+			{ q: "", state: "all", month: 0, page: 1, pageSize: 50 },
+			dir,
+			at(2026, 3, 5),
+		);
+		expect(list.rows.map((r) => [r.name, r.state])).toEqual([
+			["Lan", "manual"],
+			["Mai", "unconfirmed"],
+		]);
+		expect(list.states.unconfirmed).toBe(1);
+		// Her order arrives before the birthday: the next run gives her gift.
+		delivered.add("0900000002");
+		const later = await runBirthdayGifts({
+			store,
+			issuer: () => issuer,
+			senders: {},
+			origin: "https://elimaz.com.vn",
+			delivered: (phones) => new Set(phones.filter((p) => delivered.has(p))),
+			now: at(2026, 3, 7),
+		});
+		expect(later).toMatchObject({ due: 1, given: 1, waitingDelivery: 0 });
+	});
+});
+
 describe("staff tabs (paged)", () => {
 	it("pages, searches and filters on the server, with counts that match each filter", async () => {
 		const dir = await tmp();
@@ -390,6 +507,7 @@ describe("staff tabs (paged)", () => {
 			issuer: () => issuer,
 			senders: {},
 			origin: "https://elimaz.com.vn",
+			delivered: everyone,
 			now: at(2026, 3, 5),
 		});
 		const base = {
