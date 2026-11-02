@@ -167,6 +167,33 @@ describe("promotion sources (spec 22/Q04)", () => {
 		expect(mapNhanhCoupon(batch, code, [], 1)).toBeUndefined();
 		expect(mapNhanhCoupon({ id: "x" }, code, [], 228219)).toBeUndefined();
 	});
+	it("accepts a code Nhanh marks as given away (birthday gift) and refuses used, cancelled or inactive ones", () => {
+		const batch = {
+			id: 4,
+			startDate: "2026-11-02",
+			endDate: "2026-11-10",
+			status: 1,
+			valueType: 1,
+			value: 50000,
+		};
+		const code = (status: number) => ({
+			code: "SN8CLHT1",
+			status,
+			totalCanUsed: 1,
+			totalUsed: 0,
+		});
+		expect(mapNhanhCoupon(batch, code(4), [], 228219)).toMatchObject({
+			active: true,
+			remainingUses: 1,
+		});
+		for (const status of [2, 3])
+			expect(mapNhanhCoupon(batch, code(status), [], 228219)?.active).toBe(
+				false,
+			);
+		expect(
+			mapNhanhCoupon({ ...batch, status: 2 }, code(4), [], 228219)?.active,
+		).toBe(false);
+	});
 	it("maps an active Nhanh price list to a flash program", () => {
 		const program = mapNhanhPriceList(
 			{

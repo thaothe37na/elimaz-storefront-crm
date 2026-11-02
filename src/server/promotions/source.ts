@@ -115,6 +115,9 @@ const codeSchema = z.object({
 	totalCanUsed: z.coerce.number().nullish(),
 	totalUsed: z.coerce.number().nullish(),
 });
+// Code status: 1 new, 4 given away (promotion/couponupdate act=giveaway, the birthday gift; live 02/11/2026). 2 used or
+// inactive, 3 cancelled. Uses left are still checked through totalCanUsed/totalUsed.
+const CODE_USABLE = [1, 4];
 /** Maps documented Nhanh coupon payloads; returns undefined (fail-closed) on anything unexpected. */
 export function mapNhanhCoupon(
 	batchRaw: unknown,
@@ -138,7 +141,7 @@ export function mapNhanhCoupon(
 		valueMax: (c.valueMax ?? b.valueMax) || undefined,
 		startsAt: b.startDate,
 		endsAt: b.endDate,
-		active: c.status === 1 && b.status === 1,
+		active: CODE_USABLE.includes(c.status) && b.status === 1,
 		remainingUses:
 			c.totalCanUsed == null
 				? Number.POSITIVE_INFINITY
