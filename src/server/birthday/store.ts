@@ -169,6 +169,20 @@ CREATE INDEX IF NOT EXISTS gifts_valid ON gifts(valid_to);`);
 					"SELECT * FROM birthdays WHERE state='saved' AND stopped_at IS NULL",
 				)
 				.all() as BirthdayRow[],
+		/** Staff list: everyone who left a birthday, including those who stopped the gift. */
+		allSaved: () =>
+			db
+				.prepare(
+					"SELECT * FROM birthdays WHERE state='saved' ORDER BY created_at DESC",
+				)
+				.all() as BirthdayRow[],
+		/** Codes given from fromDay to toDay (by the day they were given) and how many were used. */
+		givenBetween: (fromDay: number, toDay: number) =>
+			db
+				.prepare(
+					"SELECT count(*) given, coalesce(sum(amount),0) amount, coalesce(sum(used_order IS NOT NULL),0) used FROM gifts WHERE valid_from BETWEEN ? AND ?",
+				)
+				.get(fromDay, toDay) as { given: number; amount: number; used: number },
 		gift,
 		giftByCode: (code: string) =>
 			db

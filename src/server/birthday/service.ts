@@ -191,6 +191,97 @@ export function runGiftsNow(dataDir?: string, now?: number) {
 	});
 }
 
+export type CustomerState =
+	| "manual"
+	| "due"
+	| "waiting"
+	| "given"
+	| "used"
+	| "expired"
+	| "stopped";
+/**
+ * Everyone who left a birthday, with where their gift stands: the latest code while it is current (or 30 days after),
+ * otherwise the next sending day. Most urgent first: to message by hand, due today, then by the coming birthday.
+ */
+function customerList(
+	store: BirthdayStore,
+	settings: GiftSettings,
+	today: number,
+) {
+	const { y } = ymd(today);
+	const order: Record<CustomerState, number> = {
+		manual: 0,
+		due: 1,
+		given: 2,
+		waiting: 3,
+		used: 4,
+		expired: 5,
+		stopped: 6,
+	};
+	return store
+		.allSaved()
+		.flatMap((b) => {
+			if (!b.day || !b.month) return [];
+			const { day, month } = b;
+			const latest = [y + 1, y, y - 1]
+				.map((year) => store.gift(b.phone, year))
+				.find(Boolean);
+			const current =
+				latest && today <= latest.valid_to + 30 ? latest : undefined;
+			let state: CustomerState, bday: number, sendOn: number;
+			if (current) {
+				bday = birthdayIn(current.year, day, month);
+				sendOn = current.valid_from;
+				const sent = current.zalo === "sent" || current.mail === "sent";
+				state = current.used_order
+					? "used"
+					: current.valid_to < today
+						? "expired"
+						: !sent && !current.manual_at
+							? "manual"
+							: "given";
+			} else {
+				const savedDay = vnDay(b.created_at);
+				const year =
+					[y, y + 1].find((yr) => {
+						const d = birthdayIn(yr, day, month);
+						return (
+							d >= today &&
+							!store.gift(b.phone, yr) &&
+							savedDay <= d - settings.minLeadDays
+						);
+					}) ?? y + 1;
+				bday = birthdayIn(year, day, month);
+				sendOn = bday - settings.daysBefore;
+				state = sendOn <= today ? "due" : "waiting";
+			}
+			if (b.stopped_at) state = "stopped";
+			return [
+				{
+					name: b.name,
+					phone: maskPhone(b.phone),
+					fullPhone: b.phone,
+					day,
+					month,
+					birthdayIn: bday - today,
+					sendOn: shortDay(sendOn, ymd(sendOn).y !== y),
+					sendIn: sendOn - today,
+					zalo: !!b.zalo,
+					mail: !!b.mail && !!b.email,
+					state,
+					code: current?.code ?? null,
+					usedOrder: current?.used_order ?? null,
+					savedAt: new Date(b.created_at).toISOString(),
+				},
+			];
+		})
+		.sort(
+			(a, b) =>
+				order[a.state] - order[b.state] ||
+				Math.abs(a.birthdayIn) - Math.abs(b.birthdayIn),
+		);
+}
+
 /** Admin "Sinh nhật khách": settings, counts and the gifts around a period, with the text to send by hand. */
 export function adminBirthdays(
 	view: "week" | "month" | "manual",
@@ -275,9 +366,61 @@ export function adminBirthdays(
 		})
 		.sort((a, b) => a.at - b.at)
 		.map(({ at, ...rest }) => rest);
+	const yearStart = Math.floor(Date.UTC(y, 0, 1) / 86400000);
+	const given = store.givenBetween(
+		yearStart,
+		Math.floor(Date.UTC(y + 1, 0, 1) / 86400000) - 1,
+	);
+	const customers = customerList(store, settings, today);
+	const soon = customers.filter(
+		(c) => c.state === "due" || (c.state === "waiting" && c.sendIn <= 30),
+	);
 	return {
 		settings,
 		counts: store.counts(),
+		summary: {
+			year: y,
+			sendSoon: soon.length,
+			nextSend:
+				soon[0]?.sendOn ??
+				customers.find((c) => c.state === "waiting")?.sendOn ??
+				null,
+			given: given.given,
+			givenAmount: given.amount,
+			used: given.used,
+		},
+		customers: customers.map(({ sendIn, ...c }) => c),
+		manual: store
+			.giftsBetween(today - 60, today + 60)
+			.filter(
+				(g) =>
+					g.zalo !== "sent" &&
+					g.mail !== "sent" &&
+					!g.manual_at &&
+					!g.used_order &&
+					g.valid_to >= today,
+			)
+			.map((g) => ({
+				name: g.name,
+				phone: maskPhone(g.phone),
+				fullPhone: g.phone,
+				day: g.day,
+				month: g.month,
+				birthdayIn: birthdayIn(g.year, g.day, g.month) - today,
+				code: g.code,
+				amount: g.amount,
+				validTo: shortDay(g.valid_to, ymd(g.valid_to).y !== y),
+				message: giftMessage({
+					name: g.name,
+					phone: g.phone,
+					code: g.code,
+					amount: g.amount,
+					validFrom: g.valid_from,
+					validTo: g.valid_to,
+					minOrder: g.min_order,
+					link: `${origin()}/?qua=${encodeURIComponent(g.code)}`,
+				}),
+			})),
 		lastRun: store.kv("lastRun")
 			? JSON.parse(store.kv("lastRun") as string)
 			: null,

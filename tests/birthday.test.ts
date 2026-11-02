@@ -20,6 +20,7 @@ import {
 	vnDay,
 } from "../src/server/birthday/rules";
 import { createSenders, renderGiftMail } from "../src/server/birthday/send";
+import { adminBirthdays, birthdays } from "../src/server/birthday/service";
 import { openBirthdays } from "../src/server/birthday/store";
 import { ALLOWED_PATHS, createNhanhClient } from "../src/server/nhanh/client";
 import {
@@ -289,6 +290,74 @@ describe("birthday gift run", () => {
 		store.saveSettings(s);
 		expect(store.stop(row.stop_token, 1)).toBe(true);
 		expect((await runBirthdayGifts(deps)).due).toBe(0);
+	});
+});
+
+describe("staff list", () => {
+	it("lists every saved birthday with where its gift stands, most urgent first", async () => {
+		const dir = await tmp();
+		const store = birthdays(dir);
+		const save = (
+			phone: string,
+			name: string,
+			day: number,
+			month: number,
+			savedAt = at(2026, 1, 1),
+		) =>
+			store.save({
+				phone,
+				name,
+				email: null,
+				day,
+				month,
+				zalo: true,
+				mail: false,
+				orderRef: "ELZ-1",
+				now: savedAt,
+			});
+		save("0900000001", "Lan", 12, 3); // due 5/3 → given, nobody could send it
+		save("0900000002", "Mai", 10, 3); // given 5/3 with Lan, then used
+		save("0900000003", "Hoa", 20, 4); // waiting: sends 13/4
+		save("0900000004", "Thu", 8, 3, at(2026, 3, 1)); // saved 7 days before: next year
+		save("0900000005", "Ngọc", 1, 6);
+		store.stop(store.get("0900000005")!.stop_token, at(2026, 2, 1));
+		const { issuer } = fakeIssuer();
+		await runBirthdayGifts({
+			store,
+			issuer: () => issuer,
+			senders: {},
+			origin: "https://elimaz.com.vn",
+			now: at(2026, 3, 5),
+		});
+		store.markUsed(
+			store.gift("0900000002", 2026)!.code,
+			"ELZ-7",
+			at(2026, 3, 5, 12),
+		);
+		const v = adminBirthdays("week", dir, at(2026, 3, 6));
+		expect(
+			v.customers.map((c) => [c.name, c.state, c.sendOn, c.birthdayIn]),
+		).toEqual([
+			["Lan", "manual", "5/3", 6],
+			["Hoa", "waiting", "13/4", 45],
+			["Thu", "waiting", "1/3/2027", 367],
+			["Mai", "used", "5/3", 4],
+			["Ngọc", "stopped", "25/5", 87],
+		]);
+		expect(v.customers[0]).toMatchObject({
+			phone: "0900 ••• 001",
+			code: expect.stringMatching(/^SN/),
+		});
+		expect(v.manual.map((m) => [m.name, m.birthdayIn])).toEqual([["Lan", 6]]);
+		expect(v.manual[0].message).toContain("/?qua=");
+		expect(v.summary).toMatchObject({
+			year: 2026,
+			given: 2,
+			givenAmount: 100000,
+			used: 1,
+			sendSoon: 0,
+			nextSend: "13/4",
+		});
 	});
 });
 
