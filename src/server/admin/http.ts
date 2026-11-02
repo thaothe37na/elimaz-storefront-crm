@@ -13,7 +13,17 @@ import {
 import { bannerSchema, explainBanners, MAX_BANNERS } from "../banners/rules";
 import { BannerError, bannerSnapshot, saveBanners } from "../banners/store";
 import { giftSettingsSchema } from "../birthday/rules";
-import { adminBirthdays, birthdays, runGiftsNow } from "../birthday/service";
+import {
+	adminBirthdays,
+	adminCustomers,
+	adminOverview,
+	adminTodo,
+	birthdays,
+	CUSTOMER_STATES,
+	type CustomersQuery,
+	runGiftsNow,
+	type TodoQuery,
+} from "../birthday/service";
 import {
 	type CampaignProduct,
 	campaignInputSchema,
@@ -710,7 +720,10 @@ export function createAdminHandler(config: Config) {
 			// "Sinh nhật khách" (owner 01/11/2026): gift settings, who gets a code when, and the gifts to send by hand.
 			if (route === "birthdays" && request.method === "GET") {
 				const values = strictQuery(request, ["view"]);
-				const view = values.view ?? "week";
+				// Without a view: the head of the tabbed screen (02/11). With one: the earlier screen, kept until every
+				// admin build in use asks for the tabs.
+				if (!values.view) return json({ data: adminOverview(config.dataDir) });
+				const view = values.view;
 				if (!["week", "month", "manual"].includes(view))
 					return fail("INVALID_INPUT", 400);
 				return json({
@@ -741,17 +754,108 @@ export function createAdminHandler(config: Config) {
 				});
 				return json({ data: run });
 			}
+			if (route === "birthdays/todo" && request.method === "GET") {
+				const values = strictQuery(request, ["q", "sort", "page", "pageSize"]);
+				const page = Number(values.page ?? "1"),
+					pageSize = Number(values.pageSize ?? "20"),
+					sort = values.sort ?? "birthday";
+				if (
+					(values.q ?? "").length > 80 ||
+					!["birthday", "expiry", "newest"].includes(sort) ||
+					!Number.isSafeInteger(page) ||
+					page < 1 ||
+					![20, 50].includes(pageSize)
+				)
+					return fail("INVALID_INPUT", 400);
+				return json({
+					data: adminTodo(
+						{
+							q: values.q ?? "",
+							sort: sort as TodoQuery["sort"],
+							page,
+							pageSize,
+						},
+						config.dataDir,
+					),
+				});
+			}
+			if (route === "birthdays/customers" && request.method === "GET") {
+				const values = strictQuery(request, [
+					"q",
+					"state",
+					"month",
+					"page",
+					"pageSize",
+					"export",
+				]);
+				const page = Number(values.page ?? "1"),
+					pageSize = Number(values.pageSize ?? "50"),
+					month = Number(values.month ?? "0"),
+					state = values.state ?? "all";
+				if (
+					(values.q ?? "").length > 80 ||
+					!(
+						state === "all" ||
+						(CUSTOMER_STATES as readonly string[]).includes(state)
+					) ||
+					!Number.isInteger(month) ||
+					month < 0 ||
+					month > 12 ||
+					!Number.isSafeInteger(page) ||
+					page < 1 ||
+					![20, 50, 100].includes(pageSize) ||
+					(values.export !== undefined && values.export !== "1")
+				)
+					return fail("INVALID_INPUT", 400);
+				const all = values.export === "1";
+				const data = adminCustomers(
+					{
+						q: values.q ?? "",
+						state: state as CustomersQuery["state"],
+						month,
+						page,
+						pageSize,
+						all,
+					},
+					config.dataDir,
+				);
+				// The download carries full phone numbers, so it is logged like any other staff action.
+				if (all)
+					recordAudit(config.dataDir, staff.email, "birthdays.export", {
+						rows: data.total,
+						state,
+						month,
+					});
+				return json({ data });
+			}
 			if (route === "birthdays/manual" && request.method === "POST") {
+				const code = z.string().regex(/^[A-Z0-9]{4,20}$/);
 				const parsed = z
-					.strictObject({ code: z.string().regex(/^[A-Z0-9]{4,20}$/) })
+					.union([
+						z.strictObject({ code }),
+						z.strictObject({ codes: z.array(code).min(1).max(100) }),
+					])
 					.safeParse(await body(request));
 				if (!parsed.success) return fail("INVALID_INPUT", 400);
-				if (!birthdays(config.dataDir).markManual(parsed.data.code, Date.now()))
+				const codes =
+					"codes" in parsed.data
+						? [...new Set(parsed.data.codes)]
+						: [parsed.data.code];
+				const marked = birthdays(config.dataDir).markManualMany(
+					codes,
+					Date.now(),
+				);
+				if (
+					!marked &&
+					"code" in parsed.data &&
+					!birthdays(config.dataDir).giftByCode(parsed.data.code)
+				)
 					return fail("NOT_FOUND", 404);
 				recordAudit(config.dataDir, staff.email, "birthdays.manual", {
-					code: parsed.data.code,
+					codes,
+					marked,
 				});
-				return json({ data: { ok: true } });
+				return json({ data: { ok: true, marked } });
 			}
 			if (route === "dry-run-orders" && request.method === "GET")
 				return json({ data: dryRunOrders(config.dataDir) });

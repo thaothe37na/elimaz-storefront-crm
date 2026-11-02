@@ -257,6 +257,34 @@ CREATE INDEX IF NOT EXISTS gifts_valid ON gifts(valid_to);`);
 					.changes > 0
 			);
 		},
+		/** "Đã nhắn" for several codes at once (admin bulk action); returns how many were found. */
+		markManualMany(codes: string[], now: number) {
+			return tx(() => {
+				const mark = db.prepare(
+					"UPDATE gifts SET manual_at=? WHERE code=? AND manual_at IS NULL",
+				);
+				return codes.reduce((n, c) => n + mark.run(now, c).changes, 0);
+			});
+		},
+		/** Every gift, for the staff list (one query instead of one per customer and year). */
+		allGifts: () => db.prepare("SELECT * FROM gifts").all() as GiftRow[],
+		/** Gifts still to message by hand: not sent by Zalo or email, not marked, not used, still valid. */
+		pendingManual: (today: number) =>
+			db
+				.prepare(
+					`SELECT g.*, b.name, b.email, b.day, b.month, b.zalo AS want_zalo, b.mail AS want_mail
+ FROM gifts g JOIN birthdays b ON b.phone=g.phone
+ WHERE g.manual_at IS NULL AND g.used_order IS NULL AND g.valid_to>=?
+  AND coalesce(g.zalo,'')<>'sent' AND coalesce(g.mail,'')<>'sent'`,
+				)
+				.all(today) as (GiftRow & {
+				name: string;
+				email: string | null;
+				day: number;
+				month: number;
+				want_zalo: number;
+				want_mail: number;
+			})[],
 		/** The website order that used the code (checkout, after Nhanh accepted the order). */
 		markUsed(code: string, orderRef: string, now: number) {
 			return (

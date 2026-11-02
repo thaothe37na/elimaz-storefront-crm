@@ -1,3 +1,4 @@
+import { stripAccents } from "../../features/text";
 import { readNhanhSettings } from "../nhanh/config";
 import type { Coupon } from "../promotions/engine";
 import { fixtureIssuer, type Issuer, nhanhIssuer } from "./issuer";
@@ -218,13 +219,17 @@ function customerList(
 		expired: 5,
 		stopped: 6,
 	};
+	const gifts = new Map(
+		store.allGifts().map((g) => [`${g.phone}~${g.year}`, g] as const),
+	);
+	const giftOf = (phone: string, year: number) => gifts.get(`${phone}~${year}`);
 	return store
 		.allSaved()
 		.flatMap((b) => {
 			if (!b.day || !b.month) return [];
 			const { day, month } = b;
 			const latest = [y + 1, y, y - 1]
-				.map((year) => store.gift(b.phone, year))
+				.map((year) => giftOf(b.phone, year))
 				.find(Boolean);
 			const current =
 				latest && today <= latest.valid_to + 30 ? latest : undefined;
@@ -247,7 +252,7 @@ function customerList(
 						const d = birthdayIn(yr, day, month);
 						return (
 							d >= today &&
-							!store.gift(b.phone, yr) &&
+							!giftOf(b.phone, yr) &&
 							savedDay <= d - settings.minLeadDays
 						);
 					}) ?? y + 1;
@@ -280,6 +285,174 @@ function customerList(
 				order[a.state] - order[b.state] ||
 				Math.abs(a.birthdayIn) - Math.abs(b.birthdayIn),
 		);
+}
+
+type Page = { page: number; pageSize: number };
+function pageOf<T>(items: T[], { page, pageSize }: Page) {
+	const total = items.length;
+	const current = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
+	return {
+		rows: items.slice((current - 1) * pageSize, current * pageSize),
+		total,
+		page: current,
+		pageSize,
+	};
+}
+const matches = (q: string, name: string, phone: string) => {
+	const text = stripAccents(q.trim()),
+		digits = q.replace(/\D/g, "");
+	return (
+		!text ||
+		stripAccents(name).includes(text) ||
+		(digits.length >= 3 && phone.includes(digits))
+	);
+};
+
+/**
+ * Admin "Sinh nhật khách" (tabs, owner 02/11/2026): the head of the screen. The lists come page by page from
+ * adminTodo and adminCustomers, so the screen stays the same size with 10 or 10 000 customers.
+ */
+export function adminOverview(dataDir?: string, now = Date.now()) {
+	const store = birthdays(dataDir);
+	const settings = store.settings();
+	const today = vnDay(now);
+	const { y } = ymd(today);
+	const customers = customerList(store, settings, today);
+	const given = store.givenBetween(
+		Math.floor(Date.UTC(y, 0, 1) / 86400000),
+		Math.floor(Date.UTC(y + 1, 0, 1) / 86400000) - 1,
+	);
+	return {
+		settings,
+		summary: {
+			year: y,
+			saved: customers.length,
+			declined: store.counts().declined ?? 0,
+			todo: store.pendingManual(today).length,
+			sendSoon: customers.filter(
+				(c) =>
+					c.state === "due" ||
+					(c.state === "waiting" && c.sendIn >= 0 && c.sendIn <= 7),
+			).length,
+			given: given.given,
+			used: given.used,
+		},
+		lastRun: store.kv("lastRun")
+			? JSON.parse(store.kv("lastRun") as string)
+			: null,
+		channels: {
+			zalo: !!createSenders(store).zalo,
+			mail: !!createSenders(store).mail,
+		},
+	};
+}
+
+export type TodoQuery = Page & {
+	q: string;
+	sort: "birthday" | "expiry" | "newest";
+};
+/** Gifts staff still have to message by hand, with the message and the full phone to send it. */
+export function adminTodo(
+	query: TodoQuery,
+	dataDir?: string,
+	now = Date.now(),
+) {
+	const store = birthdays(dataDir);
+	const today = vnDay(now);
+	const { y } = ymd(today);
+	const rows = store
+		.pendingManual(today)
+		.filter((g) => matches(query.q, g.name, g.phone))
+		.map((g) => ({
+			name: g.name,
+			phone: maskPhone(g.phone),
+			fullPhone: g.phone,
+			day: g.day,
+			month: g.month,
+			birthdayIn: birthdayIn(g.year, g.day, g.month) - today,
+			code: g.code,
+			amount: g.amount,
+			validTo: shortDay(g.valid_to, ymd(g.valid_to).y !== y),
+			expiresIn: g.valid_to - today,
+			createdAt: g.created_at,
+			zalo: !!g.want_zalo,
+			mail: !!g.want_mail && !!g.email,
+			message: giftMessage({
+				name: g.name,
+				phone: g.phone,
+				code: g.code,
+				amount: g.amount,
+				validFrom: g.valid_from,
+				validTo: g.valid_to,
+				minOrder: g.min_order,
+				link: `${origin()}/?qua=${encodeURIComponent(g.code)}`,
+			}),
+		}))
+		.sort((a, b) =>
+			query.sort === "expiry"
+				? a.expiresIn - b.expiresIn
+				: query.sort === "newest"
+					? b.createdAt - a.createdAt
+					: a.birthdayIn - b.birthdayIn,
+		)
+		.map(({ createdAt, expiresIn, ...r }) => r);
+	return pageOf(rows, query);
+}
+
+export const CUSTOMER_STATES = [
+	"manual",
+	"due",
+	"waiting",
+	"given",
+	"used",
+	"expired",
+	"stopped",
+] as const satisfies readonly CustomerState[];
+export type CustomersQuery = Page & {
+	q: string;
+	state: CustomerState | "all";
+	month: number;
+	/** Every matching row (download), not one page. */
+	all?: boolean;
+};
+/** Everyone who left a birthday, filtered and paged on the server, with the counts the filters show. */
+export function adminCustomers(
+	query: CustomersQuery,
+	dataDir?: string,
+	now = Date.now(),
+) {
+	const store = birthdays(dataDir);
+	const list = customerList(store, store.settings(), vnDay(now)).filter((c) =>
+		matches(query.q, c.name, c.fullPhone),
+	);
+	// Each filter's count is taken with the other filters applied, so the numbers match what a click shows.
+	const inMonth = list.filter((c) => !query.month || c.month === query.month);
+	const inState = list.filter(
+		(c) => query.state === "all" || c.state === query.state,
+	);
+	const states = Object.fromEntries(
+		CUSTOMER_STATES.map((st) => [
+			st,
+			inMonth.filter((c) => c.state === st).length,
+		]),
+	) as Record<CustomerState, number>;
+	const months = Array.from(
+		{ length: 12 },
+		(_, i) => inState.filter((c) => c.month === i + 1).length,
+	);
+	const shown = inMonth
+		.filter((c) => query.state === "all" || c.state === query.state)
+		.map(({ sendIn, ...c }) => c);
+	if (query.all)
+		return {
+			rows: shown,
+			total: shown.length,
+			page: 1,
+			pageSize: shown.length,
+			states,
+			months,
+		};
+	return { ...pageOf(shown, query), states, months };
 }
 
 /** Admin "Sinh nhật khách": settings, counts and the gifts around a period, with the text to send by hand. */

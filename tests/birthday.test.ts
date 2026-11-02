@@ -20,7 +20,13 @@ import {
 	vnDay,
 } from "../src/server/birthday/rules";
 import { createSenders, renderGiftMail } from "../src/server/birthday/send";
-import { adminBirthdays, birthdays } from "../src/server/birthday/service";
+import {
+	adminBirthdays,
+	adminCustomers,
+	adminOverview,
+	adminTodo,
+	birthdays,
+} from "../src/server/birthday/service";
 import { openBirthdays } from "../src/server/birthday/store";
 import { ALLOWED_PATHS, createNhanhClient } from "../src/server/nhanh/client";
 import {
@@ -358,6 +364,110 @@ describe("staff list", () => {
 			sendSoon: 0,
 			nextSend: "13/4",
 		});
+	});
+});
+
+describe("staff tabs (paged)", () => {
+	it("pages, searches and filters on the server, with counts that match each filter", async () => {
+		const dir = await tmp();
+		const store = birthdays(dir);
+		// 120 customers: 30 per month from March to June, saved long before.
+		for (let i = 0; i < 120; i++)
+			store.save({
+				phone: `09100${String(i).padStart(5, "0")}`,
+				name: i === 7 ? "Đỗ Hoàng Bảo Ngọc" : `Khách ${i}`,
+				email: i % 4 ? null : `k${i}@example.com`,
+				day: 1 + (i % 28),
+				month: 3 + Math.floor(i / 30),
+				zalo: true,
+				mail: i % 4 === 0,
+				orderRef: `ELZ-${i}`,
+				now: at(2025, 1, 1),
+			});
+		const { issuer } = fakeIssuer();
+		await runBirthdayGifts({
+			store,
+			issuer: () => issuer,
+			senders: {},
+			origin: "https://elimaz.com.vn",
+			now: at(2026, 3, 5),
+		});
+		const base = {
+			q: "",
+			state: "all" as const,
+			month: 0,
+			page: 1,
+			pageSize: 50,
+		};
+		const first = adminCustomers(base, dir, at(2026, 3, 6));
+		expect(first).toMatchObject({ total: 120, page: 1, pageSize: 50 });
+		expect(first.rows).toHaveLength(50);
+		expect(first.months.slice(2, 6)).toEqual([30, 30, 30, 30]);
+		const last = adminCustomers({ ...base, page: 9 }, dir, at(2026, 3, 6));
+		expect(last).toMatchObject({ page: 3, total: 120 });
+		expect(last.rows).toHaveLength(20);
+		// Accents and case do not matter; three digits of the phone find it too.
+		expect(
+			adminCustomers({ ...base, q: "do hoang" }, dir, at(2026, 3, 6)).rows.map(
+				(r) => r.name,
+			),
+		).toEqual(["Đỗ Hoàng Bảo Ngọc"]);
+		expect(
+			adminCustomers({ ...base, q: "0000117" }, dir, at(2026, 3, 6)).total,
+		).toBe(1);
+		// The state count is the one the month filter shows, and the other way round.
+		const manual = first.states.manual;
+		expect(manual).toBeGreaterThan(0);
+		const april = adminCustomers({ ...base, month: 4 }, dir, at(2026, 3, 6));
+		expect(april.total).toBe(30);
+		expect(april.states.manual).toBe(0);
+		const onlyManual = adminCustomers(
+			{ ...base, state: "manual" },
+			dir,
+			at(2026, 3, 6),
+		);
+		expect(onlyManual.total).toBe(manual);
+		expect(onlyManual.months[2]).toBe(manual);
+		expect(onlyManual.rows.every((r) => r.state === "manual")).toBe(true);
+		const everything = adminCustomers(
+			{ ...base, all: true },
+			dir,
+			at(2026, 3, 6),
+		);
+		expect(everything.rows).toHaveLength(120);
+
+		// To message by hand: the same gifts, paged, sorted by birthday; several marked at once.
+		const todo = adminTodo(
+			{ q: "", sort: "birthday", page: 1, pageSize: 20 },
+			dir,
+			at(2026, 3, 6),
+		);
+		expect(todo.total).toBe(manual);
+		expect(todo.rows[0].message).toContain(`/?qua=${todo.rows[0].code}`);
+		const days = todo.rows.map((r) => r.birthdayIn);
+		expect(days).toEqual([...days].sort((a, b) => a - b));
+		const head = adminOverview(dir, at(2026, 3, 6));
+		expect(head.summary).toMatchObject({
+			saved: 120,
+			todo: manual,
+			given: manual,
+		});
+		const codes = todo.rows.slice(0, 3).map((r) => r.code);
+		expect(store.markManualMany([...codes, "SNNOPE1"], at(2026, 3, 6, 9))).toBe(
+			3,
+		);
+		expect(
+			store.markManualMany(codes, at(2026, 3, 6, 10)),
+			"already marked",
+		).toBe(0);
+		expect(
+			adminTodo(
+				{ q: "", sort: "birthday", page: 1, pageSize: 20 },
+				dir,
+				at(2026, 3, 6),
+			).total,
+		).toBe(manual - 3);
+		expect(adminOverview(dir, at(2026, 3, 6)).summary.todo).toBe(manual - 3);
 	});
 });
 
