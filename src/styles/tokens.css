@@ -5,18 +5,23 @@
 	 * cool (Burgundy, Soft Rose, a pink Sale Red, a violet Charcoal) and clashed with a warm red, so each moved to the
 	 * red's own warm family. One red for the top bar, buying, sales and errors, as before ("đồng bộ hết"); the owner
 	 * turned down a darker wine for the top bar ("header trên cùng cũng phải sửa lại màu").
-	 * Contrast on Ivory: ink 14.1:1, muted 5.4:1, red 5.1:1; white on red 5.4:1.
+	 * Owner 02/11/2026 approved palette A ("Trắng thanh lịch", demo of 7 screens): a white page instead of Ivory (the
+	 * site looked yellowish), the large dark fills (menu band, wide dark buttons) in a warm taupe instead of near-black,
+	 * the red unchanged. Ink stays near-black for text, chosen chips and checkboxes.
+	 * Contrast on white: ink 14.9:1, muted 5.7:1 (5.1:1 on surface), red 5.4:1; white on red 5.4:1, on band 7.9:1.
 	 */
 	--brand: #2b2624;
 	--ink: #2b2624;
 	--muted: #6e6560;
-	--paper: #faf8f5;
-	--surface: #f2eeea;
-	--rule: #e7e0da;
+	--paper: #ffffff;
+	--surface: #f5f2ef;
+	--rule: #e8e2dc;
+	/* Large dark fills: the desktop menu band, wide dark buttons, the contact label. */
+	--band: #58504d;
 	--tint: #d8cfc8;
-	/* Blush for soft blocks; small red text sits on the lighter one (4.8:1). */
-	--soft: #f6e4df;
-	--soft-sale: #fbefeb;
+	/* Blush for soft blocks; small red text sits on the lighter one (5.0:1). */
+	--soft: #f9ebe7;
+	--soft-sale: #fcf2ef;
 	--buy: #c0392b;
 	--buy-hover: #a02f23;
 	--sale: var(--buy);

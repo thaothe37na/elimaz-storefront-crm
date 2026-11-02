@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
 			"Thời trang công sở nữ ELIMAZ: sơ mi, chân váy, quần thanh lịch mỗi ngày.",
 		start_url: "/",
 		display: "standalone",
-		background_color: "#faf8f5",
-		theme_color: "#faf8f5",
+		background_color: "#ffffff",
+		theme_color: "#ffffff",
 		lang: "vi",
 		icons: [
 			{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

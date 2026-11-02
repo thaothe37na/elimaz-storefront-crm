@@ -43,17 +43,17 @@ export function renderGiftMail(g: GiftToSend) {
 	const lead = `Sắp đến sinh nhật bạn. ELIMAZ gửi tặng mã giảm ${money(g.amount)}${g.minOrder ? ` cho đơn từ ${money(g.minOrder)}` : ""}, dùng từ ${shortDay(g.validFrom)} đến ${shortDay(g.validTo)}.`;
 	const scope = `Bấm nút là mã tự áp ở bước đặt hàng. Mã dùng một lần, cho đơn giao tới số ${maskPhone(g.phone)}.`;
 	const text = `Mừng sinh nhật${who ? ` ${who}` : ""}!\n\n${lead}\n\nMã quà: ${g.code}\nMua sắm: ${g.link}\n\n${scope}\n\nKhông muốn nhận quà sinh nhật nữa: ${g.stopLink}`;
-	const html = `<!doctype html><html lang="vi"><body style="font-family:Arial,sans-serif;color:#2b2624;background:#f2eeea;line-height:1.6;margin:0;padding:24px">
-<div style="max-width:520px;margin:0 auto;background:#faf8f5;padding:32px">
+	const html = `<!doctype html><html lang="vi"><body style="font-family:Arial,sans-serif;color:#2b2624;background:#f5f2ef;line-height:1.6;margin:0;padding:24px">
+<div style="max-width:520px;margin:0 auto;background:#ffffff;padding:32px">
 <p style="font-family:Georgia,serif;font-size:22px;letter-spacing:3px;text-align:center;margin:0 0 16px">ELIMAZ</p>
 <h1 style="font-family:Georgia,serif;font-weight:normal;font-size:26px;text-align:center;margin:0 0 12px">Mừng sinh nhật${who ? ` ${escape(who)}` : ""}</h1>
 <p style="text-align:center">${escape(lead)}</p>
-<div style="border:1px dashed #c0392b;background:#fbefeb;padding:16px;text-align:center;margin:16px 0">
+<div style="border:1px dashed #c0392b;background:#fcf2ef;padding:16px;text-align:center;margin:16px 0">
 <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#6e6560">Mã quà sinh nhật</div>
 <div style="font-size:26px;letter-spacing:4px;font-weight:bold">${escape(g.code)}</div></div>
 <p style="text-align:center"><a href="${escape(g.link)}" style="display:inline-block;background:#c0392b;color:#fff;padding:12px 24px;text-decoration:none;font-weight:bold">Mua sắm với quà sinh nhật</a></p>
 <p style="font-size:12px;color:#6e6560;text-align:center">${escape(scope)}</p>
-<p style="font-size:11px;color:#6e6560;text-align:center;border-top:1px solid #e7e0da;padding-top:14px">Bạn nhận email này vì đã lưu ngày sinh tại elimaz.com.vn. <a href="${escape(g.stopLink)}" style="color:#2b2624">Hủy nhận quà sinh nhật</a></p>
+<p style="font-size:11px;color:#6e6560;text-align:center;border-top:1px solid #e8e2dc;padding-top:14px">Bạn nhận email này vì đã lưu ngày sinh tại elimaz.com.vn. <a href="${escape(g.stopLink)}" style="color:#2b2624">Hủy nhận quà sinh nhật</a></p>
 </div></body></html>`;
 	return { subject, text, html };
 }

@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-// Owner 29/10: every add-to-cart and order button is the site red (#c0392b), Ivory text (palette), from the product
+// Owner 29/10: every add-to-cart and order button is the site red (#c0392b), white text (palette A), from the product
 // page through the toast and the cart to "Đặt hàng" on the checkout page.
 const RED = "rgb(192, 57, 43)";
-// Text on the red: the palette's Warm Ivory page colour.
-const TEXT = "rgb(250, 248, 245)";
+// Text on the red: the page colour, white since palette A (02/11).
+const TEXT = "rgb(255, 255, 255)";
 const colours = (button: import("@playwright/test").Locator) =>
 	button.evaluate((b) => {
 		const cs = getComputedStyle(b);

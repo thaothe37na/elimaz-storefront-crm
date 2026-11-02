@@ -102,8 +102,8 @@ textarea:focus-visible {
 	gap: 10px;
 	min-height: 48px;
 	padding: 12px 24px;
-	background: var(--brand);
-	border: 1px solid var(--brand);
+	background: var(--band);
+	border: 1px solid var(--band);
 	color: var(--paper);
 	font-size: 12px;
 	font-weight: 600;
@@ -111,6 +111,7 @@ textarea:focus-visible {
 }
 .button.secondary {
 	background: transparent;
+	border-color: var(--brand);
 	color: var(--brand);
 }
 .button.buy,
@@ -4418,7 +4419,7 @@ input[type="search"]::-webkit-search-results-button {
 	transform: translateY(-50%) translateX(4px);
 	padding: 7px 11px;
 	border-radius: 5px;
-	background: var(--brand);
+	background: var(--band);
 	color: var(--paper);
 	font: 500 11px / 1.5 var(--font-body);
 	white-space: nowrap;
@@ -4543,10 +4544,11 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	background: var(--rule);
 	overflow: hidden;
 }
+/* Green on every page (owner 02/11: it was green in the cart, black on the checkout). */
 .freeship-progress > span > span {
 	display: block;
 	height: 100%;
-	background: var(--brand);
+	background: var(--success);
 }
 @media (prefers-reduced-motion: no-preference) {
 	.freeship-progress > span > span {
@@ -6201,8 +6203,8 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 		height: 22px;
 		stroke-width: 1.5;
 	}
-	/* Every category in one black band under the logo row (owner 28/10, SHEIN-style: shoppers see at once what ELIMAZ
-	   sells); scrolls sideways rather than wrapping if the categories ever outgrow it. */
+	/* Every category in one taupe band under the logo row (owner 28/10, SHEIN-style: shoppers see at once what ELIMAZ
+	   sells; taupe instead of black since 02/11); scrolls sideways rather than wrapping if the categories ever outgrow it. */
 	.site-header .desktop-nav {
 		display: flex;
 		justify-content: safe center;
@@ -6213,7 +6215,7 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 		padding: 0 24px;
 		overflow-x: auto;
 		scrollbar-width: none;
-		background: var(--brand);
+		background: var(--band);
 		color: var(--paper);
 		font-size: 13px;
 		font-weight: 600;
@@ -9860,7 +9862,10 @@ body:has(.tab-bar) .contact-actions {
 	font-size: 13px;
 	font-weight: 600;
 }
-.line-pair.discount > span:first-child,
+/* Only the amount is red (owner 02/11, fewer red touches in the cart and checkout); the label stays ink. */
+.line-pair.discount > span:first-child {
+	font-weight: 600;
+}
 .line-pair.discount > span:last-child {
 	color: var(--sale);
 	font-weight: 600;
