@@ -8,12 +8,14 @@ import {
 	RefreshCw,
 	ShoppingBag,
 	Star,
+	Zap,
 	Truck,
 	Undo2,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { track } from "../features/analytics/track";
-import { addToCart, cartWriteMessage } from "../features/cart/store";
+import { addToCart, buyNow, cartWriteMessage } from "../features/cart/store";
 import type { DeliveryEstimate as DeliveryEstimateValue } from "../features/catalog/delivery";
 import { brandName } from "../features/catalog/brand";
 import { sizeChartFor, sizeHint } from "../features/catalog/size-charts";
@@ -80,6 +82,8 @@ export function ProductDetails({
 		// "Đã thêm vào giỏ" on the button for a moment after each add (approved 2026-10-24).
 		[justAdded, setJustAdded] = useState(false);
 	const addingRef = useRef(false);
+	const [buying, setBuying] = useState(false),
+		router = useRouter();
 	useEffect(() => {
 		if (!justAdded) return;
 		const timer = setTimeout(() => setJustAdded(false), 1200);
@@ -155,8 +159,40 @@ export function ProductDetails({
 		setQuantity(1);
 		setError("");
 	}
-	async function add() {
+	// "Mua ngay" (owner 02/11/2026): the same checks as adding, then straight to checkout with only this line ticked.
+	async function buy() {
 		if (addingRef.current) return;
+		if (!ready()) return;
+		if (!variant) return;
+		addingRef.current = true;
+		setBuying(true);
+		try {
+			await buyNow({ variantId: variant.id, quantity });
+			const each = variantSale(promotions, variant)?.price ?? variant.unitPrice;
+			track("add_to_cart", {
+				value: each * quantity,
+				items: [
+					{
+						item_id: variant.id,
+						item_name: product.name,
+						item_variant: `${variant.color} / ${variant.size}`,
+						price: each,
+						quantity,
+					},
+				],
+			});
+			router.push("/dat-hang");
+		} catch (error) {
+			setError(
+				cartWriteMessage(error) ??
+					"Không thể cập nhật giỏ. Kiểm tra dung lượng lưu trữ hoặc số lượng.",
+			);
+			addingRef.current = false;
+			setBuying(false);
+		}
+	}
+	/** Size chosen and enough stock; otherwise says what is missing and returns false. */
+	function ready() {
 		if (!size) {
 			setError("Chọn kích cỡ trước khi thêm vào giỏ.");
 			const first = sizeChoices.current?.querySelector<HTMLButtonElement>(
@@ -169,12 +205,17 @@ export function ProductDetails({
 					? "instant"
 					: "smooth",
 			});
-			return;
+			return false;
 		}
 		if (!variant || variant.available < quantity) {
 			setError("Sản phẩm chưa đủ số lượng đã chọn.");
-			return;
+			return false;
 		}
+		return true;
+	}
+	async function add() {
+		if (addingRef.current) return;
+		if (!ready() || !variant) return;
 		addingRef.current = true;
 		setAdding(true);
 		try {
@@ -424,11 +465,14 @@ export function ProductDetails({
 						)}
 						<div className="buy-row">
 							<button
-								className={"button buy w-full" + (justAdded ? " is-added" : "")}
+								className={"button buy add-line" + (justAdded ? " is-added" : "")}
 								ref={buyButton}
 								aria-label="Thêm vào giỏ hàng"
 								disabled={
-									adding || !product.variants.length || variant?.available === 0
+									adding ||
+									buying ||
+									!product.variants.length ||
+									variant?.available === 0
 								}
 								onClick={add}
 							>
@@ -437,7 +481,21 @@ export function ProductDetails({
 									? "Đang thêm…"
 									: justAdded
 										? "Đã thêm vào giỏ"
-										: "Thêm vào giỏ hàng"}
+										: "Thêm vào giỏ"}
+							</button>
+							<button
+								className="button buy buy-now"
+								type="button"
+								disabled={
+									adding ||
+									buying ||
+									!product.variants.length ||
+									variant?.available === 0
+								}
+								onClick={buy}
+							>
+								<Zap size={18} aria-hidden="true" />
+								{buying ? "Đang chuyển…" : "Mua ngay"}
 							</button>
 							<WishlistButton
 								slug={product.slug}
@@ -634,21 +692,39 @@ export function ProductDetails({
 						)}
 					</div>
 					<button
-						className={"button buy" + (justAdded ? " is-added" : "")}
+						className={"button buy add-line" + (justAdded ? " is-added" : "")}
 						type="button"
 						onClick={add}
 						disabled={
-							adding || !product.variants.length || variant?.available === 0
+							adding ||
+							buying ||
+							!product.variants.length ||
+							variant?.available === 0
 						}
 					>
 						{justAdded ? <Check size={18} /> : <ShoppingBag size={18} />}
-						{adding
-							? "Đang thêm…"
-							: justAdded
-								? "Đã thêm"
-								: variant?.available === 0
-									? "Tạm hết size"
-									: "Thêm vào giỏ"}
+						<span className="dock-add-text">
+							{adding
+								? "Đang thêm…"
+								: justAdded
+									? "Đã thêm"
+									: variant?.available === 0
+										? "Tạm hết size"
+										: "Thêm vào giỏ"}
+						</span>
+					</button>
+					<button
+						className="button buy buy-now"
+						type="button"
+						onClick={buy}
+						disabled={
+							adding ||
+							buying ||
+							!product.variants.length ||
+							variant?.available === 0
+						}
+					>
+						{buying ? "Đang chuyển…" : "Mua ngay"}
 					</button>
 				</aside>
 			)}

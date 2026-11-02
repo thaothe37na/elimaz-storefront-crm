@@ -167,7 +167,7 @@ test("product page says “Đã thêm vào giỏ” for a moment and shows size 
 	const buy = page.getByRole("button", { name: "Thêm vào giỏ hàng" }).first();
 	await buy.click();
 	await expect(buy).toContainText("Đã thêm vào giỏ");
-	await expect(buy).toContainText("Thêm vào giỏ hàng", { timeout: 3000 });
+	await expect(buy).toHaveText("Thêm vào giỏ", { timeout: 3000 });
 });
 
 test("filter price boxes show an example", async ({ page }) => {
@@ -230,11 +230,14 @@ for (const [width, height, top] of [
 		const buy = page.getByRole("button", { name: "Thêm vào giỏ hàng" }).first();
 		await buy.click();
 		await expect(buy).toContainText("Đã thêm vào giỏ");
-		// Stays red (owner 29/10); the pointer leaves first, as hover darkens it.
+		// Stays red (owner 29/10): beside "Mua ngay" it is the outlined red button (02/11). The pointer leaves first.
 		await page.mouse.move(0, 0);
-		expect(await buy.evaluate((b) => getComputedStyle(b).backgroundColor)).toBe(
-			"rgb(192, 57, 43)",
-		);
+		expect(
+			await buy.evaluate((b) => [
+				getComputedStyle(b).borderTopColor,
+				getComputedStyle(b).color,
+			]),
+		).toEqual(["rgb(192, 57, 43)", "rgb(192, 57, 43)"]);
 		await spot();
 	});
 

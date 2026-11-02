@@ -3,6 +3,7 @@ import {
 	addCartLine,
 	parseCart,
 	removeCartLine,
+	setCartLine,
 } from "../src/features/cart/model";
 import {
 	chooseColor,
@@ -79,4 +80,19 @@ it("preserves distinct source frames and color ownership, removes only identical
 		["Đen", "/black.jpg"],
 	]);
 	expect(galleryFrames({ Hồng: [] })).toEqual([]);
+});
+
+it("buy now sets the line to the chosen quantity instead of adding to it", () => {
+	const cart = [
+		{ variantId: "pink-m", quantity: 1 },
+		{ variantId: "navy-xl", quantity: 3 },
+	];
+	expect(setCartLine(cart, { variantId: "navy-xl", quantity: 1 })).toEqual([
+		{ variantId: "pink-m", quantity: 1 },
+		{ variantId: "navy-xl", quantity: 1 },
+	]);
+	expect(setCartLine(cart, { variantId: "grey-s", quantity: 2 })).toEqual([
+		...cart,
+		{ variantId: "grey-s", quantity: 2 },
+	]);
 });

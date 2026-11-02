@@ -10421,3 +10421,39 @@ body:has(.tab-bar) .contact-actions {
 	height: 18px;
 	color: var(--buy);
 }
+/* "Mua ngay" beside "Thêm vào giỏ" (owner 02/11/2026). Both stay the site red (owner 29/10): buying now is the filled
+   button, adding to the cart the outlined one, so the two do not read as one red block. */
+.buy-row {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 50px;
+}
+.button.buy.add-line,
+.button.buy.add-line.is-added {
+	background: var(--paper);
+	border-color: var(--buy);
+	color: var(--buy);
+}
+@media (hover: hover) {
+	.button.buy.add-line:hover:not(:disabled) {
+		background: var(--soft-sale);
+	}
+}
+@media (max-width: 999px) {
+	.product-sticky-buy {
+		display: grid;
+		grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr);
+		gap: 8px;
+		padding-inline: 12px;
+	}
+	.product-sticky-buy > div {
+		display: none;
+	}
+	.product-sticky-buy button {
+		padding-inline: 10px;
+		font-size: 13px;
+	}
+}
+@media (max-width: 359px) {
+	.product-sticky-buy .add-line svg {
+		display: none;
+	}
+}

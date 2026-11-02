@@ -9,9 +9,10 @@ import {
 	reduceCartLine,
 	removeCartLineChecked,
 	replaceCartLine,
+	setCartLine,
 	writableCartState,
 } from "./model";
-import { carrySkip } from "./selection";
+import { carrySkip, setSkipped } from "./selection";
 
 const key = "elimaz-cart-v1",
 	event = "elimaz-cart-change";
@@ -68,6 +69,24 @@ export async function addToCart(line: CartLine) {
 	}));
 	// Something just added is meant to be bought: it comes in ticked.
 	carrySkip(undefined, line.variantId);
+}
+/**
+ * "Mua ngay" on a product page (owner 02/11/2026): this line at the chosen quantity becomes the only ticked line, so
+ * checkout buys just it; the rest stays in the cart, unticked, for later.
+ */
+export async function buyNow(value: CartLine) {
+	let ids: string[] = [];
+	await changeCart((state) => {
+		const lines = setCartLine(state.lines, value);
+		ids = lines.map((l) => l.variantId);
+		return { ...state, lines };
+	});
+	setSkipped(
+		ids.filter((id) => id !== value.variantId),
+		true,
+		ids,
+	);
+	carrySkip(undefined, value.variantId);
 }
 export function useCart() {
 	const raw = useSyncExternalStore(subscribe, snapshot, () => "");

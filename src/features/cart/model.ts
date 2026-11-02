@@ -79,6 +79,16 @@ export function addCartLine(lines: CartLine[], value: CartLine) {
 			: [...lines, next],
 	}).lines;
 }
+/** "Mua ngay": the line at exactly this quantity (not added to what was there), keeping its place in the cart. */
+export function setCartLine(lines: CartLine[], value: CartLine) {
+	const next = line.parse(value);
+	return stored.parse({
+		version: 1,
+		lines: lines.some((l) => l.variantId === next.variantId)
+			? lines.map((l) => (l.variantId === next.variantId ? next : l))
+			: [...lines, next],
+	}).lines;
+}
 export function removeCartLine(lines: CartLine[], variantId: string) {
 	return lines.filter((l) => l.variantId !== variantId);
 }

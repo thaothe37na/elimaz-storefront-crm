@@ -15,15 +15,21 @@ for (const width of [390, 1440]) {
 	test(`add-to-cart buttons are red at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
 
-		// Product page: the main button, and on a phone the bottom bar.
+		// Product page: "Mua ngay" filled red and "Thêm vào giỏ" outlined red (owner 02/11), in the buy row and, on a
+		// phone, in the bottom bar.
 		await page.goto("/san-pham/chan-vay-chu-a-xoe");
-		const buy = page.locator(".buy-row .button");
-		expect(await colours(buy)).toEqual([RED, TEXT]);
+		const outlined = [TEXT, RED];
+		expect(await colours(page.locator(".buy-row .buy-now"))).toEqual([
+			RED,
+			TEXT,
+		]);
+		expect(await colours(page.locator(".buy-row .add-line"))).toEqual(outlined);
 		if (width < 1000) {
-			const dock = page.locator(".product-sticky-buy .button");
+			const dock = page.locator(".product-sticky-buy");
 			await page.evaluate(() => scrollBy(0, 1600));
 			await expect(dock).toBeVisible();
-			expect(await colours(dock)).toEqual([RED, TEXT]);
+			expect(await colours(dock.locator(".buy-now"))).toEqual([RED, TEXT]);
+			expect(await colours(dock.locator(".add-line"))).toEqual(outlined);
 		}
 
 		// Quick add from the list: a round bag button on the photo (mockup A), then faded red until a size is
