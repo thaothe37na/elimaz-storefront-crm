@@ -1,5 +1,5 @@
 "use client";
-import { Check, Gift } from "lucide-react";
+import { Check, ChevronDown, Gift } from "lucide-react";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { commerceRequest } from "../features/commerce/client";
@@ -140,31 +140,37 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 			<div className="birthday-gift-date">
 				<label>
 					Ngày sinh
-					<select
-						value={day}
-						onChange={(e) => (setDay(e.target.value), setError(""))}
-					>
-						<option value="">Chọn ngày</option>
-						{Array.from({ length: 31 }, (_, i) => (
-							<option key={i + 1} value={i + 1}>
-								{i + 1}
-							</option>
-						))}
-					</select>
+					<span className="select-wrap">
+						<select
+							value={day}
+							onChange={(e) => (setDay(e.target.value), setError(""))}
+						>
+							<option value="">Chọn ngày</option>
+							{Array.from({ length: 31 }, (_, i) => (
+								<option key={i + 1} value={i + 1}>
+									{i + 1}
+								</option>
+							))}
+						</select>
+						<ChevronDown aria-hidden="true" />
+					</span>
 				</label>
 				<label>
 					Tháng sinh
-					<select
-						value={month}
-						onChange={(e) => (setMonth(e.target.value), setError(""))}
-					>
-						<option value="">Chọn tháng</option>
-						{Array.from({ length: 12 }, (_, i) => (
-							<option key={i + 1} value={i + 1}>
-								Tháng {i + 1}
-							</option>
-						))}
-					</select>
+					<span className="select-wrap">
+						<select
+							value={month}
+							onChange={(e) => (setMonth(e.target.value), setError(""))}
+						>
+							<option value="">Chọn tháng</option>
+							{Array.from({ length: 12 }, (_, i) => (
+								<option key={i + 1} value={i + 1}>
+									Tháng {i + 1}
+								</option>
+							))}
+						</select>
+						<ChevronDown aria-hidden="true" />
+					</span>
 				</label>
 			</div>
 			<fieldset className="birthday-gift-channels">

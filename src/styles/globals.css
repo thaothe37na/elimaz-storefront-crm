@@ -10323,6 +10323,34 @@ body:has(.tab-bar) .contact-actions {
 	font-size: 14px;
 	font-weight: 400;
 }
+/* A native select with the site's own arrow, inset like the address picker's: browsers draw theirs flush with the
+   right border (Safari) or not at all once styled, so the arrow is drawn here and the text never runs under it. */
+.select-wrap {
+	position: relative;
+	display: block;
+	min-width: 0;
+}
+.select-wrap > select {
+	-webkit-appearance: none;
+	appearance: none;
+	padding-right: 38px;
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+.select-wrap > svg {
+	position: absolute;
+	top: 50%;
+	right: 12px;
+	width: 14px;
+	height: 14px;
+	transform: translateY(-50%);
+	color: var(--ink);
+	pointer-events: none;
+}
+.birthday-gift-date select:focus-visible {
+	outline: 1px solid var(--brand);
+	outline-offset: 0;
+}
 .birthday-gift-channels {
 	display: flex;
 	flex-direction: column;

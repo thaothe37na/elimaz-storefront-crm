@@ -203,6 +203,24 @@ for (const viewport of [
 		await expect(card.getByLabel("Thêm email (không bắt buộc)")).toBeVisible();
 		const box = await card.boundingBox();
 		expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+		// The arrow sits inside each select, clear of its right border, and the text never runs under it.
+		for (const name of ["Ngày sinh", "Tháng sinh"]) {
+			const select = card.getByLabel(name);
+			const arrow = select.locator("xpath=following-sibling::*[name()='svg']");
+			const [s, a] = [await select.boundingBox(), await arrow.boundingBox()];
+			expect(a!.x + a!.width).toBeLessThanOrEqual(s!.x + s!.width - 10);
+			expect(a!.y).toBeGreaterThan(s!.y);
+			expect(a!.y + a!.height).toBeLessThan(s!.y + s!.height);
+			expect(
+				await select.evaluate((el) => {
+					const c = getComputedStyle(el);
+					return [c.appearance, Number.parseFloat(c.paddingRight)];
+				}),
+			).toEqual(["none", 38]);
+		}
+		await card.screenshot({
+			path: test.info().outputPath(`birthday-card-${viewport.width}.png`),
+		});
 		expect(
 			await page.evaluate(
 				() => document.documentElement.scrollWidth <= innerWidth,
