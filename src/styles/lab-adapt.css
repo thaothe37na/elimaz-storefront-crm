@@ -925,12 +925,12 @@ body.shop {
 	font: 600 14px / 1.4 var(--body);
 	color: var(--s-ink);
 }
-/* Owner review 03/11 (2): the lab is a 1280px laptop shown scaled down. On a real laptop the banner keeps the lab's
-   proportions (600px tall at 1280px wide, less on narrower screens) instead of a fixed 600px that fills a small
-   screen, and its title scales with it. */
+/* Owner review 03/11: the banner is lower than the lab's fixed 600px and follows the screen width (owner chose
+   "cao vừa": 400px at 1000px wide, 480px from 1512px), so the first screen also shows what comes under it; the
+   title scales with it. */
 @media (min-width: 760px) {
 	.shop .hero2:not(.has-picture) .hero2-slide {
-		height: clamp(380px, 46.875vw, 600px);
+		height: clamp(340px, calc(243.75px + 15.625vw), 480px);
 	}
 	.shop .hero2 h1,
 	.shop .hero2 h2 {
