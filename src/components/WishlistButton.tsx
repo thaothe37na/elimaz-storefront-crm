@@ -1,7 +1,7 @@
 "use client";
-import { Heart } from "lucide-react";
 import { useState } from "react";
 import { toggleWishlist, useWishlist } from "../features/wishlist/store";
+import { Icon } from "./lab/Icon";
 export function WishlistButton({
 	slug,
 	variantId,
@@ -22,7 +22,7 @@ export function WishlistButton({
 	return (
 		<button
 			type="button"
-			className={`wishlist-button ${className}`}
+			className={`wishlist-button ${className}${saved ? " on" : ""}`}
 			aria-pressed={saved}
 			aria-label={(saved ? "Bỏ yêu thích " : "Yêu thích ") + name}
 			title={error ? "Chưa lưu được, thử lại" : undefined}
@@ -35,8 +35,17 @@ export function WishlistButton({
 				}
 			}}
 		>
-			<Heart aria-hidden="true" fill={saved ? "currentColor" : "none"} />
-			{withLabel && <span>{saved ? "Đã yêu thích" : "Yêu thích"}</span>}
+			{/* Lab hearts: the card's sits in a white circle (span), the product page's is a plain outlined button. */}
+			{withLabel ? (
+				<>
+					<Icon name="heart" />
+					<span>{saved ? "Đã yêu thích" : "Yêu thích"}</span>
+				</>
+			) : (
+				<span>
+					<Icon name="heart" />
+				</span>
+			)}
 		</button>
 	);
 }

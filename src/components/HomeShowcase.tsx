@@ -1,9 +1,9 @@
 "use client";
-import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { categoryScope, categoryTree } from "../features/catalog/category-tree";
 import { collectionHref } from "../features/catalog/collections";
 import type { Category, PublicProduct } from "../features/commerce/contracts";
+import { StateBlock } from "./lab/StateBlock";
 import { ProductCard } from "./ProductCard";
 import Link from "./SmartLink";
 export function HomeProducts({
@@ -18,26 +18,25 @@ export function HomeProducts({
 	const scope = category ? categoryScope(categories, category) : null;
 	const selected = items
 		.filter((p) => !scope || scope.has(p.categoryId))
-		.slice(0, 10);
+		.slice(0, 8);
+	// Lab "Thiết kế mới": a tab per top-level category, eight newest models.
 	return (
-		<section className="home-new" aria-labelledby="home-new-heading">
-			<div className="section-head">
+		<section className="sec wrapx home-new" aria-labelledby="home-new-heading">
+			<div className="sec-h">
 				<div>
-					<p className="kicker">DÀNH CHO TỦ ĐỒ CỦA BẠN</p>
-					<h2 id="home-new-heading">Thiết kế mới</h2>
+					<span className="eyebrow">Dành cho tủ đồ của bạn</span>
+					<h2 className="h-disp" id="home-new-heading">
+						Thiết kế mới
+					</h2>
 				</div>
-				<Link href={collectionHref("moi")} className="text-link">
-					Xem tất cả <ArrowRight size={16} aria-hidden="true" />
-				</Link>
+				<Link href={collectionHref("moi")}>Xem tất cả</Link>
 			</div>
-			<div
-				className="home-product-tabs"
-				aria-label="Chọn danh mục thiết kế mới"
-			>
+			<div className="chips" aria-label="Chọn danh mục thiết kế mới">
 				{[{ id: "", name: "Tất cả" }, ...categoryTree(categories)].map((c) => (
 					<button
 						key={c.id}
 						type="button"
+						className="chip"
 						aria-pressed={category === c.id}
 						onClick={() => setCategory(c.id)}
 					>
@@ -46,17 +45,23 @@ export function HomeProducts({
 				))}
 			</div>
 			{selected.length ? (
-				<div className="product-grid">
+				<div className="grid g-top product-grid">
 					{selected.map((p) => (
 						<ProductCard key={p.id} product={p} />
 					))}
 				</div>
 			) : (
-				<div className="home-category-empty">
-					<p>Danh mục đang được cập nhật.</p>
-					<Link href={`/san-pham?categoryId=${category}`} className="text-link">
-						Khám phá danh mục
-					</Link>
+				<div className="grid g-top">
+					<div className="span">
+						<StateBlock icon="box" title="Danh mục đang được cập nhật.">
+							<Link
+								href={`/san-pham?categoryId=${category}`}
+								className="btn btn-line"
+							>
+								Khám phá danh mục
+							</Link>
+						</StateBlock>
+					</div>
 				</div>
 			)}
 		</section>

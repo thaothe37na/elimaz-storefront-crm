@@ -1,10 +1,11 @@
 "use client";
-import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { rankForYou } from "../features/catalog/for-you";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { usePromotions, variantSale } from "../features/promotions/client";
 import { useWishlist } from "../features/wishlist/store";
+import { Icon } from "./lab/Icon";
+import { Price } from "./lab/Price";
 import Image from "./Photo";
 import { money, ProductCard } from "./ProductCard";
 import Link from "./SmartLink";
@@ -41,48 +42,12 @@ export type HeroSlide = {
 	}[];
 };
 
-/** Thumbnail, name and current price (flash price when one runs; checkout re-prices on the server). */
-export function MiniProduct({
-	product,
-	className = "mini-product",
-	sizes = "(min-width:1000px) 12vw, 30vw",
-}: {
-	product: PublicProduct;
-	className?: string;
-	sizes?: string;
-}) {
-	const promotions = usePromotions();
-	const color = Object.keys(product.galleryByColor)[0] ?? "";
-	const image = product.galleryByColor[color]?.[0];
-	const variant =
-		product.variants.find((v) => v.color === color) ?? product.variants[0];
-	const price = variant
-		? (variantSale(promotions, variant)?.price ?? variant.unitPrice)
-		: undefined;
-	return (
-		<Link
-			className={className}
-			href={
-				"/san-pham/" +
-				product.slug +
-				(color ? "?mau=" + encodeURIComponent(color) : "")
-			}
-		>
-			<span className="mini-product-image">
-				{image && <Image src={image.url} alt="" fill sizes={sizes} />}
-			</span>
-			<span className="mini-product-name">{product.name}</span>
-			{price !== undefined && <strong>{money(price)}</strong>}
-		</Link>
-	);
-}
-
 /**
  * One compact banner carousel across the page (owner 28/10: SHEIN-style, low enough that the first screen also shows
  * the categories and products; no tiles repeating the category menu). It moves on by itself every 3.5 seconds (owner
  * 28/10: "banner phải chạy carousel… chạy nhanh hơn chút"), restarting the count after any change. It does not stop
  * for a resting mouse (the owner read that as "không tự chạy"); it holds only while pressed or touched, while a
- * keyboard user is inside it, while the tab is hidden, and never moves for shoppers who turned motion off. Phones show two priced picks inside the banner on photo slides.
+ * keyboard user is inside it, while the tab is hidden, and never moves for shoppers who turned motion off.
  */
 const AUTOPLAY_MS = 3500;
 export function HomeHero({ slides }: { slides: HeroSlide[] }) {
@@ -113,9 +78,14 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 				: "smooth",
 		});
 	}
+	// Lab "Thanh lịch tối giản" banner (hero2): the slide's photos (laptop: three side by side) under the copy; admin
+	// banners show their products with ranks (trending) or the campaign badge, and today's price.
 	return (
 		<section
-			className="home-hero"
+			className={
+				"hero2 home-hero" +
+				(slides.some((x) => x.picture) ? " has-picture" : "")
+			}
 			aria-label="Nổi bật tại ELIMAZ"
 			onPointerDown={() => setHeld(true)}
 			onPointerUp={() => setHeld(false)}
@@ -128,9 +98,9 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 					setHeld(false);
 			}}
 		>
-			<div className="home-hero-banner" aria-roledescription="carousel">
+			<div className="hero2-banner" aria-roledescription="carousel">
 				<div
-					className="home-hero-track"
+					className="hero2-track"
 					ref={track}
 					onScroll={(e) => {
 						const node = e.currentTarget;
@@ -149,19 +119,19 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 						slide.picture ? (
 							<article
 								key={slide.href + index}
-								className="home-hero-slide is-picture"
+								className="hero2-slide is-picture home-hero-slide"
 								aria-label={`${index + 1} trên ${slides.length}`}
 								inert={index !== active}
 							>
 								{index === 0 && (
 									<h1 className="sr-only">{slide.picture.alt}</h1>
 								)}
-								<Link href={slide.href} className="home-hero-picture">
+								<Link href={slide.href} className="hero2-picture">
 									<picture>
 										<source
-											media="(min-width: 1000px)"
+											media="(min-width: 760px)"
 											srcSet={`${slide.picture.desktopSmall} 1200w, ${slide.picture.desktop} 2400w`}
-											sizes="1184px"
+											sizes="100vw"
 										/>
 										{/* The designer's picture is already sized and re-encoded at upload; next/image would crop or re-encode it again. */}
 										<img
@@ -177,107 +147,100 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 						) : (
 							<article
 								key={slide.href + index}
-								className={`home-hero-slide${slide.theme === "red" || slide.theme === "black" ? ` is-promo is-${slide.theme}` : ""}`}
+								className={`hero2-slide is-${slide.theme ?? "light"} home-hero-slide`}
 								aria-label={`${index + 1} trên ${slides.length}`}
 								inert={index !== active}
 							>
-								<Image
-									src={slide.image.url}
-									alt={slide.image.alt}
-									fill
-									priority={index === 0}
-									sizes="(min-width:1000px) 60vw, 100vw"
-								/>
-								<div className="home-hero-copy">
-									<p className="kicker">{slide.kicker}</p>
+								<div className="hero2-photos">
+									{slide.items?.length
+										? slide.items.map((i, rank) => (
+												<Link
+													key={i.slug}
+													href={"/san-pham/" + i.slug}
+													className="hero2-photo hero2-item"
+													tabIndex={rank ? -1 : undefined}
+													aria-label={`${slide.kind === "trending" ? `Top ${rank + 1}: ` : ""}${i.name}, ${money(i.price)}${i.compare ? `, giá gốc ${money(i.compare)}` : ""}`}
+												>
+													<Image
+														src={i.image.url}
+														alt=""
+														fill
+														priority={index === 0 && rank === 0}
+														sizes="(min-width:760px) 34vw, 100vw"
+													/>
+													{slide.kind === "trending" && (
+														<span className="hero2-rank" aria-hidden="true">
+															{rank + 1}
+														</span>
+													)}
+													{slide.kind === "campaign" && slide.badge && (
+														<span className="hero2-off" aria-hidden="true">
+															{slide.badge}
+														</span>
+													)}
+													<span className="hero2-price" aria-hidden="true">
+														<Price
+															price={i.compare ?? i.price}
+															sale={i.compare ? i.price : undefined}
+														/>
+													</span>
+												</Link>
+											))
+										: [
+												slide.image,
+												...slide.picks.map(
+													(p) => Object.values(p.galleryByColor)[0]?.[0],
+												),
+											]
+												.filter((i): i is { url: string; alt: string } => !!i)
+												.slice(0, 3)
+												.map((i, n) => (
+													<span key={i.url} className="hero2-photo">
+														<Image
+															src={i.url}
+															alt={n ? "" : i.alt}
+															fill
+															priority={index === 0 && n === 0}
+															sizes="(min-width:760px) 34vw, 100vw"
+														/>
+													</span>
+												))}
+								</div>
+								<div className="hero2-copy">
+									<p className="hero2-kicker">{slide.kicker}</p>
 									{index === 0 ? (
 										<h1>
-											<span>{slide.title[0]}</span>{" "}
-											<span>{slide.title[1]}</span>
+											<span>{slide.title[0]}</span>
+											{slide.title[1] && (
+												<>
+													{" "}
+													<em>{slide.title[1]}</em>
+												</>
+											)}
 										</h1>
 									) : (
 										<h2>
-											<span>{slide.title[0]}</span>{" "}
-											<span>{slide.title[1]}</span>
+											<span>{slide.title[0]}</span>
+											{slide.title[1] && (
+												<>
+													{" "}
+													<em>{slide.title[1]}</em>
+												</>
+											)}
 										</h2>
 									)}
-									{slide.badge && (
-										<p className="home-hero-badge">{slide.badge}</p>
-									)}
-									{slide.note && <p className="home-hero-note">{slide.note}</p>}
-									<Link href={slide.href} className="home-hero-cta">
-										{slide.cta} <ArrowRight size={16} aria-hidden="true" />
+									{slide.badge && <p className="hero2-badge">{slide.badge}</p>}
+									{slide.note && <p className="hero2-note">{slide.note}</p>}
+									<Link href={slide.href} className="hero2-cta">
+										{slide.cta} <Icon name="arrow" />
 									</Link>
 								</div>
-								{/* Desktop: the category's photos side by side, uncropped, beside the copy (a portrait photo
-							    stretched across a low banner showed only a collar). Admin banners show each product with
-							    its price instead. */}
-								{slide.items?.length ? (
-									<div className="home-hero-gallery">
-										{slide.items.map((i, rank) => (
-											<Link
-												key={i.slug}
-												href={"/san-pham/" + i.slug}
-												className="home-hero-item"
-												aria-label={`${i.name}, ${money(i.price)}${i.compare ? `, giá gốc ${money(i.compare)}` : ""}`}
-											>
-												<Image src={i.image.url} alt="" fill sizes="240px" />
-												{slide.kind === "trending" && (
-													<span className="home-hero-rank" aria-hidden="true">
-														{rank + 1}
-													</span>
-												)}
-												{slide.kind === "campaign" && slide.badge && (
-													<span className="home-hero-off" aria-hidden="true">
-														{slide.badge}
-													</span>
-												)}
-												<span className="home-hero-price" aria-hidden="true">
-													<strong
-														className={i.compare ? "sale-price" : undefined}
-													>
-														{money(i.price)}
-													</strong>
-													{i.compare && <s>{money(i.compare)}</s>}
-												</span>
-											</Link>
-										))}
-									</div>
-								) : (
-									<div className="home-hero-gallery" aria-hidden="true">
-										{[
-											slide.image,
-											...slide.picks.map(
-												(p) => Object.values(p.galleryByColor)[0]?.[0],
-											),
-										]
-											.filter((i): i is { url: string; alt: string } => !!i)
-											.slice(0, 3)
-											.map((i) => (
-												<span key={i.url}>
-													<Image src={i.url} alt="" fill sizes="240px" />
-												</span>
-											))}
-									</div>
-								)}
-								{slide.picks.length > 0 && (
-									<div className="home-hero-picks">
-										{slide.picks.map((p) => (
-											<MiniProduct
-												key={p.id}
-												product={p}
-												className="mini-product hero-pick"
-												sizes="80px"
-											/>
-										))}
-									</div>
-								)}
 							</article>
 						),
 					)}
 				</div>
 				{slides.length > 1 && (
-					<div className="home-hero-dots">
+					<div className="hero2-dots home-hero-dots">
 						{slides.map((slide, i) => (
 							<button
 								key={slide.href + i}
@@ -316,18 +279,28 @@ export function HomeForYou({ items }: { items: PublicProduct[] }) {
 	const list = rankForYou(items, seen).slice(0, 8);
 	if (!list.length) return null;
 	return (
-		<section className="home-for-you" aria-labelledby="home-for-you-heading">
-			<div className="section-head">
-				<h2 id="home-for-you-heading">Có thể bạn thích</h2>
+		<section
+			className="sec wrapx home-for-you"
+			aria-labelledby="home-for-you-heading"
+		>
+			<div className="sec-h">
+				<div>
+					<span className="eyebrow">Gợi ý cho bạn</span>
+					<h2 className="h-disp" id="home-for-you-heading">
+						Có thể bạn thích
+					</h2>
+				</div>
 			</div>
-			<div className="product-grid">
+			<div className="grid product-grid">
 				{list.map((p) => (
 					<ProductCard key={p.id} product={p} />
 				))}
 			</div>
-			<Link href="/san-pham" className="button secondary home-for-you-more">
-				Xem thêm sản phẩm
-			</Link>
+			<div className="center">
+				<Link href="/san-pham" className="btn btn-line">
+					Xem thêm sản phẩm
+				</Link>
+			</div>
 		</section>
 	);
 }

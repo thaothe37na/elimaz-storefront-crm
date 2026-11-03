@@ -1,6 +1,5 @@
 "use client";
 import * as Primitive from "@radix-ui/react-dialog";
-import { ShoppingBag, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { track } from "../features/analytics/track";
 import { addToCart, cartWriteMessage } from "../features/cart/store";
@@ -11,26 +10,12 @@ import { resolveVariant } from "../features/catalog/variant-selection";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { usePromotions, variantSale } from "../features/promotions/client";
 import { AddedToast } from "./AddedToast";
+import { Icon } from "./lab/Icon";
+import { Price } from "./lab/Price";
 import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
 
-/** Bag with a plus (home redesign mockup A, owner 29/10). */
-function BagPlus() {
-	return (
-		<svg
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="1.6"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			aria-hidden="true"
-		>
-			<path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2M12 11v5M9.5 13.5h5" />
-		</svg>
-	);
-}
 /** The shop's free-shipping threshold, published on <html> by the layout (absent = no free-shipping line). */
 const freeShip = () => {
 	const value = Number(document.documentElement.dataset.freeShip);
@@ -39,15 +24,15 @@ const freeShip = () => {
 
 /**
  * "Thêm nhanh" (approved 2026-10-24): a bag button on the card photo opens colour (as photos) and size, then adds
- * to the cart without leaving the list. Phones get a bottom sheet; from 1000px the panel opens over the card. A
- * model with one colour and one size in stock is added straight away.
+ * to the cart without leaving the list. Phones get a bottom sheet, laptops a side panel (lab "Thanh lịch tối giản").
+ * A model with one colour and one size in stock is added straight away.
  */
 export function QuickAdd({
 	product,
 	initialColor,
 	toast = true,
 	label = "Thêm",
-	className = "quick-add",
+	className = "quick tap quick-add",
 }: {
 	product: PublicProduct;
 	initialColor?: string;
@@ -70,8 +55,7 @@ export function QuickAdd({
 			variantId: string;
 			quantity: number;
 			at: number;
-		} | null>(null),
-		[anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
+		} | null>(null);
 	const trigger = useRef<HTMLButtonElement>(null);
 	const promotions = usePromotions();
 	// The same chart as the product page: chosen by the product's category in Nhanh, never guessed from its name.
@@ -133,17 +117,6 @@ export function QuickAdd({
 		setColor(first);
 		setSize("");
 		setError("");
-		const rect = trigger.current
-			?.closest(".product-card, .addon-card")
-			?.getBoundingClientRect();
-		setAnchor(
-			rect && matchMedia("(min-width:1000px)").matches
-				? {
-						top: Math.max(16, Math.min(rect.top, innerHeight - 460)),
-						left: Math.max(16, Math.min(rect.left, innerWidth - 376)),
-					}
-				: null,
-		);
 		setOpen(true);
 	}
 	return (
@@ -157,117 +130,157 @@ export function QuickAdd({
 				disabled={busy}
 				onClick={start}
 			>
-				<BagPlus />
-				{className !== "quick-add" && <span>{label}</span>}
+				{className.includes("quick-add") ? (
+					<span>
+						<Icon name="quickbag" />
+					</span>
+				) : (
+					<>
+						<Icon name="quickbag" />
+						<span>{label}</span>
+					</>
+				)}
 			</button>
+			{/* Lab quick sheet: photo, name, price and "Xem chi tiết" on top; colour photos and sizes; the add button
+			    with its price at the bottom. A bottom sheet on phones, a side panel on laptops. */}
 			<Primitive.Root open={open} onOpenChange={setOpen}>
 				<Primitive.Portal>
-					<Primitive.Overlay className="dialog-overlay quick-overlay" />
+					<Primitive.Overlay className="scrim quick-overlay" />
 					<Primitive.Content
-						className="dialog-content dialog-quick"
+						className="sheet k-sheet dialog-content dialog-quick"
 						aria-describedby={undefined}
-						style={anchor ? { top: anchor.top, left: anchor.left } : undefined}
 					>
-						<div className="quick-head">
-							{photo && <Image src={photo.url} alt="" width={64} height={86} />}
-							<div>
-								<Primitive.Title className="quick-title">
-									{product.name}
-								</Primitive.Title>
-								{price !== undefined && (
-									<p className="quick-price">{money(price)}</p>
-								)}
-								<Link
-									className="text-link"
-									href={
-										"/san-pham/" +
-										product.slug +
-										(color ? "?mau=" + encodeURIComponent(color) : "")
-									}
-								>
-									Xem chi tiết
-								</Link>
-							</div>
-							<Primitive.Close className="icon-button" aria-label="Đóng">
-								<X aria-hidden="true" />
-							</Primitive.Close>
-						</div>
-						<p className="quick-label">
-							Màu sắc: <b>{colorLabel(color)}</b>
-						</p>
-						<div className="quick-colors">
-							{colors.map((c) => {
-								const img = product.galleryByColor[c]?.[0];
-								const any = product.variants.some(
-									(v) => v.color === c && v.available > 0,
-								);
-								return (
-									<button
-										type="button"
-										key={c}
-										aria-pressed={color === c}
-										aria-label={"Chọn màu " + colorLabel(c)}
-										disabled={!any}
-										onClick={() => {
-											setColor(c);
-											if (!resolveVariant(product.variants, c, size)?.available)
-												setSize("");
-										}}
-									>
-										{img && (
-											<Image src={img.url} alt="" width={44} height={58} />
-										)}
-										<span>{colorLabel(c)}</span>
-									</button>
-								);
-							})}
-						</div>
-						<p className="quick-label">
-							Kích cỡ
-							{size && (
-								<>
-									: <b>{size}</b>
-								</>
-							)}
-							{size && sizeHint(chart, size) && <> · {sizeHint(chart, size)}</>}
-						</p>
-						<div className="size-choices quick-sizes">
-							{sizes.map((s) => {
-								const v = resolveVariant(product.variants, color, s);
-								return (
-									<button
-										type="button"
-										key={s}
-										aria-pressed={size === s}
-										aria-label={
-											"Chọn size " + s + (v?.available ? "" : " (hết hàng)")
+						<header className="sh-h">
+							<div className="qh">
+								<span className="th">
+									{photo && <Image src={photo.url} alt="" fill sizes="56px" />}
+								</span>
+								<span>
+									<Primitive.Title asChild>
+										<b>{product.name}</b>
+									</Primitive.Title>
+									{price !== undefined && (
+										<span className="pr">
+											<Price
+												price={shown?.unitPrice ?? price}
+												sale={
+													price < (shown?.unitPrice ?? price)
+														? price
+														: undefined
+												}
+											/>
+										</span>
+									)}
+									<Link
+										className="lnk"
+										href={
+											"/san-pham/" +
+											product.slug +
+											(color ? "?mau=" + encodeURIComponent(color) : "")
 										}
-										disabled={!v?.available}
-										onClick={() => setSize(s)}
 									>
-										{s}
-									</button>
-								);
-							})}
+										Xem chi tiết
+									</Link>
+								</span>
+							</div>
+							<Primitive.Close className="tap" aria-label="Đóng">
+								<Icon name="x" />
+							</Primitive.Close>
+						</header>
+						<div className="sh-b">
+							<div className="opt-h">
+								<span>
+									Màu sắc: <b>{colorLabel(color)}</b>
+								</span>
+							</div>
+							<div className="colors">
+								{colors.map((c) => {
+									const img = product.galleryByColor[c]?.[0];
+									const any = product.variants.some(
+										(v) => v.color === c && v.available > 0,
+									);
+									return (
+										<button
+											type="button"
+											key={c}
+											aria-pressed={color === c}
+											aria-label={"Chọn màu " + colorLabel(c)}
+											disabled={!any}
+											onClick={() => {
+												setColor(c);
+												if (
+													!resolveVariant(product.variants, c, size)?.available
+												)
+													setSize("");
+											}}
+										>
+											{img && <Image src={img.url} alt="" fill sizes="64px" />}
+										</button>
+									);
+								})}
+							</div>
+							<div className="opt-h">
+								<span>
+									Kích cỡ:{" "}
+									<b>
+										{size ? (
+											<>
+												{size}
+												{sizeHint(chart, size) && (
+													<>
+														{" · "}
+														<span className="muted">
+															{sizeHint(chart, size)}
+														</span>
+													</>
+												)}
+											</>
+										) : (
+											"Chọn kích cỡ"
+										)}
+									</b>
+								</span>
+							</div>
+							<div className="sizes size-choices quick-sizes">
+								{sizes.map((s) => {
+									const v = resolveVariant(product.variants, color, s);
+									return (
+										<button
+											type="button"
+											key={s}
+											className={v?.available ? "" : "so"}
+											aria-pressed={size === s}
+											aria-label={
+												"Chọn size " + s + (v?.available ? "" : " (hết hàng)")
+											}
+											disabled={!v?.available}
+											onClick={() => setSize(s)}
+										>
+											{s}
+										</button>
+									);
+								})}
+							</div>
+							{error && (
+								<p className="ferr field-error" role="alert">
+									{error}
+								</p>
+							)}
 						</div>
-						{error && (
-							<p className="field-error" role="alert">
-								{error}
-							</p>
-						)}
-						<button
-							type="button"
-							className="button buy w-full"
-							disabled={!variant?.available || busy}
-							onClick={() => variant && void add(variant.id)}
-						>
-							<ShoppingBag aria-hidden="true" />
-							{busy
-								? "Đang thêm…"
-								: variant
-									? "Thêm vào giỏ hàng"
-									: "Chọn size để thêm"}
-						</button>
+						<footer className="sh-f">
+							<button
+								type="button"
+								className="btn btn-buy wide button buy"
+								disabled={!variant?.available || busy}
+								onClick={() => variant && void add(variant.id)}
+							>
+								{busy
+									? "Đang thêm…"
+									: variant
+										? `Thêm vào giỏ hàng${price !== undefined ? " · " + money(price) : ""}`
+										: "Chọn size để thêm"}
+							</button>
+						</footer>
 					</Primitive.Content>
 				</Primitive.Portal>
 			</Primitive.Root>

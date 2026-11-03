@@ -1,21 +1,9 @@
 "use client";
 import * as Primitive from "@radix-ui/react-dialog";
-import {
-	ArrowLeft,
-	ArrowRight,
-	ArrowUpRight,
-	Check,
-	ChevronLeft,
-	ChevronRight,
-	PackageCheck,
-	Repeat,
-	ShoppingBag,
-	Truck,
-	X,
-} from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { track } from "../features/analytics/track";
-import { addToCart, cartWriteMessage } from "../features/cart/store";
+import { addToCart, buyNowAll, cartWriteMessage } from "../features/cart/store";
 import { sortSizes } from "../features/catalog/sizes";
 import { colorLabel } from "../features/catalog/swatch";
 import { resolveVariant } from "../features/catalog/variant-selection";
@@ -30,6 +18,8 @@ import {
 } from "../features/promotions/client";
 import type { ResolvedLook } from "../server/looks/rules";
 import { AddedToast } from "./AddedToast";
+import { Icon } from "./lab/Icon";
+import { Price } from "./lab/Price";
 import Image from "./Photo";
 import { money, ProductCard } from "./ProductCard";
 import Link from "./SmartLink";
@@ -50,7 +40,7 @@ function priceOf(p: PublicProduct, color: string, promos: Promos) {
 		list: best.v.unitPrice,
 	};
 }
-function Price({
+function LookPrice({
 	p,
 	color,
 	promos,
@@ -60,13 +50,7 @@ function Price({
 	promos: Promos;
 }) {
 	const { price, list } = priceOf(p, color, promos);
-	return price < list ? (
-		<span className="price sale-price">
-			{money(price)} <s>{money(list)}</s>
-		</span>
-	) : (
-		<span className="price">{money(price)}</span>
-	);
+	return <Price price={list} sale={price < list ? price : undefined} />;
 }
 /** "−30% đến 11/11" when a piece of the look is on a website campaign or flash sale with an end date. */
 function saleChip(look: ResolvedLook, promos: Promos) {
@@ -105,9 +89,10 @@ const draftFor = (look: ResolvedLook): Draft => ({
 });
 
 /**
- * "Hôm nay mặc gì?" (owner 29/10): occasion circles, then one look at a time — the model photo with a dot on each
- * piece, the pieces she wears, and "Mua cả bộ". One popup does the buying: the whole look with a size per piece (a
- * piece can be left out), or one piece's detail. On laptops the look fits one screen under the header.
+ * "Hôm nay mặc gì?" (lab "Thanh lịch tối giản", owner 03/11): occasion chips, then one look at a time — the model
+ * photo with a numbered dot on each piece, the pieces with their price, the look's total, and two buttons: add the
+ * look to the cart, or buy it now (straight to checkout with only these pieces ticked). One sheet does the buying: the
+ * whole look with a size per piece (a piece can be left out), or one piece's detail.
  */
 export function HomeLooks({
 	looks,
@@ -119,8 +104,10 @@ export function HomeLooks({
 	freeShipThreshold?: number;
 }) {
 	const promos = usePromotions();
+	const router = useRouter();
 	const [cur, setCur] = useState(0);
 	const [open, setOpen] = useState(false);
+	const [mode, setMode] = useState<"add" | "buy">("add");
 	const [view, setView] = useState<"set" | number>("set");
 	const [draft, setDraft] = useState<Draft>(() => draftFor(looks[0]));
 	const [need, setNeed] = useState<number[]>([]);
@@ -152,7 +139,8 @@ export function HomeLooks({
 				behavior: "smooth",
 			});
 	}
-	function openPop(v: "set" | number) {
+	function openPop(v: "set" | number, m: "add" | "buy" = "add") {
+		setMode(m);
 		setView(v);
 		setNeed([]);
 		setNote(null);
@@ -178,8 +166,13 @@ export function HomeLooks({
 				j,
 				v: variantOf(j) as PublicVariant,
 			}));
-			for (const { v } of lines)
-				await addToCart({ variantId: v.id, quantity: 1 });
+			if (mode === "buy")
+				await buyNowAll(
+					lines.map(({ v }) => ({ variantId: v.id, quantity: 1 })),
+				);
+			else
+				for (const { v } of lines)
+					await addToCart({ variantId: v.id, quantity: 1 });
 			track("add_to_cart", {
 				value: lines.reduce(
 					(t, { v }) => t + (variantSale(promos, v)?.price ?? v.unitPrice),
@@ -194,6 +187,10 @@ export function HomeLooks({
 					quantity: 1,
 				})),
 			});
+			if (mode === "buy") {
+				router.push("/dat-hang");
+				return;
+			}
 			setOpen(false);
 			setDraft(draftFor(look));
 			const first = lines[0];
@@ -211,13 +208,13 @@ export function HomeLooks({
 			setBusy(false);
 		}
 	}
-	const sizeRow = (j: number) => {
+	const sizeRow = (j: number, small = false) => {
 		const p = look.items[j].product,
 			color = draft.color[j];
 		return (
 			<>
 				<div
-					className={"looks-sizes" + (need.includes(j) ? " is-needed" : "")}
+					className={"sizes looks-sizes" + (small ? " sm" : "")}
 					role="group"
 					aria-label={`Size ${p.name}`}
 				>
@@ -228,9 +225,10 @@ export function HomeLooks({
 							<button
 								type="button"
 								key={s}
-								className={out ? "is-out" : undefined}
+								className={out ? "so is-out" : undefined}
 								aria-pressed={draft.size[j] === s}
 								aria-label={`Size ${s}${out ? " (hết hàng)" : ""}`}
+								disabled={!draft.on[j]}
 								onClick={() => {
 									if (out) {
 										setNote({ index: j, size: s });
@@ -250,15 +248,19 @@ export function HomeLooks({
 					})}
 				</div>
 				{note?.index === j && (
-					<p className="looks-note">
+					<small className="muted">
 						Size {note.size} đang hết.{" "}
-						<a href={zalo} target="_blank" rel="noreferrer">
+						<a href={zalo} target="_blank" rel="noreferrer" className="lnk">
 							Nhắn Zalo ELIMAZ
 						</a>{" "}
 						để hỏi khi nào có lại.
-					</p>
+					</small>
 				)}
-				{need.includes(j) && <p className="looks-note">Chọn size trước nhé</p>}
+				{draft.on[j] && !draft.size[j] && (
+					<small className={need.includes(j) ? "ferr" : "muted"}>
+						Chọn size trước nhé
+					</small>
+				)}
 			</>
 		);
 	};
@@ -282,57 +284,56 @@ export function HomeLooks({
 	const moreHref = more[0]
 		? `/san-pham?categoryId=${encodeURIComponent(more[0].categoryId)}`
 		: "/san-pham";
-	const trust = (
-		<p className="looks-trust">
-			{freeShipThreshold ? (
-				<span>
-					<Truck aria-hidden="true" />
-					Miễn phí giao từ {money(freeShipThreshold)}
-				</span>
-			) : null}
-			<span>
-				<Repeat aria-hidden="true" />
-				Đổi size 7 ngày
-			</span>
-			<span>
-				<PackageCheck aria-hidden="true" />
-				Kiểm hàng khi nhận
-			</span>
-		</p>
-	);
 	const detail = typeof view === "number" ? look.items[view] : undefined;
+	const pieceHref = (i: ResolvedLook["items"][number]) =>
+		`/san-pham/${i.product.slug}?mau=${encodeURIComponent(i.color)}`;
+	const sheetTitle = detail
+		? detail.product.name
+		: many
+			? mode === "buy"
+				? "Mua ngay cả bộ"
+				: "Mua cả bộ"
+			: "Chọn size";
 
 	return (
-		<section className="home-looks" aria-labelledby="home-looks-heading">
-			<div className="section-head">
-				<h2 id="home-looks-heading">
-					Hôm nay <em>mặc gì?</em>
-				</h2>
-			</div>
-			<div
-				className="looks-tabs"
-				role="tablist"
-				aria-label="Chọn dịp"
-				ref={tabs}
-			>
-				{looks.map((l, k) => (
-					<button
-						type="button"
-						role="tab"
-						key={l.id}
-						aria-selected={k === cur}
-						onClick={() => show(k)}
+		<section
+			className="sec wrapx look3 home-looks"
+			aria-labelledby="home-looks-heading"
+		>
+			<div className="l3-grid">
+				<div className="l3-head">
+					<span className="eyebrow" id="home-looks-heading">
+						Hôm nay mặc gì?
+					</span>
+					<div
+						className="chips"
+						role="tablist"
+						aria-label="Chọn dịp"
+						ref={tabs}
 					>
-						<span className="looks-ring">
-							<Image src={l.photo.url} alt="" fill sizes="64px" />
-						</span>
-						<span>{l.name}</span>
-					</button>
-				))}
-			</div>
-			<div className="looks-panel" role="tabpanel" key={look.id}>
+						{looks.map((l, k) => (
+							<button
+								type="button"
+								role="tab"
+								key={l.id}
+								className="chip"
+								aria-selected={k === cur}
+								aria-pressed={k === cur}
+								onClick={() => show(k)}
+							>
+								{l.name}
+							</button>
+						))}
+					</div>
+					<h2 className="h-disp">{look.title}</h2>
+					<p className="l3-meta">
+						{look.model ? `${look.model} · ` : ""}
+						{look.items.length} món
+					</p>
+				</div>
 				<div
-					className="looks-photo"
+					className="l3-photo looks-photo"
+					role="tabpanel"
 					onTouchStart={(e) => {
 						if (!(e.target as HTMLElement).closest("button"))
 							touch.current = e.touches[0].clientX;
@@ -346,160 +347,178 @@ export function HomeLooks({
 					}}
 				>
 					<Image
+						key={look.id}
 						src={look.photo.url}
 						alt={look.photo.alt}
 						fill
-						sizes="(min-width:900px) 448px, 100vw"
+						sizes="(min-width:760px) 480px, 100vw"
 					/>
-					{chip && <span className="looks-chip">{chip}</span>}
 					{look.items.map((i, j) => (
 						<button
 							type="button"
 							key={i.product.id}
-							className="looks-dot"
+							className="spot"
 							style={{ left: `${i.x}%`, top: `${i.y}%` }}
 							aria-label={`Xem ${i.product.name}`}
 							onClick={() => openPop(j)}
-						/>
+						>
+							<i>{j + 1}</i>
+						</button>
 					))}
+					{chip && <span className="lchip">{chip}</span>}
 					{looks.length > 1 && (
-						<>
+						<div className="l3-nav">
 							<button
 								type="button"
-								className="looks-step prev"
+								className="tap"
 								aria-label="Dịp trước"
 								onClick={() => show(cur - 1)}
 							>
-								<ChevronLeft aria-hidden="true" />
+								<Icon name="back" />
 							</button>
+							<span>
+								{cur + 1} / {looks.length}
+							</span>
 							<button
 								type="button"
-								className="looks-step next"
+								className="tap"
 								aria-label="Dịp sau"
 								onClick={() => show(cur + 1)}
 							>
-								<ChevronRight aria-hidden="true" />
+								<Icon name="right" />
 							</button>
-						</>
+						</div>
 					)}
-					<div className="looks-foot">
-						{look.model ? (
-							<span className="looks-model">{look.model}</span>
-						) : (
-							<span />
-						)}
-						<button
-							type="button"
-							className="looks-buyall"
-							onClick={() => openPop("set")}
-						>
-							<ShoppingBag aria-hidden="true" />
-							{many ? `Mua cả bộ · ${look.items.length} món` : "Chọn size"}
-						</button>
-					</div>
 				</div>
-				<div className="looks-info">
-					<p className="looks-kicker">{look.name}</p>
-					<h3>{look.title}</h3>
-					<div className="looks-pieces">
+				<div className="l3-body">
+					<ol className="l3-pieces">
 						{look.items.map((i, j) => {
 							const img = photoOf(i.product, i.color);
+							const sizes = sizesOf(i.product, i.color);
 							return (
-								<button
-									type="button"
-									key={i.product.id}
-									className="looks-piece"
-									onClick={() => openPop(j)}
-								>
-									{img && <Image src={img.url} alt="" width={72} height={96} />}
-									<span>
-										<span className="looks-piece-name">
-											{many && <span className="looks-num">{j + 1}</span>}
-											{i.product.name} · {colorLabel(i.color)}
-										</span>
-										<Price p={i.product} color={i.color} promos={promos} />
-									</span>
-									<span className="looks-go">
-										Chi tiết
-										<ChevronRight aria-hidden="true" />
-									</span>
-								</button>
+								<li key={i.product.id} className="looks-piece">
+									<Link
+										href={pieceHref(i)}
+										className="th"
+										aria-label={i.product.name}
+									>
+										{img && <Image src={img.url} alt="" fill sizes="88px" />}
+										<i>{j + 1}</i>
+									</Link>
+									<div>
+										<div className="l3-top">
+											<b className="nm">{i.product.name}</b>
+											<Link href={pieceHref(i)} className="lnk">
+												Chi tiết
+											</Link>
+										</div>
+										<div className="pr">
+											<LookPrice
+												p={i.product}
+												color={i.color}
+												promos={promos}
+											/>
+										</div>
+										<small>
+											{colorLabel(i.color)}
+											{sizes.length
+												? ` · Size ${sizes[0]}${sizes.length > 1 ? "–" + sizes[sizes.length - 1] : ""}`
+												: ""}
+										</small>
+									</div>
+								</li>
 							);
 						})}
-					</div>
-					<div className="looks-cta">
+					</ol>
+					{many && (
+						<div className="l3-total">
+							<span>Cả bộ · {look.items.length} món</span>
+							<span>
+								<Price
+									price={whole.list}
+									sale={whole.price < whole.list ? whole.price : undefined}
+								/>
+							</span>
+						</div>
+					)}
+					<div className="l3-btns looks-cta">
 						<button
 							type="button"
-							className="button buy"
-							onClick={() => openPop("set")}
+							className="btn btn-line-buy button"
+							onClick={() => openPop("set", "add")}
 						>
-							<ShoppingBag aria-hidden="true" />
-							{many ? "Mua cả bộ" : "Chọn size"} · {money(whole.price)}
-							{whole.price < whole.list && <s>{money(whole.list)}</s>}
+							<Icon name="bag" /> {many ? "Thêm cả bộ vào giỏ" : "Thêm vào giỏ"}
 						</button>
-						{trust}
+						<button
+							type="button"
+							className="btn btn-buy"
+							onClick={() => openPop("set", "buy")}
+						>
+							Mua ngay
+						</button>
 					</div>
+					<p className="trustline">
+						<Icon name="swap" /> Đổi size 7 ngày{" "}
+						<span aria-hidden="true">·</span> <Icon name="box" /> Kiểm hàng khi
+						nhận <span aria-hidden="true">·</span>{" "}
+						<a href={zalo} target="_blank" rel="noreferrer" className="lnk">
+							Hỏi size qua Zalo
+						</a>
+					</p>
 				</div>
 			</div>
 			{more.length > 0 && (
-				<div className="looks-more">
-					<div className="section-head">
-						<h3>Thêm lựa chọn cho dịp này</h3>
-						<Link href={moreHref} className="text-link">
-							Xem tất cả
-							<ArrowRight aria-hidden="true" />
-						</Link>
+				<>
+					<div className="sec-h small more-h">
+						<b>Thêm lựa chọn cho dịp này</b>
+						<Link href={moreHref}>Xem tất cả</Link>
 					</div>
-					<div className="looks-more-row">
+					<div className="rail">
 						{more.map((p) => (
 							<ProductCard key={p.id} product={p} />
 						))}
 					</div>
-				</div>
+				</>
 			)}
 			<Primitive.Root open={open} onOpenChange={setOpen}>
 				<Primitive.Portal>
-					<Primitive.Overlay className="dialog-overlay" />
+					<Primitive.Overlay className="scrim" />
 					<Primitive.Content
-						className="dialog-content looks-dialog"
+						className="sheet k-sheet dialog-content looks-dialog"
 						aria-describedby={undefined}
 					>
-						<div className="looks-dialog-head">
+						<header className="sh-h">
 							{detail && many ? (
-								<button
-									type="button"
-									className="looks-back"
-									onClick={() => setView("set")}
-								>
-									<ArrowLeft aria-hidden="true" />
-									Cả bộ ({look.items.length} món)
-								</button>
+								<>
+									<button
+										type="button"
+										className="tap"
+										aria-label={`Cả bộ (${look.items.length} món)`}
+										onClick={() => setView("set")}
+									>
+										<Icon name="back" />
+									</button>
+									<h2 aria-hidden="true">Cả bộ ({look.items.length} món)</h2>
+									<Primitive.Title className="sr-only">
+										{sheetTitle}
+									</Primitive.Title>
+								</>
 							) : (
-								<div>
-									<p className="looks-kicker">{look.name}</p>
-									{!detail && (
-										<Primitive.Title className="looks-dialog-title">
-											{many ? "Mua cả bộ" : "Chọn size"}
-										</Primitive.Title>
-									)}
-								</div>
-							)}
-							{detail && (
-								<Primitive.Title className="sr-only">
-									{detail.product.name}
+								<Primitive.Title asChild>
+									<h2>{sheetTitle}</h2>
 								</Primitive.Title>
 							)}
-							<Primitive.Close className="icon-button" aria-label="Đóng">
-								<X aria-hidden="true" />
+							<Primitive.Close className="tap" aria-label="Đóng">
+								<Icon name="x" />
 							</Primitive.Close>
-						</div>
-						<div className="looks-dialog-body">
+						</header>
+						<div className="sh-b">
 							{detail && typeof view === "number" ? (
 								<LookDetail
 									item={detail}
 									color={draft.color[view]}
 									promos={promos}
-									model={look.model}
+									title={look.title}
 									sizes={sizeRow(view)}
 									onColor={(c) =>
 										setDraft((d) => ({
@@ -516,138 +535,125 @@ export function HomeLooks({
 									}
 								/>
 							) : (
-								look.items.map((i, j) => {
-									const img = photoOf(i.product, draft.color[j]);
-									return (
-										<div
-											key={i.product.id}
-											className={"looks-row" + (draft.on[j] ? "" : " is-off")}
-										>
-											{many ? (
-												<button
-													type="button"
-													role="checkbox"
-													className="looks-tick"
-													aria-checked={draft.on[j]}
-													aria-label={`Mua ${i.product.name}`}
-													onClick={() => {
-														setNeed((n) => n.filter((x) => x !== j));
-														setDraft((d) => ({
-															...d,
-															on: d.on.map((x, k) => (k === j ? !x : x)),
-														}));
-													}}
-												>
-													<Check aria-hidden="true" />
-												</button>
-											) : (
-												<span />
-											)}
-											<button
-												type="button"
-												className="looks-thumb"
-												aria-label={`Xem chi tiết ${i.product.name}`}
-												onClick={() => setView(j)}
+								<>
+									{look.items.map((i, j) => {
+										const img = photoOf(i.product, draft.color[j]);
+										return (
+											<div
+												key={i.product.id}
+												className={"lk looks-row" + (draft.on[j] ? "" : " off")}
 											>
-												{img && (
-													<Image src={img.url} alt="" width={64} height={85} />
+												{many ? (
+													<label className="lchk">
+														<input
+															type="checkbox"
+															checked={draft.on[j]}
+															aria-label={`Mua ${i.product.name}`}
+															onChange={() => {
+																setNeed((n) => n.filter((x) => x !== j));
+																setDraft((d) => ({
+																	...d,
+																	on: d.on.map((x, k) => (k === j ? !x : x)),
+																}));
+															}}
+														/>
+													</label>
+												) : (
+													<span />
 												)}
-											</button>
-											<div>
-												<p className="looks-row-name">
-													{i.product.name} · {colorLabel(draft.color[j])}
-												</p>
-												<Price
-													p={i.product}
-													color={draft.color[j]}
-													promos={promos}
-												/>
 												<button
 													type="button"
-													className="text-link looks-detail-link"
+													className="th"
+													aria-label={`Xem chi tiết ${i.product.name}`}
 													onClick={() => setView(j)}
 												>
-													Xem chi tiết
-													<ArrowRight aria-hidden="true" />
+													{img && (
+														<Image src={img.url} alt="" fill sizes="64px" />
+													)}
 												</button>
-												{sizeRow(j)}
+												<div>
+													<button
+														type="button"
+														className="lkn"
+														onClick={() => setView(j)}
+													>
+														{i.product.name} · {colorLabel(draft.color[j])}
+													</button>
+													<span className="pr">
+														<LookPrice
+															p={i.product}
+															color={draft.color[j]}
+															promos={promos}
+														/>
+													</span>
+													{sizeRow(j, true)}
+												</div>
 											</div>
-										</div>
-									);
-								})
-							)}
-						</div>
-						<div className="looks-dialog-foot">
-							{error && (
-								<p className="field-error" role="alert">
-									{error}
-								</p>
-							)}
-							{detail && typeof view === "number" ? (
-								<>
-									<button
-										type="button"
-										className="button buy w-full"
-										disabled={busy}
-										onClick={() => void add([view])}
-									>
-										<ShoppingBag aria-hidden="true" />
-										{busy
-											? "Đang thêm…"
-											: `Thêm vào giỏ · ${money(priceOf(detail.product, draft.color[view], promos).price)}`}
-									</button>
-									{many && (
-										<button
-											type="button"
-											className="button secondary w-full"
-											onClick={() => setView("set")}
+										);
+									})}
+									<p className="trustline">
+										{freeShipThreshold
+											? `Miễn phí giao từ ${money(freeShipThreshold)} · `
+											: ""}
+										Đổi size 7 ngày ·{" "}
+										<a
+											href={zalo}
+											target="_blank"
+											rel="noreferrer"
+											className="lnk"
 										>
-											Mua cả bộ ({look.items.length} món)
-										</button>
-									)}
-								</>
-							) : (
-								<>
-									<p className="looks-sum">
-										<span>{totals.n} món</span>
-										<span>
-											{totals.price < totals.list && (
-												<s>{money(totals.list)}</s>
-											)}
-											<b>{money(totals.price)}</b>
-										</span>
-									</p>
-									<button
-										type="button"
-										className="button buy w-full"
-										disabled={busy || totals.n === 0}
-										onClick={() =>
-											void add(draft.on.flatMap((on, j) => (on ? [j] : [])))
-										}
-									>
-										<ShoppingBag aria-hidden="true" />
-										{busy
-											? "Đang thêm…"
-											: totals.n
-												? `Thêm ${totals.n} món vào giỏ`
-												: "Chọn ít nhất 1 món"}
-									</button>
-									<p className="looks-trust">
-										<span>
-											<Repeat aria-hidden="true" />
-											Đổi size 7 ngày
-										</span>
-										<span>
-											<PackageCheck aria-hidden="true" />
-											Kiểm hàng khi nhận
-										</span>
-										<a href={zalo} target="_blank" rel="noreferrer">
 											Hỏi size qua Zalo
 										</a>
 									</p>
 								</>
 							)}
+							{error && (
+								<p className="ferr field-error" role="alert">
+									{error}
+								</p>
+							)}
 						</div>
+						<footer className="sh-f">
+							{detail && typeof view === "number" ? (
+								<button
+									type="button"
+									className="btn btn-buy wide button buy"
+									disabled={busy}
+									onClick={() => void add([view])}
+								>
+									{busy
+										? mode === "buy"
+											? "Đang chuyển…"
+											: "Đang thêm…"
+										: `${mode === "buy" ? "Mua ngay" : "Thêm vào giỏ"} · ${money(priceOf(detail.product, draft.color[view], promos).price)}`}
+								</button>
+							) : (
+								<>
+									<span className="lktot">
+										<small>{totals.n} món</small>
+										<b className="money">{money(totals.price)}</b>
+									</span>
+									<button
+										type="button"
+										className="btn btn-buy button buy"
+										disabled={busy || totals.n === 0}
+										onClick={() =>
+											void add(draft.on.flatMap((on, j) => (on ? [j] : [])))
+										}
+									>
+										{busy
+											? mode === "buy"
+												? "Đang chuyển…"
+												: "Đang thêm…"
+											: totals.n
+												? mode === "buy"
+													? `Mua ngay ${totals.n} món`
+													: `Thêm ${totals.n} món vào giỏ`
+												: "Chọn ít nhất 1 món"}
+									</button>
+								</>
+							)}
+						</footer>
 					</Primitive.Content>
 				</Primitive.Portal>
 			</Primitive.Root>
@@ -664,72 +670,57 @@ export function HomeLooks({
 	);
 }
 
-/** One piece inside the popup: its photos in the chosen colour, colours, sizes and a link to the full page. */
+/** One piece inside the sheet (lab detail view): its photos in the chosen colour, colours, sizes, the full page. */
 function LookDetail({
 	item,
 	color,
 	promos,
-	model,
+	title,
 	sizes,
 	onColor,
 }: {
 	item: ResolvedLook["items"][number];
 	color: string;
 	promos: Promos;
-	model?: string;
+	title: string;
 	sizes: React.ReactNode;
 	onColor: (color: string) => void;
 }) {
 	const p = item.product;
 	const photos =
 		p.galleryByColor[color] ?? Object.values(p.galleryByColor)[0] ?? [];
-	const [frame, setFrame] = useState(0);
 	const colors = [...new Set(p.variants.map((v) => v.color))];
 	return (
-		<div className="looks-detail">
-			<div className="looks-gallery">
-				<div
-					className="looks-gallery-strip"
-					onScroll={(e) => {
-						const el = e.currentTarget;
-						setFrame(Math.round(el.scrollLeft / el.clientWidth));
-					}}
-				>
-					{photos.map((img) => (
-						<div key={img.url} className="looks-gallery-frame">
-							<Image
-								src={img.url}
-								alt={img.alt}
-								fill
-								sizes="(min-width:900px) 300px, 100vw"
-							/>
-						</div>
-					))}
-				</div>
-				{photos.length > 1 && (
-					<span className="looks-gallery-dots" aria-hidden="true">
-						{photos.map((img, i) => (
-							<i key={img.url} className={i === frame ? "is-on" : undefined} />
-						))}
+		<>
+			<div className="lkg">
+				{photos.map((img) => (
+					<span key={img.url}>
+						<Image
+							src={img.url}
+							alt={img.alt}
+							fill
+							sizes="(min-width:760px) 300px, 70vw"
+						/>
 					</span>
-				)}
+				))}
 			</div>
-			<div>
-				<h3>{p.name}</h3>
-				<Price p={p} color={color} promos={promos} />
-				{model && (
-					<p className="looks-model-line">
-						Ảnh bộ phối: {model.replace("Mẫu", "người mẫu")}
-					</p>
-				)}
-				<p className="looks-label">
+			<p className="muted sm">Ảnh bộ phối: {title}</p>
+			<b>{p.name}</b>
+			<span className="pr">
+				<LookPrice p={p} color={color} promos={promos} />
+			</span>
+			<div className="opt-h">
+				<span>
 					Màu: <b>{colorLabel(color)}</b>
-				</p>
-				<div className="looks-colors">
+				</span>
+			</div>
+			{colors.length > 1 && (
+				<div className="chips wrap">
 					{colors.map((c) => (
 						<button
 							type="button"
 							key={c}
+							className="chip"
 							aria-pressed={c === color}
 							disabled={
 								!p.variants.some((v) => v.color === c && v.available > 0)
@@ -740,16 +731,17 @@ function LookDetail({
 						</button>
 					))}
 				</div>
-				<p className="looks-label">Size</p>
-				{sizes}
-				<Link
-					className="text-link looks-full"
-					href={`/san-pham/${p.slug}?mau=${encodeURIComponent(color)}`}
-				>
-					Xem trang sản phẩm đầy đủ
-					<ArrowUpRight aria-hidden="true" />
-				</Link>
+			)}
+			<div className="opt-h">
+				<span>Size</span>
 			</div>
-		</div>
+			{sizes}
+			<Link
+				className="lnk"
+				href={`/san-pham/${p.slug}?mau=${encodeURIComponent(color)}`}
+			>
+				Xem trang sản phẩm đầy đủ
+			</Link>
+		</>
 	);
 }

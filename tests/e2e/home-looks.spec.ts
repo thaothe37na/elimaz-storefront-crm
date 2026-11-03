@@ -38,8 +38,10 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 		(p) => p.inStock && p.colors.some((c) => c.photos.length),
 	);
 	const top = usable[0];
-	const bottom = usable.find((p) => p.categoryId !== top.categoryId) ?? usable[1];
-	const color = (p: AdminProduct) => p.colors.find((c) => c.photos.length) as AdminProduct["colors"][number];
+	const bottom =
+		usable.find((p) => p.categoryId !== top.categoryId) ?? usable[1];
+	const color = (p: AdminProduct) =>
+		p.colors.find((c) => c.photos.length) as AdminProduct["colors"][number];
 	const look = {
 		id: "0b6f3a1c-2d4e-4f5a-8b6c-7d8e9f0a1b2c",
 		enabled: true,
@@ -56,7 +58,13 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 	};
 	const saved = await save(data.revision, [
 		look,
-		{ ...look, id: "1c7a4b2d-3e5f-4a6b-9c7d-8e9f0a1b2c3d", name: "Họp quan trọng", items: [look.items[0]], photo: color(top).photos[0].url },
+		{
+			...look,
+			id: "1c7a4b2d-3e5f-4a6b-9c7d-8e9f0a1b2c3d",
+			name: "Họp quan trọng",
+			items: [look.items[0]],
+			photo: color(top).photos[0].url,
+		},
 	]);
 	expect(saved.status()).toBe(200);
 	const revision = (await saved.json()).data.revision;
@@ -71,12 +79,22 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 		await page.goto("/");
 		const section = page.getByRole("region", { name: "Hôm nay mặc gì?" });
 		await expect(section).toBeVisible();
-		// The occasions take the category circles' place.
-		await expect(page.getByRole("navigation", { name: "Danh mục" })).toHaveCount(0);
-		await expect(section.getByRole("tab", { name: "Đi làm ngày thường" })).toHaveAttribute("aria-selected", "true");
+		// Lab "Thanh lịch tối giản · bản đầy đủ" (owner 03/11): the looks come first, the category tiles follow.
+		await expect(
+			page.getByRole("navigation", { name: "Danh mục" }),
+		).toBeVisible();
+		await expect(
+			section.getByRole("tab", { name: "Đi làm ngày thường" }),
+		).toHaveAttribute("aria-selected", "true");
 		await expect(section.getByText("Mẫu 1m62 · size S")).toBeVisible();
-		await expect(section.getByRole("button", { name: `Xem ${top.name}` })).toBeVisible();
-		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+		await expect(
+			section.getByRole("button", { name: `Xem ${top.name}` }),
+		).toBeVisible();
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
 		if (width >= 1000) {
 			// The whole look fits one laptop screen under the sticky header.
 			await section.scrollIntoViewIfNeeded();
@@ -90,32 +108,76 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 		}
 
 		// Buy the whole look: no size yet → nudged; leave one piece out → one line added.
-		await section.getByRole("button", { name: /Mua cả bộ · 2 món/ }).click();
+		await section.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
 		const dialog = page.getByRole("dialog");
-		await expect(dialog.getByRole("heading", { name: "Mua cả bộ" })).toBeVisible();
+		await expect(
+			dialog.getByRole("heading", { name: "Mua cả bộ" }),
+		).toBeVisible();
 		await dialog.getByRole("button", { name: "Thêm 2 món vào giỏ" }).click();
 		await expect(dialog.getByText("Chọn size trước nhé").first()).toBeVisible();
 		await dialog.getByRole("checkbox", { name: `Mua ${bottom.name}` }).click();
-		await dialog.locator(".looks-row").first().locator(".looks-sizes button:not(.is-out)").first().click();
+		await dialog
+			.locator(".looks-row")
+			.first()
+			.locator(".looks-sizes button:not(.is-out)")
+			.first()
+			.click();
 		await dialog.getByRole("button", { name: "Thêm 1 món vào giỏ" }).click();
 		await expect(dialog).toHaveCount(0);
-		await expect(page.getByRole("status").getByText(/Đã thêm/).first()).toBeVisible();
+		await expect(
+			page
+				.getByRole("status")
+				.getByText(/Đã thêm/)
+				.first(),
+		).toBeVisible();
 
-		// One piece's detail opens in the same popup; "Cả bộ" goes back to the whole look.
-		await section.locator(".looks-piece").nth(1).click();
-		await expect(dialog.getByRole("link", { name: /Xem trang sản phẩm đầy đủ/ })).toHaveAttribute("href", /\/san-pham\//);
+		// One piece's detail opens in the same sheet; "Cả bộ" goes back to the whole look.
+		await section.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
+		await dialog
+			.getByRole("button", { name: `Xem chi tiết ${bottom.name}` })
+			.click();
+		await expect(
+			dialog.getByRole("link", { name: /Xem trang sản phẩm đầy đủ/ }),
+		).toHaveAttribute("href", /\/san-pham\//);
 		await dialog.getByRole("button", { name: /Cả bộ \(2 món\)/ }).click();
-		await expect(dialog.getByRole("heading", { name: "Mua cả bộ" })).toBeVisible();
+		await expect(
+			dialog.getByRole("heading", { name: "Mua cả bộ" }),
+		).toBeVisible();
 		await dialog.getByRole("button", { name: "Đóng" }).click();
 
-		// Another occasion: one piece, so "Chọn size" instead of "Mua cả bộ".
+		// Another occasion: one piece, so "Thêm vào giỏ" instead of "Thêm cả bộ vào giỏ".
 		await section.getByRole("tab", { name: "Họp quan trọng" }).click();
-		await expect(section.getByRole("button", { name: "Chọn size", exact: true })).toBeVisible();
+		await expect(
+			section.getByRole("button", { name: "Thêm vào giỏ", exact: true }),
+		).toBeVisible();
+
+		// "Mua ngay" (owner 03/11): the chosen pieces go straight to checkout as the only ticked lines.
+		await section
+			.getByRole("button", { name: "Mua ngay", exact: true })
+			.click();
+		await expect(
+			dialog.getByRole("heading", { name: "Chọn size" }),
+		).toBeVisible();
+		await dialog
+			.locator(".looks-row")
+			.first()
+			.locator(".looks-sizes button:not(.is-out)")
+			.first()
+			.click();
+		await dialog.getByRole("button", { name: "Mua ngay 1 món" }).click();
+		await expect(page).toHaveURL(/\/dat-hang/);
+		await expect(
+			page.locator(".checkout-products, .co-items").first(),
+		).toContainText(top.name);
 	}
 
 	// An empty list brings the category circles back.
 	expect((await save(revision, [])).status()).toBe(200);
 	await page.goto("/");
-	await expect(page.getByRole("navigation", { name: "Danh mục" })).toBeVisible();
-	await expect(page.getByRole("region", { name: "Hôm nay mặc gì?" })).toHaveCount(0);
+	await expect(
+		page.getByRole("navigation", { name: "Danh mục" }),
+	).toBeVisible();
+	await expect(
+		page.getByRole("region", { name: "Hôm nay mặc gì?" }),
+	).toHaveCount(0);
 });

@@ -88,6 +88,25 @@ export async function buyNow(value: CartLine) {
 	);
 	carrySkip(undefined, value.variantId);
 }
+/**
+ * "Mua ngay" on a home look (owner 03/11/2026): the same as buyNow for each chosen piece (one of each), and these
+ * pieces become the only ticked lines, so checkout buys just the look.
+ */
+export async function buyNowAll(values: CartLine[]) {
+	let ids: string[] = [];
+	await changeCart((state) => {
+		const lines = values.reduce((all, v) => setCartLine(all, v), state.lines);
+		ids = lines.map((l) => l.variantId);
+		return { ...state, lines };
+	});
+	const picked = new Set(values.map((v) => v.variantId));
+	setSkipped(
+		ids.filter((id) => !picked.has(id)),
+		true,
+		ids,
+	);
+	for (const v of values) carrySkip(undefined, v.variantId);
+}
 export function useCart() {
 	const raw = useSyncExternalStore(subscribe, snapshot, () => "");
 	return useMemo(() => parseCart(raw), [raw]);

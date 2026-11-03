@@ -7,6 +7,7 @@ import {
 	usePromotions,
 	variantSale,
 } from "../features/promotions/client";
+import { Price } from "./lab/Price";
 import Image from "./Photo";
 import { QuickAdd } from "./QuickAdd";
 import Link from "./SmartLink";
@@ -48,66 +49,80 @@ export function ProductCard({
 		"/san-pham/" +
 		product.slug +
 		(color ? "?mau=" + encodeURIComponent(color) : "");
+	const photos = product.galleryByColor[color] ?? [];
+	const second = photos[1];
+	const off =
+		variant && sale && sale.price < variant.unitPrice
+			? percentOff(variant.unitPrice, sale.price)
+			: 0;
+	// Lab "Thanh lịch tối giản" card (fcard): photo (second photo on hover) with the discount, heart and quick bag on
+	// it; name in two lines; price; the first two colours and how many there are.
 	return (
-		<article className="product-card">
-			<div className="product-media">
+		<article className="pc product-card">
+			<div className="im">
 				<Link href={href} className="product-picture" aria-label={product.name}>
 					{image && broken !== image.url ? (
-						<Image
-							src={image.url}
-							alt={image.alt}
-							fill
-							sizes="(min-width:1000px) 25vw, 50vw"
-							priority={priority}
-							onError={() => setBroken(image.url)}
-						/>
+						<>
+							<Image
+								src={image.url}
+								alt={image.alt}
+								fill
+								sizes="(min-width:760px) 25vw, 50vw"
+								priority={priority}
+								onError={() => setBroken(image.url)}
+							/>
+							{second && (
+								<Image
+									src={second.url}
+									alt=""
+									fill
+									sizes="(min-width:760px) 25vw, 50vw"
+									className="alt"
+								/>
+							)}
+						</>
 					) : (
-						<span className="no-image">
-							<strong>ELIMAZ</strong>
+						<span className="noimg no-image">
+							<b>ELIMAZ</b>
 							Ảnh sản phẩm đang được bổ sung
 						</span>
 					)}
 				</Link>
+				{off > 0 && <span className="tagd">−{off}%</span>}
 				<WishlistButton
 					slug={product.slug}
 					variantId={product.variants[0]?.id}
 					name={product.name}
-					className="card-wishlist"
+					className="heart tap card-wishlist"
 				/>
 				<QuickAdd product={product} initialColor={color} />
 			</div>
-			<div
-				className="swatch-row"
-				role="group"
-				aria-label={"Màu của " + product.name}
-			>
-				{colors.map((c) => (
-					<button
-						key={c}
-						className="swatch"
-						type="button"
-						aria-label={"Xem màu " + colorLabel(c)}
-						aria-pressed={color === c}
-						onClick={() => setColor(c)}
-					>
-						<span className="swatch-color" style={swatchStyle(c)} />
-					</button>
-				))}
-				{colors.length > 0 && (
-					<small className="color-count">{colors.length} màu</small>
+			<Link href={href} className="nm">
+				{product.name}
+			</Link>
+			<div className="pr">
+				{variant ? (
+					<Price price={variant.unitPrice} sale={sale?.price} />
+				) : (
+					<span className="muted">Chưa mở bán</span>
 				)}
 			</div>
-			<h3>
-				<Link href={href}>{product.name}</Link>
-			</h3>
-			{variant && sale ? (
-				<p className="price sale-price">
-					{money(sale.price)} <s>{money(variant.unitPrice)}</s>
-				</p>
-			) : variant ? (
-				<p className="price">{money(variant.unitPrice)}</p>
-			) : (
-				<p className="muted text-xs">Chưa mở bán</p>
+			{colors.length > 0 && (
+				<div className="sw" role="group" aria-label={"Màu của " + product.name}>
+					{colors.slice(0, 2).map((c) => (
+						<button
+							key={c}
+							className="swb swatch"
+							type="button"
+							aria-label={"Xem màu " + colorLabel(c)}
+							aria-pressed={color === c}
+							onClick={() => setColor(c)}
+						>
+							<i style={swatchStyle(c)} />
+						</button>
+					))}
+					<span>{colors.length} màu</span>
+				</div>
 			)}
 		</article>
 	);

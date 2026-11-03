@@ -1,6 +1,5 @@
 import { categoryScope, categoryTree } from "../features/catalog/category-tree";
-import { LayoutGrid } from "lucide-react";
-import { HomeFlash } from "../components/HomeFlash";
+import { HomeFlash, HomeOffer } from "../components/HomeFlash";
 import { HomeLooks } from "../components/HomeLooks";
 import {
 	type HeroSlide,
@@ -8,19 +7,17 @@ import {
 	HomeHero,
 } from "../components/HomeSections";
 import { HomeProducts } from "../components/HomeShowcase";
+import { Icon } from "../components/lab/Icon";
 import Image from "../components/Photo";
+import { money } from "../components/ProductCard";
 import { HomeResume } from "../components/RecentlyViewed";
 import Link from "../components/SmartLink";
-import { support } from "../features/content/config";
+import { delivery, support } from "../features/content/config";
 import { departmentOf } from "../features/catalog/departments";
 import { readCommerce } from "../server/commerce/read";
 import { siteConfig } from "../server/site/config";
 export const dynamic = "force-dynamic";
-/**
- * Approved homepage (prototype 2026-10-23, after the SHEIN review): short banner with priced picks, free shipping
- * counted from the cart, category circles, new designs, then "Có thể bạn thích". From 29/10 (mockup A): "Xem tiếp" for
- * returning shoppers, and "Hôm nay mặc gì?" in place of the category circles once staff have set up looks in the admin.
- */
+/** Home page: the banners and looks come from the admin, the rest from the catalogue (see the render below). */
 export default function Page() {
 	// The whole catalogue (not the default first page of 20): banners and category circles must find a photographed
 	// product in every category, not only in the newest twenty.
@@ -102,52 +99,93 @@ export default function Page() {
 			})
 		: slides;
 	const looks = api.homeLooks(available, categories) ?? [];
+	const freeShip = siteConfig().freeShipThreshold || undefined;
+	// Lab "Thanh lịch tối giản · bản đầy đủ" home (owner 03/11/2026): banner, "Xem tiếp", the running offer, "Hôm nay
+	// mặc gì?", the categories, new designs, flash sale, "Có thể bạn thích", then the four promises.
 	return (
-		<>
+		<div className="home-root">
 			{heroSlides.length > 0 && <HomeHero slides={heroSlides} />}
 			<HomeResume />
-			{looks.length === 0 && (
-				<nav className="home-circles" aria-label="Danh mục">
+			<HomeOffer />
+			{looks.length > 0 && (
+				<HomeLooks
+					looks={looks}
+					zalo={support.zalo}
+					freeShipThreshold={freeShip}
+				/>
+			)}
+			<section className="sec wrapx" aria-labelledby="home-cats-heading">
+				<div className="sec-h">
+					<div>
+						<span className="eyebrow">Danh mục</span>
+						<h2 className="h-disp" id="home-cats-heading">
+							Mua theo nhu cầu
+						</h2>
+					</div>
+					<Link href="/san-pham">Tất cả</Link>
+				</div>
+				<nav className="cats" aria-label="Danh mục">
 					{categoryTree(categories).map((c) => {
-						// The category photo staff set in Nhanh, else the first photographed product of the category (a parent:
-						// of its sub-categories).
+						// The category photo staff set in Nhanh, else the first photographed product of the category (a
+						// parent: of its sub-categories).
 						const scope = categoryScope(categories, c.id);
 						const photo = c.image
 							? { url: c.image }
 							: photoOf(available.find((p) => scope.has(p.categoryId)));
 						return (
-							<Link href={"/san-pham?categoryId=" + c.id} key={c.id}>
-								<span className="home-circle">
-									{photo ? (
-										<Image src={photo.url} alt="" fill sizes="104px" />
-									) : (
-										<span aria-hidden="true">ELIMAZ</span>
-									)}
-								</span>
-								{c.name}
+							<Link
+								href={"/san-pham?categoryId=" + c.id}
+								key={c.id}
+								className="cat"
+							>
+								{photo ? (
+									<Image
+										src={photo.url}
+										alt=""
+										fill
+										sizes="(min-width:760px) 20vw, 50vw"
+									/>
+								) : (
+									<span className="noimg">ELIMAZ</span>
+								)}
+								<span>{c.name}</span>
 							</Link>
 						);
 					})}
-					<Link href="/san-pham">
-						<span className="home-circle home-circle-all">
-							<LayoutGrid aria-hidden="true" />
-						</span>
-						Tất cả
-					</Link>
 				</nav>
-			)}
-			<div className="shell-container home-sections">
-				{looks.length > 0 && (
-					<HomeLooks
-						looks={looks}
-						zalo={support.zalo}
-						freeShipThreshold={siteConfig().freeShipThreshold || undefined}
-					/>
-				)}
-				<HomeFlash />
-				<HomeProducts items={items} categories={categories} />
-				<HomeForYou items={available} />
-			</div>
-		</>
+			</section>
+			<HomeProducts items={items} categories={categories} />
+			<HomeFlash />
+			<HomeForYou items={available} />
+			<section className="trust" aria-label="Cam kết của ELIMAZ">
+				<div>
+					<b>
+						<Icon name="truck" /> Giao {delivery.minDays}–{delivery.maxDays}{" "}
+						ngày
+					</b>
+					{freeShip
+						? `Miễn phí giao từ ${money(freeShip)}`
+						: "Giao hàng toàn quốc"}
+				</div>
+				<div>
+					<b>
+						<Icon name="swap" /> Đổi size 7 ngày
+					</b>
+					Theo điều kiện đổi hàng
+				</div>
+				<div>
+					<b>
+						<Icon name="shield" /> Kiểm hàng khi nhận
+					</b>
+					Xem hàng trước khi trả tiền
+				</div>
+				<div>
+					<b>
+						<Icon name="cash" /> Thanh toán COD
+					</b>
+					Trả tiền khi nhận hàng
+				</div>
+			</section>
+		</div>
 	);
 }

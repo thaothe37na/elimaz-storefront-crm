@@ -1,10 +1,11 @@
 "use client";
-import { CircleCheck, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
 import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { usePromotions, variantSale } from "../features/promotions/client";
+import { Icon } from "./lab/Icon";
+import { Price } from "./lab/Price";
 import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
@@ -68,9 +69,10 @@ export function AddedToast({
 		window.addEventListener("keydown", key);
 		return () => window.removeEventListener("keydown", key);
 	}, [onClose]);
+	// Lab "Thanh lịch tối giản" toast (ftoast): under the header, no overlay.
 	return (
 		<section
-			className="added-toast"
+			className="ftoast added-toast"
 			onPointerEnter={() => setPaused(true)}
 			onPointerLeave={() => setPaused(false)}
 			onFocus={() => setPaused(true)}
@@ -81,56 +83,69 @@ export function AddedToast({
 			role="status"
 			aria-label="Đã thêm vào giỏ hàng"
 		>
-			<p className="added-toast-head">
-				<CircleCheck aria-hidden="true" />
-				Đã thêm vào giỏ hàng
-				<button type="button" aria-label="Đóng thông báo" onClick={onClose}>
-					<X aria-hidden="true" />
+			<div className="tt-h">
+				<b>
+					<Icon name="check" /> Đã thêm vào giỏ hàng
+				</b>
+				<button
+					type="button"
+					className="tap"
+					aria-label="Đóng thông báo"
+					onClick={onClose}
+				>
+					<Icon name="x" />
 				</button>
-			</p>
-			<div className="added-toast-item">
-				<span className="added-toast-photo">
-					{photo && <Image src={photo.url} alt="" fill sizes="62px" />}
+			</div>
+			<div className="tt-i">
+				<span className="th">
+					{photo && <Image src={photo.url} alt="" fill sizes="56px" />}
 				</span>
-				<div>
-					<strong>{product.name}</strong>
+				<span>
+					<b>{product.name}</b>
 					{variant && (
-						<span>
+						<small>
 							{variant.color} · Size {variant.size} · SL {added.quantity}
-						</span>
+						</small>
 					)}
-					{variant && <b>{money(priceOf(variant.id, variant.unitPrice))}</b>}
-				</div>
+					{variant && (
+						<Price
+							price={variant.unitPrice}
+							sale={priceOf(variant.id, variant.unitPrice)}
+						/>
+					)}
+				</span>
 			</div>
 			{freeShipThreshold && complete && (
-				<p className="added-toast-ship">
+				<div className="tt-s added-toast-ship">
 					{subtotal >= freeShipThreshold ? (
-						"Đơn của bạn được miễn phí giao hàng"
+						<>
+							<Icon name="check" /> Đơn của bạn được miễn phí giao hàng
+						</>
 					) : (
 						<>
-							Mua thêm <strong>{money(freeShipThreshold - subtotal)}</strong> để
-							được miễn phí giao hàng
+							Mua thêm <b>{money(freeShipThreshold - subtotal)}</b> để được miễn
+							phí giao hàng
 						</>
 					)}
-					<span aria-hidden="true">
-						<span
+					<div className="b" aria-hidden="true">
+						<i
 							style={{
 								width: `${Math.min(100, (subtotal / freeShipThreshold) * 100)}%`,
 							}}
 						/>
-					</span>
-				</p>
+					</div>
+				</div>
 			)}
-			<div className="added-toast-actions">
-				<Link href="/gio-hang" className="button secondary" onClick={onClose}>
+			<div className="tt-a">
+				<Link href="/gio-hang" className="btn btn-line" onClick={onClose}>
 					Xem giỏ hàng ({count})
 				</Link>
-				<Link href="/dat-hang" className="button buy" onClick={onClose}>
+				<Link href="/dat-hang" className="btn btn-buy" onClick={onClose}>
 					Đặt hàng
 				</Link>
 			</div>
-			<span
-				className="added-toast-timer"
+			<i
+				className="tt-timer added-toast-timer"
 				aria-hidden="true"
 				style={{ animationPlayState: paused ? "paused" : "running" }}
 			/>

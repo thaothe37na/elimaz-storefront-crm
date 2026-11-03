@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
 import { usePromotions, variantSale } from "../features/promotions/client";
 import Image from "./Photo";
-import { money, ProductCard } from "./ProductCard";
+import { Price } from "./lab/Price";
+import { ProductCard } from "./ProductCard";
 import Link from "./SmartLink";
 
 const KEY = "elimaz-recent-v1";
@@ -73,10 +74,11 @@ export function HomeResume() {
 		.map((x) => items.find((p) => p.slug === x.slug))
 		.filter((p): p is NonNullable<typeof p> => Boolean(p));
 	if (!entries.length || status !== "ready" || !products.length) return null;
+	// Lab "Xem tiếp": small chips with photo, name and today's price.
 	return (
-		<nav className="home-resume shell-container" aria-label="Xem tiếp">
-			<b>Xem tiếp</b>
-			<div>
+		<nav className="resume wrapx home-resume" aria-label="Xem tiếp">
+			<span className="eyebrow">Xem tiếp</span>
+			<div className="chips">
 				{products.map((p) => {
 					const entry = entries.find((x) => x.slug === p.slug);
 					const v =
@@ -88,16 +90,15 @@ export function HomeResume() {
 					return (
 						<Link
 							key={p.id}
+							className="rchip"
 							href={`/san-pham/${p.slug}${v ? `?mau=${encodeURIComponent(v.color)}` : ""}`}
 						>
-							{img && <Image src={img.url} alt="" width={36} height={36} />}
+							<span className="th">
+								{img && <Image src={img.url} alt="" fill sizes="40px" />}
+							</span>
 							<span>
-								<em>{p.name}</em>
-								{v && (
-									<i className={sale ? "is-sale" : undefined}>
-										{money(sale?.price ?? v.unitPrice)}
-									</i>
-								)}
+								<b>{p.name}</b>
+								{v && <Price price={v.unitPrice} sale={sale?.price} />}
 							</span>
 						</Link>
 					);
