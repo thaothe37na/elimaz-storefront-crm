@@ -27,7 +27,6 @@ const groups = [
 			["Tra cứu đơn hàng", "/tra-cuu"],
 			["Hướng dẫn chọn size", "/thong-tin/chon-kich-co"],
 			["Liên hệ", "/thong-tin/lien-he"],
-			["Sơ đồ trang", "/so-do-trang"],
 		],
 	},
 	{
@@ -43,9 +42,11 @@ const groups = [
 	},
 ];
 const legal = [
+	["Chính sách bảo mật & Cookie", "/thong-tin/bao-mat"],
 	["Điều khoản và Điều kiện", "/thong-tin/dieu-khoan"],
 	["Bảo vệ dữ liệu cá nhân", "/thong-tin/du-lieu-ca-nhan"],
 	["Quyền sở hữu trí tuệ", "/thong-tin/so-huu-tri-tue"],
+	["Sơ đồ trang", "/so-do-trang"],
 ];
 
 export function Footer({
@@ -186,7 +187,8 @@ export function Footer({
 					)}
 				</nav>
 				<span>
-					Chấp nhận: {acceptedPayments.map((p) => p.label).join(" · ")}
+					Chúng tôi chấp nhận:{" "}
+					{acceptedPayments.map((p) => p.label).join(" · ")}
 				</span>
 				<nav className="ff-legal" aria-label="Pháp lý">
 					{legal.map(([name, url]) => (

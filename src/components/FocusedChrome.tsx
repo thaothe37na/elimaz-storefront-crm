@@ -53,9 +53,12 @@ export function FocusedHeader({ checkout }: { checkout: boolean }) {
 					ELIMAZ
 				</Link>
 				<div className="right">
-					<span className="lock" aria-label="Thanh toán an toàn">
+					<span className="lock">
 						<Icon name="lock" />
-						<span className="lg">Thanh toán an toàn</span>
+						<span className="lg" aria-hidden="true">
+							Thanh toán an toàn
+						</span>
+						<span className="sr-only">Thanh toán an toàn</span>
 					</span>
 				</div>
 			</div>

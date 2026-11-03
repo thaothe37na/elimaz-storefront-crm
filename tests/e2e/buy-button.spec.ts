@@ -71,7 +71,8 @@ for (const width of [390, 1440]) {
 		const order = toast.getByRole("link", { name: "Đặt hàng", exact: true });
 		const view = toast.getByRole("link", { name: /^Xem giỏ hàng/ });
 		expect(await colours(order)).toEqual([RED, TEXT]);
-		expect((await colours(view))[0]).toBe("rgba(0, 0, 0, 0)");
+		// Lab outlined button: the toast's own white behind a dark outline.
+		expect((await colours(view))[0]).toBe("rgb(255, 255, 255)");
 		expect(Math.round((await order.boundingBox())!.y)).toBe(
 			Math.round((await view.boundingBox())!.y),
 		);

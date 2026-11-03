@@ -80,7 +80,7 @@ async function noSidewaysOverflow(page: Page, what: string) {
 			// Horizontal scrollers (chips, galleries) may hold items past the edge by design.
 			if (
 				el.closest(
-					".quick-filters, .category-tabs, .gallery, .search-suggestions, .search-keywords",
+					".quick-filters, .category-tabs, .gallery, .search-suggestions, .search-keywords, .rail, .chips",
 				)
 			)
 				return false;
@@ -152,8 +152,9 @@ for (const [width, height] of widths)
 				await stickyClearOfHeader(page, ".cart-summary", label + " cart");
 				await endNotHidden(page, ".cart-total-bar", label + " cart");
 				// The way to checkout is on screen without scrolling: the bar on phones, the summary on desktop.
+				// Lab layout from 760px; short landscape screens keep the bar too.
 				const go =
-					width < 760
+					width < 760 || height < 560
 						? page
 								.locator(".cart-total-bar")
 								.getByRole("link", { name: "Đặt hàng" })
@@ -177,7 +178,7 @@ for (const [width, height] of widths)
 					.locator(".order-dock")
 					.getByRole("button", { name: "Đặt hàng" });
 				// Phones: the dock with "Đặt hàng" is always on screen.
-				if (width < 760) await expect(order).toBeInViewport();
+				if (width < 760 || height < 560) await expect(order).toBeInViewport();
 				if (width >= 760) {
 					// Desktop keeps the full order list open (owner chose this layout, 2026-10-24).
 					await expect(page.locator(".summary-toggle")).toHaveAttribute(
@@ -213,6 +214,10 @@ for (const [width, height] of widths)
 			await expect(
 				sheet.getByRole("button", { name: /^Xem \d+ sản phẩm$/ }),
 			).toBeInViewport();
+			// Laptops: the sheet slides in from the right; measure once it has arrived.
+			await sheet.evaluate((el) =>
+				Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+			);
 			await noSidewaysOverflow(page, label + " size sheet");
 			await sheet.getByRole("button", { name: /^Size M,/ }).click();
 			await sheet.getByRole("button", { name: /^Xem \d+ sản phẩm$/ }).click();

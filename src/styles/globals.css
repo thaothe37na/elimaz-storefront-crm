@@ -1125,65 +1125,6 @@ input[type="search"]::-webkit-search-results-button {
 .reading-page .help-panel .button {
 	align-self: flex-start;
 }
-.faq-search {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	min-height: 50px;
-	padding: 0 14px;
-	background: var(--surface);
-	color: var(--muted);
-}
-.faq-search svg {
-	width: 20px;
-	height: 20px;
-	flex: none;
-}
-.faq-search input {
-	flex: 1;
-	min-width: 0;
-	border: 0;
-	background: transparent;
-	padding: 12px 0;
-	font-size: 16px;
-	color: var(--ink);
-}
-.faq-search input:focus {
-	outline: none;
-}
-.faq-search:focus-within {
-	box-shadow: inset 0 0 0 1px var(--brand);
-}
-.tabbar {
-	display: flex;
-	gap: 18px;
-	overflow-x: auto;
-	scrollbar-width: none;
-	border-bottom: 1px solid var(--rule);
-}
-.tabbar button {
-	flex: none;
-	min-height: 44px;
-	padding: 13px 0;
-	border: 0;
-	border-bottom: 2px solid transparent;
-	background: transparent;
-	font-size: 12px;
-	color: var(--muted);
-	white-space: nowrap;
-}
-.tabbar button[aria-selected="true"] {
-	border-color: var(--brand);
-	color: var(--brand);
-	font-weight: 600;
-}
-.faq-group {
-	padding: 25px 0 0;
-}
-.faq-group > h2 {
-	font-size: 26px;
-	margin-bottom: 15px;
-}
 .contact-options {
 	display: grid;
 	gap: 12px;
@@ -3081,7 +3022,6 @@ input[type="search"]::-webkit-search-results-button {
 
 /* One hint size across the site (owner 2026-10-24): every field's placeholder is 13px. Typed text stays 16px on phones
    (iOS zooms the page on focus below that) and 13px in desktop forms. The header search keeps its larger hint. */
-.faq-search input::placeholder,
 .support-reply-form textarea::placeholder {
 	font-size: 13px;
 }

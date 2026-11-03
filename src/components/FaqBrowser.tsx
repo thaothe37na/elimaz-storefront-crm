@@ -1,8 +1,8 @@
 "use client";
-import { Search } from "lucide-react";
 import { useState } from "react";
 import { faq, withFreeShip } from "../features/content/config";
 import { stripAccents } from "../features/text";
+import { Icon } from "./lab/Icon";
 
 const normal = stripAccents;
 /** FAQ: search across groups, otherwise one group per tab (approved-updates uFaq). */
@@ -32,8 +32,8 @@ export function FaqBrowser({
 		.filter((x) => x.rows.length);
 	return (
 		<>
-			<label className="faq-search">
-				<Search aria-hidden="true" />
+			<label className="srch-field big faq-search">
+				<Icon name="search" />
 				<input
 					type="search"
 					aria-label="Tìm câu hỏi thường gặp"
