@@ -87,11 +87,22 @@ export function ProductDetails({
 		const button = buyButton.current;
 		if (!button) return;
 		// Lab: the bar slides in once the buy buttons have scrolled up out of view (not before reaching them).
-		const observer = new IntersectionObserver(([entry]) =>
-			setShowDock(!entry.isIntersecting && entry.boundingClientRect.top < 0),
-		);
-		observer.observe(button);
-		return () => observer.disconnect();
+		// Read on scroll, not by an intersection observer: a quick fling past the buttons crosses no edge.
+		let frame = 0;
+		const check = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(() =>
+				setShowDock(button.getBoundingClientRect().bottom < 0),
+			);
+		};
+		check();
+		addEventListener("scroll", check, { passive: true });
+		addEventListener("resize", check);
+		return () => {
+			cancelAnimationFrame(frame);
+			removeEventListener("scroll", check);
+			removeEventListener("resize", check);
+		};
 	}, []);
 	// The clicked control, not document.activeElement: Safari does not focus buttons on mouse click.
 	function showInfo(
