@@ -1,7 +1,13 @@
 "use client";
-import { ChevronDown, Heart, ShoppingBag, Truck } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+	Fragment,
+	Suspense,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { useCart } from "../features/cart/store";
 import { rememberSearch } from "../features/search/recent";
 import { categoryScope, categoryTree } from "../features/catalog/category-tree";
@@ -10,11 +16,11 @@ import {
 	collectionHref,
 } from "../features/catalog/collections";
 import type { Category } from "../features/commerce/contracts";
-import { BrandLogo } from "./BrandLogo";
 import { FocusedHeader, focusedPath, rememberBrowse } from "./FocusedChrome";
+import { Icon } from "./lab/Icon";
+import { useWide } from "./lab/useWide";
 import Image from "./Photo";
 import { money } from "./ProductCard";
-import { SearchField } from "./SearchField";
 import { SearchPreview } from "./SearchPreview";
 import Link from "./SmartLink";
 
@@ -49,12 +55,14 @@ type NavEntry =
 	  };
 const HOVER_OPEN_MS = 120;
 const HOVER_CLOSE_MS = 180;
+const catHref = (id: string) =>
+	"/san-pham?categoryId=" + encodeURIComponent(id);
 /**
- * Desktop menu row (boss's list 29/10): the lists the site fills by itself (only those with models), then Nhanh's
- * top-level categories. Owner 29/10 ("rê chuột vào là phải show ra", after SHEIN): pointing at a category opens a panel
- * under the band with its sub-categories and its four newest models; a click on the name opens the category, the
- * chevron (or Enter/Space on it) opens the panel without a mouse. When the entries outgrow the row, the last ones move
- * into "Thêm", so the row never scrolls and nothing is hidden.
+ * Laptop menu row (lab "Thanh lịch tối giản"): the lists the site fills by itself (only those with models), then
+ * Nhanh's top-level categories, then "Ưu đãi" in red. Pointing at a category opens its panel under the header (all
+ * categories · its sub-categories · its four newest models); a click on the name opens the category, the chevron (or
+ * Enter/Space on it) opens the panel without a mouse. When the entries outgrow the row, the last ones move into
+ * "Thêm", so the row never scrolls and nothing is hidden.
  */
 function DesktopNav({
 	categories,
@@ -114,7 +122,7 @@ function DesktopNav({
 			kind: "category" as const,
 			key: c.id,
 			name: c.name,
-			href: "/san-pham?categoryId=" + encodeURIComponent(c.id),
+			href: catHref(c.id),
 			current:
 				onList &&
 				!!current?.categoryId &&
@@ -175,21 +183,37 @@ function DesktopNav({
 	const hover = (key: string | null) => ({
 		onMouseEnter: () => later(key, HOVER_OPEN_MS),
 	});
+	const kids = (node: ReturnType<typeof categoryTree>[number]) =>
+		node.children.map((c) =>
+			c.soon ? (
+				<span key={c.id} className="soon">
+					{c.name} <small>Sắp ra mắt</small>
+				</span>
+			) : (
+				<Link
+					key={c.id}
+					href={catHref(c.id)}
+					aria-current={
+						onList && current?.categoryId === c.id ? "page" : undefined
+					}
+				>
+					{c.name}
+				</Link>
+			),
+		);
 	return (
 		<div
-			className="desktop-nav-wrap"
+			className="fnav-wrap"
 			ref={nav}
 			onMouseLeave={() => later(null, HOVER_CLOSE_MS)}
 			onMouseEnter={() => clearTimeout(timer.current)}
 		>
-			<nav className="desktop-nav" aria-label="Điều hướng chính" ref={row}>
+			<nav className="nav fnav" aria-label="Điều hướng chính" ref={row}>
 				{shown.map((e) =>
 					e.kind === "category" ? (
 						<span
 							key={e.key}
-							className="desktop-nav-item"
-							data-current={e.current || undefined}
-							data-open={open === e.key || undefined}
+							className={"nv desktop-nav-item" + (e.current ? " on" : "")}
 							{...hover(e.key)}
 						>
 							<Link href={e.href} aria-current={e.current ? "page" : undefined}>
@@ -197,18 +221,23 @@ function DesktopNav({
 							</Link>
 							<button
 								type="button"
+								className="nv-b"
 								aria-label={"Mở danh mục " + e.name}
 								aria-expanded={open === e.key}
 								aria-controls="desktop-nav-panel"
 								onClick={() => setOpen(open === e.key ? null : e.key)}
 							>
-								<ChevronDown aria-hidden="true" />
+								<Icon name="down" />
 							</button>
 						</span>
 					) : (
 						<Link
 							key={e.key}
 							href={e.href}
+							className={
+								(e.kind === "offers" ? "salelink" : "") +
+								(e.current ? " on" : "")
+							}
 							aria-current={e.current ? "page" : undefined}
 							{...hover(null)}
 						>
@@ -217,109 +246,113 @@ function DesktopNav({
 					),
 				)}
 				{extra.length > 0 && (
-					<button
-						type="button"
-						className="desktop-nav-more"
-						aria-expanded={open === "more"}
-						aria-controls="desktop-nav-panel"
-						onClick={() => setOpen(open === "more" ? null : "more")}
-						{...hover("more")}
-					>
-						Thêm
-						<ChevronDown aria-hidden="true" />
-					</button>
+					<span className="nv nv-more" {...hover("more")}>
+						<button
+							type="button"
+							aria-expanded={open === "more"}
+							aria-controls="desktop-nav-panel"
+							onClick={() => setOpen(open === "more" ? null : "more")}
+						>
+							Thêm
+							<Icon name="down" />
+						</button>
+					</span>
 				)}
 			</nav>
 			{/* Invisible copy of every entry plus "Thêm", for measuring what fits. */}
 			<div
-				className="desktop-nav desktop-nav-measure"
+				className="nav fnav nav-measure"
 				aria-hidden="true"
+				inert
 				ref={measure}
 			>
-				{entries.map((e) => (
-					<span key={e.key} className="desktop-nav-item">
-						<span>{e.name}</span>
-						{e.kind === "category" && <ChevronDown />}
-					</span>
-				))}
-				<span className="desktop-nav-item">
-					<span>Thêm</span>
-					<ChevronDown />
+				{entries.map((e) =>
+					e.kind === "category" ? (
+						<span key={e.key} className="nv">
+							<a href={e.href}>{e.name}</a>
+							<span className="nv-b">
+								<Icon name="down" />
+							</span>
+						</span>
+					) : (
+						<a key={e.key} href={e.href}>
+							{e.name}
+						</a>
+					),
+				)}
+				<span className="nv nv-more">
+					<button type="button">
+						Thêm
+						<Icon name="down" />
+					</button>
 				</span>
 			</div>
 			{open === "more" && (
-				<div className="desktop-nav-panel is-more" id="desktop-nav-panel">
-					{extra.map((e) => (
-						<div key={e.key} className="desktop-nav-more-group">
-							<Link href={e.href}>{e.name}</Link>
-							{e.kind === "category" &&
-								e.node.children.map((c) =>
-									c.soon ? (
-										<span key={c.id} className="is-soon">
-											{c.name}
-											<small>Sắp ra mắt</small>
-										</span>
-									) : (
-										<Link
-											key={c.id}
-											href={"/san-pham?categoryId=" + encodeURIComponent(c.id)}
-										>
-											{c.name}
-										</Link>
-									),
-								)}
-						</div>
-					))}
+				<div className="mega" id="desktop-nav-panel">
+					<div className="mega-in mega-more">
+						{extra.map((e) => (
+							<div key={e.key} className="mega-links">
+								<span className="eyebrow">{e.name}</span>
+								<Link href={e.href} className="all">
+									{e.kind === "category" ? "Tất cả " + e.name : e.name}
+								</Link>
+								{e.kind === "category" && kids(e.node)}
+							</div>
+						))}
+					</div>
 				</div>
 			)}
 			{panel && panel.kind === "category" && (
-				<div className="desktop-nav-panel" id="desktop-nav-panel">
-					<div className="desktop-nav-panel-inner">
-						<div className="desktop-nav-subs">
-							<p className="kicker">{panel.name}</p>
-							<Link href={panel.href} className="desktop-nav-all">
+				<div className="mega" id="desktop-nav-panel">
+					<div className="mega-in">
+						<div className="mega-cats">
+							<span className="eyebrow">Danh mục</span>
+							{tree.map((c) => (
+								<button
+									key={c.id}
+									type="button"
+									className={c.id === panel.key ? "on" : ""}
+									onClick={() => setOpen(c.id)}
+									onMouseEnter={() => later(c.id, HOVER_OPEN_MS)}
+								>
+									{c.name}
+								</button>
+							))}
+						</div>
+						<div className="mega-links">
+							<span className="eyebrow">{panel.name}</span>
+							<Link href={panel.href} className="all">
 								Tất cả {panel.name}
 							</Link>
-							{panel.node.children.map((c) =>
-								c.soon ? (
-									<span key={c.id} className="is-soon">
-										{c.name}
-										<small>Sắp ra mắt</small>
-									</span>
-								) : (
-									<Link
-										key={c.id}
-										href={"/san-pham?categoryId=" + encodeURIComponent(c.id)}
-										aria-current={
-											onList && current?.categoryId === c.id
-												? "page"
-												: undefined
-										}
-									>
-										{c.name}
-									</Link>
-								),
-							)}
+							{kids(panel.node)}
 						</div>
 						{(previews[panel.key] ?? []).length > 0 && (
-							<div className="desktop-nav-new">
-								<p className="kicker">Mới về</p>
+							<div className="mega-new">
+								<span className="eyebrow">Mới về</span>
 								<div>
 									{(previews[panel.key] ?? []).map((p) => (
-										<Link key={p.slug} href={"/san-pham/" + p.slug}>
-											<span className="desktop-nav-photo">
+										<Link
+											key={p.slug}
+											href={"/san-pham/" + p.slug}
+											className="mn"
+										>
+											<span className="th">
 												{p.image && (
 													<Image src={p.image} alt="" fill sizes="140px" />
 												)}
 											</span>
-											<span className="desktop-nav-name">{p.name}</span>
-											<span
-												className={
-													"desktop-nav-price" + (p.salePrice ? " is-sale" : "")
-												}
-											>
-												{money(p.salePrice ?? p.price)}
-												{p.salePrice !== undefined && <s>{money(p.price)}</s>}
+											<b>{p.name}</b>
+											<span>
+												{p.salePrice !== undefined ? (
+													<>
+														<span className="money sale">
+															{money(p.salePrice)}
+														</span>{" "}
+														<span className="was">{money(p.price)}</span>
+													</>
+												) : (
+													<span className="money">{money(p.price)}</span>
+												)}
 											</span>
 										</Link>
 									))}
@@ -346,10 +379,22 @@ function CurrentDesktopNav(
 		/>
 	);
 }
+/** Pages that show the outlined search field under the phone header (lab "Thanh lịch tối giản", owner 03/11). */
+const phoneSearchOn = (path: string) =>
+	path === "/" ||
+	path === "/san-pham" ||
+	path === "/danh-muc" ||
+	path.startsWith("/yeu-thich") ||
+	path.startsWith("/uu-dai");
+/** Opens the category menu, which lives with the TabBar so there is one menu for every page. */
+export const openPhoneMenu = () =>
+	window.dispatchEvent(new Event("elimaz:menu"));
 /**
- * Approved header (2026-10-23): wordmark · wide search · "Đơn hàng" with its label · heart · bag, the three menu
- * links on a second row. Phones show the wordmark, the search and the bag beside it (owner 28/10: product pages hide
- * the TabBar, so the bag must stay pinned with the search); the TabBar carries the rest.
+ * Header "Thanh lịch tối giản" (design lab, owner 03/11/2026): a calm top bar (laptops add "Tra cứu đơn hàng"),
+ * then a white header with the wordmark in the middle. Laptops: "TÌM KIẾM" on the left opens a search band under the
+ * header; heart and bag on the right, the menu row underneath. Phones: menu · wordmark · search · bag in 56 px and
+ * an outlined search field under the header on browsing pages; the search opens full screen. The TabBar carries the
+ * rest.
  */
 export function Header({
 	categories,
@@ -380,8 +425,9 @@ export function Header({
 		[open, setOpen] = useState(false),
 		// The empty field shows one suggested keyword at a time; submitting it empty searches that keyword.
 		[hint, setHint] = useState(0);
-	const box = useRef<HTMLFormElement>(null),
-		input = useRef<HTMLInputElement>(null);
+	const input = useRef<HTMLInputElement>(null),
+		layer = useRef<HTMLDivElement>(null);
+	const wide = useWide();
 	const router = useRouter();
 	const path = usePathname();
 	// The pages shoppers open most (home, all products, cart) are prefetched in full once the browser is idle, once
@@ -409,6 +455,20 @@ export function Header({
 		);
 		return () => clearInterval(timer);
 	}, [open, query]);
+	useEffect(() => {
+		if (!open) return;
+		input.current?.focus();
+		const away = (e: PointerEvent) => {
+			const t = e.target as Element | null;
+			if (
+				!layer.current?.contains(t) &&
+				!t?.closest?.("[aria-controls='site-search']")
+			)
+				setOpen(false);
+		};
+		document.addEventListener("pointerdown", away);
+		return () => document.removeEventListener("pointerdown", away);
+	}, [open]);
 	// A new page closes the suggestions; shopping pages are remembered for the cart's back link.
 	useEffect(() => {
 		setOpen(false);
@@ -416,118 +476,169 @@ export function Header({
 	}, [path]);
 	if (focusedPath(path))
 		return <FocusedHeader checkout={path.startsWith("/dat-hang")} />;
+	const hintText = keywords[hint] ?? "";
+	// The lab's top bar carries three short promises (free delivery or delivery time · size exchange · checking on
+	// delivery); payment and the tagline stay in the footer.
+	const top = announcements.filter((t) => !/COD|Feel free/.test(t));
+	if (top.length > 3) top.splice(1, 1);
+	const panel = (
+		<SearchPreview
+			query={query}
+			categories={categories}
+			categoryImages={categoryImages}
+			keywords={keywords}
+			onQuery={(q) => {
+				setQuery(q);
+				input.current?.focus();
+			}}
+			onNavigate={() => setOpen(false)}
+		/>
+	);
+	const field = (big: boolean) => (
+		<label className={"srch-field" + (big ? " big2" : "")}>
+			<Icon name="search" />
+			<input
+				ref={input}
+				type="search"
+				name="q"
+				aria-label="Tìm sản phẩm"
+				placeholder={
+					big
+						? "Bạn tìm gì hôm nay?" + (hintText ? " Ví dụ: " + hintText : "")
+						: hintText
+							? "Tìm " + hintText + "…"
+							: "Tìm sơ mi, set bộ, đầm…"
+				}
+				value={query}
+				maxLength={100}
+				autoComplete="off"
+				enterKeyHint="search"
+				onChange={(e) => setQuery(e.target.value)}
+			/>
+		</label>
+	);
+	const close = (
+		<button
+			type="button"
+			className="tap"
+			aria-label="Đóng tìm kiếm"
+			onClick={() => setOpen(false)}
+		>
+			<Icon name={wide ? "x" : "back"} />
+		</button>
+	);
+	const form = (
+		<form
+			role="search"
+			aria-label="Tìm sản phẩm"
+			className="header-search"
+			onSubmit={(e) => {
+				e.preventDefault();
+				const q = query.trim() || keywords[hint] || "";
+				if (!q) return;
+				rememberSearch(q);
+				setOpen(false);
+				input.current?.blur();
+				router.push("/tim-kiem?q=" + encodeURIComponent(q));
+			}}
+			onKeyDown={(e) => {
+				if (e.key === "Escape") setOpen(false);
+			}}
+		>
+			{wide ? (
+				<div className="srch-bar">
+					{field(true)}
+					{close}
+				</div>
+			) : (
+				<div className="ps-h">
+					{close}
+					{field(false)}
+				</div>
+			)}
+			<div
+				className={(wide ? "" : "ps-b ") + "header-search-panel"}
+				// Safari (iPhone, Mac) does not focus a tapped button or link; keeping focus in the field during the
+				// press lets the keyword chips and product links work there too.
+				onMouseDown={(e) => e.preventDefault()}
+			>
+				{panel}
+			</div>
+		</form>
+	);
 	return (
 		<>
-			{announcements.length > 0 && (
-				<section className="announcement" aria-label="Thông tin mua sắm">
-					{/* Four copies run left as one loop (-25% = one copy), wide enough to fill any screen without a gap. */}
-					<div className="announcement-track">
-						{[0, 1, 2, 3].map((copy) => (
-							<ul
-								key={copy}
-								className="announcement-list"
-								aria-hidden={copy > 0 || undefined}
-							>
-								{announcements.map((text) => (
-									<li key={text}>{text}</li>
-								))}
-							</ul>
-						))}
-					</div>
-				</section>
-			)}
-			<header className="site-header">
-				<div className="header-inner">
-					{/* The spoken name keeps the visible wordmark and tagline (WCAG 2.5.3 label in name). */}
-					<Link
-						className="wordmark"
-						href="/"
-						aria-label="ELIMAZ Feel free to buy — Trang chủ"
-					>
-						<BrandLogo tagline />
-					</Link>
-					<form
-						ref={box}
-						role="search"
-						aria-label="Tìm sản phẩm"
-						className="header-search"
-						onSubmit={(e) => {
-							e.preventDefault();
-							const q = query.trim() || keywords[hint] || "";
-							if (!q) return;
-							rememberSearch(q);
-							setOpen(false);
-							input.current?.blur();
-							router.push("/tim-kiem?q=" + encodeURIComponent(q));
-						}}
-						onFocus={() => setOpen(true)}
-						onBlur={(e) => {
-							if (!box.current?.contains(e.relatedTarget as Node | null))
-								setOpen(false);
-						}}
-						onKeyDown={(e) => {
-							if (e.key === "Escape") {
-								setOpen(false);
-								input.current?.blur();
-							}
-						}}
-					>
-						<SearchField
-							label="Tìm sản phẩm"
-							value={query}
-							onValueChange={setQuery}
-							inputRef={input}
-							placeholder={keywords[hint] ?? "Tìm sản phẩm"}
-						/>
-						{open && (
-							<div
-								className="header-search-panel"
-								// Safari (iPhone, Mac) does not focus a tapped button or link, so the search box blurs with
-								// nothing focused inside the form and the panel closed before the tap landed. Keeping focus on
-								// the box during the press lets the keyword chips and product links work there too.
-								onMouseDown={(e) => e.preventDefault()}
-							>
-								<SearchPreview
-									query={query}
-									categories={categories}
-									categoryImages={categoryImages}
-									keywords={keywords}
-									onQuery={(q) => {
-										setQuery(q);
-										input.current?.focus();
-									}}
-									onNavigate={() => setOpen(false)}
-								/>
-							</div>
+			<div className="topwrap">
+				{top.length > 0 && (
+					<section className="top announcement" aria-label="Thông tin mua sắm">
+						{top.map((text, i) =>
+							i === 0 ? (
+								<span key={text}>{text}</span>
+							) : (
+								<Fragment key={text}>
+									<span className="sep more" aria-hidden="true">
+										·
+									</span>
+									<span className="more">{text}</span>
+								</Fragment>
+							),
 						)}
-					</form>
-					<Link
-						href="/gio-hang"
-						className="icon-button header-cart header-cart-phone"
-						aria-label="Giỏ hàng"
-					>
-						<ShoppingBag aria-hidden="true" />
-						{count > 0 && <span className="cart-count">{count}</span>}
+					</section>
+				)}
+				<Link href="/tra-cuu" className="top-link">
+					<Icon name="truck" /> Tra cứu đơn hàng
+				</Link>
+			</div>
+			<header className="hdr site-header" data-search={open || undefined}>
+				<div className="hdr-row">
+					<div className="left">
+						<button
+							type="button"
+							className="tap menu-b"
+							aria-label="Mở danh mục"
+							onClick={openPhoneMenu}
+						>
+							<Icon name="menu" />
+						</button>
+						<button
+							type="button"
+							className="srch-btn header-search-open"
+							aria-expanded={open}
+							aria-controls="site-search"
+							onClick={() => setOpen(!open)}
+						>
+							<Icon name="search" />
+							<span>Tìm kiếm</span>
+						</button>
+					</div>
+					<Link className="logo" href="/" aria-label="ELIMAZ — Trang chủ">
+						ELIMAZ
 					</Link>
-					<div className="header-actions">
-						<Link href="/tra-cuu" className="header-orders">
-							<Truck aria-hidden="true" />
-							Đơn hàng
-						</Link>
+					<div className="right header-actions">
+						<button
+							type="button"
+							className="tap srch-ico header-search-icon"
+							aria-label="Tìm kiếm"
+							aria-expanded={open}
+							aria-controls="site-search"
+							onClick={() => setOpen(true)}
+						>
+							<Icon name="search" />
+						</button>
 						<Link
-							className="icon-button"
+							className="tap heart-h"
 							href="/yeu-thich"
 							aria-label="Yêu thích"
 						>
-							<Heart aria-hidden="true" />
+							<Icon name="heart" />
 						</Link>
 						<Link
 							href="/gio-hang"
-							className="icon-button header-cart"
-							aria-label="Giỏ hàng"
+							className="tap header-cart header-cart-phone"
+							aria-label={`Giỏ hàng, ${count} món`}
 						>
-							<ShoppingBag aria-hidden="true" />
-							{count > 0 && <span className="cart-count">{count}</span>}
+							<Icon name="bag" />
+							{count > 0 && <span className="badge cart-count">{count}</span>}
 						</Link>
 					</div>
 				</div>
@@ -552,7 +663,33 @@ export function Header({
 						offers={offers}
 					/>
 				</Suspense>
+				{open && wide && (
+					<div className="srch search-layer" id="site-search" ref={layer}>
+						{form}
+					</div>
+				)}
 			</header>
+			{open && !wide && (
+				<div className="psrch search-layer" id="site-search" ref={layer}>
+					{form}
+				</div>
+			)}
+			{phoneSearchOn(path) && (
+				<div className="search-top phone-search">
+					<button
+						type="button"
+						className="search-m"
+						aria-controls="site-search"
+						aria-expanded={open}
+						onClick={() => setOpen(true)}
+					>
+						<Icon name="search" />
+						<span>
+							{hintText ? "Tìm " + hintText + "…" : "Tìm sơ mi, set bộ, đầm…"}
+						</span>
+					</button>
+				</div>
+			)}
 		</>
 	);
 }

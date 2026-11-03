@@ -1,40 +1,50 @@
 "use client";
 import * as Primitive from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
+import { Icon } from "./lab/Icon";
+
+/** Lab sheet kinds: a bottom sheet (dialog on laptops), the left drawer, a centred dialog, full-screen photos. */
+const KIND = {
+	standard: "sheet",
+	navigation: "left",
+	search: "tall",
+	gallery: "zoom",
+	policy: "tall",
+	menu: "left",
+	dialog: "dialog",
+} as const;
 export function Dialog({
 	title,
 	trigger,
 	children,
+	footer,
 	open,
 	onOpenChange,
 	returnFocusRef,
 	variant = "standard",
 	modal = true,
+	className = "",
 }: {
 	title: string;
 	trigger?: ReactNode;
 	children: ReactNode;
+	/** Sticky actions under the body (lab .sh-f). */
+	footer?: ReactNode;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	returnFocusRef?: RefObject<HTMLElement | null>;
-	variant?:
-		| "standard"
-		| "navigation"
-		| "search"
-		| "gallery"
-		| "policy"
-		| "menu";
-	/** false: the rest of the page stays usable (the phone tab bar under the category menu). */
+	variant?: keyof typeof KIND;
+	/** false: the rest of the page stays usable. */
 	modal?: boolean;
+	className?: string;
 }) {
 	return (
 		<Primitive.Root open={open} onOpenChange={onOpenChange} modal={modal}>
 			{trigger && <Primitive.Trigger asChild>{trigger}</Primitive.Trigger>}
 			<Primitive.Portal>
-				{modal && <Primitive.Overlay className="dialog-overlay" />}
+				{modal && <Primitive.Overlay className="scrim" />}
 				<Primitive.Content
-					className={`dialog-content dialog-${variant}`}
+					className={`sheet k-${KIND[variant]} dialog-content dialog-${variant} ${className}`}
 					aria-describedby={undefined}
 					onCloseAutoFocus={(event) => {
 						const element = returnFocusRef?.current;
@@ -44,13 +54,16 @@ export function Dialog({
 						}
 					}}
 				>
-					<div className="dialog-header">
-						<Primitive.Title className="dialog-title">{title}</Primitive.Title>
-						<Primitive.Close className="icon-button" aria-label="Đóng">
-							<X aria-hidden="true" />
+					<header className="sh-h">
+						<Primitive.Title asChild>
+							<h2>{title}</h2>
+						</Primitive.Title>
+						<Primitive.Close className="tap" aria-label="Đóng">
+							<Icon name="x" />
 						</Primitive.Close>
-					</div>
-					{children}
+					</header>
+					<div className="sh-b">{children}</div>
+					{footer && <footer className="sh-f">{footer}</footer>}
 				</Primitive.Content>
 			</Primitive.Portal>
 		</Primitive.Root>

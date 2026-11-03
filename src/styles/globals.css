@@ -307,189 +307,19 @@ textarea:focus-visible {
 /* Shared shell */
 /* Running announcement (owner 2026-10-28): the sale red, moving right to left, paused while pointed at. Reduced
    motion stops it (global rule above) and the first lines simply stay in place. */
-.announcement {
-	overflow: hidden;
-	background: var(--buy);
-	color: var(--paper);
-	font: 600 10.5px / 1 var(--font-body);
-	letter-spacing: 0.16em;
-	text-transform: uppercase;
-	padding: 9px 0;
-}
-.announcement-track {
-	display: flex;
-	width: max-content;
-	animation: announcement-run 36s linear infinite;
-}
-.announcement:hover .announcement-track {
-	animation-play-state: paused;
-}
-.announcement-list {
-	display: flex;
-	flex: none;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-.announcement-list li {
-	display: flex;
-	align-items: center;
-	white-space: nowrap;
-}
-.announcement-list li::after {
-	content: "✦";
-	margin: 0 28px;
-	font-size: 8px;
-	opacity: 0.85;
-}
 @keyframes announcement-run {
 	to {
 		transform: translateX(-25%);
 	}
 }
-.site-header {
-	border-bottom: 1px solid var(--rule);
-	background: var(--paper);
-}
-.header-inner {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	height: 68px;
-	max-width: 1440px;
-	margin: auto;
-	padding: 0 12px;
-}
 /* Brand identity (owner 2026-10-27/28): a wide-set ELIMAZ wordmark, black on white, text only. */
-.wordmark {
-	display: inline-flex;
-	align-items: center;
-	gap: 10px;
-	font: 24px / 1 var(--font-display);
-	letter-spacing: 0.3em;
-	color: var(--brand);
-}
-.brand-name {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-}
 /* The trailing letter-space would push the word off-centre against the tagline. */
-.brand-word {
-	margin-right: -0.3em;
-}
-.brand-tagline {
-	display: none;
-	font: italic 9.5px / 1 var(--font-display);
-	letter-spacing: 0.42em;
-	text-transform: uppercase;
-	white-space: nowrap;
-}
-.desktop-nav,
 .desktop-search {
 	display: none;
 }
-.header-actions {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-.header-cart {
-	position: relative;
-}
-.cart-count {
-	position: absolute;
-	top: 2px;
-	right: 0;
-	background: var(--brand);
-	color: var(--paper);
-	border-radius: 50%;
-	min-width: 16px;
-	padding-inline: 3px;
-	font-size: 9px;
-	text-align: center;
-}
-.dialog-overlay {
-	position: fixed;
-	inset: 0;
-	z-index: 60;
-	background: rgb(43 38 36 / 0.4);
-}
 /* Approved prototype: mobile bottom sheet (max 90dvh); Menu/Search/Gallery full screen; desktop ≥1000px right drawer. */
-.dialog-content {
-	position: fixed;
-	inset: auto 0 0;
-	z-index: 61;
-	background: var(--paper);
-	width: 100%;
-	max-height: 90dvh;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	padding: 20px 24px max(28px, env(safe-area-inset-bottom));
-	box-shadow: 0 -8px 30px rgb(43 38 36 / 0.08);
-}
-.dialog-navigation,
-.dialog-search,
-.dialog-gallery {
-	inset: 0;
-	height: 100dvh;
-	max-height: 100dvh;
-}
 /* On-screen keyboard (KeyboardInset publishes the visible area): sheets sit on top of the keyboard and full-screen
    panels shrink to what is visible, so lists under a search box (address picker, search) stay reachable on iOS. */
-.dialog-content {
-	bottom: var(--kb-inset, 0px);
-	max-height: calc(var(--vv-height, 100dvh) * 0.9);
-}
-.dialog-navigation,
-.dialog-search,
-.dialog-gallery {
-	top: var(--vv-top, 0px);
-	bottom: auto;
-	height: var(--vv-height, 100dvh);
-	max-height: var(--vv-height, 100dvh);
-}
-@media (min-width: 1000px) {
-	.dialog-content {
-		inset: 0 0 0 auto;
-		width: 480px;
-		height: 100dvh;
-		max-height: 100dvh;
-		box-shadow: -8px 0 30px rgb(43 38 36 / 0.08);
-	}
-	.dialog-navigation,
-	.dialog-search {
-		inset: 0 0 0 auto;
-		width: 540px;
-	}
-	.dialog-gallery {
-		inset: 0 0 0 auto;
-		width: 800px;
-	}
-}
-@media (prefers-reduced-motion: no-preference) {
-	.dialog-overlay[data-state="open"] {
-		animation: dialog-fade-in 180ms var(--ease-out);
-	}
-	.dialog-overlay[data-state="closed"] {
-		animation: dialog-fade-out 140ms ease-in;
-	}
-	.dialog-content[data-state="open"] {
-		animation: sheet-enter 220ms var(--ease-out);
-	}
-	.dialog-content[data-state="closed"] {
-		animation: sheet-exit 160ms ease-in;
-	}
-	@media (min-width: 1000px) {
-		.dialog-content[data-state="open"] {
-			animation-name: drawer-enter;
-		}
-		.dialog-content[data-state="closed"] {
-			animation-name: drawer-exit;
-		}
-	}
-}
 @keyframes dialog-fade-in {
 	from {
 		opacity: 0;
@@ -524,47 +354,9 @@ textarea:focus-visible {
 		opacity: 0;
 	}
 }
-.dialog-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	margin-bottom: 22px;
-	padding-bottom: 12px;
-	border-bottom: 1px solid var(--rule);
-}
-.dialog-title {
-	font: 500 20px var(--font-body);
-}
 @media (min-width: 1000px) {
-	.header-inner {
-		height: 90px;
-		padding: 0 48px;
-		gap: 32px;
-	}
 	.mobile-menu-trigger {
 		display: none;
-	}
-	.wordmark {
-		font-size: 28px;
-	}
-	.desktop-nav {
-		display: flex;
-		align-items: center;
-		gap: 32px;
-		font-size: 13px;
-		margin: auto;
-	}
-	.desktop-nav a {
-		white-space: nowrap;
-	}
-	.desktop-nav a[aria-current="page"] {
-		color: var(--brand);
-		text-decoration: underline;
-		text-underline-offset: 6px;
-	}
-	.header-actions {
-		gap: 4px;
 	}
 	.desktop-search {
 		display: flex;
@@ -1974,9 +1766,6 @@ main:focus {
 	padding: 16px 10px;
 	color: var(--muted);
 }
-.address-options .inline-state {
-	padding: 16px 10px;
-}
 /* Mobile <1000px: bottom sheet, province → ward in the same sheet (Address/AddressWard). */
 .address-sheet {
 	gap: 22px;
@@ -2025,9 +1814,6 @@ main:focus {
 .address-sheet .address-list > button svg {
 	width: 20px;
 	height: 20px;
-}
-.address-sheet .inline-state {
-	padding: 28px 0;
 }
 .loading-mark {
 	display: block;
@@ -2224,58 +2010,6 @@ input[type="search"]::-webkit-search-results-button {
 	appearance: none;
 	display: none;
 }
-.search-field {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	align-items: center;
-	background: var(--surface);
-	padding: 4px 8px 4px 14px;
-}
-.search-field:focus-within {
-	box-shadow: inset 0 0 0 1px var(--brand);
-}
-.searchbar {
-	display: grid;
-	grid-template-columns: 20px minmax(0, 1fr) 44px;
-	align-items: center;
-	gap: 8px;
-	min-width: 0;
-	color: var(--muted);
-}
-.searchbar > svg {
-	width: 18px;
-	height: 18px;
-}
-.searchbar input {
-	width: 100%;
-	min-width: 0;
-	border: 0;
-	background: transparent;
-	padding: 10px 0;
-	font-size: 16px;
-	line-height: 1.4;
-	color: var(--ink);
-	text-overflow: ellipsis;
-}
-.searchbar input::placeholder {
-	color: var(--muted);
-	opacity: 1;
-}
-.searchbar input:focus,
-.searchbar input:focus-visible {
-	outline: none;
-	box-shadow: none;
-}
-.searchbar .icon-button {
-	color: var(--ink);
-}
-.search-clear {
-	width: 44px;
-}
-.search-clear svg {
-	width: 18px;
-	height: 18px;
-}
 .home-search {
 	padding: 12px 16px;
 }
@@ -2289,233 +2023,9 @@ input[type="search"]::-webkit-search-results-button {
 	flex-direction: column;
 	gap: 22px;
 }
-.search-label {
-	font-size: 11px;
-	color: var(--muted);
-	margin-bottom: 14px;
-}
-.search-suggestions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-}
-.search-suggestions button,
-.search-suggestions a {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-	min-height: 44px;
-	padding: 10px 12px;
-	background: var(--surface);
-	border: 0;
-	font-size: 12px;
-}
-.search-suggestions svg {
-	width: 15px;
-	height: 15px;
-}
-.search-matches {
-	display: flex;
-	flex-direction: column;
-	margin-bottom: 20px;
-}
-.search-preview-item {
-	display: grid;
-	grid-template-columns: 58px minmax(0, 1fr) 16px;
-	align-items: center;
-	gap: 14px;
-	padding: 14px 0;
-	border-bottom: 1px solid var(--rule);
-	min-width: 0;
-}
-.search-preview-image {
-	position: relative;
-	aspect-ratio: 2 / 3;
-	overflow: hidden;
-	background: var(--surface);
-	display: grid;
-	place-items: center;
-	font: 8px var(--font-display);
-	color: var(--brand);
-}
-.search-preview-image img {
-	object-fit: cover;
-}
-.search-preview-item strong {
-	display: block;
-	font-size: 12px;
-	font-weight: 500;
-	line-height: 1.5;
-	overflow-wrap: anywhere;
-}
-.search-preview-item small {
-	display: block;
-	font-size: 10px;
-	color: var(--muted);
-	margin-block: 5px;
-}
-.search-preview-item span {
-	font-size: 12px;
-	font-weight: 600;
-}
-.search-preview-item > svg {
-	width: 16px;
-	height: 16px;
-}
-.search-all {
-	width: 100%;
-}
-.inline-state {
-	display: flex;
-	flex-direction: column;
-	gap: 15px;
-	padding: 28px 0;
-}
-.inline-state > svg {
-	width: 22px;
-	height: 22px;
-	color: var(--brand);
-}
-.inline-state h3 {
-	font: 500 18px / 1.5 var(--font-body);
-}
-.inline-state p {
-	font-size: 12px;
-	line-height: 1.7;
-	color: var(--muted);
-}
-.inline-state > .button,
-.inline-state > .text-link {
-	align-self: flex-start;
-}
 /* Navigation composition from the approved Menu screen. */
-.menu-body {
-	display: flex;
-	flex-direction: column;
-	gap: 22px;
-}
-.menu-shortcuts {
-	display: grid;
-	grid-auto-flow: column;
-	grid-auto-columns: minmax(0, 1fr);
-	gap: 8px;
-}
-.menu-shortcuts a {
-	display: grid;
-	place-items: center;
-	min-height: 46px;
-	background: var(--surface);
-	font-size: 11px;
-	font-weight: 600;
-}
 /* Phone category menu (approved 29/10): one row per top-level category with a round photo, its Nhanh
    sub-categories as chips under it. */
-.menu-categories {
-	display: flex;
-	flex-direction: column;
-}
-.menu-dept {
-	padding: 14px 0;
-	border-bottom: 1px solid var(--rule);
-}
-.menu-dept-head {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-	min-height: 56px;
-}
-.menu-dept-head strong {
-	flex: 1;
-	min-width: 0;
-	font: 21px / 1.2 var(--font-display);
-	color: var(--brand);
-}
-.menu-dept-head > svg {
-	flex: none;
-	width: 18px;
-	height: 18px;
-	color: var(--muted);
-}
-.menu-category-image {
-	position: relative;
-	flex: none;
-	width: 56px;
-	height: 56px;
-	overflow: hidden;
-	border-radius: 50%;
-	background: var(--surface);
-	display: grid;
-	place-items: center;
-}
-.menu-category-image img {
-	object-fit: cover;
-}
-.menu-category-image > span {
-	font: 18px / 1 var(--font-display);
-	color: var(--brand);
-}
-.menu-dept-subs {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	margin: 10px 0 0 70px;
-	padding: 0;
-	list-style: none;
-}
-.menu-dept-subs a,
-.menu-dept-subs .is-soon {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	min-height: 36px;
-	padding: 0 14px;
-	border: 1px solid var(--rule);
-	border-radius: 18px;
-	background: var(--paper);
-	font-size: 13px;
-}
-.menu-dept-subs .is-soon {
-	border-style: dashed;
-}
-.menu-all {
-	width: 100%;
-}
-.menu-support {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 12px;
-	padding-top: 20px;
-	border-top: 1px solid var(--rule);
-	font-size: 12px;
-}
-.menu-support a {
-	min-height: 36px;
-	display: flex;
-	align-items: center;
-}
-.menu-account {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	padding: 22px 0;
-	border-top: 1px solid var(--rule);
-	font-size: 12px;
-}
-.menu-account > svg {
-	width: 22px;
-	height: 22px;
-	flex: none;
-}
-.menu-account strong {
-	display: block;
-	font-weight: 500;
-}
-.menu-account .text-link {
-	margin-top: 6px;
-	display: inline-flex;
-	min-height: 32px;
-	align-items: center;
-}
 .collection-entry {
 	display: grid;
 	background: var(--surface);
@@ -2632,13 +2142,6 @@ input[type="search"]::-webkit-search-results-button {
 	.collection-entry-copy h1 {
 		font-size: 44px;
 	}
-}
-.dialog-navigation .dialog-header {
-	position: sticky;
-	top: -20px;
-	padding-top: 4px;
-	background: var(--paper);
-	z-index: 1;
 }
 /* PDP size/policy/dock composition from the approved product and density layers. */
 .product-code {
@@ -2837,16 +2340,6 @@ input[type="search"]::-webkit-search-results-button {
 	}
 	main:has(.product-page) {
 		padding-bottom: calc(78px + env(safe-area-inset-bottom));
-	}
-}
-@media (max-width: 999px) {
-	.dialog-policy {
-		max-height: calc(var(--vv-height, 100dvh) * 0.88);
-		border-radius: 16px 16px 0 0;
-	}
-	.dialog-policy .dialog-header {
-		margin-bottom: 20px;
-		padding-bottom: 14px;
 	}
 }
 .gallery-zoom-target {
@@ -4341,124 +3834,7 @@ input[type="search"]::-webkit-search-results-button {
 	}
 }
 /* Floating contact (design.css #floating-contact): halo, breathe, ring; paused on hover; off for reduced motion. */
-.contact-actions {
-	position: fixed;
-	right: max(14px, env(safe-area-inset-right));
-	bottom: calc(20px + env(safe-area-inset-bottom));
-	z-index: 24;
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-}
-.contact-actions a {
-	position: relative;
-	isolation: isolate;
-	display: grid;
-	place-items: center;
-	width: 44px;
-	height: 44px;
-	border-radius: 50%;
-	background: var(--brand);
-	color: var(--paper);
-	border: 2px solid var(--paper);
-	box-shadow: 0 2px 16px rgb(43 38 36 / 0.08);
-	transition:
-		transform 0.18s ease,
-		box-shadow 0.18s ease;
-}
-.contact-actions a::before {
-	content: "";
-	position: absolute;
-	inset: -2px;
-	z-index: -1;
-	border: 1px solid var(--contact-ring, var(--brand));
-	border-radius: 50%;
-	opacity: 0;
-	pointer-events: none;
-	animation: contact-halo 6s ease-out infinite;
-}
-.contact-actions .contact-zalo {
-	background: var(--paper);
-	--contact-ring: #0068ff;
-}
-.contact-actions .contact-zalo img {
-	width: 32px;
-	height: 32px;
-	object-fit: contain;
-	border-radius: 9px;
-	animation: contact-breathe 6s ease-in-out infinite;
-}
-.contact-actions .hotline svg {
-	width: 23px;
-	height: 23px;
-	transform-origin: 50% 50%;
-	animation: contact-ring 6s ease-in-out 1.8s infinite;
-}
-.contact-actions .hotline::before {
-	animation-delay: 1.8s;
-}
-.contact-actions a:hover {
-	transform: translateY(-2px);
-}
-.contact-actions a:focus-visible {
-	outline: 2px solid var(--brand);
-	outline-offset: 5px;
-}
-.contact-actions a:hover::before,
-.contact-actions a:focus-visible::before,
-.contact-actions a:hover img,
-.contact-actions a:focus-visible img,
-.contact-actions a:hover svg,
-.contact-actions a:focus-visible svg {
-	animation-play-state: paused;
-}
-.contact-label {
-	position: absolute;
-	right: calc(100% + 12px);
-	top: 50%;
-	transform: translateY(-50%) translateX(4px);
-	padding: 7px 11px;
-	border-radius: 5px;
-	background: var(--band);
-	color: var(--paper);
-	font: 500 11px / 1.5 var(--font-body);
-	white-space: nowrap;
-	opacity: 0;
-	visibility: hidden;
-	pointer-events: none;
-	transition:
-		opacity 0.18s ease,
-		transform 0.18s ease;
-}
-.contact-actions a:hover .contact-label,
-.contact-actions a:focus-visible .contact-label {
-	opacity: 1;
-	visibility: visible;
-	transform: translateY(-50%) translateX(0);
-}
-@media (hover: none) {
-	.contact-label {
-		display: none;
-	}
-}
-@media (min-width: 1000px) {
-	.contact-actions {
-		right: 24px;
-		bottom: 24px;
-	}
-}
-body:has(.product-sticky-buy) .contact-actions {
-	bottom: calc(96px + env(safe-area-inset-bottom));
-}
-@media (min-width: 1000px) {
-	body:has(.product-sticky-buy) .contact-actions {
-		bottom: 24px;
-	}
-}
 /* Hide only while a dialog is open; a closing dialog may stay mounted during its exit animation. */
-body:has([role="dialog"][data-state="open"]) .contact-actions {
-	display: none;
-}
 @keyframes contact-halo {
 	0% {
 		transform: scale(0.95);
@@ -4500,17 +3876,6 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	}
 	19% {
 		transform: rotate(-5deg);
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.contact-actions a::before,
-	.contact-actions img,
-	.contact-actions svg {
-		animation: none !important;
-	}
-	.contact-actions a,
-	.contact-label {
-		transition: none !important;
 	}
 }
 .model-note {
@@ -4771,60 +4136,6 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	}
 }
 /* Newsletter sign-up. */
-.newsletter {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-}
-.newsletter-title {
-	font: 500 14px var(--font-body);
-}
-.newsletter-lead {
-	font-size: 12px;
-	color: var(--muted);
-}
-.newsletter-row {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	gap: 8px;
-}
-.newsletter-row input {
-	min-width: 0;
-	min-height: 46px;
-	padding: 10px 12px;
-	border: 1px solid var(--rule);
-	background: var(--paper);
-	font-size: 16px;
-}
-.newsletter-row .button {
-	min-height: 46px;
-}
-.newsletter-consent {
-	display: flex;
-	align-items: flex-start;
-	gap: 10px;
-	font-size: 11px;
-	line-height: 1.7;
-	color: var(--muted);
-}
-.newsletter-consent input {
-	width: 18px;
-	height: 18px;
-	margin-top: 2px;
-	flex: none;
-	accent-color: var(--brand);
-}
-.newsletter-consent .text-link {
-	display: inline;
-	min-height: 0;
-	font-size: inherit;
-}
-.newsletter-done {
-	padding: 14px;
-	background: var(--paper);
-	font-size: 12px;
-	color: var(--success);
-}
 .guide-list {
 	display: grid;
 	gap: 12px;
@@ -5929,9 +5240,6 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 .page-view {
 	background: var(--paper);
 }
-.site-header {
-	view-transition-name: site-header;
-}
 ::view-transition {
 	pointer-events: none;
 }
@@ -6026,13 +5334,6 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 		animation: skeleton-pulse 1.4s ease-in-out infinite;
 	}
 }
-.menu-soon {
-	display: grid;
-	gap: 10px;
-	padding: 14px 16px;
-	border: 1px dashed var(--rule);
-}
-.menu-soon ul,
 .catalog-soon ul {
 	display: flex;
 	flex-wrap: wrap;
@@ -6040,14 +5341,6 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 	list-style: none;
 	padding: 0;
 	margin: 0;
-}
-.menu-soon li {
-	font-size: 12px;
-	color: var(--muted);
-}
-.menu-soon li:not(:last-child)::after {
-	content: "·";
-	margin-left: 8px;
 }
 .catalog-soon {
 	margin-top: 40px;
@@ -6076,11 +5369,6 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
    three menu links underneath. Phones get the rest from the TabBar. */
 /* -48px, not the wordmark's full 58px: 10px of the white band stays above the pinned search (owner 2026-10-24: it
    sat flush against the top edge). */
-.site-header {
-	position: sticky;
-	top: calc(-48px + env(safe-area-inset-top, 0px));
-	z-index: 30;
-}
 /* Anything scrolled into view (focused fields, anchors) lands below the pinned header, not under it. */
 :root {
 	scroll-padding-top: 90px;
@@ -6090,265 +5378,11 @@ body:has([role="dialog"][data-state="open"]) .contact-actions {
 		scroll-padding-top: 150px;
 	}
 }
-.header-inner {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	justify-items: center;
-	height: auto;
-	gap: 0;
-	padding: 0 14px 12px;
-}
-.site-header .wordmark {
-	display: flex;
-	align-items: center;
-	height: 58px;
-	font-size: 24px;
-}
-.header-search {
-	position: relative;
-	width: 100%;
-}
-.site-header .header-actions,
-.site-header .desktop-nav {
-	display: none;
-}
 /* Phones: the bag sits right of the search and stays pinned with it (owner 28/10); the wordmark keeps its own row. */
-@media (max-width: 999px) {
-	.header-inner {
-		grid-template-columns: minmax(0, 1fr) auto;
-		column-gap: 4px;
-		align-items: center;
-	}
-	.site-header .wordmark {
-		grid-column: 1 / -1;
-	}
-	.header-cart-phone {
-		margin-right: -6px;
-		color: var(--ink);
-	}
-	.header-cart-phone svg {
-		width: 24px;
-		height: 24px;
-		stroke-width: 1.5;
-	}
-	.header-cart-phone .cart-count {
-		top: 3px;
-		right: 1px;
-		min-width: 17px;
-		height: 17px;
-		line-height: 17px;
-		font-size: 10px;
-	}
-}
-@media (min-width: 1000px) {
-	.header-cart-phone {
-		display: none;
-	}
-}
-.header-search-panel {
-	position: absolute;
-	top: calc(100% + 8px);
-	left: 0;
-	right: 0;
-	z-index: 40;
-	max-height: min(70vh, 560px);
-	overflow-y: auto;
-	padding: 18px 20px;
-	background: var(--paper);
-	border: 1px solid var(--rule);
-	box-shadow: 0 18px 40px rgb(0 0 0 / 0.12);
-}
-@media (min-width: 1000px) {
-	.site-header {
-		top: 0;
-	}
-	.header-inner {
-		grid-template-columns: 240px minmax(0, 1fr) 240px;
-		justify-items: stretch;
-		align-items: center;
-		gap: 40px;
-		height: 88px;
-		max-width: 1280px;
-		padding: 0;
-	}
-	.site-header .wordmark {
-		gap: 14px;
-		height: auto;
-		font-size: 27px;
-	}
-	.site-header .brand-tagline {
-		display: block;
-	}
-	.header-search {
-		justify-self: center;
-		max-width: 680px;
-	}
-	.site-header .header-actions {
-		display: flex;
-		justify-self: end;
-		align-items: center;
-		gap: 18px;
-	}
-	.header-orders {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-height: 44px;
-		font-size: 13px;
-		white-space: nowrap;
-	}
-	.header-orders svg,
-	.site-header .header-actions .icon-button svg {
-		width: 22px;
-		height: 22px;
-		stroke-width: 1.5;
-	}
-	/* Every category in one taupe band under the logo row (owner 28/10, SHEIN-style: shoppers see at once what ELIMAZ
-	   sells; taupe instead of black since 02/11); scrolls sideways rather than wrapping if the categories ever outgrow it. */
-	.site-header .desktop-nav {
-		display: flex;
-		justify-content: safe center;
-		align-items: center;
-		gap: 40px;
-		height: 48px;
-		margin: 0;
-		padding: 0 24px;
-		overflow-x: auto;
-		scrollbar-width: none;
-		background: var(--band);
-		color: var(--paper);
-		font-size: 13px;
-		font-weight: 600;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-	}
-	.site-header .desktop-nav a {
-		padding: 6px 0;
-		border-bottom: 2px solid transparent;
-	}
-	.site-header .desktop-nav a:hover,
-	.site-header .desktop-nav a[aria-current="page"] {
-		color: var(--paper);
-		text-decoration: none;
-		border-bottom-color: var(--paper);
-	}
-	.site-header .desktop-nav::-webkit-scrollbar {
-		display: none;
-	}
-}
 /* Phone tab bar (approved header option B). */
-.tab-bar {
-	position: fixed;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	z-index: 34;
-	display: grid;
-	grid-template-columns: repeat(5, minmax(0, 1fr));
-	height: calc(64px + env(safe-area-inset-bottom));
-	padding-bottom: env(safe-area-inset-bottom);
-	background: var(--paper);
-	border-top: 1px solid var(--rule);
-	box-shadow: 0 -4px 16px rgb(0 0 0 / 0.06);
-}
-.tab-bar > a,
-.tab-bar > button {
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 3px;
-	min-width: 0;
-	border: 0;
-	background: none;
-	color: #555;
-	font: 500 10.5px / 1.2 var(--font-body);
-}
-.tab-bar svg {
-	width: 23px;
-	height: 23px;
-	stroke-width: 1.5;
-}
-.tab-bar [aria-current="page"] {
-	color: var(--brand);
-	font-weight: 600;
-}
-.tab-bar [aria-current="page"] svg {
-	stroke-width: 1.8;
-}
-.tab-count {
-	position: absolute;
-	top: 7px;
-	left: calc(50% + 6px);
-	min-width: 16px;
-	height: 16px;
-	padding: 0 4px;
-	border-radius: 8px;
-	background: var(--brand);
-	color: var(--paper);
-	font-size: 9px;
-	line-height: 16px;
-	text-align: center;
-}
-body:has(.tab-bar) {
-	padding-bottom: calc(64px + env(safe-area-inset-bottom));
-}
-body:has(.tab-bar) .contact-actions {
-	bottom: calc(80px + env(safe-area-inset-bottom));
-}
-@media (min-width: 1000px) {
-	.tab-bar {
-		display: none;
-	}
-	body:has(.tab-bar) {
-		padding-bottom: 0;
-	}
-	body:has(.tab-bar) .contact-actions {
-		bottom: calc(20px + env(safe-area-inset-bottom));
-	}
-}
 /* Zalo button (owner's pick, 2026-10-24): the real Zalo app icon at 42px with a soft shadow. Like a ringing phone,
    every few seconds it rings (a short wiggle) while two soft blue rings spread out around it; still on hover and
    for reduced motion. */
-.contact-actions .contact-zalo {
-	width: 42px;
-	height: 42px;
-	padding: 0;
-	background: transparent;
-	border: 0;
-	border-radius: 11px;
-	box-shadow: none;
-}
-.contact-actions .contact-zalo img {
-	position: relative;
-	width: 100%;
-	height: 100%;
-	border-radius: 11px;
-	filter: drop-shadow(0 4px 9px rgb(0 80 200 / 0.35))
-		drop-shadow(0 1px 2px rgb(0 0 0 / 0.15));
-	transform-origin: 50% 60%;
-	animation: zalo-ring 3s ease-in-out infinite;
-}
-.contact-actions .contact-zalo::before,
-.contact-actions .contact-zalo::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	border: 0;
-	border-radius: 50%;
-	background: rgb(0 104 255 / 0.4);
-	opacity: 0;
-	pointer-events: none;
-	animation: zalo-wave 3s ease-out infinite;
-}
-.contact-actions .contact-zalo::after {
-	animation-delay: 0.35s;
-}
-.contact-actions .contact-zalo:hover {
-	transform: none;
-}
 @keyframes zalo-ring {
 	0%,
 	34%,
@@ -6380,37 +5414,9 @@ body:has(.tab-bar) .contact-actions {
 		opacity: 0;
 	}
 }
-.contact-actions .contact-zalo:hover img,
-.contact-actions .contact-zalo:hover::before,
-.contact-actions .contact-zalo:hover::after,
-.contact-actions .contact-zalo:focus-visible img,
-.contact-actions .contact-zalo:focus-visible::before,
-.contact-actions .contact-zalo:focus-visible::after {
-	animation-play-state: paused;
-}
-@media (prefers-reduced-motion: reduce) {
-	.contact-actions .contact-zalo img,
-	.contact-actions .contact-zalo::before,
-	.contact-actions .contact-zalo::after {
-		animation: none;
-	}
-}
 /* Category menu from the tab bar: fills the screen above the bar, which stays visible and usable. */
 /* Between the header and the tab bar: the wordmark/search stay visible and usable, like every other screen
    (--menu-top is the header's bottom edge, measured by TabBar while the menu is open). */
-.dialog-menu {
-	inset: var(--menu-top, 0px) 0 calc(64px + env(safe-area-inset-bottom));
-	max-height: none;
-	box-shadow: none;
-	border-bottom: 1px solid var(--rule);
-}
-.dialog-menu .dialog-header {
-	position: sticky;
-	top: -20px;
-	padding-top: 4px;
-	background: var(--paper);
-	z-index: 1;
-}
 /* Approved homepage (prototype 2026-10-23): short banner with priced picks, free shipping from the cart,
    category circles, two label shelves and "Có thể bạn thích". */
 .home-hero {
@@ -6757,269 +5763,8 @@ body:has(.tab-bar) .contact-actions {
 }
 /* Approved footer (2026-10-23, after the SHEIN review). Phones: folded link groups; desktop: three link columns,
    social / Zalo OA / payments on the right, company details and the legal row below. */
-.footer {
-	background: var(--surface);
-	margin-top: 48px;
-}
-.footer-inner {
-	max-width: 1280px;
-	margin: auto;
-	/* Room under the legal row so the floating Zalo button never covers the company address. */
-	padding: 32px 16px 96px;
-}
-.footer-brand p {
-	font-size: 12px;
-	color: var(--muted);
-	margin-top: 10px;
-}
-.footer-top {
-	display: grid;
-	gap: 8px;
-	margin-top: 18px;
-}
-.footer-group {
-	min-width: 0;
-	border-bottom: 1px solid var(--rule);
-}
-.footer-group > summary {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	min-height: 50px;
-	font-size: 13px;
-	font-weight: 600;
-	list-style: none;
-	cursor: pointer;
-}
-.footer-group > summary::-webkit-details-marker {
-	display: none;
-}
-.footer-group > summary::after {
-	content: "+";
-	font-size: 20px;
-	font-weight: 400;
-	line-height: 1;
-	color: var(--brand);
-}
-.footer-group[open] > summary::after {
-	content: "−";
-}
-.footer-group nav {
-	display: grid;
-	padding-bottom: 14px;
-	font-size: 13px;
-	color: var(--muted);
-}
-.footer-group a,
-.footer-bottom a {
-	min-height: 34px;
-	display: flex;
-	align-items: center;
-}
-.footer-group a:hover,
-.footer-bottom a:hover {
-	color: var(--brand);
-	text-decoration: underline;
-}
-.footer-side {
-	display: grid;
-	gap: 22px;
-	padding-top: 18px;
-}
-.footer-title {
-	margin: 0 0 10px;
-	font-size: 11px;
-	font-weight: 600;
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
-}
-.footer-social {
-	display: flex;
-	gap: 10px;
-}
-.footer-social {
-	gap: 6px;
-}
 /* 32px marks inside 40px tap targets. */
-.footer-social a {
-	display: grid;
-	place-items: center;
-	width: 40px;
-	height: 40px;
-	margin: -4px;
-	border-radius: 50%;
-}
-.footer-social svg,
-.footer-social img {
-	display: block;
-	width: 30px;
-	height: 30px;
-}
-.footer-social img {
-	border-radius: 8px;
-}
-.footer-side-row {
-	display: grid;
-	grid-template-columns: auto 1fr;
-	gap: 24px 32px;
-	align-items: start;
-}
-.footer-zalo-follow {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	margin-bottom: 10px;
-	padding: 10px 12px;
-	background: var(--paper);
-	border: 1px solid var(--rule);
-}
-.footer-zalo-follow img {
-	width: 34px;
-	height: 34px;
-	flex: none;
-	border-radius: 8px;
-}
-.footer-zalo-follow span {
-	display: grid;
-	color: var(--ink);
-}
-.footer-zalo-follow strong {
-	font-size: 13px;
-	font-weight: 600;
-}
-.footer-zalo-follow small {
-	font-size: 11px;
-	color: var(--muted);
-}
-.footer-payments {
-	display: grid;
-	gap: 8px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-.footer-payments li {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-height: 30px;
-	font-size: 12px;
-}
-.footer-payments svg {
-	width: 20px;
-	height: 20px;
-	flex: none;
-	color: var(--brand);
-}
 /* Phones: company details come after the newsletter and payments; desktop keeps them under the link columns. */
-.footer-main {
-	display: contents;
-}
-.footer-company {
-	order: 1;
-	display: grid;
-	gap: 16px;
-	margin-top: 18px;
-	padding-top: 22px;
-	border-top: 1px solid var(--rule);
-}
-.footer-business {
-	display: grid;
-	gap: 4px;
-	font-size: 11px;
-	font-style: normal;
-	line-height: 1.55;
-	color: var(--muted);
-}
-.footer-business strong {
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--ink);
-}
-.footer-business a {
-	text-decoration: underline;
-	text-underline-offset: 3px;
-}
-.footer-moit img {
-	display: block;
-	width: 130px;
-	height: auto;
-}
-.footer-bottom {
-	display: grid;
-	gap: 8px;
-	margin-top: 22px;
-	padding-top: 18px;
-	border-top: 1px solid var(--rule);
-	font-size: 11px;
-	color: var(--muted);
-}
-.footer-bottom nav {
-	display: flex;
-	flex-wrap: wrap;
-	column-gap: 16px;
-}
-.footer-bottom nav a {
-	white-space: nowrap;
-}
-@media (min-width: 1000px) {
-	.footer {
-		margin-top: 72px;
-	}
-	.footer-inner {
-		padding: 52px 48px 28px;
-	}
-	.footer-top {
-		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-		gap: 48px;
-		margin-top: 28px;
-	}
-	.footer-links {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 32px;
-	}
-	.footer-group {
-		border: 0;
-	}
-	.footer-group > summary {
-		min-height: 0;
-		margin-bottom: 14px;
-		font-size: 11px;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		pointer-events: none;
-	}
-	.footer-group > summary::after {
-		display: none;
-	}
-	.footer-group a {
-		min-height: 32px;
-	}
-	.footer-side {
-		gap: 26px;
-		padding: 0 0 0 40px;
-		border-left: 1px solid var(--rule);
-	}
-	.footer-main {
-		display: grid;
-		align-content: space-between;
-		gap: 40px;
-	}
-	.footer-company {
-		grid-template-columns: 1fr auto;
-		align-items: end;
-		margin-top: 0;
-	}
-	.footer-bottom {
-		grid-template-columns: auto 1fr;
-		align-items: center;
-	}
-	.footer-bottom nav {
-		justify-content: flex-end;
-		column-gap: 24px;
-	}
-}
 /* Site map (footer legal row). */
 .sitemap-groups {
 	display: grid;
@@ -7587,10 +6332,6 @@ body:has(.tab-bar) .contact-actions {
 		width: 300px;
 	}
 }
-.search-matches.is-stale {
-	opacity: 0.5;
-	transition: opacity 120ms;
-}
 /* Filter/sort applied: the current grid dims until the new results arrive. */
 :has(> .catalog-toolbar[aria-busy="true"]) > .product-grid {
 	opacity: 0.45;
@@ -7803,97 +6544,6 @@ body:has(.tab-bar) .contact-actions {
 }
 /* Focused cart/checkout chrome (approved 2026-10-24): a way back · wordmark · "Thanh toán an toàn", one quiet line
    of policies instead of the full footer. No search, menu or tab bar on these two pages. */
-.focus-header {
-	position: sticky;
-	top: 0;
-	z-index: 30;
-	padding-top: env(safe-area-inset-top, 0px);
-	border-bottom: 1px solid var(--rule);
-	background: var(--paper);
-	view-transition-name: site-header;
-}
-.focus-header-inner {
-	display: grid;
-	grid-template-columns: 1fr auto 1fr;
-	align-items: center;
-	gap: 12px;
-	max-width: 1440px;
-	height: 56px;
-	margin: 0 auto;
-	padding: 0 12px;
-}
-.focus-header .wordmark {
-	gap: 8px;
-	font-size: 18px;
-}
-.focus-back {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	justify-self: start;
-	min-height: 44px;
-	color: var(--ink);
-	font-size: 13px;
-	font-weight: 500;
-}
-.focus-back svg {
-	width: 18px;
-	height: 18px;
-}
-.focus-safe {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	justify-self: end;
-	color: var(--success);
-	font-size: 12px;
-	font-weight: 500;
-}
-.focus-safe svg {
-	width: 16px;
-	height: 16px;
-}
-.focus-long,
-.focus-safe span {
-	display: none;
-}
-@media (min-width: 1000px) {
-	.focus-header-inner {
-		height: 72px;
-		padding: 0 40px;
-	}
-	.focus-header .wordmark {
-		gap: 12px;
-		font-size: 24px;
-	}
-	.focus-long,
-	.focus-safe span {
-		display: inline;
-	}
-	.focus-short {
-		display: none;
-	}
-}
-.focus-footer {
-	margin-top: 48px;
-	border-top: 1px solid var(--rule);
-}
-.focus-footer-inner {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	gap: 8px 20px;
-	max-width: 1200px;
-	margin: 0 auto;
-	padding: 20px 16px 24px;
-	font-size: 12px;
-}
-.focus-footer a {
-	color: var(--muted);
-}
-.focus-footer a:hover {
-	color: var(--ink);
-}
 @media (max-width: 999px) {
 	/* The checkout dock and the cart total bar are fixed to the bottom: the page ends with their measured height
 	   (--bottom-bar, set by useBottomBarSpace) so nothing hides behind them at any width. */
@@ -8024,8 +6674,7 @@ body:has(.tab-bar) .contact-actions {
 	}
 }
 /* "Đã bán …" in the site red (owner 29/10), like the other selling signals. */
-.product-sold,
-.search-best-item .search-sold {
+.product-sold {
 	color: var(--sale);
 	font-weight: 600;
 }
@@ -8297,165 +6946,6 @@ body:has(.tab-bar) .contact-actions {
 /* Search panel before typing (owner 29/10 "đẹp hơn, linh hoạt hơn"): recent searches, suggestions from the shop's
    best sellers and categories, category tiles with photos, best sellers as a small grid with prices. Laptop: two
    columns; phone: stacked, the category tiles scroll sideways. */
-.search-start {
-	display: grid;
-	gap: 22px;
-}
-.search-start-main {
-	display: flex;
-	flex-direction: column;
-	gap: 20px;
-	min-width: 0;
-}
-.search-block .search-label {
-	margin-bottom: 10px;
-}
-.search-block-head {
-	display: flex;
-	justify-content: space-between;
-	align-items: baseline;
-}
-.search-clear {
-	padding: 0;
-	border: 0;
-	background: none;
-	color: var(--muted);
-	font-size: 11px;
-	text-decoration: underline;
-}
-.search-keywords {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-}
-.search-keywords button {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	min-height: 34px;
-	padding: 0 12px;
-	border: 1px solid var(--rule);
-	border-radius: 999px;
-	background: var(--paper);
-	color: var(--ink);
-	font-size: 12px;
-	font-weight: 500;
-}
-.search-keywords svg {
-	width: 13px;
-	height: 13px;
-	color: var(--muted);
-}
-.search-cats {
-	display: flex;
-	gap: 14px;
-	overflow-x: auto;
-	scrollbar-width: none;
-}
-.search-cats::-webkit-scrollbar {
-	display: none;
-}
-.search-suggestions .search-cat {
-	display: flex;
-	flex: none;
-	flex-direction: column;
-	align-items: center;
-	gap: 6px;
-	width: 68px;
-	min-height: 0;
-	padding: 0;
-	background: none;
-	font-size: 11px;
-	text-align: center;
-}
-.search-cat-photo {
-	position: relative;
-	display: grid;
-	place-items: center;
-	width: 56px;
-	height: 56px;
-	overflow: hidden;
-	border-radius: 50%;
-	background: var(--surface);
-	font: 18px / 1 var(--font-display);
-	color: var(--brand);
-}
-.search-cat-photo img {
-	object-fit: cover;
-}
-.search-cat-name {
-	line-height: 1.3;
-}
-.search-best {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 12px;
-}
-.search-best-item {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	min-width: 0;
-	color: var(--ink);
-	font-size: 12px;
-}
-.search-best-image {
-	position: relative;
-	display: block;
-	aspect-ratio: 3 / 4;
-	overflow: hidden;
-	background: var(--surface);
-}
-.search-best-image img {
-	object-fit: cover;
-}
-.search-best-name {
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-}
-.search-best-price {
-	font-weight: 600;
-}
-.search-best-price.is-sale {
-	color: var(--sale);
-}
-.search-best-price s {
-	margin-left: 6px;
-	color: var(--muted);
-	font-weight: 400;
-	font-size: 11px;
-}
-.search-best-item small {
-	font-size: 11px;
-}
-@media (min-width: 1000px) {
-	.header-search-panel:has(.search-start) {
-		padding: 24px;
-	}
-	.search-start {
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		gap: 32px;
-	}
-	.search-cats {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
-		overflow: visible;
-	}
-	.search-suggestions .search-cat {
-		flex-direction: row;
-		width: auto;
-		gap: 10px;
-		font-size: 13px;
-		text-align: left;
-	}
-	.search-cat-photo {
-		width: 40px;
-		height: 40px;
-		font-size: 15px;
-	}
-}
 /* "Đã thêm vào giỏ" for a moment after adding (approved 2026-10-24): the button turns the site's success green. */
 /* "Đã thêm vào giỏ" stays in the brand colour (owner 2026-10-24: the green did not match). */
 .button.is-added,
@@ -8545,18 +7035,6 @@ body:has(.tab-bar) .contact-actions {
 
 /* Cookie bar for the measuring tools (GA4, Clarity): a small card above the phone tab bar / bottom bars,
    bottom-left on desktop. Shown only when a tool is configured and the shopper has not chosen yet. */
-.footer-bottom nav .footer-link-button {
-	padding: 0;
-	border: 0;
-	background: none;
-	font: inherit;
-	color: inherit;
-	white-space: nowrap;
-	cursor: pointer;
-}
-.footer-bottom nav .footer-link-button:hover {
-	color: var(--ink);
-}
 .cookie-bar {
 	position: fixed;
 	z-index: 45;
@@ -8606,7 +7084,6 @@ body:has(.tab-bar) .contact-actions {
 
 /* One hint size across the site (owner 2026-10-24): every field's placeholder is 13px. Typed text stays 16px on phones
    (iOS zooms the page on focus below that) and 13px in desktop forms. The header search keeps its larger hint. */
-.newsletter-row input::placeholder,
 .faq-search input::placeholder,
 .coupon-row input::placeholder,
 .support-reply-form textarea::placeholder {
@@ -9247,17 +7724,6 @@ body:has(.tab-bar) .contact-actions {
 	padding: 0;
 	border-radius: 14px 14px 0 0;
 	overflow: hidden;
-}
-@media (min-width: 1000px) {
-	.dialog-content.looks-dialog {
-		inset: 50% auto auto 50%;
-		transform: translate(-50%, -50%);
-		width: min(820px, calc(100vw - 48px));
-		height: auto;
-		max-height: min(88dvh, 760px);
-		border-radius: 0;
-		box-shadow: 0 16px 48px rgb(0 0 0 / 0.18);
-	}
 }
 .looks-dialog-head {
 	display: flex;
@@ -10037,184 +8503,7 @@ body:has(.tab-bar) .contact-actions {
 }
 /* Desktop menu (owner 29/10, after SHEIN): pointing at a category opens a panel under the black band with its
    sub-categories and four newest models; entries that do not fit the row go under "Thêm". */
-@media (min-width: 1000px) {
-	.desktop-nav-wrap {
-		position: relative;
-	}
-	.site-header .desktop-nav {
-		overflow: visible;
-	}
-	.desktop-nav-item {
-		display: inline-flex;
-		align-items: center;
-		gap: 2px;
-		white-space: nowrap;
-	}
-	.site-header .desktop-nav-item > button,
-	.site-header .desktop-nav-more {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 6px 2px;
-		border: 0;
-		border-bottom: 2px solid transparent;
-		background: none;
-		color: inherit;
-		font: inherit;
-		letter-spacing: inherit;
-		text-transform: inherit;
-		white-space: nowrap;
-	}
-	.desktop-nav-item svg,
-	.desktop-nav-more svg {
-		width: 14px;
-		height: 14px;
-	}
-	.site-header .desktop-nav-item[data-open] > a,
-	.site-header .desktop-nav-item[data-current] > a,
-	.site-header .desktop-nav-more[aria-expanded="true"] {
-		border-bottom-color: var(--paper);
-	}
-	.desktop-nav-item[data-open] svg,
-	.desktop-nav-more[aria-expanded="true"] svg {
-		transform: rotate(180deg);
-	}
-	.desktop-nav-measure {
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: max-content;
-		height: 0;
-		visibility: hidden;
-		pointer-events: none;
-	}
-	.desktop-nav-panel {
-		position: absolute;
-		top: 100%;
-		left: 0;
-		right: 0;
-		z-index: 5;
-		padding: 28px 24px 32px;
-		background: var(--paper);
-		border-bottom: 1px solid var(--rule);
-		box-shadow: 0 18px 32px rgb(43 38 36 / 0.08);
-	}
-	.desktop-nav-panel-inner {
-		display: grid;
-		grid-template-columns: 220px minmax(0, 1fr);
-		gap: 48px;
-		width: min(1100px, 100%);
-		margin: auto;
-	}
-	.desktop-nav-subs {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 12px;
-		font-size: 14px;
-	}
-	.desktop-nav-subs .kicker,
-	.desktop-nav-new .kicker {
-		margin: 0 0 4px;
-		color: var(--muted);
-	}
-	.desktop-nav-subs a,
-	.desktop-nav-more-group a {
-		border-bottom: 1px solid transparent;
-	}
-	.desktop-nav-subs a:hover,
-	.desktop-nav-subs a[aria-current="page"],
-	.desktop-nav-more-group a:hover {
-		border-bottom-color: var(--brand);
-	}
-	.desktop-nav-all {
-		font-weight: 600;
-	}
-	.desktop-nav-new > div {
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 16px;
-	}
-	.desktop-nav-new a {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		min-width: 0;
-		font-size: 12px;
-	}
-	.desktop-nav-photo {
-		position: relative;
-		aspect-ratio: 3 / 4;
-		overflow: hidden;
-		background: var(--surface);
-	}
-	.desktop-nav-photo img {
-		object-fit: cover;
-	}
-	.desktop-nav-name {
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-	}
-	.desktop-nav-price {
-		font-weight: 600;
-	}
-	.desktop-nav-price.is-sale {
-		color: var(--sale);
-	}
-	.desktop-nav-price s {
-		margin-left: 6px;
-		color: var(--muted);
-		font-weight: 400;
-	}
-	.desktop-nav-panel.is-more {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 24px 48px;
-		font-size: 14px;
-	}
-	.desktop-nav-more-group {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-	}
-	.desktop-nav-more-group > a:first-child {
-		font-weight: 600;
-	}
-}
-@media (min-width: 1000px) and (prefers-reduced-motion: no-preference) {
-	.desktop-nav-item svg,
-	.desktop-nav-more svg {
-		transition: transform 160ms var(--ease-out);
-	}
-}
 /* Phone menu: the three lists as one row of buttons above the categories; a parent opens its sub-categories in place. */
-.menu-collections {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 8px;
-}
-.menu-collections a {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-height: 52px;
-	padding: 0 14px;
-	background: var(--surface);
-	color: var(--ink);
-	font-size: 13px;
-	font-weight: 600;
-}
-.menu-collections a svg {
-	flex: none;
-	width: 18px;
-	height: 18px;
-}
-.menu-collections a[data-sale] {
-	background: var(--soft-sale);
-	color: var(--sale);
-}
 /* Filter sheet: a sub-category chip (Sơ mi nữ under Áo nữ) is lighter, so the Nhanh tree reads at a glance. */
 .chip.is-sub {
 	color: var(--muted);
@@ -10243,36 +8532,8 @@ body:has(.tab-bar) .contact-actions {
 	white-space: nowrap;
 }
 /* Nine entries (four lists + five categories) fit one row on small laptops too: tighter spacing below 1280px. */
-@media (min-width: 1000px) and (max-width: 1279px) {
-	.site-header .desktop-nav {
-		gap: 22px;
-		font-size: 12px;
-		letter-spacing: 0.05em;
-	}
-}
 /* The measuring copy matches the real chevron button (2px padding each side). */
-.desktop-nav-measure .desktop-nav-item > svg {
-	box-sizing: content-box;
-	padding: 0 2px;
-}
 /* Phones: suggestions and category tiles each stay on one row that scrolls sideways, so the best sellers stay near. */
-@media (max-width: 999px) {
-	.search-keywords,
-	.search-suggestions.search-cats {
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		scrollbar-width: none;
-		margin-inline: -20px;
-		padding-inline: 20px;
-	}
-	.search-keywords::-webkit-scrollbar {
-		display: none;
-	}
-	.search-keywords button {
-		flex: none;
-		white-space: nowrap;
-	}
-}
 /* Birthday gift card on the order result page (owner 01/11/2026). */
 .birthday-gift {
 	display: flex;

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openSearch } from "./search";
 
 // Owner 2026-10-25: on iPhone the ward list slid under the on-screen keyboard while searching. Desktop browsers
 // have no soft keyboard, so the test stands in for iOS: a visual viewport that shrinks by the keyboard height while
@@ -89,12 +90,13 @@ test("the search panel shrinks to the area above the keyboard", async ({
 	await page.setViewportSize({ width: 393, height: 852 });
 	await fakeKeyboard(page);
 	await page.goto("/");
-	const field = page
-		.getByRole("search", { name: "Tìm sản phẩm" })
-		.getByRole("searchbox", { name: "Tìm sản phẩm", exact: true });
+	const field = (await openSearch(page)).getByRole("searchbox", {
+		name: "Tìm sản phẩm",
+		exact: true,
+	});
 	await field.click();
 	await showKeyboard(page, KEYBOARD);
-	const panel = page.locator(".dialog-search");
+	const panel = page.locator(".search-layer");
 	if (await panel.count()) {
 		await expect
 			.poll(async () => {

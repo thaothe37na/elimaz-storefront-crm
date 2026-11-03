@@ -4,6 +4,9 @@ import { headers } from "next/headers";
 import { type ReactNode, Suspense } from "react";
 import { turnstileSiteKey } from "../server/security/human-check";
 import "../styles/globals.css";
+// Design lab "Thanh lịch tối giản · bản đầy đủ" (owner 03/11/2026): its own rules, then the page adapter.
+import "../styles/lab.css";
+import "../styles/lab-adapt.css";
 import { ContactActions } from "../components/ContactActions";
 import { CookieConsent } from "../components/CookieConsent";
 import { Footer } from "../components/Footer";
@@ -180,7 +183,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
 			data-meta={analyticsIds().meta}
 			data-consent={analyticsAskConsent() ? undefined : "off"}
 		>
-			<body>
+			<body className="shop">
 				<script
 					nonce={nonce}
 					// Fixed inline guard (no user input): see ReadyFlag.

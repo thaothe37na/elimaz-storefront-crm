@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openSearch } from "./search";
 
 // Approved 2026-10-24 after the SHEIN review: focused cart/checkout, sticky cart total, quick add, search
 // suggestions, "Đã thêm vào giỏ", checkout promises.
@@ -133,7 +134,7 @@ test("the search panel offers keywords before typing and searches the shown hint
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/");
-	const form = page.getByRole("search", { name: "Tìm sản phẩm" });
+	const form = await openSearch(page);
 	const input = form.getByRole("searchbox", {
 		name: "Tìm sản phẩm",
 		exact: true,

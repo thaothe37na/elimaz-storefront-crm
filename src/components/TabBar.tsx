@@ -1,20 +1,6 @@
 "use client";
-import {
-	ArrowRight,
-	ChevronRight,
-	Heart,
-	House,
-	LayoutGrid,
-	ShoppingBag,
-	Sparkles,
-	Star,
-	Tag,
-	Truck,
-	User,
-	Zap,
-} from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { authRequest } from "../features/account/client";
 import { useCart } from "../features/cart/store";
 import {
@@ -28,16 +14,17 @@ import {
 import type { Category } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { Dialog } from "./Dialog";
+import { Icon } from "./lab/Icon";
 import { focusedPath } from "./FocusedChrome";
 import Image from "./Photo";
 import Link from "./SmartLink";
 
-/** One icon per list the site fills by itself (phone menu). */
+/** One icon per list the site fills by itself (menu), as in the lab. */
 const collectionIcons = {
-	moi: Sparkles,
-	"danh-cho-ban": Star,
-	"flash-sale": Zap,
-	"sieu-uu-dai": Tag,
+	moi: "spark",
+	"danh-cho-ban": "star",
+	"flash-sale": "clock",
+	"sieu-uu-dai": "gift",
 } as const;
 /** Pages with their own bottom action bar (product "Thêm vào giỏ", checkout "Đặt hàng") hide the tab bar. */
 const hiddenOn = (path: string) =>
@@ -46,8 +33,9 @@ const hiddenOn = (path: string) =>
 	path.startsWith("/ket-qua-dat-hang");
 
 /**
- * Phone navigation (approved header option B): Trang chủ · Danh mục · Đơn hàng · Yêu thích · Giỏ hàng, always in
- * thumb reach. "Danh mục" opens the category menu. Hidden from 1000px, where the header carries these links.
+ * Phone navigation (lab "Thanh lịch tối giản"): Trang chủ · Danh mục · Đơn hàng · Yêu thích · Giỏ hàng, always in
+ * thumb reach. "Danh mục" (and the header's menu button, on every page) opens the category menu, a drawer from the
+ * left. Hidden from 760px, where the header carries these links.
  */
 export function TabBar({
 	categories,
@@ -69,6 +57,8 @@ export function TabBar({
 }) {
 	const path = usePathname();
 	const count = useCart().reduce((n, line) => n + line.quantity, 0);
+	// The button that opened the menu (tab bar or header) gets the focus back when it closes.
+	const opener = useRef<HTMLElement | null>(null);
 	const [menu, setMenu] = useState(false),
 		[account, setAccount] = useState<string | null | undefined>(undefined);
 	useEffect(() => {
@@ -89,198 +79,192 @@ export function TabBar({
 			live = false;
 		};
 	}, [menu, accounts, account]);
-	// The menu sheet starts under the header (wordmark + search stay visible, as on every other screen). Its top
-	// follows the header while the page behind moves; tapping the search closes the menu so the suggestions show.
+	// The header's menu button (every page, the product page too) opens the same menu.
 	useEffect(() => {
-		if (!menu) return;
-		const root = document.documentElement;
-		const header = document.querySelector(".site-header");
-		const place = () =>
-			root.style.setProperty(
-				"--menu-top",
-				`${Math.max(0, Math.round(header?.getBoundingClientRect().bottom ?? 0))}px`,
-			);
-		const search = (e: FocusEvent) => {
-			if ((e.target as Element | null)?.closest?.(".header-search"))
-				setMenu(false);
+		const show = () => {
+			opener.current = document.activeElement as HTMLElement | null;
+			setMenu(true);
 		};
-		place();
-		window.addEventListener("scroll", place, { passive: true });
-		window.addEventListener("resize", place);
-		document.addEventListener("focusin", search);
-		return () => {
-			window.removeEventListener("scroll", place);
-			window.removeEventListener("resize", place);
-			document.removeEventListener("focusin", search);
-		};
-	}, [menu]);
+		window.addEventListener("elimaz:menu", show);
+		return () => window.removeEventListener("elimaz:menu", show);
+	}, []);
+	useEffect(() => setMenu(false), [path]);
 	// Signing in or out happens on another page: ask again after a navigation.
 	useEffect(() => setAccount(undefined), [path]);
-	if (hiddenOn(path)) return null;
-	const shortcuts = offers ? [["Ưu đãi", "/uu-dai"]] : [];
 	const current = (href: string) =>
 		(href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined;
+	const close = () => setMenu(false);
+	const soonTop = upcomingTopLevel(categories, upcoming);
+	// Lab "Thanh lịch tối giản" menu drawer (from the left): lists, categories with their sub-categories as chips,
+	// what is coming, all products, help links and the account.
 	return (
-		<nav className="tab-bar" aria-label="Điều hướng nhanh">
-			<Link href="/" aria-current={current("/")}>
-				<House aria-hidden="true" />
-				Trang chủ
-			</Link>
+		<>
 			<Dialog
 				title="Danh mục"
 				variant="menu"
-				modal={false}
 				open={menu}
 				onOpenChange={setMenu}
-				trigger={
+				returnFocusRef={opener}
+			>
+				{collections.length > 0 && (
+					<nav className="mshort menu-collections" aria-label="Gợi ý mua sắm">
+						{collections.map((c) => (
+							<Link
+								key={c.key}
+								href={collectionHref(c.key)}
+								onClick={close}
+								className={
+									c.key === "flash-sale" || c.key === "sieu-uu-dai"
+										? "sale"
+										: ""
+								}
+							>
+								<Icon name={collectionIcons[c.key]} />
+								<span>{c.name}</span>
+							</Link>
+						))}
+					</nav>
+				)}
+				<nav className="mdeps menu-categories" aria-label="Danh mục sản phẩm">
+					{categoryTree(categories, upcoming).map((c) => (
+						<section key={c.id} className="mdept">
+							<Link
+								className="mdep"
+								href={"/san-pham?categoryId=" + c.id}
+								onClick={close}
+							>
+								<span className="th menu-category-image">
+									{categoryImages[c.id] && (
+										<Image
+											src={categoryImages[c.id].url}
+											alt=""
+											fill
+											sizes="56px"
+										/>
+									)}
+								</span>
+								<span>
+									<b>{c.name}</b>
+								</span>
+								<Icon name="right" />
+							</Link>
+							{c.children.length > 0 && (
+								<div className="msubs">
+									{c.children.map((x) =>
+										x.soon ? (
+											<span key={x.id} className="chip soon">
+												{x.name} <small>Sắp ra mắt</small>
+											</span>
+										) : (
+											<Link
+												key={x.id}
+												className="chip"
+												href={"/san-pham?categoryId=" + x.id}
+												onClick={close}
+											>
+												{x.name}
+											</Link>
+										),
+									)}
+								</div>
+							)}
+						</section>
+					))}
+				</nav>
+				{soonTop.length > 0 && (
+					<div className="msoon">
+						<span className="eyebrow">Sắp ra mắt</span>
+						{soonTop.map((c) => (
+							<span key={c.id}>{c.name}</span>
+						))}
+					</div>
+				)}
+				<Link href="/san-pham" className="btn btn-line wide" onClick={close}>
+					Xem tất cả sản phẩm <Icon name="arrow" />
+				</Link>
+				<div className="mlinks">
+					{offers && (
+						<Link href="/uu-dai" className="sale" onClick={close}>
+							Ưu đãi
+						</Link>
+					)}
+					<Link href="/thong-tin/chon-kich-co" onClick={close}>
+						Hướng dẫn chọn size
+					</Link>
+					<a href={support.zalo} target="_blank" rel="noopener noreferrer">
+						Tư vấn qua Zalo
+					</a>
+				</div>
+				{/* Accounts off: no sign-in prompt that only leads to the "coming soon" notice. */}
+				{accounts && (
+					<Link
+						className="macc"
+						href={account ? "/tai-khoan" : "/tai-khoan/dang-nhap"}
+						onClick={close}
+					>
+						<Icon name="user" />
+						<span>
+							<b>{account ? account : "Chào bạn đến ELIMAZ"}</b>
+							<small>
+								{account ? "Xem tài khoản" : "Đăng nhập / tạo tài khoản"}
+							</small>
+						</span>
+						<Icon name="right" />
+					</Link>
+				)}
+			</Dialog>
+			{!hiddenOn(path) && (
+				<nav className="shop-tabs t5 tab-bar" aria-label="Điều hướng nhanh">
+					<Link
+						href="/"
+						aria-current={current("/")}
+						className={current("/") ? "on" : ""}
+					>
+						<Icon name="home" />
+						Trang chủ
+					</Link>
 					<button
 						type="button"
+						className={path.startsWith("/danh-muc") || menu ? "on" : ""}
 						aria-current={
 							path.startsWith("/danh-muc") || menu ? "page" : undefined
 						}
+						aria-haspopup="dialog"
+						onClick={(e) => {
+							opener.current = e.currentTarget;
+							setMenu(true);
+						}}
 					>
-						<LayoutGrid aria-hidden="true" />
+						<Icon name="grid" />
 						Danh mục
 					</button>
-				}
-			>
-				<div className="menu-body">
-					{collections.length > 0 && (
-						<nav className="menu-collections" aria-label="Gợi ý mua sắm">
-							{collections.map((c) => {
-								const Icon = collectionIcons[c.key];
-								return (
-									<Link
-										key={c.key}
-										href={collectionHref(c.key)}
-										onClick={() => setMenu(false)}
-										data-sale={
-											c.key === "flash-sale" || c.key === "sieu-uu-dai"
-												? true
-												: undefined
-										}
-									>
-										<Icon aria-hidden="true" />
-										{c.name}
-									</Link>
-								);
-							})}
-						</nav>
-					)}
-					{/* Approved 29/10: one row per top-level category (photo, name), its Nhanh sub-categories as chips right
-					    under it, so every list is one tap away without opening anything. */}
-					<nav className="menu-categories" aria-label="Danh mục sản phẩm">
-						{categoryTree(categories, upcoming).map((c) => (
-							<section key={c.id} className="menu-dept">
-								<Link
-									className="menu-dept-head"
-									href={"/san-pham?categoryId=" + c.id}
-									onClick={() => setMenu(false)}
-								>
-									<span className="menu-category-image">
-										{categoryImages[c.id] ? (
-											<Image
-												src={categoryImages[c.id].url}
-												alt=""
-												fill
-												sizes="56px"
-											/>
-										) : (
-											<span aria-hidden="true">E</span>
-										)}
-									</span>
-									<strong>{c.name}</strong>
-									<ChevronRight aria-hidden="true" size={18} />
-								</Link>
-								{c.children.length > 0 && (
-									<ul className="menu-dept-subs">
-										{c.children.map((x) => (
-											<li key={x.id}>
-												{x.soon ? (
-													<span className="is-soon">
-														{x.name}
-														<small>Sắp ra mắt</small>
-													</span>
-												) : (
-													<Link
-														href={"/san-pham?categoryId=" + x.id}
-														onClick={() => setMenu(false)}
-													>
-														{x.name}
-													</Link>
-												)}
-											</li>
-										))}
-									</ul>
-								)}
-							</section>
-						))}
-					</nav>
-					{upcomingTopLevel(categories, upcoming).length > 0 && (
-						<div className="menu-soon">
-							<p className="kicker">SẮP RA MẮT</p>
-							<ul>
-								{upcomingTopLevel(categories, upcoming).map((c) => (
-									<li key={c.id}>{c.name}</li>
-								))}
-							</ul>
-						</div>
-					)}
 					<Link
-						href="/san-pham"
-						className="button secondary menu-all"
-						onClick={() => setMenu(false)}
+						href="/tra-cuu"
+						aria-current={current("/tra-cuu")}
+						className={current("/tra-cuu") ? "on" : ""}
 					>
-						Xem tất cả sản phẩm <ArrowRight size={17} />
+						<Icon name="truck" />
+						Đơn hàng
 					</Link>
-					{shortcuts.length > 0 && (
-						<nav className="menu-shortcuts" aria-label="Khám phá ELIMAZ">
-							{shortcuts.map(([name, url]) => (
-								<Link key={name} href={url} onClick={() => setMenu(false)}>
-									{name}
-								</Link>
-							))}
-						</nav>
-					)}
-					<nav className="menu-support" aria-label="Hỗ trợ mua sắm">
-						<Link href="/thong-tin/chon-kich-co" onClick={() => setMenu(false)}>
-							Hướng dẫn chọn size
-						</Link>
-						<a href={support.zalo} target="_blank" rel="noopener noreferrer">
-							Tư vấn qua Zalo
-						</a>
-					</nav>
-					{/* Accounts off: no sign-in prompt that only leads to the "coming soon" notice. */}
-					{accounts && (
-						<div className="menu-account">
-							<User aria-hidden="true" />
-							<div>
-								<strong>{account ? account : "Chào bạn đến ELIMAZ"}</strong>
-								<Link
-									className="text-link"
-									href={account ? "/tai-khoan" : "/tai-khoan/dang-nhap"}
-									onClick={() => setMenu(false)}
-								>
-									{account ? "Xem tài khoản" : "Đăng nhập / tạo tài khoản"}
-								</Link>
-							</div>
-						</div>
-					)}
-				</div>
-			</Dialog>
-			<Link href="/tra-cuu" aria-current={current("/tra-cuu")}>
-				<Truck aria-hidden="true" />
-				Đơn hàng
-			</Link>
-			<Link href="/yeu-thich" aria-current={current("/yeu-thich")}>
-				<Heart aria-hidden="true" />
-				Yêu thích
-			</Link>
-			<Link href="/gio-hang" aria-current={current("/gio-hang")}>
-				<ShoppingBag aria-hidden="true" />
-				Giỏ hàng
-				{count > 0 && <span className="tab-count">{count}</span>}
-			</Link>
-		</nav>
+					<Link
+						href="/yeu-thich"
+						aria-current={current("/yeu-thich")}
+						className={current("/yeu-thich") ? "on" : ""}
+					>
+						<Icon name="heart" />
+						Yêu thích
+					</Link>
+					<Link
+						href="/gio-hang"
+						aria-current={current("/gio-hang")}
+						className={current("/gio-hang") ? "on" : ""}
+					>
+						<Icon name="bag" />
+						{count > 0 && <span className="badge tab-count">{count}</span>}
+						Giỏ hàng
+					</Link>
+				</nav>
+			)}
+		</>
 	);
 }

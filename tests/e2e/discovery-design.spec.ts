@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { openSearch } from "./search";
 
 test("mobile category menu has image categories and support navigation", async ({
 	page,
@@ -22,22 +23,13 @@ test("mobile category menu has image categories and support navigation", async (
 		Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
 	);
 	const box = await menu.boundingBox();
-	expect(box?.width).toBe(390);
-	// The sheet sits between the header (wordmark and search stay visible) and the tab bar (stays usable).
-	const tabBar = page.getByRole("navigation", { name: "Điều hướng nhanh" });
-	const bar = await tabBar.boundingBox();
-	const header = await page.locator(".site-header").boundingBox();
-	// Within a pixel: the menu top is the header bottom rounded to whole pixels.
-	expect(
-		Math.abs((box?.y ?? 0) - ((header?.y ?? 0) + (header?.height ?? 0))),
-	).toBeLessThanOrEqual(1);
-	expect(
-		Math.abs((box?.y ?? 0) + (box?.height ?? 0) - (bar?.y ?? 0)),
-	).toBeLessThanOrEqual(1);
-	await expect(
-		page.getByRole("search", { name: "Tìm sản phẩm" }),
-	).toBeVisible();
-	await expect(tabBar.getByRole("link", { name: "Giỏ hàng" })).toBeVisible();
+	// Lab "Thanh lịch tối giản" (03/11): a drawer from the left, full height, the page dimmed behind it.
+	expect(box?.x).toBe(0);
+	expect(box?.y).toBe(0);
+	expect(box?.height).toBe(844);
+	expect(box?.width).toBeGreaterThan(320);
+	expect(box?.width).toBeLessThan(390);
+	await expect(page.locator(".dialog-overlay")).toBeVisible();
 	const axe = await new AxeBuilder({ page })
 		.withTags(["wcag2a", "wcag2aa", "wcag21aa"])
 		.analyze();
@@ -49,9 +41,7 @@ test("mobile category menu has image categories and support navigation", async (
 	await menu.screenshot({
 		path: "docs/release/screenshots/menu-design-390.png",
 	});
-	await menu
-		.getByRole("link", { name: "Chân váy nữ", exact: true })
-		.click();
+	await menu.getByRole("link", { name: "Chân váy nữ", exact: true }).click();
 	await expect(page).toHaveURL(/categoryId=test-skirts/);
 	await expect(menu).not.toBeVisible();
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -80,10 +70,7 @@ test("search preview follows the query and recovers from a read error", async ({
 	page,
 }) => {
 	await page.goto("/");
-	const dialog = page.getByRole("search", { name: "Tìm sản phẩm" });
-	await dialog
-		.getByRole("searchbox", { name: "Tìm sản phẩm", exact: true })
-		.click();
+	const dialog = await openSearch(page);
 	await dialog
 		.getByRole("searchbox", { name: "Tìm sản phẩm", exact: true })
 		.fill("chan vay");
@@ -115,6 +102,6 @@ test("search preview follows the query and recovers from a read error", async ({
 	await expect(dialog.locator(".search-preview-item")).toHaveCount(4);
 	await dialog.locator(".search-preview-item").first().click();
 	await expect(page).toHaveURL(/san-pham\/so-mi/);
-	// The header field stays; its suggestions close on the new page.
+	// The search closes on the new page.
 	await expect(page.locator(".header-search-panel")).toHaveCount(0);
 });

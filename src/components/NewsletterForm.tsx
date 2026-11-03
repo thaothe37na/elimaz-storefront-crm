@@ -7,14 +7,7 @@ import {
 } from "../features/security/human-check";
 import Link from "./SmartLink";
 /** Newsletter sign-up (spec 22/Q02): email + explicit consent; nothing is sent until a provider is chosen. */
-export function NewsletterForm({
-	compact = false,
-	beside = false,
-}: {
-	compact?: boolean;
-	/** Footer: the email box sits under the Zalo OA button, so it drops its own heading. */
-	beside?: boolean;
-}) {
+export function NewsletterForm() {
 	const id = useId();
 	const [state, setState] = useState<
 		"idle" | "sending" | "done" | "error" | "unverified"
@@ -26,9 +19,10 @@ export function NewsletterForm({
 				mới.
 			</p>
 		);
+	// Lab footer sign-up (ff-news): email and button on one row, the consent tick under them.
 	return (
 		<form
-			className={"newsletter" + (compact ? " compact" : "")}
+			className="newsletter"
 			onSubmit={async (e) => {
 				e.preventDefault();
 				const data = new FormData(e.currentTarget);
@@ -63,48 +57,39 @@ export function NewsletterForm({
 				);
 			}}
 		>
-			{!beside && (
-				<>
-					<p className="newsletter-title">Nhận tin từ ELIMAZ</p>
-					<p className="newsletter-lead">
-						Mẫu mới và ưu đãi dành cho người đăng ký.
-					</p>
-				</>
-			)}
-			<div className="newsletter-row">
+			<div className="f">
 				<label className="sr-only" htmlFor={id + "email"}>
 					Email nhận tin
 				</label>
 				<input
 					id={id + "email"}
+					className="inp"
 					name="email"
 					type="email"
 					required
 					maxLength={254}
 					autoComplete="email"
-					placeholder={beside ? "Hoặc nhập email" : "Nhập email"}
+					placeholder="Email của bạn"
 				/>
-				<button className="button" disabled={state === "sending"}>
+				<button className="btn btn-dark" disabled={state === "sending"}>
 					{state === "sending" ? "Đang gửi…" : "Đăng ký"}
 				</button>
 			</div>
-			<label className="newsletter-consent">
-				<input type="checkbox" name="consent" required />
+			<label className="chk">
+				<input type="checkbox" name="consent" required />{" "}
 				<span>
 					Tôi đồng ý nhận email từ ELIMAZ và đã đọc{" "}
-					<Link href="/thong-tin/bao-mat" className="text-link">
-						Chính sách bảo mật
-					</Link>
-					. Có thể hủy bất cứ lúc nào.
+					<Link href="/thong-tin/bao-mat">Chính sách bảo mật</Link>. Có thể hủy
+					bất cứ lúc nào.
 				</span>
 			</label>
 			{state === "error" && (
-				<p className="field-error" role="alert">
+				<p className="ferr field-error" role="alert">
 					Chưa đăng ký được. Kiểm tra email và thử lại.
 				</p>
 			)}
 			{state === "unverified" && (
-				<p className="field-error" role="alert">
+				<p className="ferr field-error" role="alert">
 					{HUMAN_CHECK_MESSAGE}
 				</p>
 			)}

@@ -1,8 +1,7 @@
 "use client";
-import { ChevronLeft, LockKeyhole } from "lucide-react";
 import { useEffect, useState } from "react";
 import { support } from "../features/content/config";
-import { BrandLogo } from "./BrandLogo";
+import { Icon } from "./lab/Icon";
 import Link from "./SmartLink";
 
 /**
@@ -34,29 +33,31 @@ export function FocusedHeader({ checkout }: { checkout: boolean }) {
 			/* keep /san-pham */
 		}
 	}, []);
+	// Lab "Thanh lịch tối giản" focused header (fhead): back link, wordmark, "Thanh toán an toàn".
 	return (
-		<header className="focus-header">
-			<div className="focus-header-inner">
-				{checkout ? (
-					<Link className="focus-back" href="/gio-hang">
-						<ChevronLeft aria-hidden="true" />
-						<span className="focus-long">Quay lại giỏ hàng</span>
-						<span className="focus-short">Giỏ hàng</span>
+		<header className="hdr fhdr focus-header">
+			<div className="hdr-row">
+				<div className="left">
+					<Link
+						className="back focus-back"
+						href={checkout ? "/gio-hang" : back}
+					>
+						<Icon name="back" />
+						<span className="lg">
+							{checkout ? "Quay lại giỏ hàng" : "Tiếp tục mua sắm"}
+						</span>
+						<span className="sm">{checkout ? "Giỏ hàng" : "Mua tiếp"}</span>
 					</Link>
-				) : (
-					<Link className="focus-back" href={back}>
-						<ChevronLeft aria-hidden="true" />
-						<span className="focus-long">Tiếp tục mua sắm</span>
-						<span className="focus-short">Mua tiếp</span>
-					</Link>
-				)}
-				<Link className="wordmark" href="/" aria-label="ELIMAZ — Trang chủ">
-					<BrandLogo />
+				</div>
+				<Link className="logo" href="/" aria-label="ELIMAZ — Trang chủ">
+					ELIMAZ
 				</Link>
-				<span className="focus-safe">
-					<LockKeyhole aria-hidden="true" />
-					<span>Thanh toán an toàn</span>
-				</span>
+				<div className="right">
+					<span className="lock" aria-label="Thanh toán an toàn">
+						<Icon name="lock" />
+						<span className="lg">Thanh toán an toàn</span>
+					</span>
+				</div>
 			</div>
 		</header>
 	);
@@ -64,16 +65,18 @@ export function FocusedHeader({ checkout }: { checkout: boolean }) {
 
 export function FocusedFooter() {
 	return (
-		<footer className="focus-footer">
-			<div className="focus-footer-inner">
-				<Link href="/thong-tin/kiem-hang">Kiểm tra hàng khi nhận</Link>
-				<Link href="/thong-tin/doi-san-pham">Đổi size trong 7 ngày</Link>
-				<Link href="/thong-tin/bao-mat">Chính sách bảo mật</Link>
-				<Link href="/thong-tin/dieu-khoan">Điều khoản mua hàng</Link>
-				<a href={support.zalo} target="_blank" rel="noopener noreferrer">
-					Cần hỗ trợ? Chat Zalo ELIMAZ
-				</a>
-			</div>
+		<footer className="ffoot-f focus-footer">
+			<span>
+				<Icon name="shield" /> Kiểm tra hàng khi nhận
+			</span>
+			<span>
+				<Icon name="swap" /> Đổi size trong 7 ngày
+			</span>
+			<Link href="/thong-tin/bao-mat">Chính sách bảo mật</Link>
+			<Link href="/thong-tin/dieu-khoan">Điều khoản mua hàng</Link>
+			<a href={support.zalo} target="_blank" rel="noopener noreferrer">
+				Cần hỗ trợ? Chat Zalo ELIMAZ
+			</a>
 		</footer>
 	);
 }

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openSearch } from "./search";
 
 test("mobile navigation closes and returns focus; support links use confirmed contact", async ({
 	page,
@@ -26,11 +27,11 @@ test("search stays usable without overlapping input or horizontal scroll", async
 	page,
 }) => {
 	await page.goto("/");
-	// The search field sits in the header on every page.
-	const search = page.getByRole("search", { name: "Tìm sản phẩm" });
-	await search
-		.getByRole("searchbox", { name: "Tìm sản phẩm" })
-		.fill("chan vay");
-	await search.getByRole("button", { name: "Tìm kiếm" }).click();
+	// "Tìm kiếm" in the header opens the search on every page (lab "Thanh lịch tối giản", 03/11).
+	const search = await openSearch(page);
+	const field = search.getByRole("searchbox", { name: "Tìm sản phẩm" });
+	await expect(field).toBeFocused();
+	await field.fill("chan vay");
+	await field.press("Enter");
 	await expect(page).toHaveURL(/tim-kiem\?q=chan/);
 });

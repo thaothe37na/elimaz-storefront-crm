@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openSearch } from "./search";
 
 /**
  * Layout matrix (owner rule 2026-10-24: "cover hết toàn bộ case"): every cart size, very long names and big
@@ -238,10 +239,7 @@ for (const [width, height] of widths)
 			await noSidewaysOverflow(page, label + " quick add");
 			await page.keyboard.press("Escape");
 			await page.goto("/");
-			await page
-				.getByRole("search", { name: "Tìm sản phẩm" })
-				.getByRole("searchbox", { name: "Tìm sản phẩm", exact: true })
-				.click();
+			await openSearch(page);
 			await expect(page.getByText("Gợi ý tìm kiếm")).toBeVisible();
 			await noSidewaysOverflow(page, label + " search panel");
 		});

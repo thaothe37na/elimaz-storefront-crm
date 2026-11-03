@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openSearch } from "./search";
 
 // Task 13: behaviours taken from the approved prototype (design-v2/prototype); since 28/10 (owner) the banner
 // moves on by itself every 3.5 s and still follows a swipe or a dot.
@@ -29,7 +30,7 @@ test("search clear uses one custom control and keeps focus in the field", async 
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/");
-	const dialog = page.getByRole("search", { name: "Tìm sản phẩm" });
+	const dialog = await openSearch(page);
 	const input = dialog.getByRole("searchbox", {
 		name: "Tìm sản phẩm",
 		exact: true,
@@ -40,7 +41,8 @@ test("search clear uses one custom control and keeps focus in the field", async 
 	await input.click();
 	await input.fill("sơ mi");
 	await expect(dialog.locator(".search-preview-item").first()).toBeVisible();
-	await dialog.getByRole("button", { name: "Xóa từ khóa" }).click();
+	// Lab search field has no clear button (owner-approved design 03/11): emptying the field brings the suggestions back.
+	await input.fill("");
 	await expect(input).toHaveValue("");
 	await expect(input).toBeFocused();
 	// Suggestions come from the shop's data (best sellers, categories), not fixed words.

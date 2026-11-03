@@ -261,20 +261,31 @@ for (const [width, height] of [
 	[430, 932],
 	[999, 800],
 ] as const)
-	test(`phone header bag beside the search at ${width}`, async ({ page }) => {
+	test(`phone header: menu, wordmark, search and bag in one row at ${width}`, async ({
+		page,
+	}) => {
 		await page.setViewportSize({ width, height });
 		await page.goto("/san-pham/so-mi-co-duc-ea26-147");
 		const header = page.locator(".site-header");
 		const bag = header.getByRole("link", { name: "Giỏ hàng", exact: true });
 		await expect(bag).toHaveCount(1);
 		await expect(bag).toBeVisible();
-		const search = await page.locator(".header-search").boundingBox();
+		// Lab "Thanh lịch tối giản" (03/11): the magnifier sits just left of the bag, the menu button on the left.
+		const search = await header
+			.getByRole("button", { name: "Tìm kiếm", exact: true })
+			.boundingBox();
+		const menu = await header
+			.getByRole("button", { name: "Mở danh mục", exact: true })
+			.boundingBox();
 		const box = await bag.boundingBox();
 		expect(box!.x).toBeGreaterThanOrEqual(search!.x + search!.width);
 		expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-		expect(
-			Math.abs(box!.y + box!.height / 2 - (search!.y + search!.height / 2)),
-		).toBeLessThanOrEqual(2);
+		expect(menu!.x).toBeLessThan(search!.x);
+		for (const b of [search!, menu!])
+			expect(
+				Math.abs(box!.y + box!.height / 2 - (b.y + b.height / 2)),
+			).toBeLessThanOrEqual(2);
+		expect((await header.boundingBox())!.height).toBeLessThanOrEqual(58);
 		await expect(bag.locator(".cart-count")).toHaveCount(0);
 		await noSidewaysOverflow(page);
 		await page
