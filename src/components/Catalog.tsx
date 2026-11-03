@@ -1,6 +1,5 @@
 import { categoryTree } from "../features/catalog/category-tree";
 import { collectionName } from "../features/catalog/collections";
-import { Info } from "lucide-react";
 import type { FacetRow } from "../features/catalog/facets";
 import {
 	type CatalogFilter,
@@ -13,6 +12,8 @@ import type { Category, PublicProduct } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { CatalogControls } from "./CatalogControls";
 import { CatalogGrid } from "./CatalogGrid";
+import { Icon } from "./lab/Icon";
+import { StateBlock } from "./lab/StateBlock";
 import { SearchForm } from "./SearchField";
 import Link from "./SmartLink";
 export function Catalog({
@@ -95,91 +96,121 @@ export function Catalog({
 			(search ? "?" + search : "")
 		);
 	};
+	const soonTabs = (parent ? parent.children : tree).filter(
+		(c) => "soon" in c && c.soon,
+	);
+	const crumbs = (
+		<nav className="crumbs breadcrumbs" aria-label="Đường dẫn">
+			<Link href="/">Trang chủ</Link>
+			<span aria-hidden="true">/</span>
+			{query !== undefined ? (
+				<span aria-current="page">Tìm kiếm</span>
+			) : listName ? (
+				<span aria-current="page">{listName}</span>
+			) : category ? (
+				<>
+					<Link href="/san-pham">Sản phẩm</Link>
+					<span aria-hidden="true">/</span>
+					{parent && parent.id !== category.id && (
+						<>
+							<Link href={"/san-pham?categoryId=" + parent.id}>
+								{parent.name}
+							</Link>
+							<span aria-hidden="true">/</span>
+						</>
+					)}
+					<span aria-current="page">{category.name}</span>
+				</>
+			) : (
+				<span aria-current="page">Sản phẩm</span>
+			)}
+		</nav>
+	);
+	// Lab "Thanh lịch tối giản" search with nothing found: the search form again, then all products and the
+	// categories.
 	if (query && !items.length)
 		return (
-			<div className="shell-container">
-				<div className="state-page">
-					<Info aria-hidden="true" className="state-icon" />
-					<h1>Chưa tìm thấy sản phẩm</h1>
-					<p>Thử từ khóa ngắn hơn hoặc khám phá theo loại sản phẩm.</p>
+			<>
+				{crumbs}
+				<div className="list-h">
 					<SearchForm label="Tìm lại sản phẩm" initial={query} />
-					<Link className="button secondary full" href="/san-pham">
-						Xem tất cả sản phẩm
-					</Link>
+					<h1 className="h-disp">{title}</h1>
+					<p>0 sản phẩm</p>
 				</div>
-			</div>
+				<div className="list-grid">
+					<StateBlock
+						icon="search"
+						title="Chưa tìm thấy sản phẩm"
+						text="Thử từ khóa ngắn hơn hoặc khám phá theo loại sản phẩm."
+					>
+						<Link className="btn btn-dark" href="/san-pham">
+							Xem tất cả sản phẩm
+						</Link>
+					</StateBlock>
+					<div className="chips wrap">
+						{tree.map((c) => (
+							<Link
+								key={c.id}
+								className="chip"
+								href={"/san-pham?categoryId=" + c.id}
+							>
+								{c.name === "Đồ ngủ cao cấp" ? "Đồ ngủ" : c.name}
+							</Link>
+						))}
+					</div>
+				</div>
+			</>
 		);
+	// Lab list (listFull): breadcrumbs, title and count, category tabs, the filter bar, the grid.
 	return (
-		<div className="shell-container catalog-page">
-			<nav className="breadcrumbs" aria-label="Đường dẫn">
-				<Link href="/">Trang chủ</Link>
-				<span aria-hidden="true">/</span>
-				{query !== undefined ? (
-					<span>Tìm kiếm</span>
-				) : listName ? (
-					<span>{listName}</span>
-				) : category ? (
-					<>
-						<Link href="/san-pham">Sản phẩm</Link>
-						<span aria-hidden="true">/</span>
-						{parent && parent.id !== category.id && (
-							<>
-								<Link href={"/san-pham?categoryId=" + parent.id}>
-									{parent.name}
-								</Link>
-								<span aria-hidden="true">/</span>
-							</>
-						)}
-						<span>{category.name}</span>
-					</>
-				) : (
-					<span>Sản phẩm</span>
-				)}
-			</nav>
-			<div className="catalog-title">
+		<div className="catalog-page">
+			{crumbs}
+			<div className="list-h">
 				{query !== undefined && (
-					<SearchForm
-						label="Tìm sản phẩm"
-						initial={query}
-						className="catalog-search"
-					/>
+					<SearchForm label="Tìm sản phẩm" initial={query} />
 				)}
-				<h1>{title}</h1>
-				{description && <p className="catalog-description">{description}</p>}
+				<h1 className="h-disp">{title}</h1>
+				{description && <p>{description}</p>}
+				<p>{total} sản phẩm</p>
 			</div>
-			<nav className="category-tabs" aria-label="Loại sản phẩm">
-				{parent ? (
-					<Link
-						href={tabHref(parent.id)}
-						aria-current={parent.id === categoryId ? "page" : undefined}
-					>
-						Tất cả {parent.name}
-					</Link>
-				) : (
-					<Link
-						href={tabHref()}
-						aria-current={!categoryId ? "page" : undefined}
-					>
-						Tất cả
-					</Link>
-				)}
-				{(parent ? parent.children : tree).map((c) =>
-					"soon" in c && c.soon ? (
-						<span key={c.id} className="is-soon" aria-disabled="true">
-							{c.name}
-							<small>Sắp ra mắt</small>
-						</span>
+			<div className="cat-row">
+				<nav className="chips category-tabs" aria-label="Loại sản phẩm">
+					{parent ? (
+						<Link
+							href={tabHref(parent.id)}
+							className="chip"
+							aria-current={parent.id === categoryId ? "page" : undefined}
+						>
+							Tất cả {parent.name}
+						</Link>
 					) : (
 						<Link
-							href={tabHref(c.id)}
-							key={c.id}
-							aria-current={c.id === categoryId ? "page" : undefined}
+							href={tabHref()}
+							className="chip"
+							aria-current={!categoryId ? "page" : undefined}
 						>
-							{c.name}
+							Tất cả
 						</Link>
-					),
+					)}
+					{(parent ? parent.children : tree)
+						.filter((c) => !("soon" in c && c.soon))
+						.map((c) => (
+							<Link
+								href={tabHref(c.id)}
+								key={c.id}
+								className="chip"
+								aria-current={c.id === categoryId ? "page" : undefined}
+							>
+								{c.name}
+							</Link>
+						))}
+				</nav>
+				{soonTabs.length > 0 && (
+					<p className="soonline">
+						Sắp ra mắt: {soonTabs.map((c) => c.name).join(", ")}
+					</p>
 				)}
-			</nav>
+			</div>
 			<CatalogControls
 				filters={filters}
 				facets={facets}
@@ -187,54 +218,56 @@ export function Catalog({
 				categories={categories}
 				specOptions={specOptions}
 			/>
-			{items.length ? (
-				<CatalogGrid
-					key={JSON.stringify(filters)}
-					initial={{ items, next, total }}
-					filters={filters}
-				/>
-			) : chosenSizes.length || chosenColors.length ? (
-				<div className="empty-state filter-empty">
-					<h2>{emptyTitle}</h2>
-					{otherColors.length > 0 && (
-						<p className="muted">
-							Size {chosenSizes.join(", ")} đang có màu{" "}
-							{otherColors.map(colorLabel).join(", ")}.
-						</p>
-					)}
-					<div className="filter-empty-actions">
+			<div className="list-grid">
+				{items.length ? (
+					<CatalogGrid
+						key={JSON.stringify(filters)}
+						initial={{ items, next, total }}
+						filters={filters}
+					/>
+				) : chosenSizes.length || chosenColors.length ? (
+					<StateBlock
+						icon="search"
+						className="filter-empty"
+						title={emptyTitle}
+						text={
+							otherColors.length > 0
+								? `Size ${chosenSizes.join(", ")} đang có màu ${otherColors.map(colorLabel).join(", ")}. Bỏ bớt lọc để xem thêm mẫu.`
+								: "Bỏ bớt lọc để xem thêm mẫu."
+						}
+					>
 						{chosenColors.length > 0 && chosenSizes.length > 0 && (
-							<Link className="button secondary" href={without("color")}>
+							<Link className="btn btn-line" href={without("color")}>
 								Bỏ lọc màu
 							</Link>
 						)}
 						<Link
-							className="button secondary"
+							className="btn btn-line"
 							href={without("variantSize", "color")}
 						>
 							Bỏ lọc size và màu
 						</Link>
 						<a
-							className="text-link"
+							className="btn btn-dark"
 							href={support.zalo}
 							target="_blank"
 							rel="noopener noreferrer"
 						>
-							Nhờ ELIMAZ tư vấn size
+							<Icon name="chat" /> Nhờ ELIMAZ tư vấn size
 						</a>
-					</div>
-				</div>
-			) : (
-				<div className="empty-state">
-					<h2>Chưa tìm thấy sản phẩm</h2>
-					<p className="muted">
-						Thử từ khóa ngắn hơn hoặc khám phá theo loại sản phẩm.
-					</p>
-					<Link className="button secondary" href="/san-pham">
-						Xem tất cả sản phẩm
-					</Link>
-				</div>
-			)}
+					</StateBlock>
+				) : (
+					<StateBlock
+						icon="search"
+						title="Chưa tìm thấy sản phẩm"
+						text="Thử từ khóa ngắn hơn hoặc khám phá theo loại sản phẩm."
+					>
+						<Link className="btn btn-line" href="/san-pham">
+							Xem tất cả sản phẩm
+						</Link>
+					</StateBlock>
+				)}
+			</div>
 		</div>
 	);
 }

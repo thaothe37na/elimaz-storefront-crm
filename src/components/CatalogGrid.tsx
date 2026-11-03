@@ -33,9 +33,12 @@ export function CatalogGrid({
 			setStatus("error");
 		}
 	}
+	// Lab grid with "Đang xem N / M", a progress line and "Xem thêm sản phẩm".
 	return (
 		<>
-			<div className="product-grid">
+			<div
+				className={"grid product-grid" + (status === "loading" ? " busy" : "")}
+			>
 				{items.map((p, i) => (
 					<ProductCard
 						key={p.id}
@@ -45,19 +48,26 @@ export function CatalogGrid({
 					/>
 				))}
 			</div>
-			<div className="catalog-end" aria-live="polite">
-				<p>
-					Đang xem {items.length} / {initial.total} sản phẩm
-				</p>
-				{status === "error" && (
-					<p role="alert" className="error">
-						Chưa tải được phần tiếp theo. Các sản phẩm đang xem vẫn được giữ.
-					</p>
-				)}
-				{next ? (
+			{next ? (
+				<div className="more-box catalog-end" aria-live="polite">
+					<span>
+						Đang xem {items.length} / {initial.total} sản phẩm
+					</span>
+					<div className="bar" aria-hidden="true">
+						<i
+							style={{
+								width: `${Math.round((items.length / Math.max(initial.total, 1)) * 100)}%`,
+							}}
+						/>
+					</div>
+					{status === "error" && (
+						<p role="alert" className="ferr error">
+							Chưa tải được phần tiếp theo. Các sản phẩm đang xem vẫn được giữ.
+						</p>
+					)}
 					<button
 						type="button"
-						className="button secondary"
+						className="btn btn-line"
 						disabled={status === "loading"}
 						onClick={more}
 					>
@@ -67,10 +77,15 @@ export function CatalogGrid({
 								? "Thử tải lại"
 								: "Xem thêm sản phẩm"}
 					</button>
-				) : (
-					<p>Đã hiển thị tất cả sản phẩm phù hợp.</p>
-				)}
-			</div>
+				</div>
+			) : (
+				<div className="catalog-end" aria-live="polite">
+					<p className="end">
+						Đang xem {items.length} / {initial.total} sản phẩm. Đã hiển thị tất
+						cả sản phẩm phù hợp.
+					</p>
+				</div>
+			)}
 		</>
 	);
 }

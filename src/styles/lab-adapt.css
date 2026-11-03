@@ -166,3 +166,32 @@ body.shop {
 	color: var(--s-ink);
 	font-weight: 600;
 }
+
+/* The lab drew chosen chips with aria-pressed buttons; links to the current page and radio chips in forms look the
+   same. Filter-form fieldsets carry no frame of their own. */
+.shop .chip[aria-current="page"],
+.shop label.chip:has(input:checked) {
+	background: var(--s-ink);
+	color: var(--s-bg);
+	border-color: var(--s-ink);
+}
+.shop label.chip {
+	cursor: pointer;
+}
+.shop label.chip:has(input:focus-visible) {
+	outline: 2px solid var(--s-buy);
+	outline-offset: 2px;
+}
+.shop .filter-form,
+.shop .filter-form fieldset {
+	display: grid;
+	gap: 14px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+.shop .filter-form legend {
+	padding: 0;
+	margin-bottom: 10px;
+}

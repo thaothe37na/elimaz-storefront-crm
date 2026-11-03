@@ -1,76 +1,102 @@
-import { ArrowRight } from "lucide-react";
-import { ProductCard } from "../../components/ProductCard";
+import { Crumbs } from "../../components/lab/Crumbs";
+import { Shelf } from "../../components/lab/Shelf";
+import { StateBlock } from "../../components/lab/StateBlock";
 import Link from "../../components/SmartLink";
 import {
 	categoryScope,
 	categoryTree,
+	upcomingTopLevel,
 } from "../../features/catalog/category-tree";
-import { departmentOf } from "../../features/catalog/departments";
 import { readCommerce } from "../../server/commerce/read";
 export const metadata = { title: "Khám phá theo danh mục" };
 export const dynamic = "force-dynamic";
-/** CatalogOverview (approved design): every category that has products on sale, four each (one full row on desktop,
- * two full rows on mobile, no empty column), newest first in the brief's department order; departments without
- * products yet are listed as "Sắp ra mắt". */
+/** Lab "Thanh lịch tối giản" category overview: every category that has products on sale, four each (a short row
+ * ends with a tile to the category), then what is coming ("Sắp ra mắt"). */
 export default function Page() {
 	const api = readCommerce();
 	const items = api
 		.catalog({ size: 100 })
 		.items.filter((p) => p.mediaStatus === "AVAILABLE");
 	const categories = api.categories();
+	const upcoming = api.upcomingCategories();
 	// One section per top-level category; a parent (Áo nữ) shows its sub-categories' models.
-	const sections = categoryTree(categories)
+	const tree = categoryTree(categories, upcoming);
+	const sections = tree
 		.map((c) => {
 			const scope = categoryScope(categories, c.id);
 			return { ...c, products: items.filter((p) => scope.has(p.categoryId)) };
 		})
 		.filter((c) => c.products.length);
-	const soon = api.upcomingCategories();
+	const soon = [
+		...upcomingTopLevel(categories, upcoming).map(
+			(c) => [c, "Danh mục mới"] as const,
+		),
+		...tree.flatMap((t) =>
+			t.children.filter((c) => c.soon).map((c) => [c, t.name] as const),
+		),
+	];
 	return (
-		<div className="shell-container catalog-overview">
-			<div className="page-heading">
-				<p className="kicker">SẢN PHẨM THEO DANH MỤC</p>
-				<h1>Khám phá ELIMAZ</h1>
+		<>
+			<Crumbs trail={[["Trang chủ", "/"], ["Danh mục"]]} />
+			<div className="page-h">
+				<span className="eyebrow">Sản phẩm theo danh mục</span>
+				<h1 className="h-disp">Khám phá ELIMAZ</h1>
 			</div>
 			{sections.length ? (
-				sections.map((c) => (
-					<section key={c.id} aria-labelledby={"cat-" + c.id}>
-						<div className="section-head">
-							<h2 id={"cat-" + c.id}>{c.name}</h2>
-							<Link
-								className="text-link"
-								href={"/san-pham?categoryId=" + encodeURIComponent(c.id)}
-							>
-								Xem danh mục <ArrowRight size={16} aria-hidden="true" />
-							</Link>
-						</div>
-						<div className="product-grid">
-							{c.products.slice(0, 4).map((p) => (
-								<ProductCard key={p.id} product={p} />
-							))}
-						</div>
-					</section>
-				))
+				sections.map((c) => {
+					const href = "/san-pham?categoryId=" + encodeURIComponent(c.id);
+					const kids = c.children.filter((x) => !x.soon).map((x) => x.name);
+					return (
+						<section
+							key={c.id}
+							className="sec wrapx"
+							aria-labelledby={"cat-" + c.id}
+						>
+							<div className="sec-h">
+								<div>
+									<span className="eyebrow">
+										{kids.length ? kids.join(" · ") : "Danh mục"}
+									</span>
+									<h2 className="h-disp" id={"cat-" + c.id}>
+										{c.name}
+									</h2>
+								</div>
+								<Link href={href}>Xem danh mục</Link>
+							</div>
+							<Shelf
+								items={c.products.slice(0, 4)}
+								href={href}
+								label={"Xem tất cả " + c.name}
+							/>
+						</section>
+					);
+				})
 			) : (
-				<p className="muted">Sản phẩm đang được cập nhật.</p>
+				<StateBlock icon="box" title="Sản phẩm đang được cập nhật." />
 			)}
 			{soon.length > 0 && (
-				<section className="catalog-soon" aria-labelledby="soon-heading">
-					<div className="section-head">
-						<h2 id="soon-heading">Sắp ra mắt</h2>
+				<section className="sec wrapx soonsec" aria-labelledby="soon-heading">
+					<div className="sec-h">
+						<div>
+							<span className="eyebrow">Sắp ra mắt</span>
+							<h2 className="h-disp" id="soon-heading">
+								Đang chuẩn bị
+							</h2>
+						</div>
 					</div>
-					<ul>
-						{soon.map((c) => (
-							<li key={c.id}>
-								<strong>{c.name}</strong>
-								{departmentOf(c.name)?.note && (
-									<span>{departmentOf(c.name)?.note}</span>
-								)}
-							</li>
+					<div className="soongrid">
+						{soon.map(([c, where]) => (
+							<div key={c.id} className="sooncard">
+								<span className="eyebrow">{where}</span>
+								<b className="h-disp">{c.name}</b>
+								<small>
+									Sắp ra mắt · quan tâm Zalo OA để nhận tin đầu tiên
+								</small>
+							</div>
 						))}
-					</ul>
+					</div>
 				</section>
 			)}
-		</div>
+		</>
 	);
 }
