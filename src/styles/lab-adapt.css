@@ -925,3 +925,25 @@ body.shop {
 	font: 600 14px / 1.4 var(--body);
 	color: var(--s-ink);
 }
+/* Owner review 03/11 (2): the lab is a 1280px laptop shown scaled down. On a real laptop the banner keeps the lab's
+   proportions (600px tall at 1280px wide, less on narrower screens) instead of a fixed 600px that fills a small
+   screen, and its title scales with it. */
+@media (min-width: 760px) {
+	.shop .hero2:not(.has-picture) .hero2-slide {
+		height: clamp(380px, 46.875vw, 600px);
+	}
+	.shop .hero2 h1,
+	.shop .hero2 h2 {
+		font-size: clamp(40px, 4.375vw, 56px);
+	}
+	.shop .hero2-badge {
+		font-size: clamp(46px, 5vw, 64px);
+	}
+	.shop .hero2-rank {
+		font-size: clamp(62px, 6.875vw, 88px);
+	}
+	/* Menu entries get more room than the lab's 18px ("header sát nhau"); what does not fit goes into "Thêm". */
+	.shop .nav.fnav {
+		column-gap: 32px;
+	}
+}

@@ -112,3 +112,39 @@ test("membership page and footer entry are visible while loyalty is on", async (
 		page.locator("footer").getByRole("link", { name: "Thành viên" }),
 	).toBeVisible();
 });
+for (const width of [800, 1000, 1280, 1512]) {
+	test(`laptop menu keeps "Ưu đãi" last and on the row at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto("/");
+		const row = page.getByRole("navigation", { name: "Điều hướng chính" });
+		const offers = row.getByRole("link", { name: "Ưu đãi", exact: true });
+		await expect(offers).toBeVisible();
+		// Last on the row, after "Thêm" when some entries moved there; never inside the "Thêm" panel.
+		await expect(row.locator(":scope > *").last()).toHaveText("Ưu đãi");
+		const more = row.getByRole("button", { name: "Thêm" });
+		if (await more.count()) {
+			await more.click();
+			await expect(
+				page
+					.locator("#desktop-nav-panel")
+					.getByRole("link", { name: "Ưu đãi", exact: true }),
+			).toHaveCount(0);
+			await page.keyboard.press("Escape");
+		}
+		// One line, inside the window: no entry wraps and the row never scrolls.
+		const box = await row.evaluate((nav) => ({
+			overflow: nav.scrollWidth - nav.clientWidth,
+			tall: [...nav.children].filter(
+				(c) => c.getBoundingClientRect().height > 46,
+			).length,
+			right: Math.max(
+				...[...nav.children].map((c) => c.getBoundingClientRect().right),
+			),
+		}));
+		expect(box.overflow).toBeLessThanOrEqual(0);
+		expect(box.tall).toBe(0);
+		expect(box.right).toBeLessThanOrEqual(width);
+	});
+}

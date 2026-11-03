@@ -142,6 +142,8 @@ function DesktopNav({
 			: []),
 	];
 	const labels = entries.map((e) => e.key + e.name).join("|");
+	// "Ưu đãi" stays on the row (after "Thêm") when the row is short; only categories and lists move into "Thêm".
+	const pinLast = entries.at(-1)?.kind === "offers";
 	// How many entries fit the row; the rest go under "Thêm". Measured on an invisible copy of the row.
 	useLayoutEffect(() => {
 		const bar = row.current,
@@ -160,7 +162,8 @@ function DesktopNav({
 			const more = widths.pop() ?? 0;
 			const all = widths.reduce((sum, w, i) => sum + w + (i ? gap : 0), 0);
 			if (all <= room) return setFit(widths.length);
-			let used = more,
+			const kept = pinLast ? (widths.pop() ?? 0) + gap : 0;
+			let used = more + kept,
 				k = 0;
 			for (const w of widths) {
 				if (used + gap + w > room) break;
@@ -173,9 +176,10 @@ function DesktopNav({
 		const watch = new ResizeObserver(calc);
 		watch.observe(bar);
 		return () => watch.disconnect();
-	}, [labels]);
+	}, [labels, pinLast]);
 	const shown = entries.slice(0, fit);
-	const extra = entries.slice(fit);
+	const pinned = pinLast && fit < entries.length ? entries.at(-1) : undefined;
+	const extra = entries.slice(fit, pinned ? -1 : undefined);
 	const panel =
 		open === "more"
 			? null
@@ -257,6 +261,16 @@ function DesktopNav({
 							<Icon name="down" />
 						</button>
 					</span>
+				)}
+				{pinned && (
+					<Link
+						href={pinned.href}
+						className={"salelink" + (pinned.current ? " on" : "")}
+						aria-current={pinned.current ? "page" : undefined}
+						{...hover(null)}
+					>
+						{pinned.name}
+					</Link>
 				)}
 			</nav>
 			{/* Invisible copy of every entry plus "Thêm", for measuring what fits. */}
