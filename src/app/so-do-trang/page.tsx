@@ -78,7 +78,7 @@ export default function Page() {
 				<span>Sơ đồ trang</span>
 			</div>
 			<div className="page-h">
-				<h1>Sơ đồ trang</h1>
+				<h1 className="h-disp">Sơ đồ trang</h1>
 			</div>
 			<div className="sitemap-groups">
 				{groups.map((g) => (

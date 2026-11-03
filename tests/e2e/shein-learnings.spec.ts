@@ -61,9 +61,10 @@ for (const width of [390, 1440])
 			await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
 			const foot = await page.locator(".focus-footer").boundingBox();
 			const dock = await bar.boundingBox();
-			expect((foot?.y ?? 0) + (foot?.height ?? 0)).toBeGreaterThan(
-				dock?.y ?? 0,
-			);
+			// The page ends where the bar starts (the body reserves the bar's height, rounded up to whole pixels).
+			expect(
+				Math.abs((foot?.y ?? 0) + (foot?.height ?? 0) - (dock?.y ?? 0)),
+			).toBeLessThanOrEqual(1);
 		} else await expect(bar).toBeHidden();
 		await page.screenshot({
 			path: `docs/release/screenshots/focused-cart-${width}.png`,

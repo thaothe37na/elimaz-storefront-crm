@@ -28,7 +28,7 @@ export default async function Page({
 				<span aria-hidden="true">/</span>
 				<Link href="/cam-nang">Cẩm nang</Link>
 			</div>
-			<h1>{guide.title}</h1>
+			<h1 className="h-disp">{guide.title}</h1>
 			<p className="lookup-lead">{guide.summary}</p>
 			{guide.sections.map((s) => (
 				<section className="reading-section" key={s.title}>

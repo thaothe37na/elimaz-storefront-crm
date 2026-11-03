@@ -249,11 +249,11 @@ export function ProductDetails({
 			setAdding(false);
 		}
 	}
-	// Colours as photos when every colour has its own photo (otherwise the named swatches stay: a shared model photo
-	// would show the wrong colour).
+	// Colours as photos (lab), a single colour included, when every colour has its own photo (otherwise the named
+	// swatches stay: a shared model photo would show the wrong colour).
 	const colorPhotos = colors.map((c) => product.galleryByColor[c]?.[0]);
 	const photoChoices =
-		colors.length > 1 &&
+		colors.length > 0 &&
 		colorPhotos.every(Boolean) &&
 		new Set(colorPhotos.map((p) => p?.url)).size === colors.length;
 	const disabled =

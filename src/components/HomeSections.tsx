@@ -212,7 +212,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 								<div className="hero2-copy">
 									<p className="hero2-kicker">{slide.kicker}</p>
 									{index === 0 ? (
-										<h1>
+										<h1 className="h-disp">
 											<span>{slide.title[0]}</span>
 											{slide.title[1] && (
 												<>
@@ -222,7 +222,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 											)}
 										</h1>
 									) : (
-										<h2>
+										<h2 className="h-disp">
 											<span>{slide.title[0]}</span>
 											{slide.title[1] && (
 												<>

@@ -108,7 +108,7 @@ export function SupportForm({
 	if (loadError)
 		return (
 			<div className="narrow2 fstate empty-state">
-				<h1>Yêu cầu hỗ trợ</h1>
+				<h1 className="h-disp">Yêu cầu hỗ trợ</h1>
 				<p role="alert">
 					Chưa mở được hồ sơ đơn hàng. Vui lòng dùng phiên đã có quyền hoặc đăng
 					nhập đúng tài khoản.
@@ -132,7 +132,7 @@ export function SupportForm({
 	if (!order)
 		return (
 			<div className="narrow2 page-h">
-				<h1>Yêu cầu hỗ trợ</h1>
+				<h1 className="h-disp">Yêu cầu hỗ trợ</h1>
 				<p role="status">Đang tải thông tin đơn…</p>
 			</div>
 		);

@@ -12,7 +12,7 @@ export function Unsubscribe() {
 	);
 	return (
 		<div className="narrow2 state-page">
-			<h1>
+			<h1 className="h-disp">
 				{gift
 					? state === "done"
 						? "Đã hủy nhận quà sinh nhật"

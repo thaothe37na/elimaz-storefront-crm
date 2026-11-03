@@ -1,6 +1,5 @@
 import { CareerOpenings } from "../../components/CareerOpenings";
 import Image from "../../components/Photo";
-import Link from "../../components/SmartLink";
 import { openings } from "../../features/content/careers";
 import { support } from "../../features/content/config";
 import { readCommerce } from "../../server/commerce/read";
@@ -26,77 +25,74 @@ const steps = [
 	["Phỏng vấn", "Gặp trực tiếp tại văn phòng Hà Nội"],
 	["Nhận việc", "Thống nhất ngày bắt đầu"],
 ];
-/** Approved careers page (2026-10-23), inspired by careers.shein.com and kept to what ELIMAZ can say today. */
+/** Careers page in the lab layout (lab "Thanh lịch tối giản" careersFull): a hero with three photos, then the values,
+ * the open roles and how to apply; wording as approved 2026-10-23. */
 export default function Page() {
-	const photo = (() => {
+	const photos = (() => {
 		try {
-			const items = readCommerce()
+			return readCommerce()
 				.catalog({ size: 100 })
-				.items.filter((p) => p.mediaStatus === "AVAILABLE");
-			const p = items.find((x) => x.code === "EA26.148") ?? items[0];
-			return p ? Object.values(p.galleryByColor)[0]?.[0] : undefined;
+				.items.filter((p) => p.mediaStatus === "AVAILABLE")
+				.map((p) => Object.values(p.galleryByColor)[0]?.[0])
+				.filter((x) => !!x)
+				.slice(0, 3);
 		} catch {
-			return undefined;
+			return [];
 		}
 	})();
 	return (
 		<div className="careers-page">
-			<div className="narrow2 careers-head">
-				<div className="crumbs breadcrumbs">
-					<Link href="/">Trang chủ</Link>
-					<span aria-hidden="true">/</span>
-					<span>Cơ hội nghề nghiệp</span>
-				</div>
-				<section className="careers-hero">
-					<div>
-						<p className="eyebrow">CƠ HỘI NGHỀ NGHIỆP</p>
-						<h1>
-							Cùng ELIMAZ làm thời trang công sở <em>thoải mái hơn</em> mỗi ngày
-						</h1>
-						<p>
-							ELIMAZ làm trang phục đi làm cho phụ nữ văn phòng và giáo viên: dễ
-							mặc, giá dễ chọn, mua nhanh. Chúng tôi tìm những người muốn cùng
-							làm điều đó tốt hơn mỗi tuần.
-						</p>
-						<div className="careers-actions">
-							<a className="btn btn-dark" href="#vi-tri">
-								Xem vị trí đang tuyển
-							</a>
-							<a
-								className="btn btn-line"
-								href={support.zalo}
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								Gửi CV qua Zalo
-							</a>
-						</div>
+			<section className="ohero">
+				<div className="txt">
+					<span className="eyebrow">Cơ hội nghề nghiệp</span>
+					<h1 className="h-disp">
+						Cùng ELIMAZ làm thời trang công sở <em>thoải mái hơn</em> mỗi ngày
+					</h1>
+					<p>
+						ELIMAZ làm trang phục đi làm cho phụ nữ văn phòng và giáo viên: dễ
+						mặc, giá dễ chọn, mua nhanh. Chúng tôi tìm những người muốn cùng làm
+						điều đó tốt hơn mỗi tuần.
+					</p>
+					<div className="row2">
+						<a className="btn btn-dark" href="#vi-tri">
+							Xem vị trí đang tuyển
+						</a>
+						<a
+							className="btn btn-line"
+							href={support.zalo}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							Gửi CV qua Zalo
+						</a>
 					</div>
-					{photo && (
-						<div className="careers-hero-image">
-							<Image
-								src={photo.url}
-								alt=""
-								fill
-								priority
-								sizes="(min-width:1000px) 45vw, 100vw"
-							/>
-						</div>
-					)}
-				</section>
-			</div>
-			<div className="careers-teams" aria-hidden="true">
-				<span>BÁN HÀNG</span>
-				<i>·</i>
-				<span>THIẾT KẾ</span>
-				<i>·</i>
-				<span>MARKETING</span>
-				<i>·</i>
-				<span>VẬN HÀNH</span>
-			</div>
+				</div>
+				{photos.length > 0 && (
+					<div className="pics">
+						{photos.map((photo, i) => (
+							<div key={photo.url}>
+								<Image
+									src={photo.url}
+									alt=""
+									fill
+									priority={i === 0}
+									sizes="(min-width:760px) 18vw, 33vw"
+								/>
+							</div>
+						))}
+					</div>
+				)}
+			</section>
 			<div className="narrow2 careers-body">
 				<section aria-labelledby="careers-values">
-					<h2 id="careers-values">Điều ELIMAZ theo đuổi</h2>
+					<div className="sec-h">
+						<div>
+							<span className="eyebrow">Văn hóa</span>
+							<h2 className="h-disp" id="careers-values">
+								Điều ELIMAZ theo đuổi
+							</h2>
+						</div>
+					</div>
 					<div className="careers-values">
 						{values.map(([title, copy], i) => (
 							<article key={title}>
@@ -109,39 +105,50 @@ export default function Page() {
 				</section>
 				<section id="vi-tri" aria-labelledby="careers-openings">
 					<div className="sec-h">
-						<h2 id="careers-openings">Vị trí đang tuyển</h2>
-						{openings.length > 0 && <span>{openings.length} vị trí</span>}
+						<div>
+							<span className="eyebrow">Đang mở</span>
+							<h2 className="h-disp" id="careers-openings">
+								Vị trí đang tuyển
+							</h2>
+						</div>
+						{openings.length > 0 && (
+							<span className="muted">{openings.length} vị trí</span>
+						)}
 					</div>
 					<CareerOpenings openings={openings} />
 				</section>
 				<section aria-labelledby="careers-steps">
-					<h2 id="careers-steps">Quy trình ứng tuyển</h2>
-					<ol className="careers-steps">
+					<div className="sec-h">
+						<div>
+							<span className="eyebrow">Ứng tuyển</span>
+							<h2 className="h-disp" id="careers-steps">
+								Quy trình ứng tuyển
+							</h2>
+						</div>
+					</div>
+					<ol className="howto">
 						{steps.map(([title, copy]) => (
 							<li key={title}>
-								<strong>{title}</strong>
-								<span>{copy}</span>
+								<b>{title}</b>
+								{copy}
 							</li>
 						))}
 					</ol>
 				</section>
-				<section className="careers-cta">
-					<div>
+				<div className="helpbox">
+					<span>
 						<h2>Chưa thấy vị trí phù hợp?</h2>
-						<p>
-							Gửi CV cho ELIMAZ. Khi có vị trí hợp với bạn, chúng tôi sẽ liên
-							hệ.
-						</p>
-					</div>
+						Gửi CV cho ELIMAZ. Khi có vị trí hợp với bạn, chúng tôi sẽ liên hệ.
+					</span>
 					<a
-						className="btn btn-dark"
+						className="btn btn-line sm"
 						href={support.zalo}
 						target="_blank"
 						rel="noopener noreferrer"
 					>
 						Gửi CV qua Zalo
 					</a>
-				</section>
+				</div>
 			</div>
 		</div>
 	);

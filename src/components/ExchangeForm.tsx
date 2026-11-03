@@ -124,7 +124,7 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 	if (loadError)
 		return (
 			<div className="narrow2 fstate empty-state">
-				<h1>Yêu cầu đổi hàng</h1>
+				<h1 className="h-disp">Yêu cầu đổi hàng</h1>
 				<p role="alert">
 					Chưa kiểm tra được điều kiện đổi của đơn. Vui lòng dùng phiên đã có
 					quyền hoặc đăng nhập đúng tài khoản.
@@ -149,7 +149,7 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 	if (!order || !eligibility)
 		return (
 			<div className="narrow2 page-h">
-				<h1>Yêu cầu đổi hàng</h1>
+				<h1 className="h-disp">Yêu cầu đổi hàng</h1>
 				<p role="status">Đang kiểm tra điều kiện đổi…</p>
 			</div>
 		);
@@ -157,7 +157,7 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 		return (
 			<div className="narrow2 fstate empty-state exchange-closed">
 				{back}
-				<h1>Yêu cầu đổi hàng</h1>
+				<h1 className="h-disp">Yêu cầu đổi hàng</h1>
 				<p role="status" data-testid="exchange-ineligible">
 					{eligibility.reason === "EXPIRED" && eligibility.deliveredAt
 						? `Đơn đã quá thời hạn đổi ${eligibility.windowDays} ngày (giao thành công ngày ${date(eligibility.deliveredAt)}).`

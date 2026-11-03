@@ -11,7 +11,7 @@ export default function Page() {
 	return (
 		<article className="narrow2 reading-page loyalty-page">
 			<p className="eyebrow">THÀNH VIÊN ELIMAZ</p>
-			<h1>Tích điểm khi mua sắm cùng ELIMAZ</h1>
+			<h1 className="h-disp">Tích điểm khi mua sắm cùng ELIMAZ</h1>
 			<p className="muted">
 				Điểm thành viên gắn với số điện thoại mua hàng và được hệ thống bán hàng
 				của ELIMAZ ghi nhận sau khi đơn hoàn tất.

@@ -68,7 +68,7 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 	if (error)
 		return (
 			<div className="narrow2 fstate empty-state">
-				<h1>Hồ sơ hỗ trợ</h1>
+				<h1 className="h-disp">Hồ sơ hỗ trợ</h1>
 				<p role="alert">
 					Chưa mở được hồ sơ. Vui lòng dùng phiên đã có quyền hoặc đăng nhập
 					đúng tài khoản.
@@ -89,7 +89,7 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 	if (!request)
 		return (
 			<div className="narrow2 page-h">
-				<h1>Hồ sơ hỗ trợ</h1>
+				<h1 className="h-disp">Hồ sơ hỗ trợ</h1>
 				<p role="status">Đang tải hồ sơ…</p>
 			</div>
 		);

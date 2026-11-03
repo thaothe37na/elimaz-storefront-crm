@@ -6,7 +6,7 @@ export default function Page() {
 	return (
 		<div className="narrow2 reading-page guides-page">
 			<p className="eyebrow">ELIMAZ · CẨM NANG</p>
-			<h1>Cẩm nang mặc đẹp mỗi ngày</h1>
+			<h1 className="h-disp">Cẩm nang mặc đẹp mỗi ngày</h1>
 			<div className="guide-list">
 				{guides.map((g) => (
 					<Link key={g.slug} href={"/cam-nang/" + g.slug}>

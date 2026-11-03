@@ -299,6 +299,12 @@ body.shop {
 		position: sticky;
 		top: 140px;
 		align-self: start;
+		margin-top: 12px;
+		padding: 24px;
+		display: grid;
+		gap: 12px;
+		background: var(--s-surface);
+		border-radius: var(--s-r);
 	}
 	.shop .co2 > .checkout-form {
 		grid-column: 1;
@@ -307,16 +313,21 @@ body.shop {
 	.shop .co-sum .sumtog {
 		display: none;
 	}
+	/* One panel as in the lab: the order, the free-delivery bar (white on the panel) and "Đặt hàng". */
 	.shop .co-sum .sum {
 		position: static;
-		margin: 12px 0 0;
-		padding: 24px;
+		margin: 0;
+		padding: 0;
+		background: none;
+	}
+	.shop .co-sum > .ship {
+		background: var(--s-bg);
 	}
 	.shop .co-sum .odock {
 		position: static;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		padding: 12px 0 0;
+		padding: 0;
 		background: none;
 		border: 0;
 		box-shadow: none;
@@ -569,14 +580,13 @@ body.shop {
 	.reading-page,
 	.policy-page,
 	.about-page,
-	.careers-page,
 	.loyalty-page,
 	.guides-page,
 	.sitemap-page
 ) {
 	max-width: 760px;
 }
-.shop :is(.about-page, .careers-page, .sitemap-page, .guides-page) {
+.shop :is(.about-page, .sitemap-page, .guides-page) {
 	max-width: 1184px;
 }
 .shop .reading-section,
@@ -586,7 +596,7 @@ body.shop {
 }
 .shop
 	:is(.reading-section, .policy-layout, .about-statement, .careers-body)
-	:is(h2, h3) {
+	:is(h2, h3):not(.h-disp) {
 	margin: 12px 0 0;
 	font-size: 17px;
 	font-weight: 600;
@@ -622,10 +632,7 @@ body.shop {
 		.contact-options,
 		.loyalty-tiers,
 		.careers-values,
-		.careers-teams,
-		.about-values,
-		.careers-steps,
-		.career-teams
+		.about-values
 	) {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -636,10 +643,7 @@ body.shop {
 		.contact-options,
 		.loyalty-tiers,
 		.careers-values,
-		.careers-teams,
-		.about-values,
-		.careers-steps,
-		.career-teams
+		.about-values
 	)
 	> * {
 	display: grid;
@@ -853,11 +857,71 @@ body.shop {
 }
 @media (min-width: 760px) {
 	.shop .co-sum > .ship {
-		margin: 10px 0 0;
+		margin: 0;
 	}
 }
 /* Selects with the lab's inset arrow keep their 44px right padding (owner: the arrow never sits on the text). */
 :is(.shop, .sheet) .fld2 .select-wrap > select:not(.inp) {
 	padding: 0 44px 0 14px;
 	background-image: none;
+}
+
+/* Owner review 03/11 ("tên sản phẩm sao giờ dài thế"): on laptops a card name keeps one line and the rest goes behind
+   an ellipsis, as on the live site (the full name is on the product page and in the link's label); phones keep two. */
+@media (min-width: 760px) {
+	.shop .pc .nm {
+		display: block;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+}
+/* Wide screens: the filter row lines up with the product grid instead of running to the window edges. */
+@media (min-width: 1280px) {
+	.shop .fbar {
+		padding-inline: max(48px, calc((100% - 1280px) / 2 + 48px));
+	}
+}
+/* Menu row: the same side room as the header row, so on a narrow laptop the last entries move into "Thêm" rather
+   than touching the window edges. */
+@media (min-width: 760px) {
+	.shop .nav.fnav {
+		padding-inline: 40px;
+	}
+}
+/* Footer columns: the page's columns run taller than the lab's (more links), so the brand, Zalo and newsletter blocks
+   keep their own height instead of stretching their rows; the newsletter form's parts sit in the column's grid. */
+.shop :is(.ff-brand, .zoa, .ff-news) {
+	align-content: start;
+}
+.shop .ff-news > form.newsletter {
+	display: contents;
+}
+/* Menu entries never break onto two lines or shrink; the measuring copy keeps their full width too, so whatever does
+   not fit moves into "Thêm". */
+.shop .nav.fnav > * {
+	flex: none;
+	white-space: nowrap;
+}
+/* Icons sit in the line like the lab's (browser default), not as Tailwind's blocks: a tick before a sentence stays on
+   the sentence's line. Lab rules that place an icon still win (higher specificity). */
+:where(.shop, .sheet) svg {
+	display: inline;
+	vertical-align: baseline;
+}
+/* Careers (lab careersFull): the hero runs the page width; the "send your CV" box title reads like the lab's bold line. */
+.shop .careers-body {
+	padding-top: 32px;
+	gap: 28px;
+}
+.shop .careers-values h3 {
+	margin: 0;
+}
+.shop .careers-values span {
+	color: var(--s-muted);
+	font: 600 12px / 1.4 var(--body);
+}
+.shop .helpbox h2 {
+	margin: 0;
+	font: 600 14px / 1.4 var(--body);
+	color: var(--s-ink);
 }

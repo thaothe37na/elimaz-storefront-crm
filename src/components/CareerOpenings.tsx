@@ -1,15 +1,15 @@
 "use client";
-import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { type Opening, teams } from "../features/content/careers";
 import { support } from "../features/content/config";
+import { Icon } from "./lab/Icon";
 
-/** Open roles with a team filter; each row unfolds to duties, requirements and benefits. */
+/** Open roles with a team filter (lab chips); each role unfolds (lab .acc) to duties, requirements and benefits. */
 export function CareerOpenings({ openings }: { openings: Opening[] }) {
 	const [team, setTeam] = useState("");
 	if (!openings.length)
 		return (
-			<p className="career-empty">
+			<p className="muted career-empty">
 				Hiện ELIMAZ chưa tuyển thêm vị trí nào. Bạn vẫn có thể gửi CV ở phần
 				dưới để ELIMAZ liên hệ khi có vị trí phù hợp.
 			</p>
@@ -18,11 +18,12 @@ export function CareerOpenings({ openings }: { openings: Opening[] }) {
 	const shown = openings.filter((o) => !team || o.team === team);
 	return (
 		<>
-			<div className="career-teams" role="group" aria-label="Lọc theo nhóm">
+			<div className="chips career-teams" role="group" aria-label="Lọc theo nhóm">
 				{["", ...used].map((t) => (
 					<button
 						key={t}
 						type="button"
+						className="chip"
 						aria-pressed={team === t}
 						onClick={() => setTeam(t)}
 					>
@@ -32,7 +33,7 @@ export function CareerOpenings({ openings }: { openings: Opening[] }) {
 			</div>
 			<div className="career-list">
 				{shown.map((o, i) => (
-					<details key={o.title} className="career-job" open={i === 0}>
+					<details key={o.title} className="acc career-job" open={i === 0}>
 						<summary>
 							<span>
 								<strong>{o.title}</strong>
@@ -40,9 +41,7 @@ export function CareerOpenings({ openings }: { openings: Opening[] }) {
 									{o.team} · {o.location} · {o.type}
 								</small>
 							</span>
-							<span className="career-job-more">
-								Xem <ArrowRight size={15} aria-hidden="true" />
-							</span>
+							<Icon name="down" />
 						</summary>
 						<div className="career-job-body">
 							{(
@@ -62,7 +61,7 @@ export function CareerOpenings({ openings }: { openings: Opening[] }) {
 								</div>
 							))}
 							<a
-								className="btn btn-dark"
+								className="btn btn-line sm"
 								href={support.zalo}
 								target="_blank"
 								rel="noopener noreferrer"

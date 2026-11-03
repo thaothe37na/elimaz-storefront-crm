@@ -31,7 +31,7 @@ export function CopyCode({ code }: { code: string }) {
 				setTimeout(() => setCopied(false), 1800);
 			}}
 		>
-			Mã: <b>{code}</b>
+			Mã: {code}
 			<Icon name={copied ? "check" : "copy"} />
 			<span role="status">{copied ? "Đã sao chép" : ""}</span>
 		</button>

@@ -71,7 +71,7 @@ export default async function Page({
 		return (
 			<div className="narrow2 reading-page">
 				<p className="eyebrow">CÂU HỎI THƯỜNG GẶP</p>
-				<h1>Bạn cần hỗ trợ gì?</h1>
+				<h1 className="h-disp">Bạn cần hỗ trợ gì?</h1>
 				<FaqBrowser
 					initialGroup={nhom}
 					freeShipThreshold={siteConfig().freeShipThreshold}
@@ -90,7 +90,7 @@ export default async function Page({
 		return (
 			<div className="narrow2 reading-page contact-page">
 				<p className="eyebrow">ELIMAZ · LIÊN HỆ</p>
-				<h1>ELIMAZ luôn lắng nghe</h1>
+				<h1 className="h-disp">ELIMAZ luôn lắng nghe</h1>
 				<div className="contact-options">
 					<a href={support.zalo} target="_blank" rel="noopener noreferrer">
 						<strong>Trò chuyện qua Zalo</strong>
@@ -112,7 +112,7 @@ export default async function Page({
 	if (slug === "chon-kich-co")
 		return (
 			<article className="narrow2 reading-page">
-				<h1>Chọn kích cỡ</h1>
+				<h1 className="h-disp">Chọn kích cỡ</h1>
 				{[
 					["Vòng ngực", "Giữ thước ngang quanh phần đầy nhất của ngực."],
 					["Vòng eo", "Đo tại eo tự nhiên, không siết chặt thước."],
@@ -147,7 +147,7 @@ export default async function Page({
 				<p className="eyebrow">ELIMAZ / THỜI TRANG CÔNG SỞ NỮ</p>
 				<section className="about-hero">
 					<div>
-						<h1>
+						<h1 className="h-disp">
 							Feel free to buy.
 							<br />
 							Thoải mái mua sắm.
@@ -254,7 +254,7 @@ export default async function Page({
 				</div>
 				<Info aria-hidden="true" className="state-icon" />
 				<p className="eyebrow">{pending.title}</p>
-				<h1>Thông tin đang được cập nhật</h1>
+				<h1 className="h-disp">Thông tin đang được cập nhật</h1>
 				<p>{pending.lead}</p>
 				<div className="helpbox help-panel">
 					<h3>Thông tin đã có</h3>
@@ -281,7 +281,7 @@ export default async function Page({
 				<span aria-hidden="true">/</span>
 				<span>Thông tin mua sắm</span>
 			</div>
-			<h1>{page.title}</h1>
+			<h1 className="h-disp">{page.title}</h1>
 			<div className="policy-layout">
 				<nav aria-label="Mục lục">
 					{page.sections.map((section, i) => (

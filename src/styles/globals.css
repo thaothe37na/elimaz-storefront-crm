@@ -35,45 +35,11 @@ a {
 button {
 	cursor: pointer;
 }
-button:disabled {
-	cursor: not-allowed;
-	opacity: 0.45;
-}
+/* Headings, paragraphs and images inside the shop keep the browser defaults the lab was drawn on (lab "Thanh lịch tối
+   giản"): page titles carry .h-disp, other headings are the body font in bold, paragraphs keep their margins. */
 a {
 	color: inherit;
 	text-decoration: none;
-}
-h1,
-h2,
-h3,
-p {
-	margin: 0;
-}
-h1,
-h2,
-h3 {
-	font-family: var(--font-display);
-	font-style: normal;
-	font-weight: 400;
-	line-height: 1.2;
-	overflow-wrap: anywhere;
-}
-h1,
-h2 {
-	text-wrap: balance;
-}
-h1 {
-	font-size: clamp(30px, 4vw, 48px);
-}
-h2 {
-	font-size: clamp(26px, 3vw, 36px);
-}
-h3 {
-	font-size: 22px;
-}
-img {
-	max-width: 100%;
-	display: block;
 }
 button:focus-visible,
 a:focus-visible,
@@ -95,7 +61,7 @@ textarea:focus-visible {
 	margin: auto;
 	padding: 32px 16px 48px;
 }
-.button {
+.button:not(.btn) {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -109,19 +75,19 @@ textarea:focus-visible {
 	font-weight: 600;
 	white-space: nowrap;
 }
-.button.secondary {
+.button:not(.btn).secondary {
 	background: transparent;
 	border-color: var(--brand);
 	color: var(--brand);
 }
-.button.buy,
-.button.buy.is-added {
+.button:not(.btn).buy,
+.button:not(.btn).buy.is-added {
 	background: var(--buy);
 	border-color: var(--buy);
 	color: var(--paper);
 }
 @media (hover: hover) {
-	.button.buy:not(:disabled):hover {
+	.button:not(.btn).buy:not(:disabled):hover {
 		background: var(--buy-hover);
 		border-color: var(--buy-hover);
 	}
@@ -181,7 +147,7 @@ textarea:focus-visible {
 	white-space: nowrap;
 }
 .full,
-.button.full {
+.button:not(.btn).full {
 	width: 100%;
 }
 /* Approved empty/state page (design.js empty()): icon, heading, text, one action. */
@@ -324,35 +290,6 @@ textarea:focus-visible {
    prints in that corner. */
 /* Phones: names take two lines at most and always reserve two, so codes and prices line up across a row. */
 /* Wider screens: one line, the rest behind an ellipsis (the full name is on the product page). */
-.swatch {
-	width: 27px;
-	height: 34px;
-	border: 0;
-	padding: 4px;
-	background: transparent;
-	display: grid;
-	place-items: center;
-	position: relative;
-}
-.swatch::before {
-	content: "";
-	position: absolute;
-	inset: -5px -4px;
-}
-.swatch[aria-pressed="true"]::after {
-	content: "";
-	position: absolute;
-	inset: 6px 3px;
-	border: 1px solid var(--brand);
-	border-radius: 5px;
-}
-.swatch span {
-	width: 15px;
-	height: 15px;
-	display: block;
-	border: 1px solid var(--rule);
-	border-radius: 3px;
-}
 .color-pink {
 	background: #d9a8af;
 }
@@ -376,21 +313,6 @@ textarea:focus-visible {
 /* Inside the layout grid (24px gap) on phones: same 36px as before the desktop change. */
 /* Shop-entered description from Nhanh (plain text paragraphs) above the facts table, as in the design. */
 /* Policy bottom sheet / drawer (ShippingInfo, ReturnInfo). */
-.chip {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	min-height: 40px;
-	padding: 9px 12px;
-	background: var(--surface);
-	font-size: 12px;
-	white-space: nowrap;
-	cursor: pointer;
-}
-.chip input {
-	accent-color: var(--brand);
-	margin: 0 4px 0 0;
-}
 .dialog-actions {
 	position: sticky;
 	bottom: -28px;
@@ -399,7 +321,7 @@ textarea:focus-visible {
 	padding-block: 16px;
 	background: var(--paper);
 }
-.dialog-actions .button {
+.dialog-actions .button:not(.btn) {
 	flex: 1;
 }
 main:focus {
@@ -743,7 +665,7 @@ input[type="search"]::-webkit-search-results-button {
 	color: var(--muted);
 	font-size: 13px;
 }
-.collection-entry-copy .button {
+.collection-entry-copy .button:not(.btn) {
 	font-size: 11px;
 }
 .collections-page .page-heading {
@@ -1121,8 +1043,8 @@ input[type="search"]::-webkit-search-results-button {
 .reading-section p {
 	color: var(--muted);
 }
-.reading-page > .button,
-.reading-page .help-panel .button {
+.reading-page > .button:not(.btn),
+.reading-page .help-panel .button:not(.btn) {
 	align-self: flex-start;
 }
 .contact-options {
@@ -1289,7 +1211,7 @@ input[type="search"]::-webkit-search-results-button {
 	font: 600 18px var(--font-body);
 	text-align: center;
 }
-.account-social .button {
+.account-social .button:not(.btn) {
 	gap: 12px;
 	min-height: 46px;
 	font-size: 12px;
@@ -1381,7 +1303,7 @@ input[type="search"]::-webkit-search-results-button {
 	overflow-wrap: anywhere;
 	min-width: 0;
 }
-.account-order-card .button {
+.account-order-card .button:not(.btn) {
 	align-self: flex-end;
 	font-size: 12px;
 }
@@ -2741,7 +2663,7 @@ input[type="search"]::-webkit-search-results-button {
 	line-height: 1.6;
 	color: var(--muted);
 }
-.career-job-body .button {
+.career-job-body .button:not(.btn) {
 	width: max-content;
 }
 .careers-steps {
@@ -2788,7 +2710,7 @@ input[type="search"]::-webkit-search-results-button {
 	font-size: 13px;
 	color: var(--muted);
 }
-.careers-cta .button {
+.careers-cta .button:not(.btn) {
 	width: max-content;
 }
 @media (min-width: 1000px) {
@@ -2960,8 +2882,8 @@ input[type="search"]::-webkit-search-results-button {
    columns; phone: stacked, the category tiles scroll sideways. */
 /* "Đã thêm vào giỏ" for a moment after adding (approved 2026-10-24): the button turns the site's success green. */
 /* "Đã thêm vào giỏ" stays in the brand colour (owner 2026-10-24: the green did not match). */
-.button.is-added,
-.button.is-added:hover {
+.button:not(.btn).is-added,
+.button:not(.btn).is-added:hover {
 	border-color: var(--brand);
 	background: var(--brand);
 	color: var(--paper);
@@ -3004,7 +2926,7 @@ input[type="search"]::-webkit-search-results-button {
 	grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
 	gap: 10px;
 }
-.cookie-actions .button {
+.cookie-actions .button:not(.btn) {
 	min-width: 0;
 	min-height: 40px;
 	padding-inline: 10px;
@@ -3071,9 +2993,6 @@ input[type="search"]::-webkit-search-results-button {
    sub-categories and four newest models; entries that do not fit the row go under "Thêm". */
 /* Phone menu: the three lists as one row of buttons above the categories; a parent opens its sub-categories in place. */
 /* Filter sheet: a sub-category chip (Sơ mi nữ under Áo nữ) is lighter, so the Nhanh tree reads at a glance. */
-.chip.is-sub {
-	color: var(--muted);
-}
 /* A sub-category Nhanh has with nothing on sale yet ("Sắp ra mắt"): shown under its parent, not a link. */
 .is-soon {
 	display: inline-flex;
