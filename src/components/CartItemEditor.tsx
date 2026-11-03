@@ -40,101 +40,133 @@ export function CartItemEditor({
 			: 0;
 	const combined = line.quantity + existing,
 		available = variant?.available ?? 0;
+	// Lab variant sheet: the line (photo, name, price), colours, sizes, notes, then "Cập nhật giỏ hàng".
+	const colors = Object.keys(product.galleryByColor);
+	const photos =
+		colors.length > 1 &&
+		colors.every((c) => product.galleryByColor[c]?.[0]) &&
+		new Set(colors.map((c) => product.galleryByColor[c]?.[0]?.url)).size ===
+			colors.length;
 	return (
 		<div className="cart-editor" aria-busy={busy}>
-			<div className="cart-editor-product">
-				{photo && (
-					<Image src={photo.url} alt={photo.alt} width={96} height={128} />
-				)}
-				<div>
-					<h3>{product.name}</h3>
+			<div className="qh">
+				<span className="th">
+					{photo && <Image src={photo.url} alt={photo.alt} fill sizes="56px" />}
+				</span>
+				<span>
+					<b>{product.name}</b>
 					{original && (
-						<p>
-							{original.color} / {original.size}
-						</p>
+						<small>
+							{original.color} · Size {original.size} · SL {line.quantity}
+						</small>
 					)}
-					{variant && <strong>{money(variant.unitPrice)}</strong>}
-					<p>Số lượng: {line.quantity}</p>
-				</div>
+					{variant && (
+						<span className="pr">
+							<span className="money">{money(variant.unitPrice)}</span>
+						</span>
+					)}
+				</span>
 			</div>
-			<div className="variant-section">
-				<p>Màu sắc</p>
-				<div className="color-choices">
-					{Object.keys(product.galleryByColor).map((c) => (
+			<div className="opt-h">
+				<span>
+					Màu sắc: <b>{colorLabel(color)}</b>
+				</span>
+			</div>
+			<div className={photos ? "colors" : "chips wrap"}>
+				{colors.map((c) => (
+					<button
+						type="button"
+						key={c}
+						className={photos ? undefined : "chip"}
+						aria-label={"Chọn màu " + colorLabel(c)}
+						aria-pressed={color === c}
+						onClick={() => {
+							const next = chooseColor(product.variants, c, size);
+							setColor(next.color);
+							setSize(next.size);
+						}}
+					>
+						{photos ? (
+							<Image
+								src={product.galleryByColor[c][0].url}
+								alt=""
+								fill
+								sizes="56px"
+							/>
+						) : (
+							<>
+								<i className="swatch-dot" style={swatchStyle(c)} />
+								{colorLabel(c)}
+							</>
+						)}
+					</button>
+				))}
+			</div>
+			<div className="opt-h">
+				<span>
+					Kích cỡ: <b>{size || "Chọn kích cỡ"}</b>
+				</span>
+			</div>
+			<div className="sizes">
+				{sortSizes(product.variants.map((v) => v.size)).map((s) => {
+					const sku = resolveVariant(product.variants, color, s);
+					return (
 						<button
+							key={s}
 							type="button"
-							key={c}
-							aria-label={"Chọn màu " + colorLabel(c)}
-							aria-pressed={color === c}
-							onClick={() => {
-								const next = chooseColor(product.variants, c, size);
-								setColor(next.color);
-								setSize(next.size);
-							}}
+							aria-label={"Chọn size " + s}
+							aria-pressed={size === s}
+							disabled={!sku}
+							className={sku?.available === 0 ? "so" : ""}
+							onClick={() => setSize(s)}
 						>
-							<span className="swatch-color" style={swatchStyle(c)} />
-							{colorLabel(c)}
+							{s}
 						</button>
-					))}
-				</div>
-			</div>
-			<div className="variant-section">
-				<p>Kích cỡ</p>
-				<div className="size-choices">
-					{sortSizes(product.variants.map((v) => v.size)).map((s) => {
-						const sku = resolveVariant(product.variants, color, s);
-						return (
-							<button
-								key={s}
-								type="button"
-								aria-label={"Chọn size " + s}
-								aria-pressed={size === s}
-								disabled={!sku}
-								className={sku?.available === 0 ? "sold-out" : ""}
-								onClick={() => setSize(s)}
-							>
-								{s}
-							</button>
-						);
-					})}
-				</div>
+					);
+				})}
 			</div>
 			{existing > 0 && (
-				<p className="cart-merge-note">
+				<p className="msg cart-merge-note">
 					Lựa chọn này đã có trong giỏ; cập nhật sẽ gộp thành {combined} sản
 					phẩm.
 				</p>
 			)}
 			{variant && combined > available && (
-				<p className="field-error">
+				<p className="msg warn field-error">
 					Lựa chọn này chỉ còn {available} sản phẩm. Chọn màu hoặc kích cỡ khác.
 				</p>
 			)}
 			{variant && combined > 20 && (
-				<p className="field-error">
+				<p className="msg warn field-error">
 					Mỗi lựa chọn tối đa 20 sản phẩm trong giỏ.
 				</p>
 			)}
 			{disabled && (
-				<p className="field-error">
+				<p className="msg warn field-error">
 					Giỏ đang được kiểm tra hoặc sản phẩm đã thay đổi.
 				</p>
 			)}
 			{error && (
-				<p role="alert" className="field-error">
+				<p role="alert" className="ferr field-error">
 					{error}
 				</p>
 			)}
-			<button
-				className="button"
-				type="button"
-				disabled={
-					busy || disabled || !variant || combined > available || combined > 20
-				}
-				onClick={() => variant && onSave(variant.id, variant.available)}
-			>
-				{busy ? "Đang cập nhật…" : "Cập nhật giỏ hàng"}
-			</button>
+			<div className="sh-acts">
+				<button
+					className="btn btn-dark wide"
+					type="button"
+					disabled={
+						busy ||
+						disabled ||
+						!variant ||
+						combined > available ||
+						combined > 20
+					}
+					onClick={() => variant && onSave(variant.id, variant.available)}
+				>
+					{busy ? "Đang cập nhật…" : "Cập nhật giỏ hàng"}
+				</button>
+			</div>
 		</div>
 	);
 }

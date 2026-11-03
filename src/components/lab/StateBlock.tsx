@@ -9,6 +9,7 @@ export function StateBlock({
 	children,
 	role,
 	className = "",
+	level = 2,
 }: {
 	icon: IconName;
 	title: ReactNode;
@@ -16,13 +17,16 @@ export function StateBlock({
 	children?: ReactNode;
 	role?: "status" | "alert";
 	className?: string;
+	/** 1 when the block is the page itself (an empty cart or checkout). */
+	level?: 1 | 2;
 }) {
+	const Heading = level === 1 ? "h1" : "h2";
 	return (
 		<div className={"fstate " + className} role={role}>
 			<span className="fstate-i">
 				<Icon name={icon} />
 			</span>
-			<h2 className="h-disp">{title}</h2>
+			<Heading className="h-disp">{title}</Heading>
 			{text && <p>{text}</p>}
 			{children && <div className="fstate-a">{children}</div>}
 		</div>

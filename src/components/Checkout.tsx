@@ -1,5 +1,4 @@
 "use client";
-import { Check, ChevronDown, Truck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
@@ -41,6 +40,8 @@ import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { AddressPicker, cityName } from "./AddressPicker";
 import { useDeliveryRange } from "./DeliveryEstimate";
 import { FormField } from "./FormField";
+import { Icon } from "./lab/Icon";
+import { StateBlock } from "./lab/StateBlock";
 import Image from "./Photo";
 import { PriceReview } from "./PriceReview";
 import { money } from "./ProductCard";
@@ -202,7 +203,7 @@ export function Checkout({
 		return () => clearInterval(timer);
 	}, [quote]);
 	useEffect(() => {
-		const media = matchMedia("(min-width:1000px)");
+		const media = matchMedia("(min-width: 760px)");
 		const sync = () => setDesktop(media.matches);
 		sync();
 		media.addEventListener("change", sync);
@@ -582,138 +583,180 @@ export function Checkout({
 				: undefined,
 	};
 	const addressReady = recipient.cityId > 0 && recipient.wardId > 0;
+	const steps = (
+		<nav className="steps" aria-label="Các bước đặt hàng">
+			<span>01 Giỏ hàng</span>
+			<span aria-hidden="true">›</span>
+			<b className="active" aria-current="step">
+				02 Thông tin
+			</b>
+			<span aria-hidden="true">›</span>
+			<span>03 Hoàn tất</span>
+		</nav>
+	);
 	if (!hydrated || status === "loading")
 		return (
-			<div className="shell-container checkout-page">
-				<h1>Thông tin đặt hàng</h1>
-				<p role="status">Đang kiểm tra giỏ hàng…</p>
+			<div className="checkout-page">
+				{steps}
+				<h1 className="sr-only">Thông tin đặt hàng</h1>
+				<StateBlock
+					icon="clock"
+					role="status"
+					title="Đang kiểm tra giỏ hàng…"
+				/>
 			</div>
 		);
 	if (status === "error")
 		return (
-			<div className="shell-container state-page">
-				<h1>Thông tin đặt hàng</h1>
-				<p role="alert">Chưa tải được giỏ hàng. Các lựa chọn vẫn được giữ.</p>
-				<button className="button" type="button" onClick={retry}>
-					Thử lại
-				</button>
+			<div className="checkout-page state-page">
+				{steps}
+				<h1 className="sr-only">Thông tin đặt hàng</h1>
+				<StateBlock
+					icon="info"
+					role="alert"
+					title="Chưa tải được giỏ hàng."
+					text="Các lựa chọn vẫn được giữ."
+				>
+					<button className="btn btn-dark" type="button" onClick={retry}>
+						Thử lại
+					</button>
+				</StateBlock>
 			</div>
 		);
 	if (!cart.length && !pending && all.length > 0 && status === "ready")
 		return (
-			<div className="shell-container state-page">
-				<h1>Chưa chọn món nào để đặt</h1>
-				<p>Quay lại giỏ hàng và tích chọn những món bạn muốn mua.</p>
-				<Link className="button full" href="/gio-hang">
-					Quay lại giỏ hàng
-				</Link>
+			<div className="checkout-page state-page">
+				{steps}
+				<StateBlock
+					icon="bag"
+					level={1}
+					title="Chưa chọn món nào để đặt"
+					text="Quay lại giỏ hàng và tích chọn những món bạn muốn mua."
+				>
+					<Link className="btn btn-dark" href="/gio-hang">
+						Quay lại giỏ hàng
+					</Link>
+				</StateBlock>
 			</div>
 		);
 	if (!cart.length && !pending)
 		return (
-			<div className="shell-container state-page">
-				<h1>Giỏ hàng còn trống</h1>
-				<p>Khám phá sản phẩm mới và chọn món bạn yêu thích.</p>
-				<Link className="button full" href="/san-pham">
-					Khám phá sản phẩm
-				</Link>
+			<div className="checkout-page state-page">
+				{steps}
+				<StateBlock
+					icon="bag"
+					level={1}
+					title="Giỏ hàng còn trống"
+					text="Khám phá sản phẩm mới và chọn món bạn yêu thích."
+				>
+					<Link className="btn btn-dark" href="/san-pham">
+						Khám phá sản phẩm
+					</Link>
+				</StateBlock>
 			</div>
 		);
 	// The code box stays in the form on every width: in the summary it pushed the total and "Đặt hàng" below the
 	// fold on a 900px-high desktop (owner chose this 2026-10-24 after comparing both).
 	const couponBlock = promos?.flags.voucher ? (
 		<details
-			className="checkout-note checkout-coupon"
+			className="disc checkout-note checkout-coupon"
 			open={couponOpen}
 			onToggle={(e) => setCouponOpen(e.currentTarget.open)}
 		>
-			<summary>Nhập mã ưu đãi</summary>
+			<summary>
+				<Icon name="gift" /> Nhập mã ưu đãi
+			</summary>
 			{couponCode ? (
-				<div className="coupon-applied" role="status">
+				<div className="capplied coupon-applied" role="status">
+					<Icon name="gift" />
 					<span>
-						{couponCode === giftCode ? "Quà sinh nhật" : "Đã áp dụng"}{" "}
-						<strong>{couponCode}</strong>
-						{couponAmount != null && <> · −{money(couponAmount)}</>}
+						<b>
+							{couponCode === giftCode ? "Quà sinh nhật" : "Đã áp dụng"}{" "}
+							{couponCode}
+							{couponAmount != null && <> · −{money(couponAmount)}</>}
+						</b>
+						<small>
+							Mỗi đơn dùng một mã. Mức giảm cuối cùng được tính lại khi đặt
+							hàng.
+						</small>
 					</span>
-					<button type="button" className="text-link" onClick={removeCoupon}>
+					<button type="button" className="lnk" onClick={removeCoupon}>
 						Bỏ mã
 					</button>
 				</div>
 			) : (
-				<div className="coupon-row">
-					<input
-						id="couponCode"
-						aria-label="Mã ưu đãi"
-						placeholder="Mã ưu đãi"
-						value={couponInput}
-						onChange={(e) => {
-							setCouponInput(e.target.value);
-							setCouponError("");
-						}}
-						onKeyDown={(e) => {
-							if (e.key === "Enter") {
-								e.preventDefault();
-								void applyCoupon();
-							}
-						}}
-						maxLength={40}
-						autoComplete="off"
-						autoCapitalize="characters"
-						aria-invalid={couponError ? true : undefined}
-						aria-describedby={couponError ? "couponError" : undefined}
-					/>
-					<button
-						type="button"
-						className="button secondary"
-						disabled={!couponInput.trim() || couponBusy}
-						onClick={() => void applyCoupon()}
-					>
-						{couponBusy ? "Đang kiểm tra…" : "Áp dụng"}
-					</button>
-				</div>
+				<>
+					<div className="cform coupon-row">
+						<input
+							id="couponCode"
+							className="inp"
+							aria-label="Mã ưu đãi"
+							placeholder="Mã ưu đãi"
+							value={couponInput}
+							onChange={(e) => {
+								setCouponInput(e.target.value);
+								setCouponError("");
+							}}
+							onKeyDown={(e) => {
+								if (e.key === "Enter") {
+									e.preventDefault();
+									void applyCoupon();
+								}
+							}}
+							maxLength={40}
+							autoComplete="off"
+							autoCapitalize="characters"
+							aria-invalid={couponError ? true : undefined}
+							aria-describedby={couponError ? "couponError" : undefined}
+						/>
+						<button
+							type="button"
+							className="btn btn-dark"
+							disabled={!couponInput.trim() || couponBusy}
+							onClick={() => void applyCoupon()}
+						>
+							{couponBusy ? "Đang kiểm tra…" : "Áp dụng"}
+						</button>
+					</div>
+					{couponError && (
+						<em className="ferr field-error" id="couponError" role="alert">
+							{couponError}
+						</em>
+					)}
+					<small className="muted coupon-hint">
+						Mỗi đơn dùng một mã. Mức giảm cuối cùng được tính lại khi đặt hàng.
+					</small>
+				</>
 			)}
-			{couponError && (
-				<p className="field-error" id="couponError" role="alert">
-					{couponError}
-				</p>
-			)}
-			<p className="coupon-hint">
-				Mỗi đơn dùng một mã. Mức giảm cuối cùng được tính lại khi đặt hàng.
-			</p>
 		</details>
 	) : null;
+	const orderLabel = `Đơn hàng (${itemsLabel(cart)})`;
+	// Lab "Thanh lịch tối giản" checkout (checkoutFull): steps, promises, the form on the left; the order on the right
+	// (laptops) or folded under one bar at the top (phones); "Đặt hàng" in the summary or the bottom bar.
 	return (
-		<div className="shell-container checkout-page">
-			<ul className="checkout-trust" aria-label="Cam kết của ELIMAZ">
+		<div className="checkout-page">
+			{steps}
+			<ul className="trustrow checkout-trust" aria-label="Cam kết của ELIMAZ">
 				{freeShipThreshold ? (
 					<li>
-						<Check aria-hidden="true" />
-						Miễn phí giao từ {money(freeShipThreshold)}
+						<Icon name="truck" /> Miễn phí giao từ {money(freeShipThreshold)}
 					</li>
 				) : null}
 				<li>
-					<Check aria-hidden="true" />
-					Kiểm tra hàng khi nhận
+					<Icon name="shield" /> Kiểm tra hàng khi nhận
 				</li>
 				<li>
-					<Check aria-hidden="true" />
-					Đổi size trong 7 ngày
+					<Icon name="swap" /> Đổi size trong 7 ngày
 				</li>
 				<li>
-					<Check aria-hidden="true" />
-					Bảo mật thông tin khách hàng
+					<Icon name="lock" /> Bảo mật thông tin
 				</li>
 			</ul>
-			<h1>Thông tin đặt hàng</h1>
-			<nav className="steps" aria-label="Các bước đặt hàng">
-				<span>01 Giỏ hàng</span>
-				<span className="active" aria-current="step">
-					02 Thông tin
-				</span>
-				<span>03 Hoàn tất</span>
-			</nav>
-			<div className="checkout-layout">
-				<div className="checkout-summary">
+			<div className="page-h">
+				<h1 className="h-disp">Thông tin đặt hàng</h1>
+			</div>
+			<div className="cwrap co2 checkout-layout">
+				<aside className="co-sum checkout-summary">
 					<details
 						className="summary-toggle"
 						open={desktop || summaryOpen}
@@ -721,97 +764,100 @@ export function Checkout({
 							if (!desktop) setSummaryOpen(e.currentTarget.open);
 						}}
 					>
-						<summary>
-							<span>
-								Đơn hàng <small>({itemsLabel(cart)})</small>
-							</span>
-							<span>
-								{money(totalValue)}
-								<ChevronDown aria-hidden="true" />
-							</span>
+						<summary className="sumtog">
+							<Icon name="bag" />
+							<span>{orderLabel}</span>
+							<b className="money">{money(totalValue)}</b>
+							<Icon name="down" />
 						</summary>
-						<div className="summary">
-							<h2 className="sr-only">Tóm tắt đơn hàng</h2>
+						<div className="sum">
+							<h2>{orderLabel}</h2>
 							<div className="checkout-products">
 								{resolved.map(({ line, product, variant }) => {
 									const photo =
 										product && variant
 											? product.galleryByColor[variant.color]?.[0]
 											: undefined;
+									const unit = variant
+										? unitOf(line.variantId, variant.unitPrice)
+										: 0;
 									return (
-										<article key={line.variantId}>
-											{photo ? (
-												<Image
-													src={photo.url}
-													alt={product?.name ?? ""}
-													width={58}
-													height={87}
-												/>
-											) : (
-												<span className="checkout-product-placeholder">
-													ELIMAZ
-												</span>
-											)}
-											<div>
-												<strong>
-													{product?.name ?? "Sản phẩm không còn khả dụng"}
-												</strong>
-												{variant && (
-													<p>
-														{variant.color} / {variant.size} · SL{" "}
-														{line.quantity}
-													</p>
+										<article key={line.variantId} className="oi">
+											<span className="th">
+												{photo ? (
+													<Image
+														src={photo.url}
+														alt={product?.name ?? ""}
+														fill
+														sizes="48px"
+													/>
+												) : (
+													<span className="noimg sm">ELIMAZ</span>
 												)}
-												{variant &&
-												unitOf(line.variantId, variant.unitPrice) <
-													variant.unitPrice ? (
+												<i>{line.quantity}</i>
+											</span>
+											<span>
+												<b>{product?.name ?? "Sản phẩm không còn khả dụng"}</b>
+												{variant && (
+													<small>
+														{variant.color} · Size {variant.size} · SL{" "}
+														{line.quantity}
+													</small>
+												)}
+											</span>
+											{variant ? (
+												unit < variant.unitPrice ? (
 													<span className="checkout-price is-sale">
-														<b>
-															{money(
-																unitOf(line.variantId, variant.unitPrice) *
-																	line.quantity,
-															)}
-														</b>{" "}
-														<s>{money(variant.unitPrice * line.quantity)}</s>
+														<span className="money sale">
+															{money(unit * line.quantity)}
+														</span>{" "}
+														<s className="was">
+															{money(variant.unitPrice * line.quantity)}
+														</s>
 													</span>
 												) : (
-													<span>
-														{variant
-															? money(
-																	unitOf(line.variantId, variant.unitPrice) *
-																		line.quantity,
-																)
-															: "—"}
+													<span className="money">
+														{money(unit * line.quantity)}
 													</span>
-												)}
-											</div>
+												)
+											) : (
+												<span>—</span>
+											)}
 										</article>
 									);
 								})}
 							</div>
 							{leftInCart > 0 && status === "ready" && (
-								<p className="checkout-left-note">
+								<p className="muted sm checkout-left-note">
 									{leftInCart} món chưa chọn hoặc tạm hết hàng vẫn nằm trong
 									giỏ, không có trong đơn này.
 								</p>
 							)}
-							<div className="line-pair">
+							<div className="lp line-pair">
 								<span>Tiền hàng</span>
-								<span>{money(listTotal)}</span>
+								<span className="money">{money(listTotal)}</span>
 							</div>
 							{listTotal > merchandise && (
-								<div className="line-pair discount">
+								<div className="lp line-pair discount">
 									<span>Giảm giá</span>
-									<span>−{money(listTotal - merchandise)}</span>
+									<span className="money sale">
+										−{money(listTotal - merchandise)}
+									</span>
 								</div>
 							)}
 							{couponCode && couponAmount != null && (
-								<div className="line-pair discount" data-testid="coupon-line">
-									<span>Mã ưu đãi {couponCode}</span>
-									<span>−{money(couponAmount)}</span>
+								<div
+									className="lp line-pair discount"
+									data-testid="coupon-line"
+								>
+									<span>
+										{couponCode === giftCode ? "Quà sinh nhật" : "Mã ưu đãi"}{" "}
+										{couponCode}
+									</span>
+									<span className="money sale">−{money(couponAmount)}</span>
 								</div>
 							)}
-							<div className="line-pair">
+							<div className="lp line-pair">
 								<span>Phí giao hàng</span>
 								<span>
 									{fee === null ? (
@@ -819,7 +865,7 @@ export function Checkout({
 									) : fee === 0 ? (
 										<>
 											{savedFee ? (
-												<s className="fee-was">{money(savedFee)}</s>
+												<s className="was fee-was">{money(savedFee)}</s>
 											) : null}{" "}
 											<span className="fee-free">Miễn phí</span>
 										</>
@@ -828,62 +874,74 @@ export function Checkout({
 									)}
 								</span>
 							</div>
-							<div className="line-pair total">
+							<div className="lp tot line-pair total">
 								<span>{payable != null ? "Tổng đơn hàng" : "Tiền hàng"}</span>
-								<span data-testid="checkout-total">{money(totalValue)}</span>
+								<span className="money" data-testid="checkout-total">
+									{money(totalValue)}
+								</span>
 							</div>
 							{listTotal > merchandise && (
-								<p className="checkout-saved">
+								<span className="save checkout-saved">
 									Bạn tiết kiệm {money(listTotal - merchandise)}
-								</p>
+								</span>
 							)}
-							<p className="checkout-cod">
-								Thanh toán khi nhận hàng (COD) · được kiểm tra hàng trước khi
-								trả tiền
+							<p className="cod checkout-cod">
+								<Icon name="cash" /> Thanh toán khi nhận hàng (COD) · được kiểm
+								tra hàng trước khi trả tiền
 							</p>
+							{freeShipThreshold && valid && !pending && (
+								<div
+									className={
+										"ship freeship-progress checkout-freeship" +
+										(forFreeShip >= freeShipThreshold ? " ok" : "")
+									}
+								>
+									<span>
+										{forFreeShip >= freeShipThreshold ? (
+											<>
+												<Icon name="check" /> Đơn đủ điều kiện miễn phí giao
+												hàng.
+											</>
+										) : (
+											<>
+												Mua thêm <b>{money(freeShipThreshold - forFreeShip)}</b>{" "}
+												để được miễn phí giao hàng.
+											</>
+										)}
+									</span>
+									<div
+										className="b"
+										role="progressbar"
+										aria-label="Tiến độ miễn phí giao hàng"
+										aria-valuemin={0}
+										aria-valuemax={freeShipThreshold}
+										aria-valuenow={Math.min(forFreeShip, freeShipThreshold)}
+									>
+										<i
+											style={{
+												width: `${Math.min(100, (forFreeShip / freeShipThreshold) * 100)}%`,
+											}}
+										/>
+									</div>
+								</div>
+							)}
 						</div>
 					</details>
-					{freeShipThreshold && valid && !pending && (
-						<div className="freeship-progress checkout-freeship">
-							<p>
-								{forFreeShip >= freeShipThreshold ? (
-									"Đơn đủ điều kiện miễn phí giao hàng."
-								) : (
-									<>
-										Mua thêm{" "}
-										<strong>{money(freeShipThreshold - forFreeShip)}</strong> để
-										được miễn phí giao hàng.
-									</>
-								)}
-							</p>
-							<span
-								role="progressbar"
-								aria-label="Tiến độ miễn phí giao hàng"
-								aria-valuemin={0}
-								aria-valuemax={freeShipThreshold}
-								aria-valuenow={Math.min(forFreeShip, freeShipThreshold)}
-							>
-								<span
-									style={{
-										width: `${Math.min(100, (forFreeShip / freeShipThreshold) * 100)}%`,
-									}}
-								/>
-							</span>
-						</div>
-					)}
 					{!pending && (
 						<div
 							ref={dock}
-							className={"order-dock " + (keyboard ? "keyboard-open" : "")}
+							className={
+								"odock order-dock " + (keyboard ? "keyboard-open" : "")
+							}
 						>
 							<div className="dock-total">
-								<span>{totalLabel}</span>
-								<strong>{money(totalValue)}</strong>
+								<small>{totalLabel}</small>
+								<b className="money">{money(totalValue)}</b>
 							</div>
 							<button
 								type="submit"
 								form="checkout-form"
-								className="button buy"
+								className="btn btn-buy button buy"
 								ref={submitButton}
 								disabled={
 									busy ||
@@ -897,33 +955,38 @@ export function Checkout({
 							</button>
 						</div>
 					)}
-				</div>
+				</aside>
 				{pending ? (
-					<section className="checkout-form checkout-recovery">
+					<section className="fsec checkout-form checkout-recovery">
 						<h2>Kiểm tra đơn đang gửi</h2>
 						<p>Giữ nguyên yêu cầu để tránh tạo trùng đơn.</p>
 						{cartChanged && (
-							<p className="notice">
-								Giỏ hàng đã thay đổi sau lần gửi này. Kiểm tra lại chỉ xem lần
-								gửi trước đã thành đơn chưa, không đặt theo giỏ cũ.
-							</p>
+							<div className="warnbox notice">
+								<Icon name="info" />
+								<span>
+									Giỏ hàng đã thay đổi sau lần gửi này. Kiểm tra lại chỉ xem lần
+									gửi trước đã thành đơn chưa, không đặt theo giỏ cũ.
+								</span>
+							</div>
 						)}
 						{error && (
-							<p role="alert" className="field-error">
+							<em role="alert" className="ferr field-error">
 								{error}
-							</p>
+							</em>
 						)}
-						<Link href="/thong-tin/lien-he" className="text-link">
-							Liên hệ về đơn hàng
-						</Link>
-						<button
-							className="button"
-							type="button"
-							onClick={() => send(pending, cartChanged)}
-							disabled={busy}
-						>
-							{busy ? "Đang kiểm tra…" : "Kiểm tra lại đơn"}
-						</button>
+						<div className="row2">
+							<button
+								className="btn btn-dark"
+								type="button"
+								onClick={() => send(pending, cartChanged)}
+								disabled={busy}
+							>
+								{busy ? "Đang kiểm tra…" : "Kiểm tra lại đơn"}
+							</button>
+							<Link href="/thong-tin/lien-he" className="btn btn-line">
+								Liên hệ về đơn hàng
+							</Link>
+						</div>
 					</section>
 				) : (
 					<form
@@ -983,92 +1046,6 @@ export function Checkout({
 							await send(saved);
 						}}
 					>
-						<div className="form-section-title">
-							<span>01</span>
-							<h2>Thông tin người nhận</h2>
-						</div>
-						<div className="field-pair">
-							<FormField
-								id="recipientName"
-								label="Họ và tên"
-								placeholder="Họ và tên"
-								value={recipient.name}
-								onChange={(e) => change("name", e.target.value)}
-								required
-								minLength={2}
-								maxLength={100}
-								autoComplete="shipping name"
-								error={showErrors ? fieldErrors.name : undefined}
-							/>
-							<FormField
-								id="recipientMobile"
-								label="Số điện thoại"
-								placeholder="Số điện thoại"
-								type="tel"
-								value={recipient.mobile}
-								onChange={(e) => change("mobile", e.target.value)}
-								required
-								inputMode="tel"
-								autoComplete="shipping tel"
-								maxLength={14}
-								error={showErrors ? fieldErrors.mobile : undefined}
-							/>
-						</div>
-						<FormField
-							id="recipientEmail"
-							label="Email (không bắt buộc)"
-							placeholder="Email nhận thông tin đơn hàng"
-							type="email"
-							value={recipient.email}
-							onChange={(e) => change("email", e.target.value)}
-							inputMode="email"
-							autoComplete="email"
-							maxLength={200}
-							error={showErrors ? fieldErrors.email : undefined}
-						/>
-						<div className="form-section-title">
-							<span>02</span>
-							<h2>Địa chỉ giao hàng</h2>
-						</div>
-						<AddressPicker
-							cityId={recipient.cityId}
-							wardId={recipient.wardId}
-							fieldError={showErrors ? fieldErrors.city : undefined}
-							onChange={(cityId, wardId) =>
-								setRecipient((r) => ({ ...r, cityId, wardId }))
-							}
-						/>
-						<FormField
-							id="recipientAddress"
-							label="Số nhà, tên đường"
-							placeholder="Số nhà, tên đường, tòa nhà"
-							value={recipient.address}
-							onChange={(e) => change("address", e.target.value)}
-							required
-							minLength={5}
-							maxLength={250}
-							autoComplete="shipping street-address"
-							error={showErrors ? fieldErrors.address : undefined}
-						/>
-						<details className="checkout-note" open={note ? true : undefined}>
-							<summary>Thêm ghi chú cho đơn hàng</summary>
-							<label className="form-field" htmlFor="orderNote">
-								Ghi chú
-								<textarea
-									id="orderNote"
-									placeholder="Ví dụ: gọi trước khi giao (không bắt buộc)"
-									value={note}
-									onChange={(e) => {
-										++selectionRun.current;
-										setNote(e.target.value);
-										setQuote(null);
-										setSelected("");
-									}}
-									maxLength={500}
-								/>
-							</label>
-						</details>
-						{couponBlock}
 						{priceChanges.length > 0 && (
 							<PriceReview
 								changes={priceChanges}
@@ -1084,35 +1061,130 @@ export function Checkout({
 							/>
 						)}
 						{sourceNotice && (
-							<p className="checkout-source-notice" role="alert">
-								{sourceNotice}
-							</p>
-						)}
-						<fieldset className="shipping-section" id="shipping-section">
-							<legend className="sr-only">Phương thức giao hàng</legend>
-							<div className="form-section-title">
-								<span>03</span>
-								<h2>Phương thức giao hàng</h2>
+							<div className="warnbox checkout-source-notice" role="alert">
+								<Icon name="info" />
+								<span>{sourceNotice}</span>
 							</div>
+						)}
+						<section className="fsec">
+							<h2>
+								<i>01</i>Thông tin người nhận
+							</h2>
+							<div className="two">
+								<FormField
+									id="recipientName"
+									label="Họ và tên"
+									placeholder="Họ và tên"
+									value={recipient.name}
+									onChange={(e) => change("name", e.target.value)}
+									required
+									minLength={2}
+									maxLength={100}
+									autoComplete="shipping name"
+									error={showErrors ? fieldErrors.name : undefined}
+								/>
+								<FormField
+									id="recipientMobile"
+									label="Số điện thoại"
+									placeholder="Số điện thoại"
+									type="tel"
+									value={recipient.mobile}
+									onChange={(e) => change("mobile", e.target.value)}
+									required
+									inputMode="tel"
+									autoComplete="shipping tel"
+									maxLength={14}
+									error={showErrors ? fieldErrors.mobile : undefined}
+								/>
+							</div>
+							<FormField
+								id="recipientEmail"
+								label="Email (không bắt buộc)"
+								placeholder="Nhận xác nhận đơn qua email"
+								type="email"
+								value={recipient.email}
+								onChange={(e) => change("email", e.target.value)}
+								inputMode="email"
+								autoComplete="email"
+								maxLength={200}
+								error={showErrors ? fieldErrors.email : undefined}
+							/>
+						</section>
+						<section className="fsec">
+							<h2>
+								<i>02</i>Địa chỉ giao hàng
+							</h2>
+							<AddressPicker
+								cityId={recipient.cityId}
+								wardId={recipient.wardId}
+								fieldError={showErrors ? fieldErrors.city : undefined}
+								onChange={(cityId, wardId) =>
+									setRecipient((r) => ({ ...r, cityId, wardId }))
+								}
+							/>
+							<FormField
+								id="recipientAddress"
+								label="Số nhà, tên đường"
+								placeholder="Ví dụ: 12 Nguyễn Trãi"
+								value={recipient.address}
+								onChange={(e) => change("address", e.target.value)}
+								required
+								minLength={5}
+								maxLength={250}
+								autoComplete="shipping street-address"
+								error={showErrors ? fieldErrors.address : undefined}
+							/>
+							<details
+								className="disc checkout-note"
+								open={note ? true : undefined}
+							>
+								<summary>
+									<Icon name="plus" /> Thêm ghi chú cho đơn hàng
+								</summary>
+								<label className="sr-only" htmlFor="orderNote">
+									Ghi chú
+								</label>
+								<textarea
+									id="orderNote"
+									className="inp ta"
+									placeholder="Ví dụ: gọi trước khi giao (không bắt buộc)"
+									value={note}
+									onChange={(e) => {
+										++selectionRun.current;
+										setNote(e.target.value);
+										setQuote(null);
+										setSelected("");
+									}}
+									maxLength={500}
+								/>
+							</details>
+							{couponBlock}
+						</section>
+						<fieldset className="fsec shipping-section" id="shipping-section">
+							<legend className="sr-only">Phương thức giao hàng</legend>
+							<h2 aria-hidden="true">
+								<i>03</i>Phương thức giao hàng
+							</h2>
 							{shippingState === "idle" && (
-								<p className="shipping-prompt">
+								<p className="muted shipping-prompt">
 									Chọn tỉnh và phường/xã để xem dịch vụ giao hàng.
 								</p>
 							)}
 							{shippingState === "loading" && (
-								<p className="shipping-prompt" role="status">
+								<p className="muted loading shipping-prompt" role="status">
 									Đang tìm dịch vụ phù hợp địa chỉ…
 								</p>
 							)}
 							{shippingState === "error" && (
-								<div className="shipping-prompt" role="alert">
-									<p>
+								<div className="warnbox shipping-prompt" role="alert">
+									<Icon name="info" />
+									<span>
 										Chưa tải được dịch vụ và phí giao. Thông tin đã nhập vẫn
 										được giữ.
-									</p>
+									</span>
 									<button
 										type="button"
-										className="button secondary"
+										className="btn btn-line sm"
 										onClick={() => setRetryShipping((x) => x + 1)}
 									>
 										Thử lại
@@ -1120,116 +1192,120 @@ export function Checkout({
 								</div>
 							)}
 							{shippingState === "ready" && !options.length && (
-								<div className="shipping-prompt" role="status">
-									<p>
-										Chưa có dịch vụ giao phù hợp địa chỉ này. Kiểm tra lại địa
-										chỉ hoặc liên hệ ELIMAZ.
-									</p>
+								<div className="warnbox shipping-prompt" role="status">
+									<Icon name="info" />
+									<span>
+										<b>Chưa có dịch vụ giao phù hợp địa chỉ này.</b> Kiểm tra
+										lại địa chỉ hoặc liên hệ ELIMAZ.
+									</span>
 									<a
-										className="text-link"
+										className="btn btn-line sm"
 										href={support.zalo}
 										target="_blank"
 										rel="noopener noreferrer"
 									>
-										Nhắn {support.label}
+										<Icon name="chat" /> Nhắn {support.label}
 									</a>
 								</div>
 							)}
 							{expired ? (
-								<div className="shipping-prompt" role="alert">
-									<p>
+								<div className="warnbox shipping-prompt" role="alert">
+									<Icon name="info" />
+									<span>
 										Lựa chọn giao hàng đã hết hiệu lực. Cập nhật phí trước khi
 										đặt.
-									</p>
+									</span>
 									<button
 										type="button"
-										className="button secondary"
+										className="btn btn-line sm"
 										onClick={() => setRetryShipping((x) => x + 1)}
 									>
 										Cập nhật dịch vụ
 									</button>
 								</div>
 							) : (
-								options.map((option) => (
-									<label
-										className={
-											"shipping-option" +
-											(selected === option.ref ? " is-selected" : "")
-										}
-										key={option.ref}
-									>
-										<input
-											type="radio"
-											name="shipping"
-											value={option.ref}
-											checked={selected === option.ref}
-											onChange={() => {
-												setSelected(option.ref);
-												setShippingMissing(false);
-											}}
-										/>
-										<span>
-											<strong>{option.carrierName}</strong>
-											<small>{option.serviceName}</small>
-										</span>
-										<b>
-											{option.customerFee === 0
-												? "Miễn phí"
-												: money(option.customerFee)}
-										</b>
-									</label>
-								))
+								options.length > 0 && (
+									<div className="shipopts">
+										{options.map((option) => (
+											<label
+												className={
+													"radio2 shipping-option" +
+													(selected === option.ref ? " on is-selected" : "")
+												}
+												key={option.ref}
+											>
+												<input
+													type="radio"
+													className="sr-only"
+													name="shipping"
+													value={option.ref}
+													checked={selected === option.ref}
+													onChange={() => {
+														setSelected(option.ref);
+														setShippingMissing(false);
+													}}
+												/>
+												<i />
+												<span>
+													<b>{option.carrierName}</b>
+													<small>{option.serviceName}</small>
+												</span>
+												<b>
+													{option.customerFee === 0
+														? "Miễn phí"
+														: money(option.customerFee)}
+												</b>
+											</label>
+										))}
+									</div>
+								)
 							)}
 							{eta && options.length > 0 && !expired && (
-								<div className="delivery-estimate">
-									<Truck aria-hidden="true" />
-									<span className="delivery-estimate-main">
-										<b>
-											Dự kiến nhận hàng
-											{cityName(recipient.cityId)
-												? ` tại ${cityName(recipient.cityId)}`
-												: ""}
-											:
-										</b>{" "}
-										<strong>{eta}</strong>
+								<p className="msg delivery-estimate">
+									<Icon name="truck" />
+									<span>
+										Dự kiến nhận hàng
+										{cityName(recipient.cityId)
+											? ` tại ${cityName(recipient.cityId)}`
+											: ""}
+										: <b>{eta}</b>
 									</span>
-								</div>
+								</p>
 							)}
 							{/* The line keeps its height so the form does not jump when the price is confirmed. */}
 							{options.length > 0 && !expired && (
-								<p className="shipping-status" role="status">
+								<p className="muted sm shipping-status" role="status">
 									{selected && !quote && recipientValid
 										? "Đang xác nhận phí…"
 										: ""}
 								</p>
 							)}
 							{shippingMissing && !selected && (
-								<p className="field-error" role="alert">
+								<em className="ferr field-error" role="alert">
 									Chọn một dịch vụ giao hàng trước khi đặt.
-								</p>
+								</em>
 							)}
 						</fieldset>
 						{!valid && (
-							<p className="field-error" role="alert">
-								Một sản phẩm không còn đủ số lượng.{" "}
-								<Link href="/gio-hang">Kiểm tra giỏ hàng</Link>
-							</p>
+							<div className="warnbox field-error" role="alert">
+								<Icon name="info" />
+								<span>
+									Một sản phẩm không còn đủ số lượng.{" "}
+									<Link href="/gio-hang" className="lnk">
+										Kiểm tra giỏ hàng
+									</Link>
+								</span>
+							</div>
 						)}
 						{error && (
-							<p className="field-error checkout-error" role="alert">
+							<em className="ferr field-error checkout-error" role="alert">
 								{error}
-							</p>
+							</em>
 						)}
-						<p className="order-legal">
+						<p className="fine legal order-legal">
 							Bằng việc đặt hàng, bạn đồng ý{" "}
-							<Link className="text-link" href="/thong-tin/dieu-khoan">
-								Điều khoản mua hàng
-							</Link>{" "}
-							và{" "}
-							<Link className="text-link" href="/thong-tin/bao-mat">
-								Chính sách bảo mật
-							</Link>
-							.
+							<Link href="/thong-tin/dieu-khoan">Điều khoản mua hàng</Link> và{" "}
+							<Link href="/thong-tin/bao-mat">Chính sách bảo mật</Link>.
 						</p>
 					</form>
 				)}

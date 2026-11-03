@@ -1,17 +1,12 @@
 "use client";
-import {
-	ArrowLeft,
-	Check,
-	ChevronDown,
-	ChevronRight,
-	Search,
-} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { addressSchema } from "../features/checkout/contracts";
 import { commerceRequest } from "../features/commerce/client";
 import { stripAccents } from "../features/text";
 import { Dialog } from "./Dialog";
+import { Icon } from "./lab/Icon";
+import { StateBlock } from "./lab/StateBlock";
 
 type Location = { id: number; parentId: number | null; name: string };
 /** Provinces and wards rarely change: one fetch per list per visit, so reopening the picker is instant. */
@@ -42,7 +37,7 @@ export function AddressPicker({
 		focusReturn = useRef<HTMLElement | null>(null),
 		searchRef = useRef<HTMLInputElement>(null);
 	useEffect(() => {
-		const media = matchMedia("(min-width:1000px)");
+		const media = matchMedia("(min-width: 760px)");
 		const change = () => setDesktop(media.matches);
 		change();
 		media.addEventListener("change", change);
@@ -176,16 +171,16 @@ export function AddressPicker({
 			{step === "ward" && !desktop && (
 				<button
 					type="button"
-					className="text-link address-back"
+					className="lnk address-back"
 					onClick={() => setStep("city")}
 				>
-					<ArrowLeft aria-hidden="true" />
+					<Icon name="back" />
 					{cityName ?? "Chọn tỉnh/thành trước"}
 				</button>
 			)}
 			{!loading && !error && (
-				<div className="address-search">
-					<Search aria-hidden="true" />
+				<label className="srch-field address-search">
+					<Icon name="search" />
 					<input
 						ref={searchRef}
 						type="search"
@@ -195,63 +190,64 @@ export function AddressPicker({
 						onChange={(e) => setSearch(e.target.value)}
 						autoComplete="off"
 					/>
-				</div>
+				</label>
 			)}
 			{loading ? (
-				<div className="inline-state" role="status" aria-busy="true">
-					<span className="loading-mark" aria-hidden="true" />
-					<h3>Đang tải địa chỉ</h3>
-					<p>Thông tin người nhận vẫn được giữ.</p>
-				</div>
+				<StateBlock
+					icon="clock"
+					role="status"
+					title="Đang tải địa chỉ"
+					text="Thông tin người nhận vẫn được giữ."
+				/>
 			) : error ? (
-				<div className="inline-state" role="alert">
-					<h3>Chưa tải được địa chỉ</h3>
-					<p>Kiểm tra kết nối rồi thử lại; không cần nhập lại người nhận.</p>
+				<StateBlock
+					icon="info"
+					role="alert"
+					title="Chưa tải được địa chỉ"
+					text="Kiểm tra kết nối rồi thử lại; không cần nhập lại người nhận."
+				>
 					<button
 						type="button"
-						className="button secondary"
+						className="btn btn-line"
 						onClick={() => setRetry((x) => x + 1)}
 					>
 						Thử lại
 					</button>
-				</div>
+				</StateBlock>
 			) : rows.length ? (
 				<div
 					role="listbox"
 					aria-label={step === "city" ? "Tỉnh / thành phố" : "Phường / xã"}
-					className="address-list"
+					className="alist address-list"
 				>
 					{rows.map((row) => (
 						<button
 							type="button"
 							role="option"
 							aria-selected={row.id === selectedId}
+							className={row.id === selectedId ? "on" : undefined}
 							key={row.id}
 							onClick={() => choose(row)}
 						>
 							<span>{row.name}</span>
-							{row.id === selectedId ? (
-								<Check aria-hidden="true" />
-							) : (
-								!desktop && <ChevronRight aria-hidden="true" />
-							)}
+							{row.id === selectedId && <Icon name="check" />}
 						</button>
 					))}
 				</div>
 			) : desktop ? (
-				<p className="address-empty" role="status">
+				<p className="muted address-empty" role="status">
 					Không tìm thấy địa chỉ phù hợp.
 				</p>
 			) : (
-				<div className="inline-state" role="status">
-					<h3>Chưa thấy địa chỉ cần tìm</h3>
-					<p>
-						Thử tên ngắn hơn hoặc đổi tỉnh/thành. Nếu vẫn chưa có, liên hệ
-						ELIMAZ để được hỗ trợ.
-					</p>
+				<StateBlock
+					icon="pin"
+					role="status"
+					title="Chưa thấy địa chỉ cần tìm"
+					text="Thử tên ngắn hơn hoặc đổi tỉnh/thành. Nếu vẫn chưa có, liên hệ ELIMAZ để được hỗ trợ."
+				>
 					<button
 						type="button"
-						className="text-link"
+						className="btn btn-line"
 						onClick={() => {
 							setSearch("");
 							searchRef.current?.focus();
@@ -259,20 +255,26 @@ export function AddressPicker({
 					>
 						Xóa từ khóa
 					</button>
-				</div>
+				</StateBlock>
 			)}
 		</div>
 	);
 	return (
-		<div className="checkout-pair address-picker" ref={root}>
+		<div className="two address-picker" ref={root}>
 			{(["city", "ward"] as const).map((kind) => (
-				<div className="address-field" key={kind}>
+				<div
+					className={
+						"fld2 address-field" +
+						(fieldError && (kind === "city" ? !cityId : !wardId) ? " bad" : "")
+					}
+					key={kind}
+				>
 					<span id={`${kind}-label`}>
 						{kind === "city" ? "Tỉnh / Thành phố" : "Phường / Xã"}
 					</span>
 					<button
 						type="button"
-						className="address-trigger"
+						className="trig address-trigger"
 						aria-label={kind === "city" ? "Tỉnh / thành phố" : "Phường / xã"}
 						aria-haspopup={desktop ? "listbox" : "dialog"}
 						aria-expanded={step === kind}
@@ -294,13 +296,16 @@ export function AddressPicker({
 							)?.name;
 							// A hint until chosen: sized and coloured like the text fields' placeholders.
 							return (
-								<span data-empty={chosen ? undefined : ""}>
+								<span
+									className={chosen ? undefined : "muted"}
+									data-empty={chosen ? undefined : ""}
+								>
 									{chosen ??
 										(kind === "city" ? "Chọn tỉnh/thành" : "Chọn phường/xã")}
 								</span>
 							);
 						})()}
-						<ChevronDown size={16} aria-hidden="true" />
+						<Icon name="down" />
 					</button>
 					{desktop && step === kind && (
 						<div className="address-popover">{options}</div>
@@ -308,13 +313,13 @@ export function AddressPicker({
 				</div>
 			))}
 			{fieldError && (
-				<p
+				<em
 					id="address-error"
-					className="field-error address-error"
+					className="ferr field-error address-error"
 					role="alert"
 				>
 					{fieldError}
-				</p>
+				</em>
 			)}
 			<Dialog
 				open={!!step && !desktop}
@@ -322,6 +327,7 @@ export function AddressPicker({
 					if (!open) setStep(null);
 				}}
 				returnFocusRef={focusReturn}
+				variant="search"
 				title={step === "ward" ? "Chọn phường xã" : "Chọn tỉnh thành"}
 			>
 				{options}

@@ -1,5 +1,4 @@
 "use client";
-import { Check } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { trackPurchase } from "../features/analytics/track";
@@ -15,6 +14,9 @@ import { clearPending } from "../features/checkout/recovery";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
 import { BirthdayGift } from "./BirthdayGift";
+import { Icon } from "./lab/Icon";
+import { StateBlock } from "./lab/StateBlock";
+import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
 export function CheckoutResult() {
@@ -107,185 +109,226 @@ export function CheckoutResult() {
 		};
 	}, [ref, retry]);
 	const accepted = result?.status === "ACCEPTED";
+	const steps = (
+		<nav className="steps" aria-label="Các bước đặt hàng">
+			<span>01 Giỏ hàng</span>
+			<span aria-hidden="true">›</span>
+			<span>02 Thông tin</span>
+			<span aria-hidden="true">›</span>
+			<b className="active" aria-current="step">
+				03 Hoàn tất
+			</b>
+		</nav>
+	);
+	// Lab "Thanh lịch tối giản" result (resultFull): thanks and what happens next, the birthday card, the recipient,
+	// the two next steps; the order itself in the summary panel.
 	if (accepted && result.orderRef) {
 		const fee =
 			order?.shippingFee.state === "QUOTED" ? order.shippingFee.amount : null;
 		return (
-			<div className="shell-container state-page order-result">
-				<Check aria-hidden="true" className="state-icon success" />
-				<h1>Cảm ơn bạn đã chọn ELIMAZ</h1>
-				<nav className="steps" aria-label="Các bước đặt hàng">
-					<span>01 Giỏ hàng</span>
-					<span>02 Thông tin</span>
-					<span className="active" aria-current="step">
-						03 Hoàn tất
-					</span>
-				</nav>
-				<p>
-					Đơn {result.orderRef} đã được tiếp nhận. ELIMAZ sẽ liên hệ xác nhận
-					trong bước tiếp theo.
-				</p>
-				{order && <BirthdayGift orderRef={result.orderRef} />}
-				<div className="order-next-steps">
-					<strong>Điều gì diễn ra tiếp theo?</strong>
-					<ol>
-						<li>ELIMAZ kiểm tra hàng và liên hệ xác nhận.</li>
-						<li>Thống nhất phí giao cùng hình thức thu tiền.</li>
-						<li>Chuẩn bị và bàn giao đơn vị vận chuyển.</li>
-					</ol>
-				</div>
-				{order && (
-					<div className="result-disclosures">
-						<details className="disclosure">
-							<summary>Sản phẩm và chi tiết tiền</summary>
-							<div className="result-detail">
-								{order.lines.map((line) => {
-									const product = items.find((p) =>
-										p.variants.some((v) => v.id === line.variantId),
-									);
-									const variant = product?.variants.find(
-										(v) => v.id === line.variantId,
-									);
-									return (
-										<div className="line-pair" key={line.variantId}>
-											<span>
-												{product?.name ?? "Sản phẩm"}
-												{variant ? ` · ${variant.color} / ${variant.size}` : ""}{" "}
-												× {line.quantity}
-											</span>
-											<span>{money(line.lineTotal)}</span>
-										</div>
-									);
-								})}
-								<div className="line-pair">
-									<span>Tiền hàng</span>
-									<span>{money(order.merchandiseTotal)}</span>
-								</div>
-								<div className="line-pair">
-									<span>Phí giao hàng</span>
-									<span>{fee === null ? "Chờ xác nhận" : money(fee)}</span>
-								</div>
-								{order.payableTotal != null && (
-									<div className="line-pair total">
-										<span>Tổng đơn hàng</span>
-										<span>{money(order.payableTotal)}</span>
-									</div>
-								)}
-								<div className="line-pair">
-									<span>Thanh toán</span>
-									<span>Chưa thu tiền</span>
-								</div>
-							</div>
-						</details>
-						{order.recipient && (
-							<details className="disclosure">
-								<summary>Thông tin người nhận</summary>
-								<div className="result-detail">
-									<p>{order.recipient.name}</p>
-									<p>{order.recipient.mobile}</p>
-									<p>{order.recipient.address}</p>
-								</div>
+			<div className="order-result">
+				{steps}
+				<div className="cwrap res">
+					<div>
+						<div className="okhead">
+							<span className="okc">
+								<Icon name="check" />
+							</span>
+							<h1 className="h-disp">Cảm ơn bạn đã chọn ELIMAZ</h1>
+							<p>
+								Đơn <b>{result.orderRef}</b> đã được tiếp nhận. ELIMAZ sẽ liên
+								hệ xác nhận trong bước tiếp theo.
+							</p>
+						</div>
+						<div className="next order-next-steps">
+							<h2>Điều gì diễn ra tiếp theo?</h2>
+							<ol>
+								<li>ELIMAZ kiểm tra hàng và liên hệ xác nhận.</li>
+								<li>Thống nhất phí giao cùng hình thức thu tiền.</li>
+								<li>Chuẩn bị và bàn giao đơn vị vận chuyển.</li>
+							</ol>
+						</div>
+						{order && <BirthdayGift orderRef={result.orderRef} />}
+						{order?.recipient && (
+							<details className="disc box">
+								<summary>
+									Thông tin người nhận <Icon name="down" />
+								</summary>
+								<p className="result-detail">
+									{order.recipient.name} · {order.recipient.mobile}
+									<br />
+									{order.recipient.address}
+								</p>
 							</details>
 						)}
-					</div>
-				)}
-				<Link
-					className="button full"
-					href={"/don-hang/" + encodeURIComponent(result.orderRef)}
-				>
-					Theo dõi đơn hàng
-				</Link>
-				<Link className="button secondary full" href="/san-pham">
-					Tiếp tục mua sắm
-				</Link>
-				{error && (
-					<>
-						<p role="alert" className="field-error">
-							{error}
-						</p>
-						<button
-							type="button"
-							className="button secondary"
-							onClick={() => setRetry((x) => x + 1)}
-						>
-							Kiểm tra lại
-						</button>
-					</>
-				)}
-				{order?.shipping && (
-					<section className="order-carrier">
-						<h2>Thông tin giao hàng</h2>
-						<p>{order.shipping.carrierName}</p>
-						{fee !== null && (
-							<p>Phí giao: {fee === 0 ? "Miễn phí" : money(fee)}</p>
+						<div className="row2">
+							<Link
+								className="btn btn-dark"
+								href={"/don-hang/" + encodeURIComponent(result.orderRef)}
+							>
+								Theo dõi đơn hàng
+							</Link>
+							<Link className="btn btn-line" href="/san-pham">
+								Tiếp tục mua sắm
+							</Link>
+						</div>
+						{error && (
+							<div className="warnbox" role="alert">
+								<Icon name="info" />
+								<span className="field-error">{error}</span>
+								<button
+									type="button"
+									className="btn btn-line sm"
+									onClick={() => setRetry((x) => x + 1)}
+								>
+									Kiểm tra lại
+								</button>
+							</div>
 						)}
-						<p>
-							Chưa có mã vận đơn ở bước tiếp nhận. Theo dõi cập nhật sau khi đơn
-							được xử lý.
-						</p>
-					</section>
-				)}
+					</div>
+					{order && (
+						<aside className="sum res-sum">
+							<h2>Đơn {result.orderRef}</h2>
+							{order.lines.map((line) => {
+								const product = items.find((p) =>
+									p.variants.some((v) => v.id === line.variantId),
+								);
+								const variant = product?.variants.find(
+									(v) => v.id === line.variantId,
+								);
+								const photo =
+									product && variant
+										? product.galleryByColor[variant.color]?.[0]
+										: undefined;
+								return (
+									<div className="oi line-pair" key={line.variantId}>
+										<span className="th">
+											{photo && (
+												<Image src={photo.url} alt="" fill sizes="48px" />
+											)}
+											<i>{line.quantity}</i>
+										</span>
+										<span>
+											<b>{product?.name ?? "Sản phẩm"}</b>
+											{variant && (
+												<small>
+													{variant.color} · Size {variant.size} ×{" "}
+													{line.quantity}
+												</small>
+											)}
+										</span>
+										<span className="money">{money(line.lineTotal)}</span>
+									</div>
+								);
+							})}
+							<div className="lp line-pair">
+								<span>Tiền hàng</span>
+								<span className="money">{money(order.merchandiseTotal)}</span>
+							</div>
+							<div className="lp line-pair">
+								<span>Phí giao hàng</span>
+								<span>
+									{fee === null
+										? "Chờ xác nhận"
+										: fee === 0
+											? "Miễn phí"
+											: money(fee)}
+								</span>
+							</div>
+							{order.payableTotal != null && (
+								<div className="lp tot line-pair total">
+									<span>Tổng đơn hàng</span>
+									<span className="money">{money(order.payableTotal)}</span>
+								</div>
+							)}
+							<div className="lp line-pair">
+								<span>Thanh toán</span>
+								<span>Chưa thu tiền</span>
+							</div>
+							<p className="cod">
+								<Icon name="cash" /> Chưa thu tiền · thanh toán khi nhận hàng
+							</p>
+							<p className="muted sm order-carrier">
+								{order.shipping ? `${order.shipping.carrierName}. ` : ""}Chưa có
+								mã vận đơn. ELIMAZ cập nhật khi bàn giao vận chuyển.
+							</p>
+						</aside>
+					)}
+				</div>
 			</div>
 		);
 	}
 	if (elsewhere)
 		return (
-			<div className="shell-container state-page order-result">
-				<h1>Không xem được đơn trên trình duyệt này</h1>
-				<p>
-					Kết quả đặt hàng chỉ hiện trên trình duyệt đã đặt đơn, để giữ kín
-					thông tin người nhận. Đơn không bị ảnh hưởng, không cần đặt lại.
-				</p>
-				<Link className="button full" href="/tra-cuu">
-					Tra cứu đơn bằng số điện thoại
-				</Link>
-				<Link className="button secondary full" href="/thong-tin/lien-he">
-					Liên hệ ELIMAZ
-				</Link>
+			<div className="order-result">
+				{steps}
+				<StateBlock
+					icon="info"
+					level={1}
+					title="Không xem được đơn trên trình duyệt này"
+					text="Kết quả đặt hàng chỉ hiện trên trình duyệt đã đặt đơn, để giữ kín thông tin người nhận. Đơn không bị ảnh hưởng, không cần đặt lại."
+				>
+					<Link className="btn btn-dark" href="/tra-cuu">
+						Tra cứu đơn bằng số điện thoại
+					</Link>
+					<Link className="btn btn-line" href="/thong-tin/lien-he">
+						Liên hệ ELIMAZ
+					</Link>
+				</StateBlock>
 			</div>
 		);
 	const unknown = !!error || stillUnknown;
 	return (
-		<div className="shell-container state-page order-result">
-			{ref && <p className="kicker">YÊU CẦU {ref}</p>}
-			<h1>
-				{checking && !result
-					? "Đang kiểm tra yêu cầu đã gửi"
-					: error
-						? "Chưa xác định đơn đã được tiếp nhận"
-						: stillUnknown
-							? "Kết quả vẫn đang được xác minh"
-							: "Đang tiếp nhận đơn"}
-			</h1>
-			<p>
-				{checking && !result
-					? "Đang kiểm tra cùng mã yêu cầu, không tạo đơn mới."
-					: error
-						? "Kết nối bị gián đoạn sau khi gửi. Không cần đặt lại đơn."
-						: stillUnknown
-							? "ELIMAZ chưa có kết quả chắc chắn. Giữ mã yêu cầu để được hỗ trợ."
-							: "Đơn đang được kiểm tra. Không cần đặt lại đơn."}
-			</p>
-			<p className="notice">
-				Mã yêu cầu giúp ELIMAZ kiểm tra; chưa phải mã vận đơn hoặc xác nhận đã
-				thu tiền.
-			</p>
+		<div className="order-result">
+			{steps}
+			{ref && (
+				<div className="wrapx narrow">
+					<span className="eyebrow">Yêu cầu {ref}</span>
+				</div>
+			)}
+			<StateBlock
+				icon="clock"
+				level={1}
+				title={
+					checking && !result
+						? "Đang kiểm tra yêu cầu đã gửi"
+						: error
+							? "Chưa xác định đơn đã được tiếp nhận"
+							: stillUnknown
+								? "Kết quả vẫn đang được xác minh"
+								: "Đang tiếp nhận đơn"
+				}
+				text={
+					<>
+						{checking && !result
+							? "Đang kiểm tra cùng mã yêu cầu, không tạo đơn mới."
+							: error
+								? "Kết nối bị gián đoạn sau khi gửi. Không cần đặt lại đơn."
+								: stillUnknown
+									? "ELIMAZ chưa có kết quả chắc chắn. Giữ mã yêu cầu để được hỗ trợ."
+									: "Đơn đang được kiểm tra. Không cần đặt lại đơn."}{" "}
+						Mã yêu cầu giúp ELIMAZ kiểm tra; chưa phải mã vận đơn hoặc xác nhận
+						đã thu tiền.
+					</>
+				}
+			>
+				<button
+					type="button"
+					className="btn btn-dark"
+					disabled={checking && !unknown}
+					onClick={() => setRetry((x) => x + 1)}
+				>
+					{checking && !unknown ? "Đang kiểm tra…" : "Kiểm tra kết quả"}
+				</button>
+				<Link className="btn btn-line" href="/thong-tin/lien-he">
+					Liên hệ kèm mã yêu cầu
+				</Link>
+			</StateBlock>
 			{error && (
 				<p role="alert" className="sr-only">
 					{error}
 				</p>
 			)}
-			<button
-				type="button"
-				className="button full"
-				disabled={checking && !unknown}
-				onClick={() => setRetry((x) => x + 1)}
-			>
-				{checking && !unknown ? "Đang kiểm tra…" : "Kiểm tra kết quả"}
-			</button>
-			<Link className="button secondary full" href="/thong-tin/lien-he">
-				Liên hệ kèm mã yêu cầu
-			</Link>
 		</div>
 	);
 }

@@ -1,9 +1,9 @@
 "use client";
-import { Check, ChevronDown, Gift } from "lucide-react";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
+import { Icon } from "./lab/Icon";
 import Link from "./SmartLink";
 
 /**
@@ -66,12 +66,12 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 		[byZalo && "Zalo", byMail && "email"].filter(Boolean).join(" và ");
 	if (view.state === "saved")
 		return justSaved ? (
-			<section className="birthday-gift is-saved" role="status">
-				<Check aria-hidden="true" className="birthday-gift-done" />
+			<section className="bday done birthday-gift is-saved" role="status">
+				<Icon name="gift" />
 				<div>
-					<strong>
+					<h2 className="h-disp">
 						Đã lưu sinh nhật {view.day}/{view.month}
-					</strong>
+					</h2>
 					<p>
 						{view.nextYear
 							? `Quà sinh nhật bắt đầu từ năm sau: ELIMAZ gửi mã khoảng ngày ${view.firstSend}`
@@ -81,8 +81,8 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 				</div>
 			</section>
 		) : (
-			<p className="birthday-gift-known">
-				<Gift aria-hidden="true" />
+			<p className="msg birthday-gift-known">
+				<Icon name="gift" />
 				Quà sinh nhật {view.day}/{view.month} của bạn đã được ghi nhận.
 			</p>
 		);
@@ -124,11 +124,16 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 		});
 	}
 	return (
-		<section className="birthday-gift" aria-labelledby="birthday-gift-title">
-			<div className="birthday-gift-head">
-				<Gift aria-hidden="true" />
+		<section
+			className="bday birthday-gift"
+			aria-labelledby="birthday-gift-title"
+		>
+			<div className="bday-h">
+				<Icon name="gift" />
 				<div>
-					<h2 id="birthday-gift-title">Nhận quà sinh nhật từ ELIMAZ</h2>
+					<h2 className="h-disp" id="birthday-gift-title">
+						Nhận quà sinh nhật từ ELIMAZ
+					</h2>
 					<p>
 						Trước sinh nhật {view.daysBefore} ngày, bạn nhận mã giảm{" "}
 						<strong>{vnd(view.amount)}</strong>
@@ -137,9 +142,9 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 					</p>
 				</div>
 			</div>
-			<div className="birthday-gift-date">
-				<label>
-					Ngày sinh
+			<div className="two birthday-gift-date">
+				<label className="fld2">
+					<span>Ngày sinh</span>
 					<span className="select-wrap">
 						<select
 							value={day}
@@ -152,11 +157,11 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 								</option>
 							))}
 						</select>
-						<ChevronDown aria-hidden="true" />
+						<Icon name="down" />
 					</span>
 				</label>
-				<label>
-					Tháng sinh
+				<label className="fld2">
+					<span>Tháng sinh</span>
 					<span className="select-wrap">
 						<select
 							value={month}
@@ -169,13 +174,13 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 								</option>
 							))}
 						</select>
-						<ChevronDown aria-hidden="true" />
+						<Icon name="down" />
 					</span>
 				</label>
 			</div>
 			<fieldset className="birthday-gift-channels">
 				<legend>Gửi mã qua</legend>
-				<label className="checkbox-row">
+				<label className="chk checkbox-row">
 					<input
 						type="checkbox"
 						checked={zalo}
@@ -184,7 +189,7 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 					<span>Zalo số {view.phone}</span>
 				</label>
 				{hasEmail ? (
-					<label className="checkbox-row">
+					<label className="chk checkbox-row">
 						<input
 							type="checkbox"
 							checked={mail}
@@ -193,9 +198,10 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 						<span>Email {view.email}</span>
 					</label>
 				) : (
-					<label className="birthday-gift-email">
-						Thêm email (không bắt buộc)
+					<label className="fld2 birthday-gift-email">
+						<span>Thêm email (không bắt buộc)</span>
 						<input
+							className="inp"
 							type="email"
 							inputMode="email"
 							autoComplete="email"
@@ -208,33 +214,33 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 				)}
 			</fieldset>
 			{error && (
-				<p className="field-error" role="alert">
+				<em className="ferr field-error" role="alert">
 					{error}
-				</p>
+				</em>
 			)}
-			<button
-				type="button"
-				className="button full"
-				disabled={busy}
-				onClick={save}
-			>
-				{busy ? "Đang lưu…" : "Nhận quà sinh nhật"}
-			</button>
-			<button
-				type="button"
-				className="text-link birthday-gift-skip"
-				disabled={busy}
-				onClick={() => void send({ decline: true })}
-			>
-				Không, cảm ơn
-			</button>
-			<p className="birthday-gift-note">
+			<div className="row2">
+				<button
+					type="button"
+					className="btn btn-dark"
+					disabled={busy}
+					onClick={save}
+				>
+					{busy ? "Đang lưu…" : "Nhận quà sinh nhật"}
+				</button>
+				<button
+					type="button"
+					className="btn btn-line birthday-gift-skip"
+					disabled={busy}
+					onClick={() => void send({ decline: true })}
+				>
+					Không, cảm ơn
+				</button>
+			</div>
+			<small className="muted birthday-gift-note">
 				ELIMAZ chỉ lưu ngày và tháng, để gửi quà. Bỏ nhận bất cứ lúc nào qua
 				liên kết trong tin.{" "}
-				<Link className="text-link" href="/thong-tin/bao-mat">
-					Chính sách bảo mật
-				</Link>
-			</p>
+				<Link href="/thong-tin/bao-mat">Chính sách bảo mật</Link>
+			</small>
 		</section>
 	);
 }

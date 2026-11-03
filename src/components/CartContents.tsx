@@ -1,14 +1,4 @@
 "use client";
-import {
-	ArrowRight,
-	Check,
-	ChevronDown,
-	Heart,
-	Minus,
-	Plus,
-	ShoppingBag,
-	Trash2,
-} from "lucide-react";
 import type { ReactNode } from "react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { cartItems, useTrackOnce } from "../features/analytics/track";
@@ -30,8 +20,10 @@ import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { toggleWishlist, useWishlist } from "../features/wishlist/store";
 import { CartItemEditor } from "./CartItemEditor";
 import { Dialog } from "./Dialog";
+import { Icon } from "./lab/Icon";
+import { StateBlock } from "./lab/StateBlock";
 import Image from "./Photo";
-import { money } from "./ProductCard";
+import { money, ProductCard } from "./ProductCard";
 import { QuickAdd } from "./QuickAdd";
 import Link from "./SmartLink";
 
@@ -72,6 +64,7 @@ const day = (iso: string) =>
 		month: "2-digit",
 		timeZone: "Asia/Ho_Chi_Minh",
 	}).format(new Date(Date.parse(iso) - 1));
+/** Lab tick: a plain checkbox; with text it is the "chk" row, alone the per-line "lchk". */
 function Tick({
 	checked,
 	mixed = false,
@@ -88,7 +81,13 @@ function Tick({
 	onChange: (checked: boolean) => void;
 }) {
 	return (
-		<label className={"cart-tick" + (disabled ? " is-disabled" : "")}>
+		<label
+			className={
+				(children ? "chk" : "lchk") +
+				" cart-tick" +
+				(disabled ? " is-disabled" : "")
+			}
+		>
 			<input
 				type="checkbox"
 				checked={checked}
@@ -99,9 +98,7 @@ function Tick({
 				}}
 				onChange={(e) => onChange(e.currentTarget.checked)}
 			/>
-			<span className="cart-box" aria-hidden="true">
-				{mixed ? <i /> : <Check />}
-			</span>
+			{children && " "}
 			{children}
 		</label>
 	);
@@ -321,66 +318,84 @@ export function CartContents({
 	const undoAt = removed?.items[0]?.index ?? -1;
 	const undoBar = removed && (
 		<div
-			className={"cart-undo" + (removed.leaving ? " is-leaving" : "")}
+			className={"undo cart-undo" + (removed.leaving ? " is-leaving" : "")}
 			role="status"
 			style={{ "--from-h": `${removed.height}px` } as React.CSSProperties}
 		>
 			<span>{removed.text}</span>
 			<button
 				type="button"
-				className="text-link"
+				className="lnk"
 				ref={undoButton}
 				disabled={busy}
 				onClick={undo}
 			>
-				Hoàn tác
+				<Icon name="undo" /> Hoàn tác
 			</button>
 		</div>
 	);
 	if (!lines.length && !drawer)
 		return (
-			<div className="state-page">
+			<>
+				{intro}
 				{undoBar}
-				<ShoppingBag aria-hidden="true" className="state-icon" />
-				<h1>Giỏ hàng còn trống</h1>
-				<p>Khám phá sản phẩm mới và chọn món bạn yêu thích.</p>
-				<Link href="/san-pham" className="button full" onClick={onNavigate}>
-					Khám phá sản phẩm
-				</Link>
-			</div>
+				<StateBlock
+					icon="bag"
+					title="Giỏ hàng còn trống"
+					text="Khám phá sản phẩm mới và chọn món bạn yêu thích."
+				>
+					<Link href="/san-pham" className="btn btn-dark" onClick={onNavigate}>
+						Khám phá sản phẩm
+					</Link>
+				</StateBlock>
+				{addOns.length > 0 && (
+					<section className="sec wrapx" aria-labelledby="empty-like">
+						<div className="sec-h">
+							<h2 className="h-disp" id="empty-like">
+								Có thể bạn thích
+							</h2>
+						</div>
+						<div className="grid">
+							{addOns.slice(0, 4).map((p) => (
+								<ProductCard key={p.id} product={p} />
+							))}
+						</div>
+					</section>
+				)}
+			</>
 		);
 	const freeship = freeShipThreshold && (
 		<div
-			className={"freeship-progress" + (gap > 0 ? "" : " is-free")}
+			className={"ship freeship-progress" + (gap > 0 ? "" : " ok is-free")}
 			role="status"
 		>
-			<p>
+			<span>
 				{gap > 0 ? (
 					<>
-						Mua thêm <strong>{money(gap)}</strong> để được miễn phí giao hàng.
+						Mua thêm <b>{money(gap)}</b> để được miễn phí giao hàng.
 					</>
 				) : (
 					<>
-						<Check aria-hidden="true" />
-						Đơn đủ điều kiện miễn phí giao hàng.
+						<Icon name="check" /> Đơn đủ điều kiện miễn phí giao hàng.
 					</>
 				)}
-			</p>
-			<span
+			</span>
+			<div
+				className="b"
 				role="progressbar"
 				aria-label="Tiến độ miễn phí giao hàng"
 				aria-valuemin={0}
 				aria-valuemax={freeShipThreshold}
 				aria-valuenow={Math.min(total, freeShipThreshold)}
 			>
-				<span
+				<i
 					style={{
 						width: `${Math.min(100, (total / freeShipThreshold) * 100)}%`,
 					}}
 				/>
-			</span>
+			</div>
 			{!drawer && gap > 0 && suggestions.length > 0 && (
-				<a className="freeship-gap-link" href="#mua-them">
+				<a className="lnk freeship-gap-link" href="#mua-them">
 					Xem món giúp bạn được miễn phí giao
 				</a>
 			)}
@@ -390,7 +405,7 @@ export function CartContents({
 		busy ? (
 			// Same size as the button it stands in for, so the summary does not shrink.
 			<span
-				className={"button buy" + (dock ? "" : " w-full")}
+				className="btn btn-buy button buy"
 				aria-disabled="true"
 				role="status"
 			>
@@ -398,25 +413,21 @@ export function CartContents({
 			</span>
 		) : invalid ? (
 			dock ? (
-				<a className="button secondary" href="#cart-items">
+				<a className="btn btn-line" href="#cart-items">
 					Kiểm tra giỏ
 				</a>
 			) : (
-				<p className="field-error" role="alert">
+				<p className="ferr field-error" role="alert">
 					Vui lòng cập nhật số lượng các món đã chọn trước khi đặt.
 				</p>
 			)
 		) : count === 0 ? (
-			<button
-				type="button"
-				className={"button buy" + (dock ? "" : " w-full")}
-				disabled
-			>
+			<button type="button" className="btn btn-buy button buy" disabled>
 				{dock ? "Chọn món" : "Chọn món để đặt hàng"}
 			</button>
 		) : (
-			<Link className={"button buy" + (dock ? "" : " w-full")} href="/dat-hang">
-				Đặt hàng ({count}){!dock && <ArrowRight aria-hidden="true" />}
+			<Link className="btn btn-buy button buy" href="/dat-hang">
+				Đặt hàng ({count}){!dock && <Icon name="arrow" />}
 			</Link>
 		);
 	const row = ({
@@ -447,12 +458,16 @@ export function CartContents({
 		const otherSizes =
 			!!product &&
 			product.variants.some((v) => v.id !== line.variantId && v.available > 0);
+		// Lab cart line (line2): tick, photo (with the discount), name and ×, colour · size button, tags or the stock
+		// note, then quantity and the line total.
 		return (
 			<Fragment key={line.variantId}>
 				{undoAt === index && undoBar}
 				<article
 					className={
-						"cart-item" + (on ? "" : " is-off") + (out ? " is-out" : "")
+						"line line2 cart-item" +
+						(on ? "" : " is-off") +
+						(out ? " gone is-out" : "")
 					}
 				>
 					<Tick
@@ -461,92 +476,74 @@ export function CartContents({
 						label={"Chọn mua " + name}
 						onChange={(v) => pick([{ line, product }], v)}
 					/>
-					<div className="cart-photo">
-						{off > 0 && <span className="cart-off">−{off}%</span>}
-						{image ? (
-							<Link href={href} onClick={onNavigate}>
-								<Image
-									src={image.url}
-									alt={image.alt}
-									width={100}
-									height={150}
-								/>
-							</Link>
-						) : (
-							<div className="cart-image-placeholder" aria-hidden="true">
+					{image ? (
+						<Link href={href} className="th cart-photo" onClick={onNavigate}>
+							<Image src={image.url} alt={image.alt} fill sizes="100px" />
+							{off > 0 && <span className="tagd2">−{off}%</span>}
+						</Link>
+					) : (
+						<span className="th cart-photo">
+							<span className="noimg sm" aria-hidden="true">
 								ELIMAZ
-							</div>
-						)}
-					</div>
-					<div className="cart-item-info">
-						<div className="cart-item-top">
-							<h3>
-								{product ? (
-									<Link href={href} onClick={onNavigate}>
-										{product.name}
-									</Link>
-								) : (
-									"Sản phẩm không còn khả dụng"
-								)}
-							</h3>
+							</span>
+						</span>
+					)}
+					<div className="lbody">
+						<div className="ltop">
+							{product ? (
+								<Link href={href} className="nm" onClick={onNavigate}>
+									{product.name}
+								</Link>
+							) : (
+								<b>Sản phẩm không còn khả dụng</b>
+							)}
 							<button
 								type="button"
-								className="icon-button cart-remove"
+								className="tap rmv cart-remove"
 								aria-label={"Bỏ " + name}
 								disabled={busy}
 								onClick={(e) => ask([{ line, product }], e.currentTarget)}
 							>
-								<Trash2 aria-hidden="true" />
+								<Icon name="x" />
 							</button>
 						</div>
 						{variant && (
 							<button
 								type="button"
-								className="cart-variant"
+								className="vbtn cart-variant"
 								aria-label={"Đổi màu/size " + product?.name}
 								disabled={busy}
 								onClick={() => open("edit", line, product)}
 							>
-								{variant.color} / {variant.size}
-								<ChevronDown aria-hidden="true" />
+								{variant.color} · Size {variant.size} <Icon name="down" />
 							</button>
-						)}
-						{variant && (
-							<p className={"cart-price" + (off ? " is-sale" : "")}>
-								<strong>{money(now)}</strong>
-								{off > 0 && (
-									<s className="price-list">{money(variant.unitPrice)}</s>
-								)}
-							</p>
 						)}
 						{!out &&
 							(off > 0 || (variant && variant.available <= LOW_STOCK)) &&
 							!short && (
-								<p className="cart-tags">
+								<div className="ltags cart-tags">
 									{off > 0 && (
-										<span className="cart-tag is-sale">
+										<span className="ltag sale">
 											Giảm {off}%
 											{sale?.endsAt ? ` đến ${day(sale.endsAt)}` : ""}
 										</span>
 									)}
 									{variant && variant.available <= LOW_STOCK && (
-										<span className="cart-tag">
-											Chỉ còn {variant.available}
-										</span>
+										<span className="ltag">Chỉ còn {variant.available}</span>
 									)}
-								</p>
+								</div>
 							)}
 						{!variant ? (
-							<p className="cart-alert">
+							<p className="msg cart-alert">
 								Sản phẩm không còn bán. Các món khác vẫn được giữ.
 							</p>
 						) : out ? (
-							<p className="cart-alert">
+							<p className="msg bad inl cart-alert">
 								Hết {variant.color} / size {variant.size}.
 								{otherSizes && (
 									<button
 										type="button"
-										className="text-link"
+										className="lnk"
 										disabled={busy}
 										onClick={() => open("edit", line, product)}
 									>
@@ -555,17 +552,16 @@ export function CartContents({
 								)}
 							</p>
 						) : short ? (
-							<div className="cart-stock-warning">
-								<p className="kicker">Kiểm tra trước khi đặt</p>
-								<p className="field-error">
-									<strong>Số lượng khả dụng đã thay đổi.</strong> Chỉ còn{" "}
-									{variant.available} sản phẩm; bạn đang chọn {line.quantity}.
-									Bạn có thể giảm số lượng hoặc bỏ món này. Thêm giỏ trước đó
-									không giữ hàng.
-								</p>
+							<div className="warnbox cart-stock-warning" role="alert">
+								<b>Kiểm tra trước khi đặt</b>
+								<span className="field-error">
+									Số lượng khả dụng đã thay đổi. Chỉ còn {variant.available} sản
+									phẩm; bạn đang chọn {line.quantity}. Bạn có thể giảm số lượng
+									hoặc bỏ món này. Thêm giỏ trước đó không giữ hàng.
+								</span>
 								<button
 									type="button"
-									className="text-link"
+									className="btn btn-line sm"
 									onClick={() =>
 										update(
 											line,
@@ -579,11 +575,11 @@ export function CartContents({
 							</div>
 						) : null}
 						{!out && (
-							<div className="cart-item-actions">
-								<div className="quantity-control">
+							<div className="row cart-item-actions">
+								<div className="qty quantity-control">
 									<button
 										type="button"
-										className="icon-button"
+										className="tap"
 										aria-label={"Giảm số lượng " + name}
 										disabled={busy}
 										onClick={(e) =>
@@ -592,12 +588,12 @@ export function CartContents({
 												: void mutate(() => reduceInCart(line))
 										}
 									>
-										<Minus size={16} />
+										<Icon name="minus" />
 									</button>
 									<span aria-label="Số lượng">{line.quantity}</span>
 									<button
 										type="button"
-										className="icon-button"
+										className="tap"
 										aria-label={"Tăng số lượng " + name}
 										disabled={
 											busy ||
@@ -609,13 +605,16 @@ export function CartContents({
 											update(line, line.quantity + 1, variant.available)
 										}
 									>
-										<Plus size={16} />
+										<Icon name="plus" />
 									</button>
 								</div>
-								{variant && line.quantity > 1 && (
-									<p className="cart-line-total">
-										Thành tiền <strong>{money(now * line.quantity)}</strong>
-									</p>
+								{variant && (
+									<div className="lsum cart-line-total">
+										<small>Thành tiền</small>
+										<span className={"money" + (off > 0 ? " sale" : "")}>
+											{money(now * line.quantity)}
+										</span>
+									</div>
 								)}
 							</div>
 						)}
@@ -626,6 +625,8 @@ export function CartContents({
 	};
 	const targets = (list: typeof resolved) =>
 		list.map(({ line, product }) => ({ line, product }));
+	// Lab cart (cartFull): free-ship bar, select-all row, lines, "Tạm hết hàng", continue link, add-ons; the summary
+	// on the right (laptops) and the total bar at the bottom (phones).
 	return (
 		<>
 			{intro}
@@ -633,7 +634,7 @@ export function CartContents({
 				className={
 					drawer || !lines.length || status !== "ready"
 						? "cart-contents"
-						: "cart-layout"
+						: "cwrap cart-layout"
 				}
 			>
 				<h2 className="sr-only cart-focus-anchor" ref={heading} tabIndex={-1}>
@@ -641,45 +642,54 @@ export function CartContents({
 				</h2>
 				<div>
 					{!lines.length ? (
-						<div className="empty-state">
-							<h2>Giỏ hàng còn trống</h2>
-							<p className="muted">
-								Khám phá sản phẩm mới và chọn món bạn yêu thích.
-							</p>
-							<Link href="/san-pham" className="button" onClick={onNavigate}>
+						<StateBlock
+							icon="bag"
+							title="Giỏ hàng còn trống"
+							text="Khám phá sản phẩm mới và chọn món bạn yêu thích."
+						>
+							<Link
+								href="/san-pham"
+								className="btn btn-dark"
+								onClick={onNavigate}
+							>
 								Khám phá sản phẩm
 							</Link>
-						</div>
+						</StateBlock>
 					) : status === "loading" ? (
-						<p className="loading-line" role="status">
-							Đang kiểm tra giỏ hàng…
-						</p>
+						<StateBlock
+							icon="clock"
+							role="status"
+							title="Đang kiểm tra giỏ hàng…"
+							text="Giá và tồn kho được cập nhật trước khi bạn đặt."
+						/>
 					) : status === "error" ? (
-						<div className="empty-state">
-							<p role="alert">
-								Chưa tải được thông tin giỏ. Các lựa chọn vẫn được giữ.
-							</p>
-							<button className="button secondary" onClick={retry}>
+						<StateBlock
+							icon="info"
+							role="alert"
+							title="Chưa tải được thông tin giỏ."
+							text="Các lựa chọn vẫn được giữ."
+						>
+							<button type="button" className="btn btn-line" onClick={retry}>
 								Thử lại
 							</button>
-						</div>
+						</StateBlock>
 					) : (
 						<>
-							<p className="cart-item-count">{itemsLabel(lines)}</p>
+							<p className="sr-only cart-item-count">{itemsLabel(lines)}</p>
 							{freeship}
 							{buyable.length > 0 && (
-								<div className="cart-select-row">
+								<div className="ctool cart-select-row">
 									<Tick
 										checked={allPicked}
 										mixed={picked.length > 0 && !allPicked}
 										disabled={busy}
 										onChange={() => pick(targets(buyable), !allPicked)}
 									>
-										Chọn tất cả ({buyable.length})
+										<span>Chọn tất cả ({buyable.length})</span>
 									</Tick>
 									<button
 										type="button"
-										className="text-link cart-remove-picked"
+										className="lnk cart-remove-picked"
 										disabled={busy || picked.length === 0}
 										onClick={(e) => ask(targets(picked), e.currentTarget)}
 									>
@@ -690,7 +700,7 @@ export function CartContents({
 							<div className="cart-items" id="cart-items">
 								{buyable.map(row)}
 								{soldOut.length > 0 && (
-									<p className="cart-group-title">
+									<p className="soldh cart-group-title">
 										Tạm hết hàng ({soldOut.length})
 									</p>
 								)}
@@ -698,32 +708,63 @@ export function CartContents({
 								{removed && undoAt >= lines.length && undoBar}
 							</div>
 							{!drawer && (
-								<Link href="/san-pham" className="text-link cart-continue">
-									← Tiếp tục mua sắm
+								<Link href="/san-pham" className="lnk back2 cart-continue">
+									<Icon name="back" /> Tiếp tục mua sắm
 								</Link>
 							)}
 							{error && (
-								<p className="field-error" role="alert">
+								<p className="ferr field-error" role="alert">
 									{error}
 								</p>
+							)}
+							{suggestions.length > 0 && (
+								<section
+									className="addon cart-addons"
+									id="mua-them"
+									aria-labelledby="addons-heading"
+								>
+									<div className="sec-h">
+										<div>
+											<span className="eyebrow">
+												Mua thêm để được miễn phí giao
+											</span>
+											<h2 className="h-disp" id="addons-heading">
+												Còn thiếu {money(gap)}
+											</h2>
+										</div>
+									</div>
+									<div className="rail">
+										{suggestions.map((p) => (
+											<div className="ao addon-card" key={p.id}>
+												<ProductCard product={p} />
+												<QuickAdd
+													product={p}
+													toast={false}
+													className="btn btn-line sm addon-add"
+													label="Thêm"
+												/>
+											</div>
+										))}
+									</div>
+								</section>
 							)}
 						</>
 					)}
 				</div>
 				{lines.length > 0 && status === "ready" && (
-					<aside className="cart-summary">
+					<aside className="sum cart-summary">
 						<h2>Tóm tắt đơn hàng</h2>
-						<div className="line-pair">
+						<div className="lp line-pair">
 							<span>Tiền hàng ({count} món)</span>
-							<span>{money(listTotal)}</span>
+							<span className="money">{money(listTotal)}</span>
 						</div>
 						{saved > 0 && (
-							<div className="line-pair discount">
+							<div className="lp line-pair discount">
 								<span>Giảm giá</span>
-								<span>−{money(saved)}</span>
+								<span className="money sale">−{money(saved)}</span>
 							</div>
 						)}
-						<div className="line-pair">
+						<div className="lp line-pair">
 							<span>Phí giao hàng</span>
 							<span>
 								{freeShipThreshold && count > 0 && gap === 0
@@ -731,16 +772,18 @@ export function CartContents({
 									: "Tính ở bước đặt hàng"}
 							</span>
 						</div>
-						<div className="line-pair cart-subtotal">
+						<div className="lp tot line-pair cart-subtotal">
 							<span>Tạm tính</span>
-							<span>{money(total)}</span>
+							<span className="money">{money(total)}</span>
 						</div>
 						{saved > 0 && (
-							<p className="cart-saved">Bạn tiết kiệm {money(saved)}</p>
+							<span className="save cart-saved">
+								Bạn tiết kiệm {money(saved)}
+							</span>
 						)}
 						{drawer ? (
 							<Link
-								className="button buy w-full"
+								className="btn btn-buy button buy"
 								href="/gio-hang"
 								onClick={onNavigate}
 							>
@@ -754,20 +797,25 @@ export function CartContents({
 								href={support.zalo}
 								target="_blank"
 								rel="noopener noreferrer"
-								className="text-link cart-support-link"
+								className="lnk center cart-support-link"
 							>
 								Cần tư vấn? Chat với ELIMAZ
 							</a>
 						)}
+						{!drawer && (
+							<span className="fine">
+								Thanh toán khi nhận hàng · kiểm hàng trước khi trả tiền
+							</span>
+						)}
 						{drawer && (
-							<button type="button" className="text-link" onClick={onNavigate}>
+							<button type="button" className="lnk" onClick={onNavigate}>
 								Tiếp tục mua sắm
 							</button>
 						)}
 					</aside>
 				)}
 				{!drawer && lines.length > 0 && status === "ready" && (
-					<div className="cart-total-bar" ref={totalBar}>
+					<div className="tbar cart-total-bar" ref={totalBar}>
 						{buyable.length > 0 ? (
 							<Tick
 								checked={allPicked}
@@ -783,11 +831,11 @@ export function CartContents({
 						) : (
 							<span />
 						)}
-						<div className="cart-total-text">
-							<span>Tạm tính ({count} món)</span>
-							<strong>{money(total)}</strong>
+						<div className="tb-i cart-total-text">
+							<small>Tạm tính ({count} món)</small>
+							<b className="money">{money(total)}</b>
 							{saved > 0 && (
-								<small className="cart-total-saved">
+								<small className="sale cart-total-saved">
 									Tiết kiệm {money(saved)}
 								</small>
 							)}
@@ -822,7 +870,7 @@ export function CartContents({
 					) : null}
 				</Dialog>
 				<Dialog
-					variant="standard"
+					variant="dialog"
 					title={
 						confirm && confirm.length > 1
 							? `Xóa ${confirm.length} sản phẩm đã chọn?`
@@ -836,121 +884,66 @@ export function CartContents({
 				>
 					{confirm && (
 						<div className="cart-confirm">
-							<div className="cart-confirm-who">
-								<span className="cart-confirm-photos">
-									{confirm.slice(0, 4).map(({ line, product }) => {
-										const v = product?.variants.find(
-											(x) => x.id === line.variantId,
-										);
-										const img = v
-											? product?.galleryByColor[v.color]?.[0]
-											: undefined;
-										return img ? (
-											<Image
-												key={line.variantId}
-												src={img.url}
-												alt=""
-												width={56}
-												height={75}
-											/>
-										) : (
-											<span
-												key={line.variantId}
-												className="cart-image-placeholder"
-											/>
-										);
-									})}
-								</span>
-								<span>
-									<strong>
-										{confirm
-											.slice(0, 2)
-											.map((t) => t.product?.name ?? "Sản phẩm")
-											.join(", ")}
-										{confirm.length > 2 ? "…" : ""}
-									</strong>
-									{confirm.length === 1 &&
-										(() => {
-											const t = confirm[0];
-											const v = t.product?.variants.find(
-												(x) => x.id === t.line.variantId,
-											);
-											return (
+							<div className="rmlist">
+								{confirm.slice(0, 4).map(({ line, product }) => {
+									const v = product?.variants.find(
+										(x) => x.id === line.variantId,
+									);
+									const img = v
+										? product?.galleryByColor[v.color]?.[0]
+										: undefined;
+									return (
+										<div className="oi" key={line.variantId}>
+											<span className="th">
+												{img && (
+													<Image src={img.url} alt="" fill sizes="56px" />
+												)}
+											</span>
+											<span>
+												<b>{product?.name ?? "Sản phẩm"}</b>
 												<small>
-													{v ? `${v.color} / ${v.size} · ` : ""}SL{" "}
-													{t.line.quantity}
+													{v ? `${v.color} · Size ${v.size} · ` : ""}SL{" "}
+													{line.quantity}
 												</small>
-											);
-										})()}
-								</span>
+											</span>
+										</div>
+									);
+								})}
+								{confirm.length > 4 && (
+									<p className="muted sm">
+										và {confirm.length - 4} sản phẩm khác
+									</p>
+								)}
 							</div>
-							<div className="cart-confirm-actions">
+							<div className="sh-acts cart-confirm-actions">
 								{confirm.some((t) => t.product) && (
 									<button
 										type="button"
-										className="button secondary"
+										className="btn btn-line"
 										onClick={() => remove(confirm, true)}
 									>
-										<Heart aria-hidden="true" />
-										Chuyển vào Yêu thích
+										<Icon name="heart" /> Chuyển vào Yêu thích
 									</button>
 								)}
 								<button
 									type="button"
-									className="button"
+									className="btn btn-dark"
 									onClick={() => remove(confirm, false)}
 								>
 									Xóa
 								</button>
+								<button
+									type="button"
+									className="lnk wide cart-confirm-keep"
+									onClick={() => setConfirm(null)}
+								>
+									Giữ lại trong giỏ
+								</button>
 							</div>
-							<button
-								type="button"
-								className="text-link cart-confirm-keep"
-								onClick={() => setConfirm(null)}
-							>
-								Giữ lại trong giỏ
-							</button>
 						</div>
 					)}
 				</Dialog>
 			</div>
-			{suggestions.length > 0 && status === "ready" && (
-				<section
-					className="cart-addons"
-					id="mua-them"
-					aria-labelledby="addons-heading"
-				>
-					<h2 id="addons-heading">Mua thêm để được miễn phí giao</h2>
-					<p>
-						Còn thiếu {money(gap)}. Các mẫu bán chạy dưới đây giúp đơn đạt mức
-						miễn phí giao.
-					</p>
-					<div className="addon-grid">
-						{suggestions.map((p) => {
-							const photo = Object.values(p.galleryByColor)[0]?.[0];
-							return (
-								<article className="addon-card" key={p.id}>
-									<Link href={"/san-pham/" + p.slug} className="addon-photo">
-										{photo && (
-											<Image
-												src={photo.url}
-												alt={photo.alt}
-												fill
-												sizes="(min-width:1000px) 220px, 45vw"
-											/>
-										)}
-									</Link>
-									<p className="addon-name">
-										<Link href={"/san-pham/" + p.slug}>{p.name}</Link>
-									</p>
-									<strong>{money(lowest(p))}</strong>
-									<QuickAdd product={p} toast={false} className="addon-add" />
-								</article>
-							);
-						})}
-					</div>
-				</section>
-			)}
 		</>
 	);
 }

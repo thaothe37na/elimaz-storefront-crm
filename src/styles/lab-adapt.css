@@ -260,3 +260,154 @@ body.shop {
 	border: 1px solid var(--s-rule);
 	margin-right: 8px;
 }
+.shop .cart-editor {
+	display: grid;
+	gap: 14px;
+}
+.sheet .qh small {
+	display: block;
+	font-size: 12px;
+	color: var(--s-muted);
+}
+
+/* Checkout: one summary in the page (the lab drew a phone bar and a laptop panel separately). Phones: the bar on
+   top opens the order; laptops: the panel sits in the right column with "Đặt hàng" under it. */
+.shop .co-sum .summary-toggle > .sumtog {
+	list-style: none;
+	cursor: pointer;
+}
+.shop .co-sum .summary-toggle > .sumtog::-webkit-details-marker {
+	display: none;
+}
+.shop .co-sum .summary-toggle[open] > .sumtog .ico:last-child {
+	transform: rotate(180deg);
+}
+@media (max-width: 759px) {
+	.shop .co-sum .summary-toggle {
+		margin: 10px 16px 0;
+		border: 1px solid var(--s-rule);
+		border-radius: var(--s-r);
+	}
+	.shop .co-sum .sum {
+		margin: 0;
+		border-radius: 0 0 var(--s-r) var(--s-r);
+	}
+	.shop .co-sum .sum > h2 {
+		display: none;
+	}
+}
+@media (min-width: 760px) {
+	.shop .co2 > .co-sum {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		position: sticky;
+		top: 140px;
+		align-self: start;
+	}
+	.shop .co2 > .checkout-form {
+		grid-column: 1;
+		grid-row: 1;
+	}
+	.shop .co-sum .sumtog {
+		display: none;
+	}
+	.shop .co-sum .sum {
+		position: static;
+		margin: 12px 0 0;
+		padding: 24px;
+	}
+	.shop .co-sum .odock {
+		position: static;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		padding: 12px 0 0;
+		background: none;
+		border: 0;
+		box-shadow: none;
+	}
+	.shop .co-sum .odock .dock-total {
+		display: none;
+	}
+}
+.shop .checkout-form,
+.shop .checkout-form > fieldset {
+	min-width: 0;
+	margin: 0;
+	border: 0;
+}
+.shop .shipping-section {
+	padding-inline: 16px;
+}
+@media (min-width: 760px) {
+	.shop .shipping-section {
+		padding-inline: 0;
+	}
+}
+.shop .shipopts .radio2 {
+	cursor: pointer;
+}
+.shop .shipopts .radio2:has(input:focus-visible) {
+	outline: 2px solid var(--s-buy);
+	outline-offset: 2px;
+}
+.shop .pricerev .prow small {
+	display: block;
+}
+/* Laptop address lists open under their field (the lab used the sheet everywhere). */
+.shop .address-field {
+	position: relative;
+}
+.shop .address-popover {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: calc(100% + 4px);
+	z-index: 20;
+	display: grid;
+	gap: 8px;
+	max-height: 360px;
+	overflow: auto;
+	padding: 12px;
+	background: var(--s-bg);
+	border: 1px solid var(--s-rule);
+	border-radius: var(--s-r);
+	box-shadow: 0 24px 40px -28px rgb(0 0 0 / 0.4);
+}
+.shop .address-popover .alist {
+	display: grid;
+}
+.shop .address-popover .alist button {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	min-height: 44px;
+	border: 0;
+	border-bottom: 1px solid var(--s-rule);
+	background: none;
+	text-align: left;
+	font-size: 14px;
+}
+.shop .address-popover .alist button.on {
+	font-weight: 600;
+}
+.shop .address-popover .alist .ico,
+.sheet .alist .ico {
+	width: 18px;
+	height: 18px;
+}
+/* Result page: one order panel (the lab drew a phone-only copy too); on phones it follows the steps. */
+@media (max-width: 759px) {
+	.shop .res-sum {
+		display: grid;
+	}
+}
+.shop .res .oi {
+	display: grid;
+}
+
+/* The lab's plain <img> sized itself; the page's photos fill their box, so every photo box is positioned. */
+.shop :is(.th, .colors button, .lkg span),
+.sheet :is(.th, .colors button, .lkg span),
+.ftoast .th {
+	position: relative;
+}

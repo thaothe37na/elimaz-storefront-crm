@@ -21,22 +21,25 @@ export default function Page() {
 	} catch {
 		/* suggestions are optional */
 	}
+	// Lab cart heading: the three steps, then "Giỏ hàng".
 	return (
-		<div className="shell-container cart-page">
+		<div className="cart-page">
 			<CartContents
 				freeShipThreshold={siteConfig().freeShipThreshold}
 				addOns={addOns}
 				intro={
 					<>
-						<div className="page-heading">
-							<p className="kicker">ELIMAZ · GIỎ HÀNG</p>
-							<h1>Giỏ hàng</h1>
-						</div>
-						<nav className="cart-steps" aria-label="Các bước đặt hàng">
-							<span aria-current="step">01 Giỏ hàng</span>
+						<nav className="steps cart-steps" aria-label="Các bước đặt hàng">
+							<b aria-current="step">01 Giỏ hàng</b>
+							<span aria-hidden="true">›</span>
 							<span>02 Thông tin</span>
+							<span aria-hidden="true">›</span>
 							<span>03 Hoàn tất</span>
 						</nav>
+						<div className="page-h">
+							<span className="eyebrow">ELIMAZ · Giỏ hàng</span>
+							<h1 className="h-disp">Giỏ hàng</h1>
+						</div>
 					</>
 				}
 			/>

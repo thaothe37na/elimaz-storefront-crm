@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes } from "react";
+/** Lab text field (fld2): label, outlined input, hint or error under it. */
 export function FormField({
 	label,
 	hint,
@@ -14,23 +15,20 @@ export function FormField({
 	const described = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 	// Hint and error sit outside <label> so the accessible name stays exactly the label.
 	return (
-		<div className="form-field">
+		<div className={"fld2 form-field" + (error ? " bad" : "")}>
 			<label htmlFor={id}>{label}</label>
 			<input
 				{...props}
+				className={"inp " + (props.className ?? "")}
 				id={id}
 				aria-invalid={error ? true : undefined}
 				aria-describedby={described}
 			/>
-			{hint && !error && (
-				<small id={`${id}-hint`} className="muted">
-					{hint}
-				</small>
-			)}
+			{hint && !error && <small id={`${id}-hint`}>{hint}</small>}
 			{error && (
-				<span id={`${id}-error`} className="field-error" role="alert">
+				<em id={`${id}-error`} className="ferr field-error" role="alert">
 					{error}
-				</span>
+				</em>
 			)}
 		</div>
 	);
