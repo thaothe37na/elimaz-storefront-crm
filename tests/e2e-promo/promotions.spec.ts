@@ -40,15 +40,15 @@ test("checkout: flash price is charged, voucher skips the sale item and freeship
 			}),
 		),
 	);
-	// Cart already shows the flash price with the list price struck through.
+	// Cart already charges the flash price (lab cart line: the discount tag and "Thành tiền" in red).
 	await page.goto("/gio-hang");
-	await expect(page.locator("main .price-list").first()).toContainText(
-		"499.000",
+	await expect(page.locator(".cart-item .ltag.sale").first()).toContainText(
+		"Giảm 10%",
 	);
 	await expect(page.locator("main")).toContainText("848.000");
 	// Owner 29/10: sale prices in red, the saving spelled out (cart and checkout).
 	const RED = "rgb(192, 57, 43)";
-	const sale = page.locator(".cart-price.is-sale strong").first();
+	const sale = page.locator(".cart-line-total .money.sale").first();
 	await expect(sale).toContainText("449.000");
 	await expect(sale).toHaveCSS("color", RED);
 	await expect(page.locator(".cart-summary .line-pair.discount")).toContainText(

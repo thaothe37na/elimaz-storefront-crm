@@ -233,14 +233,15 @@ for (const [width, height, top] of [
 		const buy = page.getByRole("button", { name: "Thêm vào giỏ hàng" }).first();
 		await buy.click();
 		await expect(buy).toContainText("Đã thêm vào giỏ");
-		// Stays red (owner 29/10): beside "Mua ngay" it is the outlined red button (02/11). The pointer leaves first.
+		// Lab "Thanh lịch tối giản" (owner 03/11: "giống 100%"): the added state turns the outline green for a
+		// moment. The pointer leaves first.
 		await page.mouse.move(0, 0);
 		expect(
 			await buy.evaluate((b) => [
 				getComputedStyle(b).borderTopColor,
 				getComputedStyle(b).color,
 			]),
-		).toEqual(["rgb(192, 57, 43)", "rgb(192, 57, 43)"]);
+		).toEqual(["rgb(62, 98, 82)", "rgb(62, 98, 82)"]);
 		await spot();
 	});
 

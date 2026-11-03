@@ -791,13 +791,6 @@ body.shop {
 	margin: 0;
 	font-weight: 400;
 }
-/* The look fits one laptop screen under the header (owner 29/10). */
-@media (min-width: 760px) {
-	.shop .l3-photo {
-		height: min(600px, calc(100vh - 220px));
-		min-height: 420px;
-	}
-}
 .shop .psrch > form {
 	display: grid;
 	grid-template-rows: auto minmax(0, 1fr);
@@ -815,11 +808,6 @@ body.shop {
 /* Before the menu row has measured what fits (first paint), its extra entries never widen the page. */
 .shop .nav.fnav {
 	overflow-x: clip;
-}
-/* "Đã thêm vào giỏ" stays the site red (owner 29/10). */
-.shop .btn-line-buy.is-added {
-	border-color: var(--s-buy);
-	color: var(--s-buy);
 }
 /* Short landscape screens (phones turned sideways): the laptop layout, but "Đặt hàng" stays on screen in a bar. */
 @media (min-width: 760px) and (max-height: 560px) {
@@ -858,30 +846,6 @@ body.shop {
 .shop .nav-measure .nv-more .mlink .ico {
 	width: 14px;
 	height: 14px;
-}
-/* Laptops up to ~860px high: the look's pieces sit tighter so "Thêm vào giỏ" / "Mua ngay" stay on the first screen. */
-@media (min-width: 760px) and (max-height: 860px) {
-	.shop .l3-head :is(h2, h3) {
-		font-size: 28px;
-	}
-	.shop .l3-pieces li {
-		grid-template-columns: 56px minmax(0, 1fr);
-		padding: 8px 0;
-	}
-	.shop .look3 .l3-grid {
-		row-gap: 10px;
-	}
-	.shop .l3-body {
-		gap: 10px;
-	}
-}
-/* Cart line unit price (today's price, the list price struck through on a sale). */
-.shop .line2 .cart-price {
-	margin: 0;
-	display: flex;
-	gap: 6px;
-	align-items: baseline;
-	font-size: 13.5px;
 }
 /* Checkout free-ship bar sits under the folded order on phones, under the order panel on laptops. */
 .shop .co-sum > .ship {

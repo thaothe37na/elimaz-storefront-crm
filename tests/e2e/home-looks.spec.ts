@@ -96,14 +96,10 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 			),
 		).toBe(true);
 		if (width >= 1000) {
-			// The whole look fits one laptop screen under the sticky header.
-			await section.scrollIntoViewIfNeeded();
-			await page.evaluate(() => {
-				const s = document.querySelector(".home-looks") as HTMLElement;
-				scrollTo(0, s.getBoundingClientRect().top + scrollY - 148);
-			});
+			// Lab "Thanh lịch tối giản" (owner 03/11: "giống 100%"): the look photo is 600px tall beside the pieces.
 			const box = await section.locator(".looks-photo").boundingBox();
-			expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
+			expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(480);
+			await section.locator(".looks-cta .button").scrollIntoViewIfNeeded();
 			await expect(section.locator(".looks-cta .button")).toBeInViewport();
 		}
 

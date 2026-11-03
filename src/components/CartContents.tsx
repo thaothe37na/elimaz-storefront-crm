@@ -520,16 +520,7 @@ export function CartContents({
 								{variant.color} / {variant.size} <Icon name="down" />
 							</button>
 						)}
-						{variant && (
-							<p className={"cart-price" + (off ? " is-sale" : "")}>
-								<strong className={"money" + (off ? " sale" : "")}>
-									{money(now)}
-								</strong>
-								{off > 0 && (
-									<s className="was price-list">{money(variant.unitPrice)}</s>
-								)}
-							</p>
-						)}
+
 						{!out &&
 							(off > 0 || (variant && variant.available <= LOW_STOCK)) &&
 							!short && (

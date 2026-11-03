@@ -86,8 +86,9 @@ export function ProductDetails({
 	useEffect(() => {
 		const button = buyButton.current;
 		if (!button) return;
+		// Lab: the bar slides in once the buy buttons have scrolled up out of view (not before reaching them).
 		const observer = new IntersectionObserver(([entry]) =>
-			setShowDock(!entry.isIntersecting),
+			setShowDock(!entry.isIntersecting && entry.boundingClientRect.top < 0),
 		);
 		observer.observe(button);
 		return () => observer.disconnect();
