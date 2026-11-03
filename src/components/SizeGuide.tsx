@@ -133,7 +133,7 @@ export function SizeGuide({
 					<ol className="howto">
 						{steps.map((step) => (
 							<li key={step.title}>
-								<b>{step.title}</b>
+								<h3>{step.title}</h3>
 								{step.copy}
 							</li>
 						))}

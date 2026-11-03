@@ -42,11 +42,12 @@ export function FaqBrowser({
 					onChange={(e) => setQuery(e.target.value)}
 				/>
 			</label>
-			<div className="tabbar" role="tablist" aria-label="Nhóm câu hỏi">
+			<div className="chips tabbar" role="tablist" aria-label="Nhóm câu hỏi">
 				{groups.map((name) => (
 					<button
 						type="button"
 						role="tab"
+						className="chip"
 						key={name}
 						aria-selected={!q && group === name}
 						onClick={() => {

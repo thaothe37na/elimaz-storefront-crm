@@ -16,7 +16,8 @@ test("product page shows the expected delivery dates merged with the delivery ro
 	await expect(
 		page.getByRole("button", { name: /^Giao hàng Miễn phí/ }),
 	).toHaveCount(0);
-	await block.locator("button").click();
+	// The row itself is the button (lab "Thanh lịch tối giản" perks row).
+	await block.click();
 	await expect(
 		page.getByRole("dialog", { name: "Thông tin giao hàng" }),
 	).toBeVisible();

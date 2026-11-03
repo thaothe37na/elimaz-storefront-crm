@@ -153,7 +153,7 @@ for (const [width, height] of widths)
 				await endNotHidden(page, ".cart-total-bar", label + " cart");
 				// The way to checkout is on screen without scrolling: the bar on phones, the summary on desktop.
 				const go =
-					width < 1000
+					width < 760
 						? page
 								.locator(".cart-total-bar")
 								.getByRole("link", { name: "Đặt hàng" })
@@ -177,8 +177,8 @@ for (const [width, height] of widths)
 					.locator(".order-dock")
 					.getByRole("button", { name: "Đặt hàng" });
 				// Phones: the dock with "Đặt hàng" is always on screen.
-				if (width < 1000) await expect(order).toBeInViewport();
-				if (width >= 1000) {
+				if (width < 760) await expect(order).toBeInViewport();
+				if (width >= 760) {
 					// Desktop keeps the full order list open (owner chose this layout, 2026-10-24).
 					await expect(page.locator(".summary-toggle")).toHaveAttribute(
 						"open",
@@ -193,7 +193,7 @@ for (const [width, height] of widths)
 						path: `docs/release/screenshots/matrix-checkout-${width}-${name.includes("dài") ? "long" : "8"}.png`,
 						fullPage: false,
 					});
-				if (width < 1000) {
+				if (width < 760) {
 					// Phones: the list opens from the arrow and shows every line.
 					await page.locator(".summary-toggle summary").click();
 					await expect(page.locator(".checkout-products article")).toHaveCount(
@@ -268,28 +268,39 @@ test("reduced motion: cart, checkout and quick add still work and fit", async ({
 	await noSidewaysOverflow(page, "reduced motion quick add");
 });
 
-// Owner 2026-10-25: on desktop the product details follow the photos in the left column; no empty band while the
-// longer buy panel runs down the right. Phones keep the single column.
+// Lab "Thanh lịch tối giản" (owner 03/11/2026): on laptops the photos stay in view beside the details (both columns
+// stick under the header), so the longer buy panel never leaves an empty band. Phones keep the single column.
 for (const [width, height] of [
 	[1024, 768],
 	[1440, 900],
 	[1920, 1080],
 ] as const)
-	test(`product details follow the photos at ${width}`, async ({ page }) => {
+	test(`product photos stay beside the details at ${width}`, async ({
+		page,
+	}) => {
 		await page.setViewportSize({ width, height });
 		for (const slug of ["chan-vay-chu-a-xoe", "quan-suong-khoa-suon"]) {
 			await page.goto(`/san-pham/${slug}`);
 			await page.waitForTimeout(500);
-			const gap = await page.evaluate(() => {
-				const gallery = document.querySelector(".product-gallery");
-				const info = document.querySelector(".product-information");
-				return gallery && info
-					? info.getBoundingClientRect().top -
-							gallery.getBoundingClientRect().bottom
-					: -1;
+			const layout = await page.evaluate(() => {
+				const gallery =
+					document.querySelector(".product-gallery")?.parentElement;
+				const panel = document.querySelector(".product-panel");
+				return gallery && panel
+					? {
+							sticky: getComputedStyle(gallery).position,
+							side:
+								panel.getBoundingClientRect().left >=
+								gallery.getBoundingClientRect().right,
+							inPanel: !!panel.querySelector(".product-information"),
+						}
+					: null;
 			});
-			expect(gap, slug).toBeGreaterThanOrEqual(0);
-			expect(gap, slug).toBeLessThanOrEqual(60);
+			expect(layout, slug).toEqual({
+				sticky: "sticky",
+				side: true,
+				inPanel: true,
+			});
 			await noSidewaysOverflow(page, `${width}px ${slug}`);
 		}
 	});

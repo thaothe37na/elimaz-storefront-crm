@@ -318,7 +318,6 @@ export function HomeLooks({
 								key={l.id}
 								className="chip"
 								aria-selected={k === cur}
-								aria-pressed={k === cur}
 								onClick={() => show(k)}
 							>
 								{l.name}

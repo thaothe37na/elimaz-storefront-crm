@@ -188,9 +188,11 @@ test("filter price boxes show an example", async ({ page }) => {
 // Owner 2026-10-24 (after Yody): the add-to-cart toast is a small card in one fixed spot on every page and scroll
 // position (phones under the pinned search, desktop under the bag icon); the "Đã thêm vào giỏ" button stays brown.
 for (const [width, height, top] of [
-	[360, 740, 80],
-	[393, 852, 80],
-	[1440, 900, 96],
+	// Lab "Thanh lịch tối giản" toast: 66px from the top on phones (just under the sticky header once the top bar
+	// has scrolled away), 132px on laptops.
+	[360, 740, 66],
+	[393, 852, 66],
+	[1440, 900, 132],
 ] as const)
 	test(`add-to-cart toast sits in one fixed spot at ${width}`, async ({
 		page,
@@ -204,7 +206,7 @@ for (const [width, height, top] of [
 				.poll(async () => Math.round((await toast.boundingBox())!.y))
 				.toBe(top);
 			const box = (await toast.boundingBox())!;
-			expect(box.width).toBeLessThanOrEqual(width >= 1000 ? 300 : 288);
+			expect(box.width).toBeLessThanOrEqual(width >= 760 ? 380 : width - 24);
 			expect(box.x + box.width).toBeLessThanOrEqual(width - 7);
 			await toast.getByRole("button", { name: "Đóng thông báo" }).click();
 			await expect(toast).toBeHidden();
@@ -246,12 +248,12 @@ test("the chosen colour photo has a thin brand-colour frame", async ({
 	page,
 }) => {
 	await page.goto("/san-pham/chan-vay-chu-a-xoe");
-	const chosen = page.locator('.color-photos button[aria-pressed="true"]');
+	const chosen = page.locator('.colors button[aria-pressed="true"]');
 	await expect(chosen).toHaveCount(1);
 	const style = await chosen.evaluate((b) => {
 		const cs = getComputedStyle(b);
 		return [cs.borderTopColor, cs.borderTopWidth, cs.color, cs.boxShadow];
 	});
-	// The brand colour of the palette: warm charcoal #2b2624.
-	expect(style).toEqual(["rgb(43, 38, 36)", "1px", "rgb(43, 38, 36)", "none"]);
+	// The brand colour of the palette: warm charcoal #2b2624 (lab: a 2px frame).
+	expect(style).toEqual(["rgb(43, 38, 36)", "2px", "rgb(43, 38, 36)", "none"]);
 });

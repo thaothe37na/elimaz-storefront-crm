@@ -634,8 +634,8 @@ export function Header({
 						</Link>
 						<Link
 							href="/gio-hang"
-							className="tap header-cart header-cart-phone"
-							aria-label={`Giỏ hàng, ${count} món`}
+							className="tap header-cart"
+							aria-label="Giỏ hàng"
 						>
 							<Icon name="bag" />
 							{count > 0 && <span className="badge cart-count">{count}</span>}

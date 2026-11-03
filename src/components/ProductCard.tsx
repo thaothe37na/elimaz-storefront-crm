@@ -92,9 +92,9 @@ export function ProductCard({
 				/>
 				<QuickAdd product={product} initialColor={color} />
 			</div>
-			<Link href={href} className="nm">
-				{product.name}
-			</Link>
+			<h3 className="nm">
+				<Link href={href}>{product.name}</Link>
+			</h3>
 			<div className="pr">
 				{variant ? (
 					<Price price={variant.unitPrice} sale={sale?.price} />

@@ -19,7 +19,8 @@ for (const width of [390, 1440]) {
 				"Mở đơn đã đặt để gửi yêu cầu hủy, đổi hàng hoặc hỏi về đơn",
 			),
 		).toBeVisible();
-		await page.getByRole("link", { name: "Tra cứu đơn hàng" }).click();
+		// The top bar and footer also link "Tra cứu đơn hàng" (lab header, 03/11); this is the page's own.
+		await content.getByRole("link", { name: "Tra cứu đơn hàng" }).click();
 		await expect(page).toHaveURL(/\/tra-cuu/);
 		expect(
 			await page.evaluate(

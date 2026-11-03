@@ -100,7 +100,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 		>
 			<div className="hero2-banner" aria-roledescription="carousel">
 				<div
-					className="hero2-track"
+					className="hero2-track home-hero-track"
 					ref={track}
 					onScroll={(e) => {
 						const node = e.currentTarget;
@@ -126,7 +126,10 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 								{index === 0 && (
 									<h1 className="sr-only">{slide.picture.alt}</h1>
 								)}
-								<Link href={slide.href} className="hero2-picture">
+								<Link
+									href={slide.href}
+									className="hero2-picture home-hero-picture"
+								>
 									<picture>
 										<source
 											media="(min-width: 760px)"
@@ -157,7 +160,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 												<Link
 													key={i.slug}
 													href={"/san-pham/" + i.slug}
-													className="hero2-photo hero2-item"
+													className="hero2-photo hero2-item home-hero-item"
 													tabIndex={rank ? -1 : undefined}
 													aria-label={`${slide.kind === "trending" ? `Top ${rank + 1}: ` : ""}${i.name}, ${money(i.price)}${i.compare ? `, giá gốc ${money(i.compare)}` : ""}`}
 												>

@@ -118,10 +118,6 @@ body.shop {
 .shop .mega-more {
 	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
 }
-.shop .psrch > form,
-.shop .srch > form {
-	display: contents;
-}
 .shop .srch-hits.busy {
 	opacity: 0.55;
 	transition: opacity 0.2s;
@@ -408,7 +404,13 @@ body.shop {
 }
 
 /* Forms on the remaining pages use the lab field (fld2) around plain inputs: they take the lab input look. */
-.shop .fld2 :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):not(.inp) {
+.shop
+	.fld2
+	:is(
+		input:not([type="checkbox"], [type="radio"], [type="file"]),
+		select,
+		textarea
+	):not(.inp) {
 	width: 100%;
 	height: 48px;
 	border: 1px solid var(--s-rule);
@@ -430,7 +432,8 @@ body.shop {
 }
 .shop .fld2 select:not(.select-wrap select) {
 	appearance: none;
-	background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+	background-image:
+		linear-gradient(45deg, transparent 50%, currentColor 50%),
 		linear-gradient(135deg, currentColor 50%, transparent 50%);
 	background-position:
 		calc(100% - 20px) 21px,
@@ -559,7 +562,16 @@ body.shop {
 
 /* Information pages (policies, guides, about, careers, membership, sitemap, FAQ, contact): the lab's article
    typography, cards and grids applied to the page's own sections. */
-.shop :is(.reading-page, .policy-page, .about-page, .careers-page, .loyalty-page, .guides-page, .sitemap-page) {
+.shop
+:is(
+	.reading-page,
+	.policy-page,
+	.about-page,
+	.careers-page,
+	.loyalty-page,
+	.guides-page,
+	.sitemap-page
+) {
 	max-width: 760px;
 }
 .shop :is(.about-page, .careers-page, .sitemap-page, .guides-page) {
@@ -570,12 +582,22 @@ body.shop {
 	display: grid;
 	gap: 8px;
 }
-.shop :is(.reading-section, .policy-layout, .about-statement, .careers-body) :is(h2, h3) {
+.shop
+	:is(.reading-section, .policy-layout, .about-statement, .careers-body)
+	:is(h2, h3) {
 	margin: 12px 0 0;
 	font-size: 17px;
 	font-weight: 600;
 }
-.shop :is(.reading-section, .policy-layout, .about-statement, .careers-body, .career-job-body) p {
+.shop
+	:is(
+		.reading-section,
+		.policy-layout,
+		.about-statement,
+		.careers-body,
+		.career-job-body
+	)
+	p {
 	margin: 0;
 	font-size: 14.5px;
 	line-height: 1.7;
@@ -593,12 +615,31 @@ body.shop {
 	display: grid;
 	gap: 16px;
 }
-.shop :is(.contact-options, .loyalty-tiers, .careers-values, .careers-teams, .about-values, .careers-steps, .career-teams) {
+.shop
+	:is(
+		.contact-options,
+		.loyalty-tiers,
+		.careers-values,
+		.careers-teams,
+		.about-values,
+		.careers-steps,
+		.career-teams
+	) {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 	gap: 10px;
 }
-.shop :is(.contact-options, .loyalty-tiers, .careers-values, .careers-teams, .about-values, .careers-steps, .career-teams) > * {
+.shop
+	:is(
+		.contact-options,
+		.loyalty-tiers,
+		.careers-values,
+		.careers-teams,
+		.about-values,
+		.careers-steps,
+		.career-teams
+	)
+	> * {
 	display: grid;
 	gap: 6px;
 	align-content: start;
@@ -616,7 +657,7 @@ body.shop {
 }
 .shop :is(.about-hero, .careers-hero) h1 {
 	margin: 0;
-	font: 400 32px/1.1 var(--display);
+	font: 400 32px / 1.1 var(--display);
 }
 .shop :is(.about-hero-image, .careers-hero-image, .collection-artwork) {
 	position: relative;
@@ -685,4 +726,86 @@ body.shop {
 	border: 1px solid var(--s-rule);
 	border-radius: var(--s-r);
 	padding: 0 16px;
+}
+
+/* Narrow phones (320–359px): a cart line's body shrinks with the screen and its quantity / total row wraps. */
+.shop .lbody {
+	grid-template-columns: minmax(0, 1fr);
+}
+.shop .line2 .row {
+	flex-wrap: wrap;
+	gap: 6px 10px;
+}
+/* A sheet never grows wider than its frame because of a wide table: the table scrolls inside it. */
+.sheet {
+	grid-template-columns: minmax(0, 1fr);
+}
+.sheet .sh-b > * {
+	min-width: 0;
+}
+.shop .tblx {
+	overflow-x: auto;
+	max-width: 100%;
+}
+/* The lab's footers reserved room for the frame's overlays; the page reserves exactly the bottom bar's height. */
+body.shop {
+	padding-bottom: var(--bottom-bar, 0px);
+}
+.shop .ffoot-f {
+	padding-bottom: 20px;
+}
+/* Choices built on real radios (shipping, wishes, filter chips, stars, fit): the radio covers its label, invisible,
+   so it is clicked and focused like the lab's buttons. */
+:is(.shop, .sheet)
+:is(label.radio2, label.chip, .seg2 label, .stars.pick label) {
+	position: relative;
+}
+:is(.shop, .sheet)
+	:is(label.radio2, label.chip, .seg2 label, .stars.pick label)
+	> input.sr-only {
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	clip: auto;
+	opacity: 0;
+	cursor: pointer;
+}
+/* Sold-out lines fade their photo only, so the red note keeps its contrast. */
+.shop .line2.gone {
+	opacity: 1;
+}
+.shop .line2.gone .th {
+	opacity: 0.6;
+}
+/* Chosen tab chips (role tab) look like the lab's pressed chips. */
+.shop .chip[aria-selected="true"] {
+	background: var(--s-ink);
+	color: var(--s-bg);
+	border-color: var(--s-ink);
+}
+/* Product card names are headings. */
+.shop .pc h3.nm {
+	margin: 0;
+	font-weight: 400;
+}
+/* The look fits one laptop screen under the header (owner 29/10). */
+@media (min-width: 760px) {
+	.shop .l3-photo {
+		height: min(600px, calc(100vh - 190px));
+		min-height: 420px;
+	}
+}
+.shop .psrch > form {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	height: 100%;
+	min-height: 0;
+}
+.shop .srch > form {
+	display: block;
+}
+/* Specification rows keep a wrapper per pair for screen readers and tests; the lab grid ignores it. */
+.shop .spec > div {
+	display: contents;
 }

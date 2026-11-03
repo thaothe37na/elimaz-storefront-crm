@@ -32,19 +32,22 @@ for (const width of [390, 1440]) {
 			expect(await colours(dock.locator(".add-line"))).toEqual(outlined);
 		}
 
-		// Quick add from the list: a round bag button on the photo (mockup A), then faded red until a size is
-		// chosen, then red.
+		// Quick add from the list: a round bag on the photo (lab "Thanh lịch tối giản": a 36px circle inside a 44px
+		// tap area), then faded red until a size is chosen, then red.
 		await page.goto("/san-pham?categoryId=test-skirts");
 		const bag = page
 			.locator(".product-card")
 			.first()
 			.getByRole("button", { name: /^Thêm nhanh/ });
 		expect(
-			await bag.evaluate((b: HTMLElement) => {
+			await bag.evaluate((b: HTMLElement) => [b.offsetWidth, b.offsetHeight]),
+		).toEqual([44, 44]);
+		expect(
+			await bag.locator("span").evaluate((b: HTMLElement) => {
 				const cs = getComputedStyle(b);
 				return [b.offsetWidth, b.offsetHeight, cs.borderRadius];
 			}),
-		).toEqual([34, 34, "50%"]);
+		).toEqual([36, 36, "50%"]);
 		await page
 			.locator(".product-card")
 			.first()

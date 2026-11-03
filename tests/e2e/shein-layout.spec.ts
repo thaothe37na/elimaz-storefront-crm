@@ -10,11 +10,12 @@ const columns = async (page: import("@playwright/test").Page) =>
 			(grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length,
 		);
 
+// Lab "Thanh lịch tối giản" (owner 03/11): two columns on phones, four from 760px.
 for (const [width, cols] of [
 	[390, 2],
-	[700, 3],
+	[700, 2],
 	[1000, 4],
-	[1440, 5],
+	[1440, 4],
 ] as const)
 	test(`catalog, search and home share the ${cols}-column grid with 3:4 photos at ${width}`, async ({
 		page,
@@ -38,12 +39,12 @@ for (const [width, cols] of [
 				),
 			).toBe(true);
 		}
-		// "Thiết kế mới" shows two full rows at every width.
+		// "Thiết kế mới" shows its eight newest models: two rows on laptops, four on phones.
 		await page.goto("/");
 		const latest = page.getByRole("region", { name: "Thiết kế mới" });
 		const total = await latest.locator(".product-card").count();
 		await expect(latest.locator(".product-card:visible")).toHaveCount(
-			Math.min(total, cols * 2),
+			Math.min(total, 8),
 		);
 	});
 

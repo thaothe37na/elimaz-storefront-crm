@@ -9,7 +9,7 @@ const KIND = {
 	navigation: "left",
 	search: "tall",
 	gallery: "zoom",
-	policy: "tall",
+	policy: "sheet",
 	menu: "left",
 	dialog: "dialog",
 } as const;
@@ -42,7 +42,7 @@ export function Dialog({
 		<Primitive.Root open={open} onOpenChange={onOpenChange} modal={modal}>
 			{trigger && <Primitive.Trigger asChild>{trigger}</Primitive.Trigger>}
 			<Primitive.Portal>
-				{modal && <Primitive.Overlay className="scrim" />}
+				{modal && <Primitive.Overlay className="scrim dialog-overlay" />}
 				<Primitive.Content
 					className={`sheet k-${KIND[variant]} dialog-content dialog-${variant} ${className}`}
 					aria-describedby={undefined}

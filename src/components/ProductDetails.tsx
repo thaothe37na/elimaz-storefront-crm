@@ -409,6 +409,11 @@ export function ProductDetails({
 											disabled={!sku}
 											aria-label={"Chọn size " + s}
 											aria-pressed={size === s}
+											data-hint={
+												sizeHint(chart, s)
+													? `Size ${s}: ${sizeHint(chart, s)}${chart?.hint ? " · " + chart.hint : ""}`
+													: undefined
+											}
 											title={
 												sizeHint(chart, s)
 													? `Size ${s}: ${sizeHint(chart, s)}${chart?.hint ? " · " + chart.hint : ""}`
@@ -565,56 +570,64 @@ export function ProductDetails({
 										))
 									: null}
 								<dl className="spec">
-									<dt>Thương hiệu</dt>
-									<dd>{brandName(product)}</dd>
+									<div>
+										<dt>Thương hiệu</dt>
+										<dd>{brandName(product)}</dd>
+									</div>
 									{/* Nhanh "Xuất xứ"; only shown for products where staff have set it (owner 2026-10-27). */}
 									{product.origin && (
-										<>
+										<div>
 											<dt>Xuất xứ</dt>
 											<dd>{product.origin}</dd>
-										</>
+										</div>
 									)}
 									{product.code && (
-										<>
+										<div>
 											<dt>Mã sản phẩm</dt>
 											<dd>{product.code}</dd>
-										</>
+										</div>
 									)}
-									<dt>Danh mục</dt>
-									<dd>{categoryName}</dd>
+									<div>
+										<dt>Danh mục</dt>
+										<dd>{categoryName}</dd>
+									</div>
 									{/* Nhanh "Khối lượng" and package size, when staff entered them (owner 29/10). */}
 									{product.weightGrams && (
-										<>
+										<div>
 											<dt>Khối lượng</dt>
 											<dd>
 												{product.weightGrams
 													.map((g) => `${g.toLocaleString("vi-VN")} g`)
 													.join(" – ")}
 											</dd>
-										</>
+										</div>
 									)}
 									{product.packageCm && (
-										<>
+										<div>
 											<dt>Kích thước gói hàng</dt>
 											<dd>
 												{product.packageCm.length} × {product.packageCm.width} ×{" "}
 												{product.packageCm.height} cm
 											</dd>
-										</>
+										</div>
 									)}
 									{/* Specifications from Nhanh attributes (Chất liệu, Kiểu cổ…), in Nhanh's order. */}
 									{specs.map((s) => (
-										<Fragment key={s.key}>
+										<div key={s.key}>
 											<dt>{s.name}</dt>
 											<dd>{s.values.join(", ")}</dd>
-										</Fragment>
+										</div>
 									))}
-									<dt>Màu sắc</dt>
-									<dd>
-										{colors.map(colorLabel).join(" / ") || "Đang cập nhật"}
-									</dd>
-									<dt>Kích cỡ</dt>
-									<dd>{sizes.join(" / ") || "Đang cập nhật"}</dd>
+									<div>
+										<dt>Màu sắc</dt>
+										<dd>
+											{colors.map(colorLabel).join(" / ") || "Đang cập nhật"}
+										</dd>
+									</div>
+									<div>
+										<dt>Kích cỡ</dt>
+										<dd>{sizes.join(" / ") || "Đang cập nhật"}</dd>
+									</div>
 								</dl>
 								<details className="acc sub product-care-disclosure">
 									<summary>
@@ -700,7 +713,7 @@ export function ProductDetails({
 					href={support.zalo}
 					target="_blank"
 					rel="noopener noreferrer"
-					aria-label="Chat Zalo"
+					aria-label="Chat Zalo với ELIMAZ"
 				>
 					<Icon name="chat" />
 				</a>

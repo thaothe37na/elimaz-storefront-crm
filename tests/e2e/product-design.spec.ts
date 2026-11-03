@@ -47,15 +47,23 @@ for (const width of [390, 1440])
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		// Lab accordions: a chevron that turns when the section opens.
 		const care = page.locator(".product-care-disclosure > summary");
 		await expect(care).toBeVisible();
-		expect(
-			await care.evaluate((el) => getComputedStyle(el, "::after").content),
-		).toBe('"+"');
+		await expect(page.locator(".product-care-disclosure")).not.toHaveAttribute(
+			"open",
+			"",
+		);
 		await care.click();
+		await expect(page.locator(".product-care-disclosure")).toHaveAttribute(
+			"open",
+			"",
+		);
 		expect(
-			await care.evaluate((el) => getComputedStyle(el, "::after").content),
-		).toBe('"−"');
+			await care
+				.locator(".ico")
+				.evaluate((el) => getComputedStyle(el).transform),
+		).not.toBe("none");
 		await care.click();
 		await expect(page.locator(".product-panel .product-meta")).toContainText(
 			"ECV26.002",
@@ -104,15 +112,16 @@ for (const width of [390, 1440])
 		});
 	});
 // Owner 27/10: the gallery shows only the chosen colour's photos, without labels; nothing in the gallery changes
-// the colour. EA26.147 has 3 (Xanh), 2 (Vàng) and 1 (Cam) photos.
+// the colour. Lab "Thanh lịch tối giản" (03/11): phones swipe through the photos with dots under them; laptops show
+// every photo of the colour in two columns. EA26.147 has 3 (Xanh), 2 (Vàng) and 1 (Cam) photos.
 for (const width of [390, 1440])
 	test(`gallery shows only the chosen colour's photos at ${width}`, async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/san-pham/so-mi-co-duc-ea26-147");
-		const thumbs = page.locator(".gallery-thumbnails button");
-		const dots = page.locator(".gallery-dots button");
+		const slides = page.locator(".gallery-slide");
+		const dots = page.locator(".gallery-dots i");
 		const track = page.locator(".product-gallery-track");
 		const shown = () =>
 			track.evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
@@ -122,36 +131,39 @@ for (const width of [390, 1440])
 		await expect(page.locator(".variant-section p strong").first()).toHaveText(
 			"Xanh",
 		);
-		await expect(thumbs).toHaveCount(3);
-		await expect(dots).toHaveCount(3);
-		await expect(page.locator(".gallery-thumbnails span")).toHaveCount(0);
-		await expect(page.locator(".gallery-slide")).toHaveCount(3);
-		await expect(page.locator(".gallery-counter").first()).toHaveText("1 / 3");
-		// Moving through the photos never changes the colour.
-		await track.focus();
-		await page.keyboard.press("ArrowRight");
-		await page.keyboard.press("ArrowRight");
-		await page.keyboard.press("ArrowRight");
-		await expect.poll(shown).toBe(2);
+		await expect(slides).toHaveCount(3);
+		if (width < 760) {
+			await expect(dots).toHaveCount(3);
+			// Moving through the photos never changes the colour.
+			await track.focus();
+			await page.keyboard.press("ArrowRight");
+			await page.keyboard.press("ArrowRight");
+			await page.keyboard.press("ArrowRight");
+			await expect.poll(shown).toBe(2);
+			await expect(dots.nth(2)).toHaveClass("on");
+		} else {
+			await expect(page.locator(".gallery-dots")).toBeHidden();
+			const [a, b] = [
+				await slides.nth(0).boundingBox(),
+				await slides.nth(1).boundingBox(),
+			];
+			expect(Math.abs(a!.y - b!.y)).toBeLessThanOrEqual(1);
+		}
 		await expect(swatch("Xanh")).toHaveAttribute("aria-pressed", "true");
-		await thumbs.nth(1).click();
-		await expect.poll(shown).toBe(1);
 		// A size chosen before switching colour is kept when the new colour has it.
 		await page
 			.getByRole("button", { name: "Chọn size M", exact: true })
 			.click();
 		await swatch("Vàng").click();
-		await expect(thumbs).toHaveCount(2);
-		await expect.poll(shown).toBe(0);
+		await expect(slides).toHaveCount(2);
+		if (width < 760) await expect.poll(shown).toBe(0);
 		await expect(
 			page.getByRole("button", { name: "Chọn size M", exact: true }),
 		).toHaveAttribute("aria-pressed", "true");
-		// One photo: no dots, thumbnails or counter.
+		// One photo: no dots.
 		await swatch("Cam").click();
-		await expect(thumbs).toHaveCount(0);
+		await expect(slides).toHaveCount(1);
 		await expect(dots).toHaveCount(0);
-		await expect(page.locator(".gallery-slide")).toHaveCount(1);
-		await expect(page.locator(".gallery-counter")).toHaveCount(0);
 		// The zoom view can switch colour, and returns focus where it was opened.
 		const zoom = page.getByRole("button", {
 			name: "Phóng to ảnh · Cam",
@@ -161,24 +173,23 @@ for (const width of [390, 1440])
 		const dialog = page.getByRole("dialog", { name: "Xem ảnh" });
 		await expect(dialog).toContainText("Cam · EA26.147");
 		await dialog.getByRole("button", { name: "Xanh", exact: true }).click();
-		await expect(dialog).toContainText("Xanh · 1/3 · EA26.147");
+		await expect(dialog).toContainText("Xanh · 1 / 3 · EA26.147");
 		await page.keyboard.press("Escape");
 		await expect(swatch("Xanh")).toHaveAttribute("aria-pressed", "true");
-		await expect(thumbs).toHaveCount(3);
+		await expect(slides).toHaveCount(3);
 		await page.screenshot({
 			path: `docs/release/screenshots/product-gallery-${width}.png`,
 		});
 	});
-// Owner 27/10, layout B: on desktop the thumbnails sit in a column left of the photo, the photo is shown whole at 2:3,
-// and a short scroll fits all of it under the pinned header. EA26.147 Xanh has 3 photos, Cam 1; chân váy has 1 per colour.
+// Lab layout on laptops: two photo columns on the left, the details on the right with room between them, nothing
+// sideways; a one-photo colour keeps the same columns.
 for (const [width, height] of [
-	[1000, 1400],
 	[1024, 640],
 	[1280, 720],
 	[1440, 733],
 	[1920, 960],
 ] as const)
-	test(`desktop gallery: thumbnails left, whole photo at ${width}x${height}`, async ({
+	test(`laptop gallery: photos left in two columns at ${width}x${height}`, async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width, height });
@@ -189,32 +200,18 @@ for (const [width, height] of [
 				.first()
 				.boundingBox()
 				.then((b) => b!);
-		const photo = await box(".product-gallery-track");
-		const thumbs = await box(".gallery-thumbnails");
+		const photos = await box(".product-gallery-track");
 		const panel = await box(".product-panel");
-		expect(thumbs.x + thumbs.width).toBeLessThanOrEqual(photo.x);
-		expect(Math.abs(thumbs.y - photo.y)).toBeLessThanOrEqual(1);
-		expect(Math.abs(photo.height / photo.width - 1.5)).toBeLessThan(0.01);
-		// Fits under the 135px pinned header with room to spare.
-		expect(photo.height).toBeLessThanOrEqual(Math.max(480, height - 150));
-		expect(thumbs.y + thumbs.height).toBeLessThanOrEqual(
-			photo.y + photo.height,
-		);
-		expect(panel.x).toBeGreaterThanOrEqual(photo.x + photo.width + 40);
+		expect(panel.x).toBeGreaterThanOrEqual(photos.x + photos.width + 40);
+		const first = await box(".gallery-slide");
+		expect(Math.abs(first.height / first.width - 4 / 3)).toBeLessThan(0.02);
 		await expect(page.locator(".gallery-dots")).toBeHidden();
 		await noSidewaysOverflow(page);
-		// A one-photo colour keeps the column, so the page does not shift sideways.
 		await page
 			.getByRole("button", { name: "Chọn màu Cam", exact: true })
 			.click();
-		await expect(page.locator(".gallery-thumbnails button")).toHaveCount(0);
-		expect((await box(".product-gallery-track")).x).toBe(photo.x);
+		expect((await box(".product-gallery-track")).x).toBe(photos.x);
 		expect((await box(".product-panel")).x).toBe(panel.x);
-		// One photo for every colour: no empty thumbnail column beside it.
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
-		const single = await box(".product-gallery-track");
-		const crumbs = await box(".product-page > .breadcrumbs");
-		expect(Math.abs(single.x - crumbs.x)).toBeLessThanOrEqual(1);
 		await noSidewaysOverflow(page);
 	});
 async function noSidewaysOverflow(page: import("@playwright/test").Page) {
@@ -224,42 +221,13 @@ async function noSidewaysOverflow(page: import("@playwright/test").Page) {
 		),
 	).toBe(true);
 }
-test("hovering a thumbnail previews that photo; leaving goes back (owner 27/10)", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.goto("/san-pham/so-mi-co-duc-ea26-147");
-	test.skip(
-		!(await page.evaluate(
-			() => matchMedia("(hover: hover) and (pointer: fine)").matches,
-		)),
-		"touch screens have no hover; a tap chooses the photo",
-	);
-	const track = page.locator(".product-gallery-track");
-	const shown = () =>
-		track.evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
-	const thumbs = page.locator(".gallery-thumbnails button");
-	await expect.poll(shown).toBe(0);
-	await thumbs.nth(2).hover();
-	await expect.poll(shown).toBe(2);
-	await expect(page.locator(".gallery-dots button").nth(2)).toHaveAttribute(
-		"aria-current",
-		"true",
-	);
-	await expect(thumbs.nth(0)).toHaveAttribute("aria-pressed", "true");
-	await page.getByRole("heading", { level: 1 }).hover();
-	await expect.poll(shown).toBe(0);
-	await thumbs.nth(1).click();
-	await expect.poll(shown).toBe(1);
-	await expect(thumbs.nth(1)).toHaveAttribute("aria-pressed", "true");
-});
 // Owner 28/10: product pages hide the TabBar on phones, so the bag sits beside the pinned search; it shows the
 // count after adding and stays reachable after the toast closes and while scrolling. Desktop keeps its own bag.
 for (const [width, height] of [
 	[360, 740],
 	[390, 844],
 	[430, 932],
-	[999, 800],
+	[759, 800],
 ] as const)
 	test(`phone header: menu, wordmark, search and bag in one row at ${width}`, async ({
 		page,
@@ -304,12 +272,16 @@ for (const [width, height] of [
 		await bag.click();
 		await expect(page).toHaveURL(/\/gio-hang$/);
 		// The cart and checkout keep their own focused header, without the bag.
-		await expect(page.locator(".header-cart-phone")).toHaveCount(0);
+		await expect(page.locator(".site-header")).toHaveCount(0);
 	});
-test("desktop shows only its own header bag", async ({ page }) => {
+test("laptop header has one bag", async ({ page }) => {
 	await page.setViewportSize({ width: 1000, height: 800 });
 	await page.goto("/");
-	await expect(page.locator(".header-cart-phone")).toBeHidden();
+	await expect(
+		page
+			.locator(".site-header")
+			.getByRole("link", { name: "Giỏ hàng", exact: true }),
+	).toHaveCount(1);
 	await expect(
 		page
 			.locator(".header-actions")

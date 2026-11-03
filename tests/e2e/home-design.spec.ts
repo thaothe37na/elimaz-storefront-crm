@@ -14,29 +14,22 @@ for (const width of [390, 1440])
 			hero.getByRole("button", { name: "Xem banner 2" }),
 		).toHaveAttribute("aria-current", "true");
 		await hero.getByRole("button", { name: "Xem banner 1" }).click();
-		// Phones: two priced picks inside the banner; desktop (owner 28/10, SHEIN-style): one compact banner, no picks.
-		if (width < 1000) {
-			const picks = hero
-				.locator(".home-hero-slide")
-				.first()
-				.locator(".hero-pick");
-			await expect(picks.first()).toBeVisible();
-			await expect(picks.first()).toContainText("₫");
-		} else {
-			await expect(hero.locator(".home-hero-picks").first()).toBeHidden();
-			expect((await hero.boundingBox())?.height ?? 999).toBeLessThanOrEqual(
-				300,
-			);
-		}
+		// Lab "Thanh lịch tối giản" (owner 03/11): one banner across the page, photos under the copy (phones: 4:5;
+		// laptops: 600px with three photos side by side).
+		const box = await hero.boundingBox();
+		if (width < 760)
+			expect(Math.round(box?.height ?? 0)).toBe(Math.round((width * 5) / 4));
+		else expect(box?.height ?? 999).toBeLessThanOrEqual(620);
 		// Owner 28/10: no free-shipping / size-exchange strip on the home (the red bar at the top already says it).
 		await expect(page.locator(".home-shipping")).toHaveCount(0);
-		const circles = page.getByRole("navigation", { name: "Danh mục" });
-		await expect(circles.getByRole("link", { name: "Tất cả" })).toBeVisible();
-		// Categories reach the first phone screen.
-		if (width < 1000) {
-			const box = await circles.boundingBox();
-			expect((box?.y ?? 9999) + (box?.height ?? 0)).toBeLessThan(900);
-		}
+		const cats = page.getByRole("region", { name: "Mua theo nhu cầu" });
+		await expect(cats.getByRole("link", { name: "Tất cả" })).toBeVisible();
+		await expect(
+			cats
+				.getByRole("navigation", { name: "Danh mục" })
+				.getByRole("link")
+				.first(),
+		).toBeVisible();
 		const latest = page.getByRole("region", { name: "Thiết kế mới" });
 		await latest
 			.getByRole("button", { name: "Quần dài nữ", exact: true })

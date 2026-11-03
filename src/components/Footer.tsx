@@ -173,7 +173,12 @@ export function Footer({
 						(s, i) => (
 							<Fragment key={s.label}>
 								{i > 0 && " · "}
-								<a href={s.href} target="_blank" rel="noopener noreferrer">
+								<a
+									href={s.href}
+									target="_blank"
+									rel="noopener noreferrer"
+									aria-label={s.label + " ELIMAZ"}
+								>
 									{s.label}
 								</a>
 							</Fragment>

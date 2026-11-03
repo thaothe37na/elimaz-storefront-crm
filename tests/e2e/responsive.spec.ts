@@ -84,8 +84,8 @@ test("core shell and product page have no critical/serious automated accessibili
 	}
 });
 
-// Owner 2026-10-24: hints are one size across the site (13px); typed text is 16px on phones (no iOS zoom on focus)
-// and 13px in desktop forms. The header search keeps its larger, approved hint.
+// Owner 2026-10-24: hints are one size across the site. Since the lab "Thanh lịch tối giản" (03/11) that size is
+// the field's own 16px on every width.
 for (const width of [393, 1440])
 	test(`field hints are one size on every form at ${width}`, async ({
 		page,
@@ -111,28 +111,22 @@ for (const width of [393, 1440])
 		]) {
 			await page.goto(route);
 			await page.waitForTimeout(500);
-			const odd = await page.evaluate(
-				(desktop) =>
-					[...document.querySelectorAll("input, textarea")]
-						.filter(
-							(el) =>
-								el.getBoundingClientRect().width > 0 &&
-								!el.closest(".searchbar") &&
-								(el as HTMLInputElement).placeholder,
-						)
-						.flatMap((el) => {
-							const hint = getComputedStyle(el, "::placeholder").fontSize;
-							const text = getComputedStyle(el).fontSize;
-							const form = !!el.closest(".form-field");
-							const bad =
-								hint !== "13px" ||
-								(!desktop && text !== "16px") ||
-								(desktop && form && text !== "13px");
-							return bad
-								? [`${(el as HTMLInputElement).placeholder}: ${text}/${hint}`]
-								: [];
-						}),
-				width >= 1000,
+			// Lab "Thanh lịch tối giản" fields: the hint is the field's own 16px text, softened in colour, on every
+			// width (16px also stops iOS zooming into the field).
+			const odd = await page.evaluate(() =>
+				[...document.querySelectorAll("input, textarea")]
+					.filter(
+						(el) =>
+							el.getBoundingClientRect().width > 0 &&
+							(el as HTMLInputElement).placeholder,
+					)
+					.flatMap((el) => {
+						const hint = getComputedStyle(el, "::placeholder").fontSize;
+						const text = getComputedStyle(el).fontSize;
+						return hint !== "16px" || text !== "16px"
+							? [`${(el as HTMLInputElement).placeholder}: ${text}/${hint}`]
+							: [];
+					}),
 			);
 			expect(odd, route).toEqual([]);
 		}
