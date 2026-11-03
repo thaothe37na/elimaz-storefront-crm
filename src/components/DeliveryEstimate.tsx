@@ -1,10 +1,10 @@
 "use client";
-import { Check, ChevronRight, Truck } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useState } from "react";
 import {
 	deliveryRange,
 	type DeliveryEstimate as Estimate,
 } from "../features/catalog/delivery";
+import { Icon } from "./lab/Icon";
 import { money } from "./ProductCard";
 
 /** The date range is worked out in the browser (today's date), so the server-rendered page never disagrees. */
@@ -34,33 +34,27 @@ export function DeliveryEstimate({
 		freeShipThreshold && `Miễn phí giao từ ${money(freeShipThreshold)}`,
 		"Thanh toán khi nhận hàng",
 	].filter(Boolean);
+	// Lab buy perks row: truck, the date range (or nationwide delivery), the checks, an arrow to the shipping info.
 	return (
-		<div className="delivery-estimate">
-			<button
-				type="button"
-				className="delivery-estimate-open"
-				onClick={(e) => onOpen(e.currentTarget)}
-			>
-				<Truck aria-hidden="true" />
-				<span className="delivery-estimate-main">
-					{range ? (
-						<>
-							<b>Dự kiến nhận hàng:</b> <strong>{range}</strong>
-						</>
-					) : (
-						<b>Giao hàng toàn quốc</b>
-					)}
-				</span>
-				<ChevronRight aria-hidden="true" className="delivery-estimate-more" />
-			</button>
-			<ul>
-				{checks.map((c) => (
-					<li key={String(c)}>
-						<Check aria-hidden="true" />
-						{c}
-					</li>
-				))}
-			</ul>
-		</div>
+		<button
+			type="button"
+			className="delivery-estimate delivery-estimate-open"
+			onClick={(e) => onOpen(e.currentTarget)}
+		>
+			<Icon name="truck" />
+			<span>
+				<b>{range ? `Dự kiến nhận hàng: ${range}` : "Giao hàng toàn quốc"}</b>
+				<small>
+					{checks.map((c, i) => (
+						<Fragment key={String(c)}>
+							{i > 0 && " · "}
+							<Icon name="check" />
+							{c}
+						</Fragment>
+					))}
+				</small>
+			</span>
+			<Icon name="right" />
+		</button>
 	);
 }

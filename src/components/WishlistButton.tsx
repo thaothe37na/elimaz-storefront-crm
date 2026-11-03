@@ -8,12 +8,15 @@ export function WishlistButton({
 	name,
 	className = "",
 	withLabel = false,
+	bare = false,
 }: {
 	slug: string;
 	variantId?: string;
 	name: string;
 	className?: string;
 	withLabel?: boolean;
+	/** The icon alone (lab product page heart button). */
+	bare?: boolean;
 }) {
 	const list = useWishlist();
 	const [error, setError] = useState(false);
@@ -36,7 +39,9 @@ export function WishlistButton({
 			}}
 		>
 			{/* Lab hearts: the card's sits in a white circle (span), the product page's is a plain outlined button. */}
-			{withLabel ? (
+			{bare ? (
+				<Icon name="heart" />
+			) : withLabel ? (
 				<>
 					<Icon name="heart" />
 					<span>{saved ? "Đã yêu thích" : "Yêu thích"}</span>

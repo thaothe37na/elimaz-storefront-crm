@@ -1,5 +1,4 @@
 "use client";
-import { Star } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PublicVariant } from "../features/commerce/contracts";
 import {
@@ -12,24 +11,35 @@ import {
 	isHumanCheckCode,
 } from "../features/security/human-check";
 import { Dialog } from "./Dialog";
+import { Icon } from "./lab/Icon";
+import { StateBlock } from "./lab/StateBlock";
 import Link from "./SmartLink";
 
 type Review = ReviewSummary["reviews"][number];
 const fitLabel = { SMALL: "Chật", TRUE: "Vừa", LARGE: "Rộng" } as const;
-function Stars({ value, label }: { value: number; label?: string }) {
+function Stars({
+	value,
+	label,
+	small = false,
+}: {
+	value: number;
+	label?: string;
+	small?: boolean;
+}) {
+	// Lab stars: filled icons for the rounded score, outlined ones after it.
 	return (
 		<span
-			className="stars"
+			className={"stars" + (small ? " sm" : "")}
 			role="img"
 			aria-label={label ?? `${value} trên 5 sao`}
 		>
-			{[1, 2, 3, 4, 5].map((i) => (
-				<Star
-					key={i}
-					aria-hidden="true"
-					fill={i <= Math.round(value) ? "currentColor" : "none"}
-				/>
-			))}
+			{[1, 2, 3, 4, 5].map((i) =>
+				i <= Math.round(value) ? (
+					<Icon key={i} name="star" />
+				) : (
+					<Icon key={i} name="star" className="ico off" />
+				),
+			)}
 		</span>
 	);
 }
@@ -50,7 +60,9 @@ export function ProductReviews({
 	const [stars, setStars] = useState(0),
 		[open, setOpen] = useState(false),
 		[signedIn, setSignedIn] = useState<boolean | null>(null),
-		[state, setState] = useState<"idle" | "sending" | "sent" | string>("idle");
+		[state, setState] = useState<"idle" | "sending" | "sent" | string>("idle"),
+		[rating, setRating] = useState(0),
+		[fit, setFit] = useState("");
 	const trigger = useRef<HTMLButtonElement>(null);
 	useEffect(() => {
 		let live = true;
@@ -69,21 +81,30 @@ export function ProductReviews({
 	const fitTotal = summary
 		? summary.fit.SMALL + summary.fit.TRUE + summary.fit.LARGE
 		: 0;
+	const pct = (n: number) => (fitTotal ? Math.round((n / fitTotal) * 100) : 0);
+	// Lab reviews (rev): summary with the average and fit bars, star chips, the list; the form in a sheet.
 	return (
 		<section
 			id="danh-gia"
-			className="product-reviews shell-container"
+			className="sec wrapx rev product-reviews"
 			aria-labelledby="reviews-heading"
 		>
-			<div className="section-head">
-				<h2 id="reviews-heading">Đánh giá sản phẩm</h2>
+			<div className="sec-h">
+				<div>
+					<span className="eyebrow">Khách đã mua nói gì</span>
+					<h2 className="h-disp" id="reviews-heading">
+						Đánh giá sản phẩm
+					</h2>
+				</div>
 				{signedIn ? (
 					<button
 						type="button"
 						ref={trigger}
-						className="text-link"
+						className="btn btn-line sm"
 						onClick={() => {
 							setState("idle");
+							setRating(0);
+							setFit("");
 							setOpen(true);
 						}}
 					>
@@ -91,7 +112,7 @@ export function ProductReviews({
 					</button>
 				) : signedIn === false && accounts ? (
 					<Link
-						className="text-link"
+						className="btn btn-line sm"
 						href={
 							"/tai-khoan/dang-nhap?next=" +
 							encodeURIComponent("/san-pham/" + slug)
@@ -102,47 +123,51 @@ export function ProductReviews({
 				) : null}
 			</div>
 			{failed ? (
-				<p className="muted">Chưa tải được đánh giá.</p>
+				<div className="warnbox" role="alert">
+					<Icon name="info" />
+					<span>Chưa tải được đánh giá.</span>
+				</div>
 			) : !summary ? (
 				<p className="muted" role="status">
 					Đang tải đánh giá…
 				</p>
 			) : !summary.count ? (
-				<div className="reviews-empty">
-					<p>Chưa có đánh giá cho sản phẩm này.</p>
-					<p className="muted">
-						Khách đã nhận hàng có thể chia sẻ cảm nhận về chất liệu và độ vừa
-						size.
-					</p>
-				</div>
+				<StateBlock
+					icon="star"
+					className="reviews-empty"
+					title="Chưa có đánh giá cho sản phẩm này."
+					text="Khách đã nhận hàng có thể chia sẻ cảm nhận về chất liệu và độ vừa size."
+				/>
 			) : (
 				<>
-					<div className="reviews-summary">
-						<div>
-							<strong>{summary.average?.toFixed(1)}</strong>
+					<div className="rev-sum reviews-summary">
+						<div className="avg">
+							<b className="h-disp">
+								{summary.average?.toLocaleString("vi-VN", {
+									minimumFractionDigits: 1,
+									maximumFractionDigits: 1,
+								})}
+							</b>
 							<Stars value={summary.average ?? 0} />
-							<span className="muted">{summary.count} đánh giá</span>
+							<span>{summary.count} đánh giá</span>
 						</div>
-						<div className="fit-scale" aria-label="Độ vừa size theo đánh giá">
+						<div
+							className="fit fit-scale"
+							aria-label="Độ vừa size theo đánh giá"
+						>
 							{(Object.keys(fitLabel) as Review["fit"][]).map((k) => (
 								<div key={k}>
 									<span>{fitLabel[k]}</span>
-									<span className="fit-bar">
-										<span
-											style={{
-												width: fitTotal
-													? `${(summary.fit[k] / fitTotal) * 100}%`
-													: 0,
-											}}
-										/>
-									</span>
-									<span>{summary.fit[k]}</span>
+									<i>
+										<b style={{ width: `${pct(summary.fit[k])}%` }} />
+									</i>
+									<span>{pct(summary.fit[k])}%</span>
 								</div>
 							))}
 						</div>
 					</div>
 					<div
-						className="review-filters"
+						className="chips review-filters"
 						role="group"
 						aria-label="Lọc theo số sao"
 					>
@@ -150,6 +175,7 @@ export function ProductReviews({
 							<button
 								type="button"
 								key={n}
+								className="chip"
 								aria-pressed={stars === n}
 								onClick={() => setStars(n)}
 							>
@@ -157,26 +183,26 @@ export function ProductReviews({
 							</button>
 						))}
 					</div>
-					<ul className="review-list">
+					<div className="rev-list review-list">
 						{shown.map((r) => (
-							<li key={r.id}>
-								<div className="review-head">
-									<Stars value={r.rating} />
-									<strong>{r.authorName}</strong>
-									<span className="verified">Đã mua hàng</span>
+							<article key={r.id} className="ri">
+								<div className="ri-h">
+									<Stars value={r.rating} small />
+									<b>{r.authorName}</b>
+									<span className="ok">Đã mua hàng</span>
 								</div>
-								<p className="review-meta">
+								<small>
 									{r.color} / {r.size} · {fitLabel[r.fit]}
 									{r.heightCm ? ` · Cao ${r.heightCm} cm` : ""}
 									{r.weightKg ? ` · ${r.weightKg} kg` : ""}
-								</p>
+								</small>
 								<p>{r.body}</p>
-							</li>
+							</article>
 						))}
 						{!shown.length && (
-							<li className="muted">Chưa có đánh giá {stars} sao.</li>
+							<p className="muted">Chưa có đánh giá {stars} sao.</p>
 						)}
-					</ul>
+					</div>
 				</>
 			)}
 			<Dialog
@@ -184,21 +210,38 @@ export function ProductReviews({
 				open={open}
 				onOpenChange={setOpen}
 				returnFocusRef={trigger}
-			>
-				{state === "sent" ? (
-					<div className="inline-state" role="status">
-						<h3>Cảm ơn bạn đã đánh giá</h3>
-						<p>Đánh giá sẽ hiển thị sau khi ELIMAZ kiểm duyệt.</p>
+				variant={state === "sent" ? "dialog" : "standard"}
+				footer={
+					state === "sent" ? (
 						<button
 							type="button"
-							className="button secondary"
+							className="btn btn-dark wide"
 							onClick={() => setOpen(false)}
 						>
 							Đóng
 						</button>
-					</div>
+					) : (
+						<button
+							className="btn btn-dark wide"
+							type="submit"
+							form="review-form"
+							disabled={state === "sending"}
+						>
+							{state === "sending" ? "Đang gửi…" : "Gửi đánh giá"}
+						</button>
+					)
+				}
+			>
+				{state === "sent" ? (
+					<StateBlock
+						icon="check"
+						role="status"
+						title="Cảm ơn bạn đã đánh giá"
+						text="Đánh giá sẽ hiển thị sau khi ELIMAZ kiểm duyệt."
+					/>
 				) : (
 					<form
+						id="review-form"
 						className="review-form"
 						onSubmit={async (e) => {
 							e.preventDefault();
@@ -249,43 +292,68 @@ export function ProductReviews({
 							);
 						}}
 					>
-						<p className="review-product">{name}</p>
+						<p className="muted sm">{name}</p>
 						<fieldset>
-							<legend>Chấm điểm</legend>
-							<div className="rating-input">
-								{[5, 4, 3, 2, 1].map((n) => (
-									<label key={n}>
-										<input type="radio" name="rating" value={n} required />
-										{n} sao
+							<legend>
+								<h3>Chấm điểm</h3>
+							</legend>
+							<div className="stars pick">
+								{[1, 2, 3, 4, 5].map((n) => (
+									<label key={n} className={"tap" + (n <= rating ? " on" : "")}>
+										<input
+											type="radio"
+											className="sr-only"
+											name="rating"
+											value={n}
+											required
+											checked={rating === n}
+											onChange={() => setRating(n)}
+										/>
+										<Icon name="star" />
+										<span className="sr-only">{n} sao</span>
 									</label>
 								))}
 							</div>
 						</fieldset>
 						<fieldset>
-							<legend>Độ vừa size</legend>
-							<div className="rating-input">
+							<legend>
+								<h3>Độ vừa size</h3>
+							</legend>
+							<div className="seg2">
 								{(Object.keys(fitLabel) as Review["fit"][]).map((k) => (
-									<label key={k}>
-										<input type="radio" name="fit" value={k} required />
+									<label key={k} className={fit === k ? "on" : undefined}>
+										<input
+											type="radio"
+											className="sr-only"
+											name="fit"
+											value={k}
+											required
+											checked={fit === k}
+											onChange={() => setFit(k)}
+										/>
 										{fitLabel[k]}
 									</label>
 								))}
 							</div>
 						</fieldset>
-						<div className="form-field">
-							<label htmlFor="reviewVariant">Màu / size đã mua</label>
-							<select id="reviewVariant" name="variantId" required>
-								{variants.map((v) => (
-									<option key={v.id} value={v.id}>
-										{v.color} / {v.size}
-									</option>
-								))}
-							</select>
-						</div>
-						<div className="field-pair">
-							<div className="form-field">
-								<label htmlFor="reviewHeight">Chiều cao (cm)</label>
+						<label className="fld2">
+							<span>Màu / size đã mua</span>
+							<span className="select-wrap">
+								<select id="reviewVariant" name="variantId" required>
+									{variants.map((v) => (
+										<option key={v.id} value={v.id}>
+											{v.color} / {v.size}
+										</option>
+									))}
+								</select>
+								<Icon name="down" />
+							</span>
+						</label>
+						<div className="two">
+							<label className="fld2">
+								<span>Chiều cao (cm)</span>
 								<input
+									className="inp"
 									id="reviewHeight"
 									name="heightCm"
 									placeholder="Ví dụ: 158"
@@ -294,10 +362,11 @@ export function ProductReviews({
 									max={200}
 									inputMode="numeric"
 								/>
-							</div>
-							<div className="form-field">
-								<label htmlFor="reviewWeight">Cân nặng (kg)</label>
+							</label>
+							<label className="fld2">
+								<span>Cân nặng (kg)</span>
 								<input
+									className="inp"
 									id="reviewWeight"
 									name="weightKg"
 									placeholder="Ví dụ: 52"
@@ -306,11 +375,12 @@ export function ProductReviews({
 									max={150}
 									inputMode="numeric"
 								/>
-							</div>
+							</label>
 						</div>
-						<div className="form-field">
-							<label htmlFor="reviewBody">Cảm nhận</label>
+						<label className="fld2">
+							<span>Cảm nhận</span>
 							<textarea
+								className="inp ta"
 								id="reviewBody"
 								name="body"
 								placeholder="Chất liệu, độ vừa size, màu ngoài đời so với ảnh…"
@@ -318,15 +388,12 @@ export function ProductReviews({
 								maxLength={1000}
 								required
 							/>
-						</div>
+						</label>
 						{state !== "idle" && state !== "sending" && (
-							<p className="field-error" role="alert">
+							<p className="ferr field-error" role="alert">
 								{state}
 							</p>
 						)}
-						<button className="button full" disabled={state === "sending"}>
-							{state === "sending" ? "Đang gửi…" : "Gửi đánh giá"}
-						</button>
 					</form>
 				)}
 			</Dialog>

@@ -1,6 +1,6 @@
 import type { SizeChart } from "../features/catalog/size-charts";
 
-/** The shop's size chart for a department, highlighting the size the shopper picked. */
+/** The shop's size chart for a department, highlighting the size the shopper picked (lab table .stbl). */
 export function SizeChartTable({
 	chart,
 	selected,
@@ -11,8 +11,8 @@ export function SizeChartTable({
 	const current = (size: string) => (selected === size ? "true" : undefined);
 	if (chart.byHeight)
 		return (
-			<div className="size-chart">
-				<table>
+			<div className="tblx size-chart">
+				<table className="stbl">
 					<caption>
 						Bảng size {chart.title.toLowerCase()} theo chiều cao – cân nặng
 					</caption>
@@ -31,7 +31,11 @@ export function SizeChartTable({
 								<tr
 									key={`${row.size}-${row.height}`}
 									aria-current={current(row.size)}
-									className={first ? "size-chart-group" : undefined}
+									className={
+										[first && "size-chart-group", current(row.size) && "on"]
+											.filter(Boolean)
+											.join(" ") || undefined
+									}
 								>
 									{first && (
 										<th scope="rowgroup" rowSpan={span}>
@@ -46,7 +50,7 @@ export function SizeChartTable({
 					</tbody>
 				</table>
 				{chart.body && (
-					<table>
+					<table className="stbl">
 						<caption>Số đo cơ thể · đơn vị cm</caption>
 						<thead>
 							<tr>
@@ -60,7 +64,11 @@ export function SizeChartTable({
 						</thead>
 						<tbody>
 							{Object.entries(chart.body.rows).map(([size, values]) => (
-								<tr key={size} aria-current={current(size)}>
+								<tr
+									key={size}
+									aria-current={current(size)}
+									className={current(size) && "on"}
+								>
 									<th scope="row">{size}</th>
 									{values.map((v, i) => (
 										<td key={chart.body?.columns[i]}>{v}</td>
@@ -73,8 +81,8 @@ export function SizeChartTable({
 			</div>
 		);
 	return (
-		<div className="size-chart">
-			<table>
+		<div className="tblx size-chart">
+			<table className="stbl">
 				<caption>
 					Bảng size {chart.title.toLowerCase()} · đơn vị {chart.unit}
 				</caption>
@@ -89,7 +97,11 @@ export function SizeChartTable({
 				</thead>
 				<tbody>
 					{Object.entries(chart.rows).map(([size, value]) => (
-						<tr key={size} aria-current={current(size)}>
+						<tr
+							key={size}
+							aria-current={current(size)}
+							className={current(size) && "on"}
+						>
 							<th scope="row">{size}</th>
 							<td>
 								{value} {chart.unit}

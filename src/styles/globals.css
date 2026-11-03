@@ -212,36 +212,6 @@ textarea:focus-visible {
 .state-icon.success {
 	color: var(--success);
 }
-.disclosure {
-	border-bottom: 1px solid var(--rule);
-}
-.disclosure > summary {
-	cursor: pointer;
-	min-height: 52px;
-	padding: 16px 0;
-	font-weight: 500;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	list-style: none;
-	font-size: 13px;
-}
-.disclosure > summary::after {
-	content: "+";
-	color: var(--brand);
-	font-size: 20px;
-}
-.disclosure[open] > summary::after {
-	content: "−";
-}
-.disclosure > summary::-webkit-details-marker {
-	display: none;
-}
-.disclosure > div {
-	padding-bottom: 20px;
-	font-size: 12px;
-	color: var(--muted);
-}
 .stage-banner {
 	background: var(--ink);
 	color: var(--paper);
@@ -263,15 +233,6 @@ textarea:focus-visible {
 }
 .page-heading {
 	padding-bottom: 24px;
-}
-.breadcrumbs {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	font-size: 11px;
-	line-height: 1.65;
-	color: var(--muted);
-	margin-bottom: 20px;
 }
 .loading-line {
 	min-height: 160px;
@@ -415,373 +376,10 @@ textarea:focus-visible {
 	background: #d9c7c1;
 }
 /* Phones: one scrollable row instead of wrapping chips onto a second line. */
-.product-page {
-	padding-top: 15px;
-}
-.product-page > .breadcrumbs {
-	font-size: 10px;
-	margin-bottom: 15px;
-}
-.product-detail-layout {
-	display: grid;
-	gap: 24px;
-}
-.product-gallery-track {
-	display: flex;
-	overflow-x: auto;
-	scroll-snap-type: x mandatory;
-	scrollbar-width: none;
-	overscroll-behavior-x: contain;
-}
-.gallery-slide {
-	position: relative;
-	flex: 0 0 100%;
-	aspect-ratio: 4 / 5;
-	max-height: 760px;
-	scroll-snap-align: start;
-	background: var(--surface);
-}
-.gallery-slide img {
-	object-fit: cover;
-}
-.gallery-controls {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 10px;
-	font-size: 10px;
-}
-.gallery-thumbnails {
-	display: flex;
-	gap: 8px;
-}
-.gallery-thumbnails button {
-	width: 48px;
-	background: none;
-	padding: 0;
-	border: 0;
-	text-align: left;
-}
-.gallery-thumbnails img {
-	width: 48px;
-	height: 60px;
-	object-fit: cover;
-	padding: 1px;
-	border: 1px solid var(--rule);
-}
-.gallery-thumbnails button[aria-pressed="true"] img {
-	border-color: var(--brand);
-}
 /* Hover shows the photo in the main view (ProductGallery peek); mark which thumbnail is being shown. */
-@media (hover: hover) and (pointer: fine) {
-	.gallery-thumbnails button:hover img {
-		border-color: var(--muted);
-	}
-}
-.zoom-sheet {
-	display: flex;
-	flex-direction: column;
-	gap: 22px;
-}
-.zoom-surface {
-	max-height: 74dvh;
-	overflow: auto;
-	background: var(--surface);
-}
-.zoom-image {
-	width: 100%;
-	height: auto;
-	max-height: 74dvh;
-	object-fit: contain;
-}
-.zoom-surface.zoomed .zoom-image {
-	width: 200%;
-	max-width: none;
-	max-height: none;
-	object-fit: initial;
-}
-.zoom-caption {
-	font-size: 12px;
-	color: var(--muted);
-}
-.zoom-colors {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-}
-.zoom-colors button {
-	min-height: 44px;
-	padding: 6px 16px;
-	border: 1px solid var(--rule);
-	background: var(--paper);
-	font-size: 12px;
-}
-.zoom-colors button[aria-pressed="true"] {
-	border-color: var(--brand);
-}
-.gallery-missing {
-	display: grid;
-	place-items: center;
-	min-height: 300px;
-	background: var(--surface);
-	color: var(--muted);
-	font-size: 12px;
-}
-.product-panel {
-	display: grid;
-	gap: 22px;
-	align-content: start;
-}
-.product-panel h1 {
-	font: 500 23px / 1.4 var(--font-body);
-}
-.product-price {
-	font-size: 20px;
-	font-weight: 600;
-	color: var(--brand);
-	margin-top: -10px;
-}
-.variant-section {
-	display: grid;
-	gap: 12px;
-	font-size: 12px;
-}
-.color-choices {
-	display: flex;
-	gap: 10px;
-	flex-wrap: wrap;
-}
-.color-choices button {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-height: 44px;
-	padding: 10px 12px;
-	border: 1px solid var(--rule);
-	font-size: 11px;
-	background: var(--paper);
-}
-.color-choices button[aria-pressed="true"] {
-	border-color: var(--brand);
-}
-.color-choices span {
-	width: 14px;
-	height: 14px;
-	border: 1px solid var(--rule);
-}
-.size-choices {
-	display: flex;
-	gap: 10px;
-	flex-wrap: wrap;
-}
-.size-choices button {
-	min-width: 46px;
-	min-height: 46px;
-	border: 1px solid var(--rule);
-	background: var(--paper);
-	font-size: 12px;
-}
-.size-choices button[aria-pressed="true"] {
-	background: var(--brand);
-	color: var(--paper);
-	border-color: var(--brand);
-}
-.size-choices .sold-out {
-	text-decoration: line-through;
-	color: var(--muted);
-}
-.product-quantity {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	border-top: 1px solid var(--rule);
-	padding-top: 16px;
-	font-size: 12px;
-}
-.quantity-control {
-	display: flex;
-	align-items: center;
-	border: 1px solid var(--rule);
-	height: 44px;
-}
-.quantity-control .icon-button {
-	min-width: 40px;
-	min-height: 40px;
-}
-.quantity-control span {
-	min-width: 22px;
-	text-align: center;
-	font-size: 12px;
-}
-.size-help {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	min-height: 32px;
-	margin-top: 4px;
-	font-size: 11px;
-	color: var(--muted);
-}
-.size-help svg {
-	width: 12px;
-	height: 12px;
-}
-.product-services {
-	display: flex;
-	flex-direction: column;
-	border-block: 1px solid var(--rule);
-}
-.product-services button {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-	padding: 15px 0;
-	text-align: left;
-	background: none;
-	border: 0;
-	font-size: 12px;
-	line-height: 1.5;
-}
-.product-services button + button {
-	border-top: 1px solid var(--rule);
-}
-.product-services button > span {
-	flex: 1;
-}
-.product-services button > svg:last-child {
-	width: 14px;
-	height: 14px;
-}
-.product-services small {
-	display: block;
-	font-size: 11px;
-	color: var(--muted);
-	margin-top: 3px;
-}
-.product-help {
-	background: var(--surface);
-	padding: 18px;
-	font-size: 12px;
-}
-.product-help strong {
-	font-weight: 600;
-}
-.product-help p {
-	color: var(--muted);
-	font-size: 12px;
-	margin: 6px 0 12px;
-}
-.product-help a {
-	display: inline-block;
-	margin-right: 20px;
-	font-size: 12px;
-	color: var(--brand);
-	text-decoration: underline;
-	text-underline-offset: 4px;
-}
-.product-information {
-	margin-top: 36px;
-}
 /* Inside the layout grid (24px gap) on phones: same 36px as before the desktop change. */
-.product-detail-layout > .product-information {
-	margin-top: 12px;
-}
-.product-information .product-care-disclosure:last-child {
-	border-bottom: 0;
-}
-.product-information dl {
-	margin: 0 0 12px;
-	max-width: 720px;
-}
 /* Shop-entered description from Nhanh (plain text paragraphs) above the facts table, as in the design. */
-.product-description {
-	max-width: 720px;
-	margin: 0 0 16px;
-	color: var(--muted);
-	font-size: 13px;
-	line-height: 1.7;
-}
-.product-description p {
-	margin: 0 0 8px;
-}
-.product-information dl > div {
-	display: grid;
-	grid-template-columns: 110px minmax(0, 1fr);
-	gap: 16px;
-	padding: 13px 0;
-	border-bottom: 1px solid var(--rule);
-	font-size: 12px;
-}
-.product-information dt {
-	color: var(--muted);
-}
-.product-information dd {
-	margin: 0;
-	color: var(--ink);
-}
-@media (min-width: 1000px) {
-	.product-information dl > div {
-		grid-template-columns: 140px minmax(0, 1fr);
-		padding: 16px 0;
-		font-size: 13px;
-	}
-}
-.related-products .section-head {
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 8px;
-	margin-bottom: 20px;
-}
-@media (min-width: 640px) {
-	.related-products .section-head {
-		flex-direction: row;
-		align-items: center;
-	}
-}
 /* Policy bottom sheet / drawer (ShippingInfo, ReturnInfo). */
-.policy-sheet {
-	display: flex;
-	flex-direction: column;
-	gap: 22px;
-}
-.policy-sheet-lead {
-	display: flex;
-	gap: 14px;
-	align-items: flex-start;
-	background: var(--surface);
-	padding: 20px;
-}
-.policy-sheet-lead > svg {
-	width: 25px;
-	height: 25px;
-	color: var(--brand);
-	margin-top: 3px;
-	flex: none;
-}
-.policy-sheet-lead .kicker {
-	font-size: 8px;
-	font-weight: 600;
-}
-.policy-sheet-lead h3 {
-	font: 500 19px / 1.45 var(--font-body);
-	margin-top: 7px;
-}
-.policy-sheet-content section {
-	padding: 17px 0;
-	border-bottom: 1px solid var(--rule);
-}
-.policy-sheet-content h3 {
-	font: 500 13px var(--font-body);
-	margin-bottom: 8px;
-}
-.policy-sheet-content p {
-	font-size: 12px;
-	line-height: 1.85;
-	color: var(--muted);
-}
-.policy-sheet .text-link {
-	align-self: flex-start;
-}
 .cart-layout {
 	display: grid;
 	gap: 32px;
@@ -823,13 +421,6 @@ textarea:focus-visible {
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-}
-.cart-item-actions .quantity-control {
-	height: 34px;
-}
-.cart-item-actions .quantity-control .icon-button {
-	min-width: 32px;
-	min-height: 32px;
 }
 .cart-remove-link {
 	border: 0;
@@ -875,103 +466,11 @@ textarea:focus-visible {
 	gap: 24px;
 }
 @media (min-width: 1000px) {
-	.shell-container.product-page,
-	.shell-container.product-page ~ .shell-container {
-		width: min(1360px, 100%);
-	}
-	.product-page > .breadcrumbs {
-		padding-block: 13px;
-		margin-bottom: 0;
-	}
-	.product-detail-layout {
-		gap: 56px;
-		align-items: start;
-	}
 	/* Product details sit right under the photos in the left column while the buy panel runs down the right
 	   (owner 2026-10-25: with one photo the left side was left empty until the long panel ended). */
-	.product-detail-layout {
-		grid-template-areas:
-			"gallery panel"
-			"info panel";
-		grid-template-rows: auto 1fr;
-		row-gap: 40px;
-	}
-	.product-detail-layout > .product-gallery {
-		grid-area: gallery;
-	}
 	/* Gallery (owner 27/10, layout B): thumbnails in a column left of the photo, and the photo shown whole at 2:3 as
 	   tall as the window under the pinned header allows, so one short scroll shows all of it beside the buy button.
 	   The width cap keeps photo + thumbnails + 360px panel inside the 48px page padding on narrow, tall windows. */
-	.product-page {
-		--photo-h: min(
-			clamp(480px, calc(100dvh - 160px), 860px),
-			calc((min(1360px, 100vw) - 96px - 20px - 70px - 56px - 360px) * 3 / 2)
-		);
-		--photo-w: calc(var(--photo-h) * 2 / 3);
-		--gallery-w: var(--photo-w);
-	}
-	.product-page:has(.product-gallery.with-thumbnails) {
-		--gallery-w: calc(var(--photo-w) + 70px);
-	}
-	.product-detail-layout {
-		grid-template-columns: var(--gallery-w) minmax(360px, 520px);
-		justify-content: center;
-	}
-	.product-page > .breadcrumbs {
-		width: calc(var(--gallery-w) + 56px + 520px);
-		max-width: 100%;
-		margin-inline: auto;
-	}
-	.product-gallery.with-thumbnails {
-		display: grid;
-		grid-template-columns: 56px var(--photo-w);
-		grid-template-areas: "thumbnails photo";
-		column-gap: 14px;
-		align-items: start;
-	}
-	.product-gallery-track {
-		grid-area: photo;
-		width: var(--photo-w);
-	}
-	.gallery-slide {
-		aspect-ratio: auto;
-		height: var(--photo-h);
-		max-height: none;
-	}
-	.gallery-dots {
-		display: none;
-	}
-	.gallery-thumbnails {
-		grid-area: thumbnails;
-		flex-direction: column;
-		max-height: var(--photo-h);
-		overflow-y: auto;
-		scrollbar-width: none;
-	}
-	.gallery-thumbnails button,
-	.gallery-thumbnails img {
-		width: 56px;
-	}
-	.gallery-thumbnails img {
-		height: 84px;
-	}
-	.gallery-missing {
-		width: var(--photo-w);
-		height: var(--photo-h);
-	}
-	.product-panel {
-		grid-area: panel;
-		position: sticky;
-		top: 24px;
-	}
-	.product-panel h1 {
-		font-size: 28px;
-	}
-	.product-detail-layout > .product-information {
-		grid-area: info;
-		margin-top: 0;
-		align-self: start;
-	}
 	.cart-layout {
 		grid-template-columns: minmax(0, 1fr) 400px;
 		gap: 64px;
@@ -1462,10 +961,6 @@ main:focus {
 .result-disclosures {
 	border-top: 1px solid var(--rule);
 }
-.result-disclosures .disclosure > summary {
-	font-size: 14px;
-	min-height: 56px;
-}
 .result-detail {
 	display: flex;
 	flex-direction: column;
@@ -1670,9 +1165,6 @@ input[type="search"]::-webkit-search-results-button {
 	line-height: 1.9;
 	color: var(--muted);
 }
-.collection-detail > .breadcrumbs {
-	margin-bottom: var(--space-lg);
-}
 @media (min-width: 1000px) {
 	.collection-editorial-note {
 		padding: 56px 0 var(--space-xl);
@@ -1726,294 +1218,7 @@ input[type="search"]::-webkit-search-results-button {
 	}
 }
 /* PDP size/policy/dock composition from the approved product and density layers. */
-.product-code {
-	font-size: 11px;
-	color: var(--muted);
-	letter-spacing: 0.06em;
-}
 /* Meta line under the product title: "Mã: ECV26.002 ⧉ · ★ 4,8 (12 đánh giá)" (SHEIN-style, 2026-10-24). */
-.product-meta {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 2px 14px;
-	/* Sits right under the title, inside the panel's 22px grid gap. */
-	margin-top: -18px;
-	font-size: 12px;
-	color: var(--muted);
-}
-.copy-code {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	min-height: 32px;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: var(--muted);
-	font: 12px var(--font-body);
-	cursor: pointer;
-}
-.copy-code b {
-	font-weight: 500;
-	color: var(--ink);
-	letter-spacing: 0.02em;
-}
-.copy-code svg {
-	width: 14px;
-	height: 14px;
-	color: var(--muted);
-	transition: color 120ms;
-}
-.copy-code:hover svg,
-.copy-code:focus-visible svg {
-	color: var(--brand);
-}
-.copy-code span {
-	color: var(--success);
-	font-weight: 500;
-}
-.copy-code span:empty {
-	display: none;
-}
-.product-sticky-buy {
-	display: none;
-}
-.size-guide {
-	display: grid;
-	gap: 22px;
-	color: var(--ink);
-}
-.size-product-context {
-	display: grid;
-	grid-template-columns: 64px minmax(0, 1fr);
-	gap: 16px;
-	align-items: center;
-}
-.size-product-context img {
-	object-fit: cover;
-	width: 64px;
-	height: 85px;
-}
-.size-product-context strong {
-	display: block;
-	font-size: 13px;
-	font-weight: 500;
-}
-.size-product-context small {
-	display: block;
-	font-size: 11px;
-	color: var(--muted);
-	margin-top: 6px;
-}
-.size-guide-tabs {
-	display: flex;
-	gap: 20px;
-	border-bottom: 1px solid var(--rule);
-}
-.size-guide-tabs button {
-	border-bottom: 2px solid transparent;
-	padding: 10px 0;
-	font-size: 12px;
-	min-height: 44px;
-}
-.size-guide-tabs [aria-pressed="true"] {
-	border-color: var(--brand);
-	color: var(--brand);
-}
-.size-guide-pending {
-	background: var(--surface);
-	padding: 18px;
-	display: grid;
-	gap: 10px;
-}
-.size-guide-pending h3 {
-	font: 500 14px / 1.6 var(--font-body);
-}
-.size-guide-pending p,
-.size-guide-note {
-	font-size: 12px;
-	line-height: 1.8;
-	color: var(--muted);
-}
-.size-table-scroll {
-	max-width: 100%;
-	overflow-x: auto;
-}
-.size-table-scroll table {
-	width: 100%;
-	border-collapse: collapse;
-	font-size: 12px;
-}
-.size-table-scroll caption {
-	text-align: left;
-	color: var(--muted);
-	font-size: 11px;
-	padding-bottom: 12px;
-}
-.size-table-scroll th,
-.size-table-scroll td {
-	border: 1px solid var(--rule);
-	padding: 12px 10px;
-	text-align: center;
-	font-weight: 400;
-	white-space: nowrap;
-}
-.size-table-scroll th {
-	background: var(--surface);
-}
-.size-table-scroll th:first-child {
-	text-align: left;
-}
-.measurement-steps {
-	display: grid;
-	gap: 22px;
-}
-.measurement-steps > section {
-	display: grid;
-	grid-template-columns: 32px minmax(0, 1fr);
-	gap: 14px;
-}
-.measurement-steps > section > span {
-	font-family: var(--font-display);
-	color: var(--brand);
-	font-size: 24px;
-}
-.measurement-steps h3 {
-	font: 500 13px / 1.6 var(--font-body);
-	margin-bottom: 6px;
-}
-.measurement-steps p {
-	font-size: 12px;
-	line-height: 1.9;
-	color: var(--muted);
-}
-@media (max-width: 999px) {
-	.product-sticky-buy {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
-		position: fixed;
-		bottom: 0;
-		left: 0;
-		right: 0;
-		z-index: 35;
-		padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-		border-top: 1px solid var(--rule);
-		background: var(--paper);
-	}
-	.product-sticky-buy > div {
-		display: grid;
-		gap: 3px;
-		min-width: 0;
-	}
-	.product-sticky-buy small {
-		color: var(--muted);
-		font-size: 10px;
-	}
-	.product-sticky-buy strong {
-		font-size: 14px;
-	}
-	.product-sticky-buy button {
-		min-height: 46px;
-		font-size: 12px;
-		padding-inline: 20px;
-	}
-	main:has(.product-page) {
-		padding-bottom: calc(78px + env(safe-area-inset-bottom));
-	}
-}
-.gallery-zoom-target {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	cursor: zoom-in;
-}
-.gallery-image-error {
-	position: absolute;
-	inset: 0;
-	display: grid;
-	align-content: center;
-	justify-items: center;
-	gap: 18px;
-	padding: 24px;
-	background: var(--surface);
-	color: var(--muted);
-	font-size: 12px;
-}
-.product-care-disclosure {
-	margin-top: 20px;
-	font-size: 12px;
-}
-.product-care-disclosure summary {
-	cursor: pointer;
-	color: var(--ink);
-}
-.product-care-disclosure p {
-	margin-top: 12px;
-}
-.product-purchase-guide {
-	display: grid;
-	gap: 18px;
-}
-.product-purchase-guide summary {
-	cursor: pointer;
-	font-weight: 500;
-}
-.product-purchase-guide p {
-	margin-top: 12px;
-	font-size: 12px;
-	color: var(--muted);
-}
-.gallery-counter {
-	position: absolute;
-	bottom: 12px;
-	right: 12px;
-	background: var(--paper);
-	padding: 4px 9px;
-	border-radius: 20px;
-	color: var(--ink);
-	font-size: 10px;
-	pointer-events: none;
-}
-.gallery-dots {
-	min-height: 30px;
-	gap: 0;
-}
-.gallery-dots > button {
-	width: 28px;
-	height: 30px;
-	display: grid;
-	place-items: center;
-	padding: 0;
-}
-.gallery-dots > button > span {
-	display: block;
-	width: 5px;
-	height: 5px;
-	border-radius: 50%;
-	background: var(--tint);
-}
-.gallery-dots > button[aria-current="true"] > span {
-	width: 18px;
-	border-radius: 4px;
-	background: var(--brand);
-}
-@media (max-width: 999px) {
-	.product-gallery {
-		margin-inline: -16px;
-		min-width: 0;
-	}
-	.gallery-thumbnails {
-		padding-inline: 16px;
-	}
-}
-.product-sticky-buy .button {
-	flex: 1;
-	min-width: 0;
-}
 .cart-image-placeholder {
 	width: 100%;
 	min-height: 130px;
@@ -2864,12 +2069,6 @@ input[type="search"]::-webkit-search-results-button {
 	font-size: 12px;
 	color: var(--muted);
 }
-.support-case .disclosure {
-	border-top: 0;
-}
-.support-case .disclosure > summary {
-	font-size: 14px;
-}
 .support-detail {
 	display: flex;
 	flex-direction: column;
@@ -3003,21 +2202,10 @@ input[type="search"]::-webkit-search-results-button {
 	font-size: 25px;
 	margin-bottom: 16px;
 }
-.policy-layout article p,
-.reading-page .disclosure p {
+.policy-layout article p {
 	font-size: 13px;
 	line-height: 1.95;
 	color: var(--muted);
-}
-.policy-layout .disclosure {
-	scroll-margin-top: 25px;
-}
-.policy-layout .disclosure > summary,
-.faq-group .disclosure > summary {
-	font-size: 14px;
-	font-weight: 400;
-	line-height: 1.8;
-	gap: 20px;
 }
 @media (min-width: 1000px) {
 	.policy-layout {
@@ -3460,25 +2648,6 @@ input[type="search"]::-webkit-search-results-button {
 		transform: rotate(-5deg);
 	}
 }
-.model-note {
-	font-size: 11px;
-	color: var(--muted);
-	margin-top: 8px;
-}
-.product-care {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	margin-top: 12px;
-	font-size: 12px;
-	color: var(--ink);
-}
-.product-care ul {
-	list-style: disc;
-	padding-left: 18px;
-	color: var(--muted);
-	line-height: 1.9;
-}
 .freeship-progress {
 	display: flex;
 	flex-direction: column;
@@ -3503,18 +2672,6 @@ input[type="search"]::-webkit-search-results-button {
 	}
 }
 /* Wishlist (spec 22/Q02). */
-.buy-row {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) 50px;
-	gap: 10px;
-}
-.pdp-wishlist {
-	min-height: 48px;
-	border: 1px solid var(--rule);
-}
-.pdp-wishlist[aria-pressed="true"] {
-	color: var(--brand);
-}
 .wishlist-page {
 	display: flex;
 	flex-direction: column;
@@ -3530,154 +2687,6 @@ input[type="search"]::-webkit-search-results-button {
 	font-size: 12px;
 }
 /* Reviews (spec 22/Q02). */
-.product-reviews {
-	display: flex;
-	flex-direction: column;
-	gap: 18px;
-	padding-block: 24px;
-}
-.product-reviews .section-head h2 {
-	font-size: 27px;
-}
-.reviews-empty {
-	padding: 20px;
-	background: var(--surface);
-	font-size: 13px;
-}
-.reviews-empty p + p {
-	margin-top: 6px;
-	font-size: 12px;
-}
-.stars {
-	display: inline-flex;
-	gap: 2px;
-	color: var(--brand);
-}
-.stars svg {
-	width: 14px;
-	height: 14px;
-}
-.reviews-summary {
-	display: grid;
-	gap: 20px;
-	padding: 20px;
-	background: var(--surface);
-}
-.reviews-summary > div:first-child {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-}
-.reviews-summary strong {
-	font: 32px var(--font-display);
-}
-.fit-scale {
-	display: grid;
-	gap: 8px;
-	font-size: 12px;
-}
-.fit-scale > div {
-	display: grid;
-	grid-template-columns: 48px minmax(0, 1fr) 28px;
-	align-items: center;
-	gap: 10px;
-}
-.fit-bar {
-	height: 4px;
-	background: var(--rule);
-}
-.fit-bar > span {
-	display: block;
-	height: 100%;
-	background: var(--brand);
-}
-.review-filters {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-}
-.review-filters button {
-	min-height: 36px;
-	padding: 6px 12px;
-	border: 0;
-	background: var(--surface);
-	font-size: 12px;
-}
-.review-filters [aria-pressed="true"] {
-	background: var(--brand);
-	color: var(--paper);
-}
-.review-list {
-	display: flex;
-	flex-direction: column;
-	list-style: none;
-	padding: 0;
-	margin: 0;
-}
-.review-list > li {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	padding: 18px 0;
-	border-bottom: 1px solid var(--rule);
-	font-size: 13px;
-}
-.review-head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 10px;
-	font-size: 12px;
-}
-.verified {
-	font-size: 10px;
-	color: var(--success);
-}
-.review-meta {
-	font-size: 11px;
-	color: var(--muted);
-}
-.review-form {
-	display: flex;
-	flex-direction: column;
-	gap: 18px;
-}
-.review-form fieldset {
-	border: 0;
-	margin: 0;
-	padding: 0;
-}
-.review-form legend {
-	font-size: 12px;
-	font-weight: 600;
-	margin-bottom: 10px;
-}
-.review-product {
-	font-weight: 500;
-}
-.rating-input {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-}
-.rating-input label {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	min-height: 40px;
-	padding: 8px 12px;
-	background: var(--surface);
-	font-size: 12px;
-}
-.rating-input input {
-	accent-color: var(--brand);
-}
-@media (min-width: 768px) {
-	.reviews-summary {
-		grid-template-columns: 220px minmax(0, 1fr);
-		align-items: center;
-	}
-}
 /* Newsletter sign-up. */
 .guide-list {
 	display: grid;
@@ -3722,50 +2731,8 @@ input[type="search"]::-webkit-search-results-button {
 	color: var(--paper);
 	font: 600 11px var(--font-body);
 }
-.sale-price {
-	color: var(--sale);
-}
-.sale-price s,
-.price-compare {
-	margin-left: 6px;
-	font-size: 11px;
-	font-weight: 400;
-	color: var(--muted);
-}
-.discount-pill {
-	margin-left: 10px;
-	padding: 3px 6px;
-	border-radius: 2px;
-	background: var(--sale);
-	color: var(--paper);
-	font-size: 10px;
-	font-weight: 600;
-	vertical-align: middle;
-}
 /* Owner 29/10: one compact line read left to right, "ƯU ĐÃI · Tiết kiệm 119.700 ₫ · Còn 13 ngày", instead of three
    items pushed to the edges of a wide band. */
-.pdp-sale-band {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px 0;
-	width: fit-content;
-	max-width: 100%;
-	margin-top: -8px;
-	padding: 9px 14px;
-	background: var(--sale-paper);
-	color: var(--sale);
-	font-size: 12px;
-}
-.pdp-sale-band > * + *::before {
-	content: "·";
-	margin: 0 10px;
-	opacity: 0.6;
-}
-.pdp-sale-band strong {
-	font-weight: 600;
-	letter-spacing: 0.06em;
-}
 .offers-page {
 	display: flex;
 	flex-direction: column;
@@ -4242,12 +3209,6 @@ input[type="search"]::-webkit-search-results-button {
 	font-weight: 400;
 	font-size: 12px;
 	color: var(--muted);
-}
-.low-stock {
-	margin: 6px 0 0;
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--sale);
 }
 .card-code {
 	margin: 2px 0 0;
@@ -5272,94 +4233,9 @@ input[type="search"]::-webkit-search-results-button {
 }
 /* Filter/sort applied: the current grid dims until the new results arrive. */
 /* Product page: rating under the title, size hint, fit share and the shop's size chart (owner 2026-10-24). */
-.product-rating {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	min-height: 32px;
-	font-size: 12px;
-}
-.product-rating svg {
-	width: 16px;
-	height: 16px;
-	color: #c9932c;
-}
-.product-rating span {
-	color: var(--muted);
-	text-decoration: underline;
-	text-underline-offset: 3px;
-}
-.size-hint {
-	color: var(--brand);
-	font-weight: 500;
-}
-.fit-share {
-	margin: 8px 0 0;
-	font-size: 12px;
-	color: var(--muted);
-}
-.fit-share strong {
-	color: var(--success);
-}
-.size-chart table {
-	width: 100%;
-	border-collapse: collapse;
-	font-size: 13px;
-}
-.size-chart caption {
-	caption-side: top;
-	padding-bottom: 8px;
-	text-align: left;
-	font-size: 12px;
-	color: var(--muted);
-}
-.size-chart th,
-.size-chart td {
-	padding: 10px 12px;
-	border-bottom: 1px solid var(--rule);
-	text-align: center;
-}
-.size-chart thead th {
-	background: var(--surface);
-	font-weight: 600;
-	vertical-align: bottom;
-}
-.size-chart thead small {
-	display: block;
-	font-size: 11px;
-	font-weight: 400;
-	color: var(--muted);
-}
-.size-chart tbody th {
-	font-weight: 600;
-}
 /* Set bộ: two tables (height–weight, body measurements); the second starts below the first. */
-.size-chart table + table {
-	margin-top: 20px;
-}
-.size-chart th[scope="rowgroup"] {
-	vertical-align: middle;
-	border-right: 1px solid var(--rule);
-}
 /* Several height rows share one size: only the first of each size gets the stronger rule above it. */
-.size-chart tr.size-chart-group > * {
-	border-top: 1px solid var(--tint);
-}
 /* The five-column body table fits a 390px phone; the other charts keep their padding. */
-@media (max-width: 420px) {
-	.size-chart table + table th,
-	.size-chart table + table td {
-		padding: 9px 6px;
-	}
-}
-.size-chart tr[aria-current="true"] {
-	background: var(--surface);
-}
-.size-chart tr[aria-current="true"] th,
-.size-chart tr[aria-current="true"] td {
-	color: var(--brand);
-	font-weight: 600;
-}
 /* "Tôi là con người" (Cloudflare Turnstile): only shown when Turnstile asks the visitor to interact. */
 .human-check {
 	position: fixed;
@@ -5398,83 +4274,7 @@ input[type="search"]::-webkit-search-results-button {
 	min-height: 65px;
 }
 /* "Dự kiến nhận hàng" (approved 2026-10-24), merged with the old "Giao hàng" row on the product page. */
-.delivery-estimate {
-	display: grid;
-	grid-template-columns: auto 1fr auto;
-	align-items: start;
-	gap: 4px 12px;
-	width: 100%;
-	margin-top: 16px;
-	padding: 14px 16px;
-	background: var(--surface);
-	font: 13px / 1.45 var(--font-body);
-	color: var(--ink);
-}
 /* The button is the top line (dates); the list of promises sits under it, outside the button. */
-.delivery-estimate-open {
-	grid-column: 1 / -1;
-	display: grid;
-	grid-template-columns: auto 1fr auto;
-	align-items: start;
-	gap: 4px 12px;
-	padding: 0;
-	border: 0;
-	background: none;
-	text-align: left;
-	font: inherit;
-	color: inherit;
-	cursor: pointer;
-}
-.delivery-estimate > svg:first-child,
-.delivery-estimate-open > svg:first-child {
-	width: 22px;
-	height: 22px;
-	margin-top: 1px;
-	color: var(--brand);
-}
-.delivery-estimate b {
-	font-weight: 600;
-}
-.delivery-estimate strong {
-	font-weight: 600;
-	color: var(--brand);
-}
-.delivery-estimate-main small {
-	display: block;
-	margin-top: 2px;
-	font-size: 12px;
-	color: var(--muted);
-}
-.delivery-estimate-more {
-	width: 18px;
-	height: 18px;
-	margin-top: 2px;
-	color: var(--muted);
-}
-.delivery-estimate ul {
-	grid-column: 1 / -1;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 16px;
-	margin: 6px 0 0;
-	padding: 10px 0 0;
-	border-top: 1px solid var(--rule);
-	list-style: none;
-	font-size: 12px;
-}
-.delivery-estimate li {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
-.delivery-estimate li svg {
-	width: 14px;
-	height: 14px;
-	color: var(--success);
-}
-.delivery-estimate-open:hover .delivery-estimate-more {
-	color: var(--brand);
-}
 /* Focused cart/checkout chrome (approved 2026-10-24): a way back · wordmark · "Thanh toán an toàn", one quiet line
    of policies instead of the full footer. No search, menu or tab bar on these two pages. */
 @media (max-width: 999px) {
@@ -5488,28 +4288,9 @@ input[type="search"]::-webkit-search-results-button {
 /* Quick add from a product card: a white circle with a bag on the photo (home redesign mockup A, owner 29/10);
    bottom sheet on phones, a panel over the card from 1000px. */
 /* A 44px touch target around the 34px circle. */
-.color-photos button {
-	display: grid;
-	justify-items: center;
-	gap: 4px;
-	padding: 4px;
-	border: 1px solid var(--rule);
-	background: var(--paper);
-	font-size: 11px;
-	font-weight: 500;
-}
 /* Chosen colour: a thin 1px frame and name in the brand colour (owner 2026-10-25: a heavier frame looked too strong;
    brown until the 2026-10-27 black identity). */
-.color-photos button[aria-pressed="true"] {
-	border-color: var(--brand);
-	color: var(--brand);
-	font-weight: 600;
-}
 /* "Đã bán …" in the site red (owner 29/10), like the other selling signals. */
-.product-sold {
-	color: var(--sale);
-	font-weight: 600;
-}
 /* Phone cart: the total and "Đặt hàng" stay at the bottom (approved 2026-10-24), like the checkout dock. */
 .cart-total-bar {
 	position: fixed;
@@ -5645,42 +4426,7 @@ input[type="search"]::-webkit-search-results-button {
 	color: var(--paper);
 }
 /* Colours as their own photos when every colour has one. */
-.color-photos button {
-	min-height: 0;
-	padding: 4px 4px 6px;
-}
-.color-photos img {
-	width: 56px;
-	height: 74px;
-	object-fit: cover;
-	background: var(--surface);
-}
 /* Desktop: hovering a size shows its measurement from the shop's size chart. */
-@media (hover: hover) and (min-width: 1000px) {
-	.size-choices button[data-hint] {
-		position: relative;
-	}
-	.size-choices button[data-hint]:hover::after {
-		content: attr(data-hint);
-		position: absolute;
-		bottom: calc(100% + 8px);
-		left: 50%;
-		z-index: 5;
-		padding: 8px 10px;
-		transform: translateX(-50%);
-		background: var(--ink);
-		color: var(--paper);
-		font-size: 12px;
-		font-weight: 400;
-		white-space: nowrap;
-		pointer-events: none;
-	}
-}
-.color-photos button {
-	display: grid;
-	justify-items: center;
-	gap: 4px;
-}
 /* Checkout, learnt from SHEIN (approved 2026-10-24): the shop's promises in one green strip, the carrier fee struck
    through when shipping is free, the total stands out and how payment works. */
 .checkout-trust {
@@ -6368,37 +5114,3 @@ input[type="search"]::-webkit-search-results-button {
 }
 /* "Mua ngay" beside "Thêm vào giỏ" (owner 02/11/2026). Both stay the site red (owner 29/10): buying now is the filled
    button, adding to the cart the outlined one, so the two do not read as one red block. */
-.buy-row {
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 50px;
-}
-.button.buy.add-line,
-.button.buy.add-line.is-added {
-	background: var(--paper);
-	border-color: var(--buy);
-	color: var(--buy);
-}
-@media (hover: hover) {
-	.button.buy.add-line:hover:not(:disabled) {
-		background: var(--soft-sale);
-	}
-}
-@media (max-width: 999px) {
-	.product-sticky-buy {
-		display: grid;
-		grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr);
-		gap: 8px;
-		padding-inline: 12px;
-	}
-	.product-sticky-buy > div {
-		display: none;
-	}
-	.product-sticky-buy button {
-		padding-inline: 10px;
-		font-size: 13px;
-	}
-}
-@media (max-width: 359px) {
-	.product-sticky-buy .add-line svg {
-		display: none;
-	}
-}

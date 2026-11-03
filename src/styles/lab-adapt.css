@@ -195,3 +195,68 @@ body.shop {
 	padding: 0;
 	margin-bottom: 10px;
 }
+
+/* Actions a sheet's body ends with when the sheet's content is its own component (lab .sh-f look). */
+.sheet .sh-acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	padding-top: 6px;
+}
+.sheet .sh-acts > .btn {
+	flex: 1 1 0;
+}
+
+/* Stars after the rounded score are outlined (the lab showed full scores only). */
+.shop .stars .ico.off {
+	fill: none;
+}
+/* Review form: radios drawn as the lab's star picker and size segment. */
+.shop .review-form {
+	display: grid;
+	gap: 14px;
+}
+.shop .review-form fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+	display: grid;
+	gap: 8px;
+}
+.shop .review-form legend {
+	padding: 0;
+}
+.sheet .stars.pick label {
+	cursor: pointer;
+}
+.sheet .stars.pick label:has(input:focus-visible),
+.sheet .seg2 label:has(input:focus-visible) {
+	outline: 2px solid var(--s-buy);
+	outline-offset: -2px;
+}
+.sheet .seg2 label {
+	flex: 1;
+	display: grid;
+	place-items: center;
+	min-height: 44px;
+	font-size: 13px;
+	font-weight: 500;
+	cursor: pointer;
+}
+.sheet .seg2 label + label {
+	border-left: 1px solid var(--s-rule);
+}
+.sheet .seg2 label.on {
+	background: var(--s-ink);
+	color: var(--s-bg);
+	font-weight: 600;
+}
+/* Colour chips with a swatch when the colours have no photos of their own. */
+.shop .chip .swatch-dot {
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	border: 1px solid var(--s-rule);
+	margin-right: 8px;
+}

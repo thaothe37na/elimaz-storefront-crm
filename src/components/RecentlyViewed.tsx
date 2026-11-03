@@ -4,7 +4,7 @@ import { useProducts } from "../features/catalog/use-products";
 import { usePromotions, variantSale } from "../features/promotions/client";
 import Image from "./Photo";
 import { Price } from "./lab/Price";
-import { ProductCard } from "./ProductCard";
+import { Shelf } from "./lab/Shelf";
 import Link from "./SmartLink";
 
 const KEY = "elimaz-recent-v1";
@@ -46,17 +46,18 @@ export function RecentlyViewed({ current }: { current: Entry }) {
 	if (!entries.length || status !== "ready" || !products.length) return null;
 	return (
 		<section
-			className="shell-container related-products"
+			className="sec wrapx related-products"
 			aria-labelledby="recent-heading"
 		>
-			<div className="section-head">
-				<h2 id="recent-heading">Sản phẩm đã xem</h2>
+			<div className="sec-h">
+				<div>
+					<span className="eyebrow">Bạn vừa xem</span>
+					<h2 className="h-disp" id="recent-heading">
+						Sản phẩm đã xem
+					</h2>
+				</div>
 			</div>
-			<div className="product-grid">
-				{products.map((p) => (
-					<ProductCard key={p.id} product={p} />
-				))}
-			</div>
+			<Shelf items={products} href="/san-pham" label="Xem thêm sản phẩm" />
 		</section>
 	);
 }

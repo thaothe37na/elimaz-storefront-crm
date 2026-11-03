@@ -1,6 +1,6 @@
 "use client";
-import { Check, Copy } from "lucide-react";
 import { useState } from "react";
+import { Icon } from "./lab/Icon";
 
 /**
  * "Mã: ECV26.002" under the product title, SHEIN-style: quiet text with a small copy icon. Shoppers paste the code
@@ -11,7 +11,7 @@ export function CopyCode({ code }: { code: string }) {
 	return (
 		<button
 			type="button"
-			className="copy-code"
+			className="copy copy-code"
 			aria-label={`Sao chép mã sản phẩm ${code}`}
 			title="Sao chép mã"
 			onClick={async (e) => {
@@ -32,7 +32,7 @@ export function CopyCode({ code }: { code: string }) {
 			}}
 		>
 			Mã: <b>{code}</b>
-			{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+			<Icon name={copied ? "check" : "copy"} />
 			<span role="status">{copied ? "Đã sao chép" : ""}</span>
 		</button>
 	);

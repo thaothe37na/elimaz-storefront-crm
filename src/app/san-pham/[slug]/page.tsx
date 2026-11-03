@@ -1,4 +1,3 @@
-import { ArrowRight } from "lucide-react";
 import { notFound } from "next/navigation";
 import { ProductCard } from "../../../components/ProductCard";
 import { ProductDetails } from "../../../components/ProductDetails";
@@ -62,14 +61,22 @@ export default async function Page({
 				variants={product.variants}
 				accounts={customerAuthAvailable()}
 			/>
-			<section className="shell-container related-products">
-				<div className="section-head">
-					<h2>Sản phẩm gợi ý</h2>
-					<Link href="/san-pham" className="text-link">
-						Xem tất cả <ArrowRight aria-hidden="true" />
+			<section
+				className="sec wrapx related-products"
+				aria-labelledby="related-heading"
+			>
+				<div className="sec-h">
+					<div>
+						<span className="eyebrow">Phối cùng</span>
+						<h2 className="h-disp" id="related-heading">
+							Sản phẩm gợi ý
+						</h2>
+					</div>
+					<Link href={"/san-pham?categoryId=" + product.categoryId}>
+						Xem tất cả
 					</Link>
 				</div>
-				<div className="product-grid">
+				<div className="rail">
 					{all
 						.filter((p) => p.id !== product.id && p.mediaStatus === "AVAILABLE")
 						.slice(0, 5)

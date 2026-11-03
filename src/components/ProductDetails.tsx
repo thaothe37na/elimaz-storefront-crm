@@ -1,19 +1,6 @@
 "use client";
-import {
-	Check,
-	ChevronRight,
-	ExternalLink,
-	Minus,
-	Plus,
-	RefreshCw,
-	ShoppingBag,
-	Star,
-	Zap,
-	Truck,
-	Undo2,
-} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { track } from "../features/analytics/track";
 import { addToCart, buyNow, cartWriteMessage } from "../features/cart/store";
 import type { DeliveryEstimate as DeliveryEstimateValue } from "../features/catalog/delivery";
@@ -40,6 +27,9 @@ import { AddedToast } from "./AddedToast";
 import { CopyCode } from "./CopyCode";
 import { DeliveryEstimate } from "./DeliveryEstimate";
 import { Dialog } from "./Dialog";
+import { Crumbs } from "./lab/Crumbs";
+import { Icon } from "./lab/Icon";
+import { Price } from "./lab/Price";
 import Image from "./Photo";
 import { money } from "./ProductCard";
 import { ProductGallery } from "./ProductGallery";
@@ -254,93 +244,108 @@ export function ProductDetails({
 		colors.length > 1 &&
 		colorPhotos.every(Boolean) &&
 		new Set(colorPhotos.map((p) => p?.url)).size === colors.length;
+	const disabled =
+		adding || buying || !product.variants.length || variant?.available === 0;
+	const soldOutSize = variant?.available === 0;
+	const addLabel = soldOutSize
+		? "Tạm hết size"
+		: adding
+			? "Đang thêm…"
+			: justAdded
+				? "Đã thêm vào giỏ"
+				: "Thêm vào giỏ";
+	const off = sale && price !== undefined ? percentOff(price, sale.price) : 0;
+	// Lab "Thanh lịch tối giản" product page (productFull): photos beside the details; the phone buy bar slides in once
+	// the buy buttons scroll away.
 	return (
 		<>
-			<div className="shell-container product-page">
-				<nav className="breadcrumbs" aria-label="Đường dẫn">
-					<Link href="/">Trang chủ</Link>
-					<span aria-hidden="true">/</span>
-					{parentCategory && (
-						<>
-							<Link href={"/san-pham?categoryId=" + parentCategory.id}>
-								{parentCategory.name}
-							</Link>
-							<span aria-hidden="true">/</span>
-						</>
-					)}
-					<Link href={"/san-pham?categoryId=" + product.categoryId}>
-						{categoryName}
-					</Link>
-					<span aria-hidden="true">/</span>
-					<span>{product.code ?? product.name}</span>
-				</nav>
-				<div className="product-detail-layout">
-					<ProductGallery
-						product={product}
-						color={color}
-						onColor={changeColor}
-					/>
-					<section className="product-panel">
-						{/* Brand from Nhanh "Thương hiệu" (owner 28/10: "lấy từ Nhanh"); none set = the shop's own label. */}
-						<p className="product-code">{brandName(product)}</p>
-						<h1>{product.name}</h1>
-						{/* SHEIN-style meta line under the title: product code (tap to copy) · rating. */}
-						<div className="product-meta">
-							{(variant?.sku ?? product.code) && (
-								<CopyCode code={(variant?.sku ?? product.code) as string} />
-							)}
-							{reviews.summary && reviews.summary.count > 0 && (
-								<a className="product-rating" href="#danh-gia">
-									<Star aria-hidden="true" fill="currentColor" />
-									<strong>
+			<div className="product-page">
+				<Crumbs
+					trail={[
+						["Trang chủ", "/"],
+						...(parentCategory
+							? [
+									[
+										parentCategory.name,
+										"/san-pham?categoryId=" + parentCategory.id,
+									] as [string, string],
+								]
+							: []),
+						[categoryName, "/san-pham?categoryId=" + product.categoryId],
+						[product.code ?? product.name],
+					]}
+				/>
+				<div className="pwrap product-detail-layout">
+					<div>
+						<ProductGallery
+							product={product}
+							color={color}
+							onColor={changeColor}
+							discount={off || undefined}
+						/>
+					</div>
+					<section className="pinfo product-panel">
+						<div>
+							{/* Brand from Nhanh "Thương hiệu" (owner 28/10: "lấy từ Nhanh"); none set = the shop's own label. */}
+							<span className="eyebrow product-code">
+								{brandName(product)} · {categoryName}
+							</span>
+							<h1 className="h-disp" style={{ marginTop: 6 }}>
+								{product.name}
+							</h1>
+							{/* SHEIN-style meta line under the title: product code (tap to copy) · rating · sold. */}
+							<div className="pmeta product-meta">
+								{(variant?.sku ?? product.code) && (
+									<CopyCode code={(variant?.sku ?? product.code) as string} />
+								)}
+								{reviews.summary && reviews.summary.count > 0 && (
+									<a className="product-rating" href="#danh-gia">
+										<Icon name="star" />
 										{reviews.summary.average?.toLocaleString("vi-VN", {
 											maximumFractionDigits: 1,
-										})}
-									</strong>
-									<span>({reviews.summary.count} đánh giá)</span>
-								</a>
-							)}
-							{/* "Đã bán …" lives here, not on product cards (owner 28/10: the home looked crowded). */}
-							{soldLabel(product.soldRecently) && (
-								<span className="product-sold">
-									{soldLabel(product.soldRecently)}
-								</span>
-							)}
+										})}{" "}
+										({reviews.summary.count} đánh giá)
+									</a>
+								)}
+								{/* "Đã bán …" lives here, not on product cards (owner 28/10: the home looked crowded). */}
+								{soldLabel(product.soldRecently) && (
+									<span className="product-sold">
+										{soldLabel(product.soldRecently)}
+									</span>
+								)}
+							</div>
 						</div>
-						{price !== undefined &&
-							(sale ? (
-								<>
-									<p className="product-price sale-price">
-										{money(sale.price)}
-										<s className="price-compare">{money(price)}</s>
-										<span className="discount-pill">
-											−{percentOff(price, sale.price)}%
-										</span>
-									</p>
-									<div className="pdp-sale-band">
-										<strong>
-											{sale.kind === "campaign" ? "ƯU ĐÃI" : "FLASH SALE"}
-										</strong>
-										<span>Tiết kiệm {money(price - sale.price)}</span>
-										{countdown && <span>{countdown.label}</span>}
-									</div>
-								</>
-							) : (
-								<p className="product-price">{money(price)}</p>
-							))}
-						<div className="variant-section">
-							<p>
-								Màu sắc:{" "}
-								<strong>{color ? colorLabel(color) : "Đang cập nhật"}</strong>
-							</p>
+						{price !== undefined && (
 							<div
-								className={
-									"color-choices" + (photoChoices ? " color-photos" : "")
-								}
+								className={"price product-price" + (sale ? " sale-price" : "")}
+							>
+								<Price price={price} sale={sale?.price} />
+								{off > 0 && <span className="pct discount-pill">−{off}%</span>}
+							</div>
+						)}
+						{sale && price !== undefined && (
+							<div className="band-sale pdp-sale-band">
+								<b>{sale.kind === "campaign" ? "Ưu đãi" : "Flash sale"}</b>
+								<span>Tiết kiệm {money(price - sale.price)}</span>
+								{countdown && <span>{countdown.label}</span>}
+							</div>
+						)}
+						<div className="variant-section">
+							<div className="opt-h">
+								<p>
+									Màu sắc:{" "}
+									<strong>{color ? colorLabel(color) : "Đang cập nhật"}</strong>
+								</p>
+							</div>
+							<div
+								className={photoChoices ? "colors" : "chips wrap color-choices"}
+								style={{ marginTop: 8 }}
 							>
 								{colors.map((c, i) => (
 									<button
 										key={c}
+										type="button"
+										className={photoChoices ? undefined : "chip"}
 										aria-label={"Chọn màu " + colorLabel(c)}
 										aria-pressed={color === c}
 										onClick={() => changeColor(c)}
@@ -349,51 +354,67 @@ export function ProductDetails({
 											<Image
 												src={colorPhotos[i].url}
 												alt=""
-												width={56}
-												height={74}
+												fill
+												sizes="56px"
 											/>
 										) : (
-											<span className="swatch-color" style={swatchStyle(c)} />
+											<>
+												<i className="swatch-dot" style={swatchStyle(c)} />
+												{colorLabel(c)}
+											</>
 										)}
-										{colorLabel(c)}
 									</button>
 								))}
 							</div>
 						</div>
 						<div className="variant-section">
-							<div className="section-head">
-								<p>
-									Kích cỡ{size ? ": " + size : ""}
-									{size && sizeHint(chart, size) && (
-										<span className="size-hint">
-											{" "}
-											· {sizeHint(chart, size)}
-										</span>
-									)}
-								</p>
+							<div className="opt-h">
+								<span>
+									Kích cỡ:{" "}
+									<b>
+										{size ? (
+											<>
+												{size}
+												{sizeHint(chart, size) && (
+													<span className="muted size-hint">
+														{" "}
+														· {sizeHint(chart, size)}
+													</span>
+												)}
+											</>
+										) : (
+											"Chọn kích cỡ"
+										)}
+									</b>
+								</span>
 								<button
-									className="text-link"
+									type="button"
+									className="lnk"
 									onClick={(e) => showInfo("size", e.currentTarget)}
 								>
 									Hướng dẫn chọn size
 								</button>
 							</div>
-							<div className="size-choices" ref={sizeChoices}>
+							<div
+								className="sizes size-choices"
+								ref={sizeChoices}
+								style={{ marginTop: 6 }}
+							>
 								{sizes.map((s) => {
 									const sku = resolveVariant(product.variants, color, s);
 									return (
 										<button
 											key={s}
+											type="button"
 											disabled={!sku}
 											aria-label={"Chọn size " + s}
 											aria-pressed={size === s}
-											// Desktop: hovering a size shows its measurement before choosing.
-											data-hint={
+											title={
 												sizeHint(chart, s)
 													? `Size ${s}: ${sizeHint(chart, s)}${chart?.hint ? " · " + chart.hint : ""}`
 													: undefined
 											}
-											className={sku?.available === 0 ? "sold-out" : ""}
+											className={sku?.available === 0 ? "so sold-out" : ""}
 											onClick={() => {
 												setSize(s);
 												setQuantity(1);
@@ -405,221 +426,218 @@ export function ProductDetails({
 									);
 								})}
 							</div>
-							{variant?.available === 0 && (
-								<p className="field-error">Kích cỡ này hiện hết hàng.</p>
+							<p className="hint field-error" role="alert">
+								{error}
+							</p>
+							{soldOutSize && (
+								<p className="msg bad">
+									Kích cỡ này hiện hết hàng. Nhắn Zalo để hỏi ngày có lại.
+								</p>
 							)}
 							{variant &&
 								variant.available > 0 &&
 								variant.available <= LOW_STOCK && (
-									<p className="low-stock" role="status">
+									<p className="msg warn low-stock" role="status">
 										Chỉ còn {variant.available} sản phẩm
 									</p>
 								)}
-							{fitShare && (
-								<p className="fit-share">
-									<strong>{fitShare.percent}%</strong> khách đánh giá thấy vừa
-									size ({fitShare.total} lượt)
+							{(fitShare || content?.model) && (
+								<p className="msg fit-share">
+									<Icon name="check" />
+									<span>
+										{fitShare && (
+											<>
+												{fitShare.percent}% khách đánh giá thấy vừa size (
+												{fitShare.total} lượt)
+											</>
+										)}
+										{fitShare && content?.model && " · "}
+										{content?.model && modelNote(content.model)}
+									</span>
 								</p>
 							)}
-							{content?.model && (
-								<p className="model-note">{modelNote(content.model)}</p>
-							)}
 							<a
-								className="size-help"
+								className="lnk zl size-help"
 								href={support.zalo}
 								target="_blank"
 								rel="noopener noreferrer"
 							>
-								Chưa chắc kích cỡ? Nhờ ELIMAZ tư vấn
-								<ChevronRight aria-hidden="true" />
+								<Icon name="chat" /> Chưa chắc kích cỡ? Nhờ ELIMAZ tư vấn
 							</a>
 						</div>
-						<div className="product-quantity">
+						<div className="qtyrow product-quantity">
 							<span>Số lượng</span>
-							<div className="quantity-control">
+							<div className="qty quantity-control">
 								<button
-									className="icon-button"
+									type="button"
+									className="tap"
 									aria-label="Giảm số lượng"
 									disabled={quantity <= 1}
 									onClick={() => setQuantity((x) => x - 1)}
 								>
-									<Minus size={16} />
+									<Icon name="minus" />
 								</button>
 								<span>{quantity}</span>
 								<button
-									className="icon-button"
+									type="button"
+									className="tap"
 									aria-label="Tăng số lượng"
 									disabled={
 										!variant || quantity >= Math.min(20, variant.available)
 									}
 									onClick={() => setQuantity((x) => x + 1)}
 								>
-									<Plus size={16} />
+									<Icon name="plus" />
 								</button>
 							</div>
 						</div>
-						{error && (
-							<p className="field-error" role="alert">
-								{error}
-							</p>
-						)}
-						<div className="buy-row">
+						<div className="buyrow2 buy-row">
 							<button
-								className={"button buy add-line" + (justAdded ? " is-added" : "")}
+								type="button"
+								className={
+									"btn btn-line-buy button buy add-line" +
+									(justAdded ? " is-added" : "")
+								}
 								ref={buyButton}
 								aria-label="Thêm vào giỏ hàng"
-								disabled={
-									adding ||
-									buying ||
-									!product.variants.length ||
-									variant?.available === 0
-								}
+								disabled={disabled}
 								onClick={add}
 							>
-								{justAdded ? <Check size={18} /> : <ShoppingBag size={18} />}
-								{adding
-									? "Đang thêm…"
-									: justAdded
-										? "Đã thêm vào giỏ"
-										: "Thêm vào giỏ"}
+								{justAdded && <Icon name="check" />}
+								{addLabel}
 							</button>
 							<button
-								className="button buy buy-now"
+								className="btn btn-buy button buy buy-now"
 								type="button"
-								disabled={
-									adding ||
-									buying ||
-									!product.variants.length ||
-									variant?.available === 0
-								}
+								disabled={disabled}
 								onClick={buy}
 							>
-								<Zap size={18} aria-hidden="true" />
 								{buying ? "Đang chuyển…" : "Mua ngay"}
 							</button>
 							<WishlistButton
 								slug={product.slug}
 								variantId={product.variants[0]?.id}
 								name={product.name}
-								className="pdp-wishlist"
+								className="btn btn-line tap heart-b pdp-wishlist"
+								bare
 							/>
 						</div>
-						<DeliveryEstimate
-							estimate={deliveryEstimate}
-							freeShipThreshold={freeShipThreshold}
-							onOpen={(trigger) => showInfo("shipping", trigger)}
-						/>
-						<div className="product-services">
-							<button onClick={(e) => showInfo("returns", e.currentTarget)}>
-								<Undo2 size={21} />
+						<div className="perks2">
+							<DeliveryEstimate
+								estimate={deliveryEstimate}
+								freeShipThreshold={freeShipThreshold}
+								onOpen={(trigger) => showInfo("shipping", trigger)}
+							/>
+							<button
+								type="button"
+								onClick={(e) => showInfo("returns", e.currentTarget)}
+							>
+								<Icon name="swap" />
 								<span>
-									Đổi sản phẩm<small>Trong 7 ngày · Xem điều kiện</small>
+									<b>Đổi sản phẩm</b>
+									<small>Trong 7 ngày · Xem điều kiện</small>
 								</span>
-								<ChevronRight aria-hidden="true" />
+								<Icon name="right" />
 							</button>
 						</div>
-						<div className="product-help">
-							<strong>Tư vấn sản phẩm</strong>
-							<p>Chọn màu, chọn size hoặc cần hỗ trợ về sản phẩm?</p>
-							<div>
-								<a
-									href={support.zalo}
-									target="_blank"
-									rel="noopener noreferrer"
-								>
-									Chat Zalo
-								</a>
-							</div>
+						<div className="helpbox product-help">
+							<span>
+								<b>Tư vấn sản phẩm</b>
+								Chọn màu, chọn size hoặc cần hỗ trợ về sản phẩm?
+							</span>
+							<a
+								className="btn btn-line sm"
+								href={support.zalo}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								<Icon name="chat" /> Chat Zalo
+							</a>
 						</div>
-					</section>
-					<section className="product-information">
-						<details className="disclosure" open>
-							<summary>Thông tin sản phẩm</summary>
-							<div>
-								{product.description?.length ? (
-									<div className="product-description">
-										{product.description.map((line, i) => (
+						<div className="product-information">
+							<details className="acc" open>
+								<summary>
+									Thông tin sản phẩm <Icon name="down" />
+								</summary>
+								{product.description?.length
+									? product.description.map((line, i) => (
 											<p key={`${i}-${line.slice(0, 16)}`}>{line}</p>
-										))}
-									</div>
-								) : null}
-								<dl>
-									<div>
-										<dt>Thương hiệu</dt>
-										<dd>{brandName(product)}</dd>
-									</div>
+										))
+									: null}
+								<dl className="spec">
+									<dt>Thương hiệu</dt>
+									<dd>{brandName(product)}</dd>
 									{/* Nhanh "Xuất xứ"; only shown for products where staff have set it (owner 2026-10-27). */}
 									{product.origin && (
-										<div>
+										<>
 											<dt>Xuất xứ</dt>
 											<dd>{product.origin}</dd>
-										</div>
+										</>
 									)}
 									{product.code && (
-										<div>
+										<>
 											<dt>Mã sản phẩm</dt>
 											<dd>{product.code}</dd>
-										</div>
+										</>
 									)}
-									<div>
-										<dt>Danh mục</dt>
-										<dd>{categoryName}</dd>
-									</div>
+									<dt>Danh mục</dt>
+									<dd>{categoryName}</dd>
 									{/* Nhanh "Khối lượng" and package size, when staff entered them (owner 29/10). */}
 									{product.weightGrams && (
-										<div>
+										<>
 											<dt>Khối lượng</dt>
 											<dd>
 												{product.weightGrams
 													.map((g) => `${g.toLocaleString("vi-VN")} g`)
 													.join(" – ")}
 											</dd>
-										</div>
+										</>
 									)}
 									{product.packageCm && (
-										<div>
+										<>
 											<dt>Kích thước gói hàng</dt>
 											<dd>
 												{product.packageCm.length} × {product.packageCm.width} ×{" "}
 												{product.packageCm.height} cm
 											</dd>
-										</div>
+										</>
 									)}
 									{/* Specifications from Nhanh attributes (Chất liệu, Kiểu cổ…), in Nhanh's order. */}
 									{specs.map((s) => (
-										<div key={s.key}>
+										<Fragment key={s.key}>
 											<dt>{s.name}</dt>
 											<dd>{s.values.join(", ")}</dd>
-										</div>
+										</Fragment>
 									))}
-									<div>
-										<dt>Màu sắc</dt>
-										<dd>
-											{colors.map(colorLabel).join(" / ") || "Đang cập nhật"}
-										</dd>
-									</div>
-									<div>
-										<dt>Kích cỡ</dt>
-										<dd>{sizes.join(" / ") || "Đang cập nhật"}</dd>
-									</div>
+									<dt>Màu sắc</dt>
+									<dd>
+										{colors.map(colorLabel).join(" / ") || "Đang cập nhật"}
+									</dd>
+									<dt>Kích cỡ</dt>
+									<dd>{sizes.join(" / ") || "Đang cập nhật"}</dd>
 								</dl>
-								<details className="disclosure product-care-disclosure">
-									<summary>Chất liệu & hướng dẫn bảo quản</summary>
+								<details className="acc sub product-care-disclosure">
+									<summary>
+										Chất liệu & hướng dẫn bảo quản <Icon name="down" />
+									</summary>
 									{content?.material || content?.care?.length ? (
-										<div className="product-care">
+										<>
 											{content.material && (
 												<p>
-													<strong>Chất liệu:</strong> {content.material}
+													<b>Chất liệu:</b> {content.material}
 												</p>
 											)}
 											{content.care?.length ? (
-												<ul>
-													{content.care.map((line) => (
-														<li key={line}>{line}</li>
+												<p>
+													{content.care.map((line, i) => (
+														<Fragment key={line}>
+															{i > 0 && <br />}
+															{line}
+														</Fragment>
 													))}
-												</ul>
+												</p>
 											) : null}
-										</div>
+										</>
 									) : (
 										<p>
 											Thông tin chất liệu của mẫu đang được cập nhật. Liên hệ
@@ -627,11 +645,11 @@ export function ProductDetails({
 										</p>
 									)}
 								</details>
-							</div>
-						</details>
-						<details className="disclosure">
-							<summary>Bảng size</summary>
-							<div>
+							</details>
+							<details className="acc">
+								<summary>
+									Bảng size <Icon name="down" />
+								</summary>
 								{chart ? (
 									<SizeChartTable chart={chart} selected={size} />
 								) : (
@@ -640,94 +658,90 @@ export function ProductDetails({
 										phục.
 									</p>
 								)}
-								<button
-									className="text-link"
-									onClick={(e) => showInfo("size", e.currentTarget)}
-								>
-									Xem cách đo
-								</button>
-							</div>
-						</details>
-						<details className="disclosure">
-							<summary>Hướng dẫn mua hàng và hỗ trợ</summary>
-							<div className="product-purchase-guide">
-								<details open>
-									<summary>Đặt hàng và xác nhận</summary>
-									<p>
-										Chọn màu, kích cỡ, thêm vào giỏ và gửi thông tin nhận hàng.
-										Kiểm tra phí theo địa chỉ và dịch vụ trước khi đặt.
-									</p>
-								</details>
-								<details>
-									<summary>Theo dõi đơn hàng</summary>
-									<p>
-										Dùng liên kết được cấp sau khi tiếp nhận đơn. Nếu cần hỗ
-										trợ, nhắn {support.label}.
-									</p>
-								</details>
-								<details>
-									<summary>Yêu cầu đổi sản phẩm</summary>
-									<p>
-										Gửi mã đơn, sản phẩm và nhu cầu hỗ trợ. Nhân viên kiểm tra
-										điều kiện trước khi xác nhận phương án.
-									</p>
-								</details>
-							</div>
-						</details>
+								<p>
+									<button
+										type="button"
+										className="lnk"
+										onClick={(e) => showInfo("size", e.currentTarget)}
+									>
+										Xem cách đo
+									</button>
+								</p>
+							</details>
+							<details className="acc">
+								<summary>
+									Hướng dẫn mua hàng và hỗ trợ <Icon name="down" />
+								</summary>
+								<p>
+									<b>Đặt hàng và xác nhận.</b> Chọn màu, kích cỡ, thêm vào giỏ
+									và gửi thông tin nhận hàng. Kiểm tra phí theo địa chỉ và dịch
+									vụ trước khi đặt.
+									<br />
+									<b>Theo dõi đơn hàng.</b> Dùng liên kết được cấp sau khi tiếp
+									nhận đơn. Nếu cần hỗ trợ, nhắn {support.label}.
+									<br />
+									<b>Yêu cầu đổi sản phẩm.</b> Gửi mã đơn, sản phẩm và nhu cầu
+									hỗ trợ. Nhân viên kiểm tra điều kiện trước khi xác nhận phương
+									án.
+								</p>
+							</details>
+						</div>
 					</section>
 				</div>
 			</div>
-			{showDock && (
-				<aside
-					className="product-sticky-buy"
-					aria-label="Mua sản phẩm đang xem"
+			<aside
+				className={"dock dock2 product-sticky-buy" + (showDock ? " show" : "")}
+				aria-label="Mua sản phẩm đang xem"
+				aria-hidden={!showDock || undefined}
+				inert={!showDock || undefined}
+			>
+				<a
+					className="chat"
+					href={support.zalo}
+					target="_blank"
+					rel="noopener noreferrer"
+					aria-label="Chat Zalo"
 				>
-					<div>
-						<small>
-							{color}
-							{size ? " / " + size : ""}
-						</small>
-						{price !== undefined && (
-							<strong>{money(sale?.price ?? price)}</strong>
-						)}
-					</div>
-					<button
-						className={"button buy add-line" + (justAdded ? " is-added" : "")}
-						type="button"
-						onClick={add}
-						disabled={
-							adding ||
-							buying ||
-							!product.variants.length ||
-							variant?.available === 0
-						}
-					>
-						{justAdded ? <Check size={18} /> : <ShoppingBag size={18} />}
-						<span className="dock-add-text">
-							{adding
+					<Icon name="chat" />
+				</a>
+				<div className="dk-i">
+					<small>
+						{size ? `${colorLabel(color)} · Size ${size}` : "Chưa chọn size"}
+					</small>
+					{price !== undefined && (
+						<b className={"money" + (sale ? " sale" : "")}>
+							{money((sale?.price ?? price) * quantity)}
+						</b>
+					)}
+				</div>
+				<button
+					className={
+						"btn btn-line-buy button buy add-line" +
+						(justAdded ? " is-added" : "")
+					}
+					type="button"
+					onClick={add}
+					disabled={disabled}
+				>
+					<span className="dock-add-text">
+						{soldOutSize
+							? "Tạm hết size"
+							: adding
 								? "Đang thêm…"
 								: justAdded
 									? "Đã thêm"
-									: variant?.available === 0
-										? "Tạm hết size"
-										: "Thêm vào giỏ"}
-						</span>
-					</button>
-					<button
-						className="button buy buy-now"
-						type="button"
-						onClick={buy}
-						disabled={
-							adding ||
-							buying ||
-							!product.variants.length ||
-							variant?.available === 0
-						}
-					>
-						{buying ? "Đang chuyển…" : "Mua ngay"}
-					</button>
-				</aside>
-			)}
+									: "Thêm vào giỏ"}
+					</span>
+				</button>
+				<button
+					className="btn btn-buy button buy buy-now"
+					type="button"
+					onClick={buy}
+					disabled={disabled}
+				>
+					{buying ? "Đang chuyển…" : "Mua ngay"}
+				</button>
+			</aside>
 			{cart && added && (
 				<AddedToast
 					key={added.at}
@@ -757,7 +771,6 @@ export function ProductDetails({
 						key={color}
 						product={product}
 						category={categoryName}
-						color={color}
 						onClose={() => setInfo(null)}
 					/>
 				) : (
@@ -774,7 +787,6 @@ export function ProductDetails({
 const deliveryDays = `${delivery.minDays}–${delivery.maxDays} ngày`;
 const policies = {
 	shipping: {
-		icon: Truck,
 		title: "Miễn phí giao hàng từ {freeShip}",
 		href: "/thong-tin/giao-hang",
 		sections: [
@@ -792,7 +804,6 @@ const policies = {
 		],
 	},
 	returns: {
-		icon: RefreshCw,
 		title: "Đổi sản phẩm trong 7 ngày",
 		href: "/thong-tin/doi-san-pham",
 		sections: [
@@ -818,7 +829,6 @@ function PolicySheet({
 	onClose: () => void;
 }) {
 	const policy = policies[kind];
-	const Icon = policy.icon;
 	const title =
 		withFreeShip(policy.title, freeShipThreshold) ??
 		`Giao hàng trong ${deliveryDays}`;
@@ -828,35 +838,31 @@ function PolicySheet({
 			return copy === undefined ? [] : [[heading, copy] as const];
 		},
 	);
+	// Lab shipping / exchange sheet: eyebrow, big title, short sections, the full policy and "back to the product".
 	return (
-		<div className="policy-sheet">
-			<div className="policy-sheet-lead">
-				<Icon aria-hidden="true" />
-				<div>
-					<p className="kicker">ELIMAZ · THÔNG TIN MUA SẮM</p>
-					<h3>{title}</h3>
-				</div>
+		<>
+			<span className="eyebrow">ELIMAZ · Thông tin mua sắm</span>
+			<h3 className="h-disp big">{title}</h3>
+			{sections.map(([heading, copy]) => (
+				<Fragment key={heading}>
+					<h3>{heading}</h3>
+					<p>{copy}</p>
+				</Fragment>
+			))}
+			<div className="sh-acts">
+				<Link
+					className="btn btn-line"
+					href={policy.href}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					Xem chính sách đầy đủ
+					<span className="sr-only"> (mở tab mới)</span>
+				</Link>
+				<button type="button" className="btn btn-dark" onClick={onClose}>
+					Tiếp tục xem sản phẩm
+				</button>
 			</div>
-			<div className="policy-sheet-content">
-				{sections.map(([title, copy]) => (
-					<section key={title}>
-						<h3>{title}</h3>
-						<p>{copy}</p>
-					</section>
-				))}
-			</div>
-			<Link
-				className="text-link"
-				href={policy.href}
-				target="_blank"
-				rel="noopener noreferrer"
-			>
-				Xem chính sách đầy đủ <ExternalLink aria-hidden="true" />
-				<span className="sr-only"> (mở tab mới)</span>
-			</Link>
-			<button type="button" className="button full" onClick={onClose}>
-				Tiếp tục xem sản phẩm
-			</button>
-		</div>
+		</>
 	);
 }
