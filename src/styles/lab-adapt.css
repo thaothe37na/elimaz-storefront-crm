@@ -892,3 +892,8 @@ body.shop {
 		margin: 10px 0 0;
 	}
 }
+/* Selects with the lab's inset arrow keep their 44px right padding (owner: the arrow never sits on the text). */
+:is(.shop, .sheet) .fld2 .select-wrap > select:not(.inp) {
+	padding: 0 44px 0 14px;
+	background-image: none;
+}
