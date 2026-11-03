@@ -252,7 +252,8 @@ for (const viewport of [
 					const c = getComputedStyle(el);
 					return [c.appearance, Number.parseFloat(c.paddingRight)];
 				}),
-			).toEqual(["none", 38]);
+				// Lab select: the text stops 44px from the right edge, clear of the inset arrow.
+			).toEqual(["none", 44]);
 		}
 		await card.screenshot({
 			path: test.info().outputPath(`birthday-card-${viewport.width}.png`),

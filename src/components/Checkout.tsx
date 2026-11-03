@@ -808,9 +808,9 @@ export function Checkout({
 											{variant ? (
 												unit < variant.unitPrice ? (
 													<span className="checkout-price is-sale">
-														<span className="money sale">
+														<b className="money sale">
 															{money(unit * line.quantity)}
-														</span>{" "}
+														</b>{" "}
 														<s className="was">
 															{money(variant.unitPrice * line.quantity)}
 														</s>
