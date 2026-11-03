@@ -43,7 +43,15 @@ export function DeliveryEstimate({
 		>
 			<Icon name="truck" />
 			<span>
-				<b>{range ? `Dự kiến nhận hàng: ${range}` : "Giao hàng toàn quốc"}</b>
+				<b>
+					{range ? (
+						<>
+							Dự kiến nhận hàng: <strong>{range}</strong>
+						</>
+					) : (
+						"Giao hàng toàn quốc"
+					)}
+				</b>
 				<small>
 					{checks.map((c, i) => (
 						<Fragment key={String(c)}>

@@ -5,7 +5,7 @@ export const metadata = {
 };
 export default function Page() {
 	return (
-		<div className="shell-container">
+		<div className="narrow2">
 			<WishlistPage />
 		</div>
 	);

@@ -490,13 +490,15 @@ export function CartContents({
 					)}
 					<div className="lbody">
 						<div className="ltop">
-							{product ? (
-								<Link href={href} className="nm" onClick={onNavigate}>
-									{product.name}
-								</Link>
-							) : (
-								<b>Sản phẩm không còn khả dụng</b>
-							)}
+							<h3 className="nm">
+								{product ? (
+									<Link href={href} onClick={onNavigate}>
+										{product.name}
+									</Link>
+								) : (
+									"Sản phẩm không còn khả dụng"
+								)}
+							</h3>
 							<button
 								type="button"
 								className="tap rmv cart-remove"
@@ -515,7 +517,7 @@ export function CartContents({
 								disabled={busy}
 								onClick={() => open("edit", line, product)}
 							>
-								{variant.color} · Size {variant.size} <Icon name="down" />
+								{variant.color} / {variant.size} <Icon name="down" />
 							</button>
 						)}
 						{!out &&
@@ -902,7 +904,7 @@ export function CartContents({
 											<span>
 												<b>{product?.name ?? "Sản phẩm"}</b>
 												<small>
-													{v ? `${v.color} · Size ${v.size} · ` : ""}SL{" "}
+													{v ? `${v.color} / ${v.size} · ` : ""}SL{" "}
 													{line.quantity}
 												</small>
 											</span>

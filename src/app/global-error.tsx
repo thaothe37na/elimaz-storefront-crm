@@ -15,10 +15,10 @@ export default function GlobalError({
 	return (
 		<html lang="vi">
 			<body>
-				<div className="shell-container state-page">
+				<div className="narrow2 state-page">
 					<h1>Chưa thể tải thông tin</h1>
 					<p>Vui lòng thử lại. Các lựa chọn trong giỏ vẫn được giữ.</p>
-					<button type="button" className="button full" onClick={reset}>
+					<button type="button" className="btn btn-dark wide" onClick={reset}>
 						Thử lại
 					</button>
 				</div>

@@ -1,5 +1,4 @@
 "use client";
-import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
 import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
@@ -8,6 +7,9 @@ import {
 	type ExchangeEligibility,
 	exchangeEligibilitySchema,
 } from "../features/support/contracts";
+import { Crumbs } from "./lab/Crumbs";
+import { Icon } from "./lab/Icon";
+import { StateBlock } from "./lab/StateBlock";
 import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
@@ -48,70 +50,106 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 	}, [publicRef, retry]);
 	if (error)
 		return (
-			<div className="shell-container state-page">
-				<Lock aria-hidden="true" className="state-icon" />
-				<h1>Liên kết này chưa thể mở</h1>
-				<p>Liên kết có thể đã hết hiệu lực hoặc không thuộc phiên của bạn.</p>
+			<div className="narrow2">
+				<StateBlock
+					icon="lock"
+					level={1}
+					title="Liên kết này chưa thể mở"
+					text="Liên kết có thể đã hết hiệu lực hoặc không thuộc phiên của bạn."
+				>
+					<Link className="btn btn-line" href="/thong-tin/lien-he">
+						Liên hệ hỗ trợ
+					</Link>
+					<Link
+						className="btn btn-line"
+						href={
+							"/tai-khoan/dang-nhap?next=" +
+							encodeURIComponent("/don-hang/" + publicRef)
+						}
+					>
+						Đăng nhập để xem đơn thuộc tài khoản
+					</Link>
+					<button
+						type="button"
+						className="btn btn-dark"
+						onClick={() => setRetry((x) => x + 1)}
+					>
+						Thử lại
+					</button>
+				</StateBlock>
 				<p role="alert" className="sr-only">
 					Chưa mở được đơn hàng. Vui lòng dùng trình duyệt đã đặt hàng hoặc đăng
 					nhập đúng tài khoản.
 				</p>
-				<Link className="button full" href="/thong-tin/lien-he">
-					Liên hệ hỗ trợ
-				</Link>
-				<Link
-					className="text-link"
-					href={
-						"/tai-khoan/dang-nhap?next=" +
-						encodeURIComponent("/don-hang/" + publicRef)
-					}
-				>
-					Đăng nhập để xem đơn thuộc tài khoản
-				</Link>
-				<button
-					type="button"
-					className="text-link"
-					onClick={() => setRetry((x) => x + 1)}
-				>
-					Thử lại
-				</button>
 			</div>
 		);
 	if (!order)
 		return (
-			<div className="shell-container state-page">
-				<span className="loading-mark" aria-hidden="true" />
-				<h1>Đang tải đơn hàng</h1>
-				<p role="status">Thông tin đơn sẽ hiển thị trong giây lát.</p>
-			</div>
+			<StateBlock
+				icon="clock"
+				level={1}
+				role="status"
+				title="Đang tải đơn hàng"
+				text="Thông tin đơn sẽ hiển thị trong giây lát."
+			/>
 		);
 	const fee =
 		order.shippingFee.state === "QUOTED" ? order.shippingFee.amount : null;
 	const view = statusView(order);
+	const tone =
+		order.status === "Delivered"
+			? " ok"
+			: [
+						"DeliveryIssue",
+						"ReturnInProgress",
+						"ReturnReview",
+						"Cancelled",
+						"ShipmentCancelled",
+					].includes(order.status)
+				? " bad"
+				: "";
+	const failed = (label: string) =>
+		label === "Giao chưa thành công" || label === "Đang hoàn về";
+	// Lab order page (trackFull): status, shipping code, timeline, the order, recipient, what can be done next.
 	return (
-		<div className="shell-container order-detail state-page">
-			<p className="kicker">{order.publicRef}</p>
-			{view.badge && (
-				<p className="order-status-badge" data-status={order.status}>
-					{view.badge}
-				</p>
-			)}
-			<h1>{view.title}</h1>
-			<p>{view.body}</p>
+		<div className="narrow2 wide2 order-detail">
+			<Crumbs
+				trail={[
+					["Trang chủ", "/"],
+					["Tra cứu đơn", "/tra-cuu"],
+					[order.publicRef],
+				]}
+			/>
+			<div className={"status" + tone}>
+				{view.badge && (
+					<span
+						className="badge2 order-status-badge"
+						data-status={order.status}
+					>
+						{view.badge}
+					</span>
+				)}
+				<h1 className="h-disp">{view.title}</h1>
+				<p>{view.body}</p>
+			</div>
 			{order.partialReturn && (
-				<p data-testid="order-partial-return">
-					Một phần đơn hàng đã được trả lại ELIMAZ.
-				</p>
+				<div className="warnbox" data-testid="order-partial-return">
+					<Icon name="info" />
+					<span>Một phần đơn hàng đã được trả lại ELIMAZ.</span>
+				</div>
 			)}
 			{(order.carrier?.code || order.trackingUrl) && (
-				<div className="order-carrier" data-testid="order-carrier">
+				<div className="shipcode order-carrier" data-testid="order-carrier">
+					<Icon name="truck" />
 					<span>
-						Mã vận đơn{order.carrier?.name ? ` · ${order.carrier.name}` : ""}
+						<small>
+							Mã vận đơn{order.carrier?.name ? ` · ${order.carrier.name}` : ""}
+						</small>
+						<b>{order.carrier?.code ?? "Đang cập nhật"}</b>
 					</span>
-					<strong>{order.carrier?.code ?? "Đang cập nhật"}</strong>
 					{order.trackingUrl && (
 						<a
-							className="text-link"
+							className="lnk"
 							href={order.trackingUrl}
 							target="_blank"
 							rel="noopener noreferrer"
@@ -123,136 +161,155 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 			)}
 			{view.steps && (
 				<section
-					className="order-timeline"
+					className="tl order-timeline"
 					aria-labelledby="order-timeline-title"
 				>
 					<h2 id="order-timeline-title">Tiến độ đơn hàng</h2>
 					<ol>
-						{view.steps.map((step) => (
-							<li key={step.label} data-done={step.done ? "true" : "false"}>
-								<span>{step.label}</span>
-								<small>
-									{step.at
-										? stamp(step.at)
-										: step.done
-											? "Đã cập nhật"
-											: "Chưa có cập nhật"}
-								</small>
-							</li>
-						))}
+						{view.steps.map((step) => {
+							const fail = step.done && failed(step.label);
+							return (
+								<li
+									key={step.label}
+									data-done={step.done ? "true" : "false"}
+									className={fail ? "fail" : step.done ? "done" : undefined}
+								>
+									<i>{step.done && <Icon name={fail ? "x" : "check"} />}</i>
+									<span>
+										<b>{step.label}</b>
+										<small>
+											{step.at
+												? stamp(step.at)
+												: step.done
+													? "Đã cập nhật"
+													: "Chưa có cập nhật"}
+										</small>
+									</span>
+								</li>
+							);
+						})}
 					</ol>
 				</section>
 			)}
-			<aside className="summary order-summary">
+			<section className="sum order-summary">
 				<h2>Tóm tắt đơn hàng</h2>
-				<div className="checkout-products">
-					{order.lines.map((line) => {
-						const product = items.find((p) =>
-								p.variants.some((v) => v.id === line.variantId),
-							),
-							variant = product?.variants.find((v) => v.id === line.variantId),
-							photo = variant && product?.galleryByColor[variant.color]?.[0];
-						return (
-							<article key={line.variantId}>
+				{order.lines.map((line) => {
+					const product = items.find((p) =>
+							p.variants.some((v) => v.id === line.variantId),
+						),
+						variant = product?.variants.find((v) => v.id === line.variantId),
+						photo = variant && product?.galleryByColor[variant.color]?.[0];
+					return (
+						<div className="oi" key={line.variantId}>
+							<span className="th">
 								{photo ? (
 									<Image
 										src={photo.url}
 										alt={product?.name ?? ""}
-										width={58}
-										height={87}
+										fill
+										sizes="48px"
 									/>
 								) : (
-									<span className="checkout-product-placeholder">ELIMAZ</span>
+									<span className="noimg sm">ELIMAZ</span>
 								)}
-								<div>
-									<strong>{product?.name ?? "Sản phẩm đã đặt"}</strong>
-									{variant && (
-										<p>
-											{variant.color} / {variant.size} · SL {line.quantity}
-										</p>
-									)}
-									<span>{money(line.lineTotal)}</span>
-								</div>
-							</article>
-						);
-					})}
-				</div>
-				<div className="line-pair">
+								<i>{line.quantity}</i>
+							</span>
+							<span>
+								<b>{product?.name ?? "Sản phẩm đã đặt"}</b>
+								{variant && (
+									<small>
+										{variant.color} · Size {variant.size} · SL {line.quantity}
+									</small>
+								)}
+							</span>
+							<span className="money">{money(line.lineTotal)}</span>
+						</div>
+					);
+				})}
+				<div className="lp line-pair">
 					<span>Tiền hàng</span>
-					<span>{money(order.merchandiseTotal)}</span>
+					<span className="money">{money(order.merchandiseTotal)}</span>
 				</div>
-				<div className="line-pair">
+				<div className="lp line-pair">
 					<span>Phí giao hàng</span>
 					<span>{fee === null ? "Chờ xác nhận" : money(fee)}</span>
 				</div>
 				{order.shipping && (
-					<div className="line-pair">
+					<div className="lp line-pair">
 						<span>Dịch vụ giao</span>
 						<span>
 							{order.shipping.carrierName} · {order.shipping.serviceName}
 						</span>
 					</div>
 				)}
-				<div className="line-pair">
+				<div className="lp line-pair">
 					<span>Thanh toán</span>
 					<span>Chưa thu tiền</span>
 				</div>
-				<div className="line-pair total">
+				<div className="lp tot line-pair total">
 					<span>
 						{order.payableTotal !== null ? "Tổng đơn hàng" : "Tiền hàng"}
 					</span>
-					<span>{money(order.payableTotal ?? order.merchandiseTotal)}</span>
+					<span className="money">
+						{money(order.payableTotal ?? order.merchandiseTotal)}
+					</span>
 				</div>
-			</aside>
+			</section>
 			{order.recipient && (
-				<details className="disclosure order-recipient">
-					<summary>Thông tin người nhận</summary>
-					<div>
-						<p>
-							{order.recipient.name} · {order.recipient.mobile}
-						</p>
-						<p>{order.recipient.address}</p>
-						{order.note && <p>Ghi chú: {order.note}</p>}
-					</div>
+				<details className="disc box order-recipient">
+					<summary>
+						Thông tin người nhận <Icon name="down" />
+					</summary>
+					<p>
+						{order.recipient.name} · {order.recipient.mobile}
+						<br />
+						{order.recipient.address}
+					</p>
+					{order.note && <p>Ghi chú: {order.note}</p>}
 				</details>
 			)}
-			{exchange?.eligible ? (
+			{exchange?.reason === "EXPIRED" &&
+				exchange.deliveredAt &&
+				!exchange.eligible && (
+					<p className="muted sm" data-testid="exchange-expired">
+						Đơn giao thành công ngày{" "}
+						{new Intl.DateTimeFormat("vi-VN", {
+							dateStyle: "medium",
+							timeZone: "Asia/Ho_Chi_Minh",
+						}).format(new Date(exchange.deliveredAt))}
+						, đã quá thời hạn đổi {exchange.windowDays} ngày.
+					</p>
+				)}
+			<div className="row2">
+				{exchange?.eligible && (
+					<Link
+						className="btn btn-dark"
+						data-testid="exchange-entry"
+						href={"/don-hang/" + encodeURIComponent(publicRef) + "/doi-hang"}
+					>
+						Yêu cầu đổi hàng
+					</Link>
+				)}
+				{["AwaitingConfirmation", "Preparing"].includes(order.status) && (
+					<Link
+						className="btn btn-line"
+						href={
+							"/don-hang/" + encodeURIComponent(publicRef) + "/ho-tro?loai=huy"
+						}
+					>
+						Gửi yêu cầu hủy
+					</Link>
+				)}
 				<Link
-					className="button full"
-					data-testid="exchange-entry"
-					href={"/don-hang/" + encodeURIComponent(publicRef) + "/doi-hang"}
+					className="btn btn-line"
+					href={"/don-hang/" + encodeURIComponent(publicRef) + "/ho-tro"}
 				>
-					Yêu cầu đổi hàng
+					Liên hệ về đơn
 				</Link>
-			) : exchange?.reason === "EXPIRED" && exchange.deliveredAt ? (
-				<p className="muted" data-testid="exchange-expired">
-					Đơn giao thành công ngày{" "}
-					{new Intl.DateTimeFormat("vi-VN", {
-						dateStyle: "medium",
-						timeZone: "Asia/Ho_Chi_Minh",
-					}).format(new Date(exchange.deliveredAt))}
-					, đã quá thời hạn đổi {exchange.windowDays} ngày.
-				</p>
-			) : null}
-			{["AwaitingConfirmation", "Preparing"].includes(order.status) && (
-				<Link
-					className="button secondary full"
-					href={
-						"/don-hang/" + encodeURIComponent(publicRef) + "/ho-tro?loai=huy"
-					}
-				>
-					Gửi yêu cầu hủy
+				<Link className="btn btn-line" href="/san-pham">
+					Tiếp tục mua sắm
 				</Link>
-			)}
-			<Link
-				className="button secondary full"
-				href={"/don-hang/" + encodeURIComponent(publicRef) + "/ho-tro"}
-			>
-				Liên hệ về đơn
-			</Link>
-			<Link className="button secondary full" href="/san-pham">
-				Tiếp tục mua sắm
-			</Link>
+			</div>
 		</div>
 	);
 }

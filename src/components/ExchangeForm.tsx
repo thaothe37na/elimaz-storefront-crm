@@ -23,6 +23,7 @@ import {
 	exchangeEligibilitySchema,
 	serviceRequestSchema,
 } from "../features/support/contracts";
+import { Icon } from "./lab/Icon";
 import Image from "./Photo";
 import Link from "./SmartLink";
 
@@ -116,16 +117,13 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 		}
 	}
 	const back = (
-		<Link
-			className="text-link"
-			href={"/don-hang/" + encodeURIComponent(orderRef)}
-		>
+		<Link className="lnk" href={"/don-hang/" + encodeURIComponent(orderRef)}>
 			← Quay lại đơn hàng
 		</Link>
 	);
 	if (loadError)
 		return (
-			<div className="shell-container empty-state">
+			<div className="narrow2 fstate empty-state">
 				<h1>Yêu cầu đổi hàng</h1>
 				<p role="alert">
 					Chưa kiểm tra được điều kiện đổi của đơn. Vui lòng dùng phiên đã có
@@ -133,13 +131,13 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 				</p>
 				<button
 					type="button"
-					className="button secondary"
+					className="btn btn-line"
 					onClick={() => setRevision((x) => x + 1)}
 				>
 					Thử lại
 				</button>
 				<a
-					className="text-link"
+					className="lnk"
 					href={support.zalo}
 					target="_blank"
 					rel="noopener noreferrer"
@@ -150,14 +148,14 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 		);
 	if (!order || !eligibility)
 		return (
-			<div className="shell-container page-heading">
+			<div className="narrow2 page-h">
 				<h1>Yêu cầu đổi hàng</h1>
 				<p role="status">Đang kiểm tra điều kiện đổi…</p>
 			</div>
 		);
 	if (!eligibility.eligible)
 		return (
-			<div className="shell-container empty-state exchange-closed">
+			<div className="narrow2 fstate empty-state exchange-closed">
 				{back}
 				<h1>Yêu cầu đổi hàng</h1>
 				<p role="status" data-testid="exchange-ineligible">
@@ -168,7 +166,7 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 							: "Đơn chưa được giao thành công nên chưa thể gửi yêu cầu đổi."}
 				</p>
 				<p className="muted">Cần hỗ trợ thêm, nhắn {support.label}.</p>
-				<Link className="button secondary" href="/thong-tin/doi-san-pham">
+				<Link className="btn btn-line" href="/thong-tin/doi-san-pham">
 					Xem chính sách đổi sản phẩm
 				</Link>
 			</div>
@@ -291,24 +289,26 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 	}
 	const disabled = busy || uncertain;
 	return (
-		<div className="shell-container support-form-shell exchange-form-shell">
+		<div className="narrow2 support-form-shell exchange-form-shell">
 			{back}
-			<p className="kicker support-ref">{orderRef}</p>
-			<h1>Yêu cầu đổi hàng</h1>
+			<span className="eyebrow support-ref">{orderRef}</span>
+			<h1 className="h-disp">Yêu cầu đổi hàng</h1>
 			{eligibility.deadline && (
-				<p className="muted" data-testid="exchange-deadline">
+				<p className="lead" data-testid="exchange-deadline">
 					Hạn gửi yêu cầu: {date(eligibility.deadline)} (
 					{eligibility.windowDays} ngày từ khi giao thành công).
 				</p>
 			)}
 			{open < rows.length && (
-				<p className="notice" role="status">
+				<p className="warnbox notice" role="status">
 					{open}/{rows.length} sản phẩm có thể đổi.
 				</p>
 			)}
 			<form className="support-form exchange-form" onSubmit={submit} noValidate>
 				<fieldset className="exchange-lines">
-					<legend>Chọn sản phẩm cần đổi</legend>
+					<legend>
+						<h2 className="h2s">Chọn sản phẩm cần đổi</h2>
+					</legend>
 					{rows.map(({ line, product, variant, remaining, photo }) => {
 						const choice = choices[line.variantId];
 						const id = "ex-" + line.variantId;
@@ -321,12 +321,12 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 							<div
 								key={line.variantId}
 								className={
-									"exchange-line" +
+									"exitem exchange-line" +
 									(remaining ? "" : " is-disabled") +
-									(choice ? " is-selected" : "")
+									(choice ? " on is-selected" : "")
 								}
 							>
-								<div className="exchange-line-head">
+								<div className="exh exchange-line-head">
 									<input
 										type="checkbox"
 										id={id}
@@ -348,30 +348,32 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 											})
 										}
 									/>
-									{photo ? (
-										<Image src={photo.url} alt="" width={58} height={87} />
-									) : (
-										<span className="checkout-product-placeholder">ELIMAZ</span>
-									)}
+									<span className="th">
+										{photo ? (
+											<Image src={photo.url} alt="" fill sizes="48px" />
+										) : (
+											<span className="noimg sm">ELIMAZ</span>
+										)}
+									</span>
 									<label htmlFor={id}>
-										<strong>{product?.name ?? "Sản phẩm đã đặt"}</strong>
+										<b>{product?.name ?? "Sản phẩm đã đặt"}</b>
 										{variant && (
-											<span>
+											<small>
 												{variant.color} / {variant.size} · Đã mua{" "}
 												{line.quantity}
-											</span>
+											</small>
 										)}
 										{!remaining && (
-											<span className="muted">
+											<small className="muted">
 												Đã có yêu cầu đổi đang xử lý
-											</span>
+											</small>
 										)}
 									</label>
 								</div>
 								{choice && (
-									<div className="exchange-line-body">
+									<div className="exb exchange-line-body">
 										{remaining > 1 && (
-											<div className="form-field">
+											<div className="fld2 form-field">
 												<label htmlFor={id + "-qty"}>Số lượng đổi</label>
 												<select
 													id={id + "-qty"}
@@ -391,7 +393,7 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 												</select>
 											</div>
 										)}
-										<div className="form-field">
+										<div className="fld2 form-field">
 											<label htmlFor={id + "-reason"}>Lý do đổi</label>
 											<select
 												id={id + "-reason"}
@@ -416,22 +418,56 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 												)}
 											</select>
 										</div>
-										<fieldset className="exchange-want">
+										<fieldset className="fld2 exchange-want">
 											<legend>Mong muốn</legend>
-											{alternatives.length > 0 && (
-												<label>
+											<div className="radios exw">
+												{alternatives.length > 0 && (
+													<label
+														className={
+															"radio2" +
+															(choice.mode === "VARIANT" ? " on" : "")
+														}
+													>
+														<input
+															className="sr-only"
+															type="radio"
+															name={id + "-mode"}
+															checked={choice.mode === "VARIANT"}
+															disabled={disabled}
+															onChange={() =>
+																update(line.variantId, { mode: "VARIANT" })
+															}
+														/>
+														<i />
+														<span>
+															<b>Đổi size/màu cùng mẫu</b>
+														</span>
+													</label>
+												)}
+												<label
+													className={
+														"radio2" + (choice.mode === "OTHER" ? " on" : "")
+													}
+												>
 													<input
+														className="sr-only"
 														type="radio"
 														name={id + "-mode"}
-														checked={choice.mode === "VARIANT"}
+														checked={choice.mode === "OTHER"}
 														disabled={disabled}
 														onChange={() =>
-															update(line.variantId, { mode: "VARIANT" })
+															update(line.variantId, {
+																mode: "OTHER",
+																wantVariantId: "",
+															})
 														}
 													/>
-													Đổi size/màu cùng mẫu
+													<i />
+													<span>
+														<b>Đổi sang mẫu khác</b>
+													</span>
 												</label>
-											)}
+											</div>
 											{choice.mode === "VARIANT" && alternatives.length > 0 && (
 												<select
 													aria-label="Size/màu muốn đổi"
@@ -451,23 +487,8 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 													))}
 												</select>
 											)}
-											<label>
-												<input
-													type="radio"
-													name={id + "-mode"}
-													checked={choice.mode === "OTHER"}
-													disabled={disabled}
-													onChange={() =>
-														update(line.variantId, {
-															mode: "OTHER",
-															wantVariantId: "",
-														})
-													}
-												/>
-												Đổi sang mẫu khác
-											</label>
 										</fieldset>
-										<div className="form-field">
+										<div className="fld2 form-field">
 											<label htmlFor={id + "-note"}>
 												Ghi chú
 												{choice.mode === "OTHER" || choice.reason === "OTHER"
@@ -490,7 +511,7 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 											/>
 										</div>
 										{issue && (
-											<p className="field-error" role="alert">
+											<p className="ferr field-error" role="alert">
 												{issue}
 											</p>
 										)}
@@ -500,23 +521,15 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 						);
 					})}
 				</fieldset>
-				<div className="support-upload">
-					<p className="exchange-photo-label">
+				<div className="fld2 support-upload">
+					<span className="exchange-photo-label">
 						Ảnh sản phẩm{" "}
 						{needsPhoto ? (
 							<strong>(bắt buộc với sản phẩm lỗi hoặc giao sai)</strong>
 						) : (
 							"(không bắt buộc)"
 						)}
-					</p>
-					<button
-						type="button"
-						className="button secondary"
-						disabled={disabled || files.length >= 3}
-						onClick={() => photoInput.current?.click()}
-					>
-						Thêm ảnh
-					</button>
+					</span>
 					<input
 						ref={photoInput}
 						hidden
@@ -556,12 +569,9 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 							}
 						}}
 					/>
-					<small className="muted">
-						JPG, PNG, WebP · Tối đa 3 ảnh, mỗi ảnh 5 MB.
-					</small>
-					<div className="support-thumbnails">
+					<div className="upl support-thumbnails">
 						{files.map((file, i) => (
-							<div key={file.ref}>
+							<span className="uth" key={file.ref}>
 								<img
 									src={"/commerce/v1/attachments/" + file.ref}
 									alt={"Ảnh sản phẩm " + (i + 1)}
@@ -570,6 +580,8 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 								/>
 								<button
 									type="button"
+									className="tap"
+									aria-label={"Bỏ ảnh " + (i + 1)}
 									disabled={disabled}
 									onClick={async () => {
 										setBusy(true);
@@ -590,14 +602,28 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 										}
 									}}
 								>
-									Bỏ ảnh {i + 1}
+									<Icon name="x" />
 								</button>
-							</div>
+							</span>
 						))}
+						{files.length < 3 && (
+							<button
+								type="button"
+								className="uadd"
+								disabled={disabled}
+								onClick={() => photoInput.current?.click()}
+							>
+								<Icon name="camera" />
+								<span>Thêm ảnh</span>
+							</button>
+						)}
 					</div>
+					<small className="muted">
+						JPG, PNG, WebP · Tối đa 3 ảnh, mỗi ảnh 5 MB.
+					</small>
 				</div>
-				<label className="form-field" htmlFor="exchangeMessage">
-					Thông tin thêm (không bắt buộc)
+				<label className="fld2 form-field" htmlFor="exchangeMessage">
+					<span>Thông tin thêm (không bắt buộc)</span>
 					<textarea
 						id="exchangeMessage"
 						placeholder="Ví dụ: Mình muốn đổi sang size lớn hơn vì vòng eo hơi chật"
@@ -607,7 +633,7 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 						onChange={(e) => setMessage(e.target.value)}
 					/>
 				</label>
-				<label className="account-consent exchange-confirm">
+				<label className="chk account-consent exchange-confirm">
 					<input
 						type="checkbox"
 						checked={confirmed}
@@ -619,26 +645,26 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 						sửa.
 					</span>
 				</label>
-				<p className="notice">
+				<p className="warnbox notice">
 					Phí giao và tiền chênh lệch (nếu có) được nhân viên xác nhận trước khi
 					bạn gửi hàng. Website không hoàn tiền trực tuyến.
 				</p>
 				{error && (
-					<p className="field-error" role="alert">
+					<p className="ferr field-error" role="alert">
 						{error}
 					</p>
 				)}
 				{uncertain ? (
 					<button
 						type="button"
-						className="button"
+						className="btn btn-dark"
 						disabled={busy}
 						onClick={recover}
 					>
 						{busy ? "Đang kiểm tra…" : "Kiểm tra yêu cầu đã gửi"}
 					</button>
 				) : (
-					<button className="button" disabled={busy}>
+					<button className="btn btn-dark" disabled={busy}>
 						{busy ? "Đang gửi…" : "Gửi yêu cầu đổi"}
 					</button>
 				)}

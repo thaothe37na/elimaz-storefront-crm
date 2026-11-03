@@ -11,7 +11,7 @@ export function Unsubscribe() {
 		"idle",
 	);
 	return (
-		<div className="state-page">
+		<div className="narrow2 state-page">
 			<h1>
 				{gift
 					? state === "done"
@@ -33,7 +33,7 @@ export function Unsubscribe() {
 			{state !== "done" && (
 				<button
 					type="button"
-					className="button full"
+					className="btn btn-dark wide"
 					disabled={!token || state === "sending"}
 					onClick={async () => {
 						setState("sending");
@@ -63,11 +63,11 @@ export function Unsubscribe() {
 				</button>
 			)}
 			{(state === "error" || !token) && (
-				<p className="field-error" role="alert">
+				<p className="ferr field-error" role="alert">
 					Liên kết không hợp lệ. Liên hệ ELIMAZ để được hỗ trợ.
 				</p>
 			)}
-			<Link className="text-link" href="/">
+			<Link className="lnk" href="/">
 				Về trang chủ
 			</Link>
 		</div>

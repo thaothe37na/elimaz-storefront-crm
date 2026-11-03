@@ -62,7 +62,7 @@ export function CareerOpenings({ openings }: { openings: Opening[] }) {
 								</div>
 							))}
 							<a
-								className="button"
+								className="btn btn-dark"
 								href={support.zalo}
 								target="_blank"
 								rel="noopener noreferrer"

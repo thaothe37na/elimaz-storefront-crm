@@ -1,6 +1,6 @@
 "use client";
-import { Info } from "lucide-react";
 import { useEffect } from "react";
+import { StateBlock } from "../components/lab/StateBlock";
 import { reportClientError } from "../features/ui/report-error";
 
 export default function ErrorPage({
@@ -12,13 +12,16 @@ export default function ErrorPage({
 }) {
 	useEffect(() => reportClientError(error), [error]);
 	return (
-		<div className="shell-container state-page">
-			<Info aria-hidden="true" className="state-icon" />
-			<h1>Chưa thể tải thông tin</h1>
-			<p>Vui lòng thử lại. Các lựa chọn trong giỏ vẫn được giữ.</p>
-			<button type="button" className="button full" onClick={reset}>
+		<StateBlock
+			icon="info"
+			level={1}
+			className="state-page"
+			title="Chưa thể tải thông tin"
+			text="Vui lòng thử lại. Các lựa chọn trong giỏ vẫn được giữ."
+		>
+			<button type="button" className="btn btn-dark" onClick={reset}>
 				Thử lại
 			</button>
-		</div>
+		</StateBlock>
 	);
 }

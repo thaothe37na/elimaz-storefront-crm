@@ -9,7 +9,7 @@ import {
 import { HomeProducts } from "../components/HomeShowcase";
 import { Icon } from "../components/lab/Icon";
 import Image from "../components/Photo";
-import { money } from "../components/ProductCard";
+import { money } from "../features/format/money";
 import { HomeResume } from "../components/RecentlyViewed";
 import Link from "../components/SmartLink";
 import { delivery, support } from "../features/content/config";

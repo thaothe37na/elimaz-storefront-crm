@@ -395,12 +395,7 @@ body.shop {
 	width: 18px;
 	height: 18px;
 }
-/* Result page: one order panel (the lab drew a phone-only copy too); on phones it follows the steps. */
-@media (max-width: 759px) {
-	.shop .res-sum {
-		display: grid;
-	}
-}
+/* Result page: the money fold shows on every width (the lab kept it for phones); the order panel is for laptops. */
 .shop .res .oi {
 	display: grid;
 }
@@ -410,4 +405,284 @@ body.shop {
 .sheet :is(.th, .colors button, .lkg span),
 .ftoast .th {
 	position: relative;
+}
+
+/* Forms on the remaining pages use the lab field (fld2) around plain inputs: they take the lab input look. */
+.shop .fld2 :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):not(.inp) {
+	width: 100%;
+	height: 48px;
+	border: 1px solid var(--s-rule);
+	border-radius: var(--s-r);
+	background: var(--s-bg);
+	color: var(--s-ink);
+	padding: 0 14px;
+	font: 400 16px var(--body);
+}
+.shop .fld2 textarea:not(.inp) {
+	height: 96px;
+	padding: 12px 14px;
+	resize: vertical;
+}
+.shop .fld2 :is(input, select, textarea):focus {
+	outline: none;
+	border-color: var(--s-ink);
+	box-shadow: 0 0 0 1px var(--s-ink);
+}
+.shop .fld2 select:not(.select-wrap select) {
+	appearance: none;
+	background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+		linear-gradient(135deg, currentColor 50%, transparent 50%);
+	background-position:
+		calc(100% - 20px) 21px,
+		calc(100% - 15px) 21px;
+	background-size: 5px 5px;
+	background-repeat: no-repeat;
+	padding-right: 40px;
+}
+.shop .fld2 > label {
+	font-size: 13px;
+	font-weight: 500;
+}
+.shop .fstate.inline-state,
+.shop .fstate.empty-state {
+	padding-block: 24px;
+}
+.shop .narrow2 > form,
+.shop .narrow2 form {
+	display: grid;
+	gap: 14px;
+}
+.shop .narrow2 fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+.shop .narrow2 legend {
+	padding: 0;
+	font-size: 13px;
+	font-weight: 600;
+}
+.shop .narrow2 .chk,
+.shop .narrow2 label:has(> input[type="checkbox"]) {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	min-height: 44px;
+	font-size: 13.5px;
+}
+
+/* Page titles on the remaining pages take the lab display face even without the h-disp class. */
+.shop :is(.narrow2, .page-h, .wpage) > h1:not(.h-disp) {
+	font-family: var(--display);
+	font-weight: 400;
+	letter-spacing: -0.01em;
+}
+.shop .upl > div {
+	position: relative;
+	width: 72px;
+	display: grid;
+	gap: 4px;
+	font-size: 12px;
+}
+.shop .upl img {
+	width: 72px;
+	height: 96px;
+	object-fit: cover;
+	border-radius: var(--s-r);
+}
+.shop .uth img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.shop .uadd {
+	border: 1px dashed var(--s-muted);
+	background: var(--s-surface);
+}
+/* Account tabs are links (the lab drew chips). */
+.shop .accnav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.shop .accnav > :is(a, button) {
+	height: 40px;
+	padding: 0 14px;
+	border: 1px solid var(--s-rule);
+	border-radius: 999px;
+	display: inline-flex;
+	align-items: center;
+	font-size: 13px;
+	font-weight: 500;
+	background: none;
+}
+.shop .accnav > a[aria-current="page"] {
+	background: var(--s-ink);
+	color: var(--s-bg);
+	border-color: var(--s-ink);
+}
+.shop .account-content {
+	display: grid;
+	gap: 14px;
+}
+
+/* On-screen keyboard (KeyboardInset publishes the visible area): phone sheets sit on top of the keyboard and the
+   tall ones (address list, full-screen search) shrink to what is visible, so their lists stay reachable on iOS. */
+@media (max-width: 759px) {
+	.sheet {
+		bottom: var(--kb-inset, 0px);
+		max-height: calc(var(--vv-height, 100dvh) * 0.88);
+	}
+	.sheet.k-tall {
+		top: auto;
+		height: calc(var(--vv-height, 100dvh) * 0.88);
+	}
+	.psrch {
+		top: var(--vv-top, 0px);
+		bottom: auto;
+		height: var(--vv-height, 100dvh);
+	}
+	.shop .odock.keyboard-open {
+		display: none;
+	}
+}
+/* Cart line names are headings (lab .nm look). */
+.shop .ltop h3.nm {
+	margin: 0;
+	font-size: 13.5px;
+	font-weight: 500;
+}
+
+/* Information pages (policies, guides, about, careers, membership, sitemap, FAQ, contact): the lab's article
+   typography, cards and grids applied to the page's own sections. */
+.shop :is(.reading-page, .policy-page, .about-page, .careers-page, .loyalty-page, .guides-page, .sitemap-page) {
+	max-width: 760px;
+}
+.shop :is(.about-page, .careers-page, .sitemap-page, .guides-page) {
+	max-width: 1184px;
+}
+.shop .reading-section,
+.shop .policy-layout section {
+	display: grid;
+	gap: 8px;
+}
+.shop :is(.reading-section, .policy-layout, .about-statement, .careers-body) :is(h2, h3) {
+	margin: 12px 0 0;
+	font-size: 17px;
+	font-weight: 600;
+}
+.shop :is(.reading-section, .policy-layout, .about-statement, .careers-body, .career-job-body) p {
+	margin: 0;
+	font-size: 14.5px;
+	line-height: 1.7;
+	color: var(--s-ink);
+}
+.shop :is(.reading-section, .policy-layout) :is(ul, ol) {
+	margin: 0;
+	padding-left: 20px;
+	display: grid;
+	gap: 6px;
+	font-size: 14.5px;
+	line-height: 1.6;
+}
+.shop .policy-layout {
+	display: grid;
+	gap: 16px;
+}
+.shop :is(.contact-options, .loyalty-tiers, .careers-values, .careers-teams, .about-values, .careers-steps, .career-teams) {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 10px;
+}
+.shop :is(.contact-options, .loyalty-tiers, .careers-values, .careers-teams, .about-values, .careers-steps, .career-teams) > * {
+	display: grid;
+	gap: 6px;
+	align-content: start;
+	padding: 18px;
+	border: 1px solid var(--s-rule);
+	border-radius: var(--s-r);
+	font-size: 13.5px;
+}
+.shop :is(.about-hero, .careers-hero, .collection-entry) {
+	display: grid;
+	gap: 16px;
+	background: var(--s-surface);
+	padding: 24px 16px;
+	border-radius: var(--s-r);
+}
+.shop :is(.about-hero, .careers-hero) h1 {
+	margin: 0;
+	font: 400 32px/1.1 var(--display);
+}
+.shop :is(.about-hero-image, .careers-hero-image, .collection-artwork) {
+	position: relative;
+	aspect-ratio: 4 / 3;
+	overflow: hidden;
+	border-radius: var(--s-r);
+}
+@media (min-width: 760px) {
+	.shop :is(.about-hero, .careers-hero, .collection-entry) {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		align-items: center;
+		gap: 40px;
+		padding: 40px 48px;
+	}
+	.shop :is(.about-hero, .careers-hero) h1 {
+		font-size: 48px;
+	}
+}
+.shop .sitemap-groups {
+	column-count: 1;
+}
+@media (min-width: 760px) {
+	.shop .sitemap-groups {
+		column-count: 3;
+		column-gap: 32px;
+	}
+}
+.shop .sitemap-groups section {
+	break-inside: avoid;
+	margin-bottom: 28px;
+}
+.shop .sitemap-groups a {
+	display: flex;
+	min-height: 44px;
+	align-items: center;
+	border-bottom: 1px solid var(--s-rule);
+}
+.shop .guide-list {
+	display: grid;
+	gap: 24px;
+}
+@media (min-width: 760px) {
+	.shop .guide-list {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 32px 20px;
+	}
+}
+.shop .faq-group details {
+	border-bottom: 1px solid var(--s-rule);
+}
+.shop .faq-group summary {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	min-height: 52px;
+	font-weight: 600;
+	font-size: 14px;
+	cursor: pointer;
+}
+.shop .faq-group details p {
+	margin: 0 0 14px;
+	font-size: 13.5px;
+	color: var(--s-muted);
+}
+.shop .career-job {
+	border: 1px solid var(--s-rule);
+	border-radius: var(--s-r);
+	padding: 0 16px;
 }

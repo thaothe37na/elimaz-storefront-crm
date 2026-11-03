@@ -57,7 +57,7 @@ export function CartItemEditor({
 					<b>{product.name}</b>
 					{original && (
 						<small>
-							{original.color} · Size {original.size} · SL {line.quantity}
+							{original.color} / {original.size} · SL {line.quantity}
 						</small>
 					)}
 					{variant && (

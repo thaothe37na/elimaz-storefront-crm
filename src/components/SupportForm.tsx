@@ -107,20 +107,20 @@ export function SupportForm({
 	}, [orderRef, revision]);
 	if (loadError)
 		return (
-			<div className="shell-container empty-state">
+			<div className="narrow2 fstate empty-state">
 				<h1>Yêu cầu hỗ trợ</h1>
 				<p role="alert">
 					Chưa mở được hồ sơ đơn hàng. Vui lòng dùng phiên đã có quyền hoặc đăng
 					nhập đúng tài khoản.
 				</p>
 				<button
-					className="button secondary"
+					className="btn btn-line"
 					onClick={() => setRevision((x) => x + 1)}
 				>
 					Thử lại
 				</button>
 				<a
-					className="text-link"
+					className="lnk"
 					href={support.zalo}
 					target="_blank"
 					rel="noopener noreferrer"
@@ -131,7 +131,7 @@ export function SupportForm({
 		);
 	if (!order)
 		return (
-			<div className="shell-container page-heading">
+			<div className="narrow2 page-h">
 				<h1>Yêu cầu hỗ trợ</h1>
 				<p role="status">Đang tải thông tin đơn…</p>
 			</div>
@@ -142,21 +142,20 @@ export function SupportForm({
 			: ["QUALITY", "WRONG_ITEM", "OTHER"]
 	) as (keyof typeof reasons)[];
 	return (
-		<div className="shell-container support-form-shell">
-			<Link
-				className="text-link"
-				href={"/don-hang/" + encodeURIComponent(orderRef)}
-			>
+		<div className="narrow2 support-form-shell">
+			<Link className="lnk" href={"/don-hang/" + encodeURIComponent(orderRef)}>
 				← Quay lại đơn hàng
 			</Link>
-			<p className="kicker support-ref">{orderRef}</p>
-			<h1>{type === "CANCEL" ? "Yêu cầu hủy đơn" : "Yêu cầu hỗ trợ"}</h1>
-			<div className="support-order">
+			<span className="eyebrow support-ref">{orderRef}</span>
+			<h1 className="h-disp">
+				{type === "CANCEL" ? "Yêu cầu hủy đơn" : "Yêu cầu hỗ trợ"}
+			</h1>
+			<div className="helpbox support-order">
 				<strong>Đơn hàng cần hỗ trợ</strong>
 				<p>{order.lines.length} dòng sản phẩm trong đơn</p>
 			</div>
 			{cases.length > 0 && (
-				<details className="support-history">
+				<details className="disc box support-history">
 					<summary>Yêu cầu đã gửi ({cases.length})</summary>
 					{cases.map((item) => (
 						<Link key={item.ref} href={"/yeu-cau/" + item.ref}>
@@ -229,7 +228,7 @@ export function SupportForm({
 					}
 				}}
 			>
-				<div className="form-field">
+				<div className="fld2 form-field">
 					<label htmlFor="supportReason">Lý do</label>
 					<select
 						id="supportReason"
@@ -245,7 +244,7 @@ export function SupportForm({
 						))}
 					</select>
 				</div>
-				<label className="form-field" htmlFor="supportMessage">
+				<label className="fld2 form-field" htmlFor="supportMessage">
 					Mô tả thêm
 					<textarea
 						id="supportMessage"
@@ -258,10 +257,10 @@ export function SupportForm({
 						disabled={busy || uncertain}
 					/>
 				</label>
-				<div className="support-upload">
+				<div className="fld2 support-upload">
 					<button
 						type="button"
-						className="button secondary"
+						className="btn btn-line"
 						disabled={busy || uncertain || files.length >= 3}
 						onClick={() => photoInput.current?.click()}
 					>
@@ -312,7 +311,7 @@ export function SupportForm({
 					<small className="muted">
 						JPG, PNG, WebP · Tối đa 3 ảnh, mỗi ảnh 5 MB.
 					</small>
-					<div className="support-thumbnails">
+					<div className="upl support-thumbnails">
 						{files.map((file, i) => (
 							<div key={file.ref}>
 								<img
@@ -349,12 +348,12 @@ export function SupportForm({
 						))}
 					</div>
 				</div>
-				<p className="notice">
+				<p className="warnbox notice">
 					ELIMAZ kiểm tra điều kiện trước khi xác nhận. Gửi yêu cầu chưa đồng
 					nghĩa đã hủy, đổi hoặc hoàn tiền.
 				</p>
 				{error && (
-					<p className="field-error" role="alert">
+					<p className="ferr field-error" role="alert">
 						{error}
 					</p>
 				)}
@@ -366,14 +365,14 @@ export function SupportForm({
 				{uncertain ? (
 					<button
 						type="button"
-						className="button"
+						className="btn btn-dark"
 						disabled={checking || busy}
 						onClick={recover}
 					>
 						{checking ? "Đang kiểm tra…" : "Kiểm tra yêu cầu đã gửi"}
 					</button>
 				) : (
-					<button className="button" disabled={busy}>
+					<button className="btn btn-dark" disabled={busy}>
 						{busy ? "Đang gửi yêu cầu…" : "Gửi yêu cầu"}
 					</button>
 				)}

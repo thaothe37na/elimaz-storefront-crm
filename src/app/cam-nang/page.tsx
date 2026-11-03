@@ -4,8 +4,8 @@ import { guides } from "../../features/content/guides";
 export const metadata = { title: "Cẩm nang" };
 export default function Page() {
 	return (
-		<div className="shell-container reading-page guides-page">
-			<p className="kicker">ELIMAZ · CẨM NANG</p>
+		<div className="narrow2 reading-page guides-page">
+			<p className="eyebrow">ELIMAZ · CẨM NANG</p>
 			<h1>Cẩm nang mặc đẹp mỗi ngày</h1>
 			<div className="guide-list">
 				{guides.map((g) => (

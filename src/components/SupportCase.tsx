@@ -1,5 +1,4 @@
 "use client";
-import { Check, Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
 import { commerceRequest } from "../features/commerce/client";
@@ -11,6 +10,8 @@ import {
 	serviceRequestSchema,
 } from "../features/support/contracts";
 import { Dialog } from "./Dialog";
+import { Crumbs } from "./lab/Crumbs";
+import { Icon } from "./lab/Icon";
 import Link from "./SmartLink";
 import { SupportReplies } from "./SupportReplies";
 export function SupportCase({ requestRef }: { requestRef: string }) {
@@ -66,21 +67,18 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 	}, [requestRef, retry]);
 	if (error)
 		return (
-			<div className="shell-container empty-state">
+			<div className="narrow2 fstate empty-state">
 				<h1>Hồ sơ hỗ trợ</h1>
 				<p role="alert">
 					Chưa mở được hồ sơ. Vui lòng dùng phiên đã có quyền hoặc đăng nhập
 					đúng tài khoản.
 				</p>
-				<button
-					className="button secondary"
-					onClick={() => setRetry((x) => x + 1)}
-				>
+				<button className="btn btn-line" onClick={() => setRetry((x) => x + 1)}>
 					Thử lại
 				</button>
 				<a
 					href={support.zalo}
-					className="text-link"
+					className="lnk"
 					target="_blank"
 					rel="noopener noreferrer"
 				>
@@ -90,7 +88,7 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 		);
 	if (!request)
 		return (
-			<div className="shell-container page-heading">
+			<div className="narrow2 page-h">
 				<h1>Hồ sơ hỗ trợ</h1>
 				<p role="status">Đang tải hồ sơ…</p>
 			</div>
@@ -168,13 +166,36 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 			timeZone: "Asia/Ho_Chi_Minh",
 		}).format(new Date(iso));
 	return (
-		<div className="shell-container support-case">
-			<p className="kicker support-ref">{request.ref}</p>
-			<h1>{exchange ? "Yêu cầu đổi hàng" : "Yêu cầu hỗ trợ"}</h1>
-			<p className="support-order-ref">Đơn {request.orderRef}</p>
-			<section className="status-card">
-				<p className="kicker">{status[0]}</p>
-				<h2>{status[1]}</h2>
+		<div className="narrow2 support-case">
+			<Crumbs
+				trail={[
+					["Trang chủ", "/"],
+					[
+						"Đơn " + request.orderRef,
+						"/don-hang/" + encodeURIComponent(request.orderRef),
+					],
+					["Yêu cầu"],
+				]}
+			/>
+			<h1 className="h-disp">
+				{exchange ? "Yêu cầu đổi hàng" : "Yêu cầu hỗ trợ"}
+			</h1>
+			<p className="lead support-order-ref">
+				Mã yêu cầu <span className="support-ref">{request.ref}</span> · Đơn{" "}
+				{request.orderRef}
+			</p>
+			<section
+				className={
+					"status status-card" +
+					(request.state === "REJECTED" || request.state === "CANCELLED"
+						? " bad"
+						: request.state === "RESOLVED"
+							? " ok"
+							: "")
+				}
+			>
+				<span className="badge2">{status[0]}</span>
+				<h2 className="h-disp">{status[1]}</h2>
 				{request.state !== "CANCELLED" && request.state !== "RESOLVED" && (
 					<p>
 						{request.type === "CANCEL"
@@ -185,9 +206,10 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 					</p>
 				)}
 				{waitingToShip && (
-					<p className="notice" data-testid="exchange-hold">
-						Vui lòng chưa gửi hàng cho tới khi ELIMAZ xác nhận.
-					</p>
+					<div className="warnbox notice" data-testid="exchange-hold">
+						<Icon name="info" />
+						<span>Vui lòng chưa gửi hàng cho tới khi ELIMAZ xác nhận.</span>
+					</div>
 				)}
 				{request.state === "CONFIRMED" && request.shipBack && (
 					<dl className="support-case-info ship-back">
@@ -217,11 +239,11 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 				{request.state === "RECEIVED" &&
 					request.type !== "CANCEL" &&
 					(confirmCancel ? (
-						<div className="support-cancel">
+						<div className="warnbox support-cancel">
 							<p>Hủy yêu cầu này? ELIMAZ sẽ dừng xử lý hồ sơ.</p>
 							<button
 								type="button"
-								className="button secondary"
+								className="btn btn-line"
 								disabled={cancelState === "busy"}
 								onClick={cancel}
 							>
@@ -229,13 +251,13 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 							</button>
 							<button
 								type="button"
-								className="text-link"
+								className="lnk"
 								onClick={() => setConfirmCancel(false)}
 							>
 								Giữ yêu cầu
 							</button>
 							{cancelState === "error" && (
-								<p className="field-error" role="alert">
+								<p className="ferr field-error" role="alert">
 									Chưa hủy được. Vui lòng thử lại hoặc liên hệ ELIMAZ.
 								</p>
 							)}
@@ -243,15 +265,17 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 					) : (
 						<button
 							type="button"
-							className="text-link"
+							className="lnk"
 							onClick={() => setConfirmCancel(true)}
 						>
 							Hủy yêu cầu
 						</button>
 					))}
 			</section>
-			<details className="disclosure">
-				<summary>Thông tin sản phẩm và yêu cầu</summary>
+			<details className="disc box">
+				<summary>
+					Thông tin sản phẩm và yêu cầu <Icon name="down" />
+				</summary>
 				<div className="support-detail">
 					<dl className="support-case-info">
 						<div>
@@ -307,7 +331,7 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 					)}
 					<p className="support-message">{request.message}</p>
 					{request.attachments.length > 0 && (
-						<div className="support-thumbnails">
+						<div className="upl support-thumbnails">
 							{request.attachments.map((file, i) => (
 								<Dialog
 									key={file.ref}
@@ -317,7 +341,7 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 									trigger={
 										<button
 											type="button"
-											className="support-photo"
+											className="uth support-photo"
 											aria-label={"Xem ảnh đính kèm " + (i + 1)}
 										>
 											<img
@@ -340,51 +364,49 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 					)}
 				</div>
 			</details>
-			<section className="support-progress">
+			<section className="tl support-progress">
 				<h2>Tiến độ hỗ trợ</h2>
 				<ol className="timeline">
 					{steps.map((label, index) => {
 						const done = index < reached;
 						return (
 							<li key={label} className={done ? "done" : ""}>
-								{done && request.state === "RESOLVED" ? (
-									<Check aria-hidden="true" />
-								) : (
-									<Clock aria-hidden="true" />
-								)}
-								<div>
-									<strong>{label}</strong>
-									<p>
+								<i>{done && <Icon name="check" />}</i>
+								<span>
+									<b>{label}</b>
+									<small>
 										{index === 0
 											? "Đã tiếp nhận"
 											: done
 												? "Đã cập nhật"
 												: "Theo cập nhật của ELIMAZ"}
-									</p>
-								</div>
+									</small>
+								</span>
 							</li>
 						);
 					})}
 				</ol>
 			</section>
-			<section className="support-help">
-				<h2>Hỗ trợ về hồ sơ</h2>
-				<p>Gửi kèm mã {request.ref} để ELIMAZ tìm đúng yêu cầu.</p>
+			<div className="helpbox support-help">
+				<span>
+					<b>Hỗ trợ về hồ sơ</b>
+					Nhắn ELIMAZ kèm mã {request.ref}.
+				</span>
 				<a
-					className="button secondary full"
+					className="btn btn-line sm"
 					href={support.zalo}
 					target="_blank"
 					rel="noopener noreferrer"
 				>
-					Chat Zalo
+					<Icon name="chat" /> Chat Zalo
 				</a>
 				<Link
-					className="text-link"
+					className="btn btn-line sm"
 					href={"/don-hang/" + encodeURIComponent(request.orderRef)}
 				>
 					Xem lại đơn hàng
 				</Link>
-			</section>
+			</div>
 		</div>
 	);
 }

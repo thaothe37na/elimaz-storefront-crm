@@ -83,11 +83,11 @@ export function SupportReplies({
 						rows={3}
 					/>
 					{error && (
-						<p className="field-error" role="alert">
+						<p className="ferr field-error" role="alert">
 							{error}
 						</p>
 					)}
-					<button className="button" disabled={busy}>
+					<button className="btn btn-dark" disabled={busy}>
 						{busy ? "Đang gửi…" : "Gửi bổ sung"}
 					</button>
 				</form>

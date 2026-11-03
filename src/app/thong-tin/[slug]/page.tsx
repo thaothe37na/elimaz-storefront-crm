@@ -34,15 +34,15 @@ export async function generateMetadata({
 }
 function HelpPanel() {
 	return (
-		<div className="help-panel">
+		<div className="helpbox help-panel">
 			<h3>Cần tư vấn về đơn hàng?</h3>
 			<p>
 				Nhắn {support.label} · {support.hours}.
 			</p>
-			<Link className="text-link" href="/thong-tin/lien-he">
+			<Link className="lnk" href="/thong-tin/lien-he">
 				Liên hệ ELIMAZ
 			</Link>
-			<Link className="text-link" href="/thong-tin/cau-hoi">
+			<Link className="lnk" href="/thong-tin/cau-hoi">
 				Câu hỏi thường gặp
 			</Link>
 		</div>
@@ -69,17 +69,17 @@ export default async function Page({
 	if (slug === "cau-hoi") {
 		const { nhom } = await searchParams;
 		return (
-			<div className="shell-container reading-page">
-				<p className="kicker">CÂU HỎI THƯỜNG GẶP</p>
+			<div className="narrow2 reading-page">
+				<p className="eyebrow">CÂU HỎI THƯỜNG GẶP</p>
 				<h1>Bạn cần hỗ trợ gì?</h1>
 				<FaqBrowser
 					initialGroup={nhom}
 					freeShipThreshold={siteConfig().freeShipThreshold}
 				/>
-				<div className="help-panel">
+				<div className="helpbox help-panel">
 					<h3>Chưa thấy câu trả lời phù hợp?</h3>
 					<p>ELIMAZ hỗ trợ theo đơn và mẫu cụ thể của bạn.</p>
-					<Link className="button secondary" href="/thong-tin/lien-he">
+					<Link className="btn btn-line" href="/thong-tin/lien-he">
 						Liên hệ ELIMAZ
 					</Link>
 				</div>
@@ -88,8 +88,8 @@ export default async function Page({
 	}
 	if (slug === "lien-he")
 		return (
-			<div className="shell-container reading-page contact-page">
-				<p className="kicker">ELIMAZ · LIÊN HỆ</p>
+			<div className="narrow2 reading-page contact-page">
+				<p className="eyebrow">ELIMAZ · LIÊN HỆ</p>
 				<h1>ELIMAZ luôn lắng nghe</h1>
 				<div className="contact-options">
 					<a href={support.zalo} target="_blank" rel="noopener noreferrer">
@@ -97,13 +97,13 @@ export default async function Page({
 						<span>Tư vấn sản phẩm và đơn hàng</span>
 					</a>
 				</div>
-				<div className="help-panel">
+				<div className="helpbox help-panel">
 					<h3>Hỗ trợ theo đơn hàng</h3>
 					<p>
 						Mở đơn đã đặt để gửi yêu cầu hủy, đổi hàng hoặc hỏi về đơn, kèm đúng
 						mã đơn.
 					</p>
-					<Link className="button secondary" href="/tra-cuu">
+					<Link className="btn btn-line" href="/tra-cuu">
 						Tra cứu đơn hàng
 					</Link>
 				</div>
@@ -111,7 +111,7 @@ export default async function Page({
 		);
 	if (slug === "chon-kich-co")
 		return (
-			<article className="shell-container reading-page">
+			<article className="narrow2 reading-page">
 				<h1>Chọn kích cỡ</h1>
 				{[
 					["Vòng ngực", "Giữ thước ngang quanh phần đầy nhất của ngực."],
@@ -123,12 +123,12 @@ export default async function Page({
 						<p>{p}</p>
 					</section>
 				))}
-				<p className="notice">
+				<p className="warnbox notice">
 					Kích cỡ có thể khác nhau theo thiết kế. Liên hệ để được tư vấn theo
 					sản phẩm.
 				</p>
 				<a
-					className="button secondary"
+					className="btn btn-line"
 					href={support.zalo}
 					target="_blank"
 					rel="noopener noreferrer"
@@ -143,8 +143,8 @@ export default async function Page({
 				(p): p is NonNullable<typeof p> => Boolean(p),
 			);
 		return (
-			<div className="shell-container about-page">
-				<p className="kicker">ELIMAZ / THỜI TRANG CÔNG SỞ NỮ</p>
+			<div className="narrow2 about-page">
+				<p className="eyebrow">ELIMAZ / THỜI TRANG CÔNG SỞ NỮ</p>
 				<section className="about-hero">
 					<div>
 						<h1>
@@ -156,7 +156,7 @@ export default async function Page({
 							ELIMAZ làm thời trang công sở cho chị em văn phòng và giáo viên:
 							giá dễ chọn, chất liệu dễ mặc, sơ mi mẫu mới mỗi tuần.
 						</p>
-						<Link className="button" href="/san-pham">
+						<Link className="btn btn-dark" href="/san-pham">
 							Khám phá sản phẩm
 						</Link>
 					</div>
@@ -217,26 +217,26 @@ export default async function Page({
 						))}
 					</div>
 					<div className="collection-entry-copy">
-						<p className="kicker">CÁC LỰA CHỌN CỦA ELIMAZ</p>
+						<p className="eyebrow">CÁC LỰA CHỌN CỦA ELIMAZ</p>
 						<h2>
 							Khám phá tủ đồ
 							<br />
 							theo cách riêng.
 						</h2>
-						<Link className="button secondary" href="/san-pham">
+						<Link className="btn btn-line" href="/san-pham">
 							Xem sản phẩm
 						</Link>
 					</div>
 				</section>
-				<div className="help-panel">
+				<div className="helpbox help-panel">
 					<h3>Liên hệ ELIMAZ</h3>
 					<p>
 						{support.label} · {support.hours}.
 					</p>
-					<Link className="text-link" href="/thong-tin/giao-hang">
+					<Link className="lnk" href="/thong-tin/giao-hang">
 						Thông tin giao hàng
 					</Link>
-					<Link className="text-link" href="/thong-tin/doi-san-pham">
+					<Link className="lnk" href="/thong-tin/doi-san-pham">
 						Đổi sản phẩm trong 7 ngày
 					</Link>
 				</div>
@@ -246,26 +246,26 @@ export default async function Page({
 	const pending = pendingPages[slug];
 	if (pending)
 		return (
-			<div className="shell-container state-page">
-				<div className="breadcrumbs">
+			<div className="narrow2 state-page">
+				<div className="crumbs breadcrumbs">
 					<Link href="/">Trang chủ</Link>
 					<span aria-hidden="true">/</span>
 					<span>Thông tin mua sắm</span>
 				</div>
 				<Info aria-hidden="true" className="state-icon" />
-				<p className="kicker">{pending.title}</p>
+				<p className="eyebrow">{pending.title}</p>
 				<h1>Thông tin đang được cập nhật</h1>
 				<p>{pending.lead}</p>
-				<div className="help-panel">
+				<div className="helpbox help-panel">
 					<h3>Thông tin đã có</h3>
 					{pending.known.map((line) => (
 						<p key={line}>{line}</p>
 					))}
 				</div>
-				<Link className="button secondary full" href="/thong-tin/lien-he">
+				<Link className="btn btn-line wide" href="/thong-tin/lien-he">
 					Liên hệ ELIMAZ
 				</Link>
-				<Link className="button secondary full" href="/san-pham">
+				<Link className="btn btn-line wide" href="/san-pham">
 					Quay lại mua sắm
 				</Link>
 			</div>
@@ -275,8 +275,8 @@ export default async function Page({
 	});
 	if (!page) notFound();
 	return (
-		<div className="shell-container policy-page">
-			<div className="breadcrumbs">
+		<div className="narrow2 policy-page">
+			<div className="crumbs breadcrumbs">
 				<Link href="/">Trang chủ</Link>
 				<span aria-hidden="true">/</span>
 				<span>Thông tin mua sắm</span>
@@ -301,7 +301,7 @@ export default async function Page({
 							</section>
 						) : (
 							<details
-								className="disclosure"
+								className="disc box"
 								key={section.title}
 								id={`muc-${i + 1}`}
 							>

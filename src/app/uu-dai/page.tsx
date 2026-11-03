@@ -12,7 +12,7 @@ export default function Page() {
 		.items.filter((p) => p.mediaStatus === "AVAILABLE")
 		.slice(0, 4);
 	return (
-		<div className="shell-container">
+		<div className="narrow2">
 			<OffersPage fallback={fallback} />
 		</div>
 	);

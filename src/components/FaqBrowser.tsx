@@ -64,7 +64,7 @@ export function FaqBrowser({
 						<section className="faq-group" key={name}>
 							<h2>{name}</h2>
 							{rows.map(([h, p]) => (
-								<details className="disclosure" key={h}>
+								<details className="disc box" key={h}>
 									<summary>{h}</summary>
 									<div>
 										<p>{p}</p>
@@ -74,7 +74,7 @@ export function FaqBrowser({
 						</section>
 					))
 				) : (
-					<div className="inline-state" role="status">
+					<div className="fstate inline-state" role="status">
 						<h3>Chưa tìm thấy câu hỏi phù hợp</h3>
 						<p>Thử từ khóa ngắn hơn hoặc liên hệ ELIMAZ.</p>
 					</div>

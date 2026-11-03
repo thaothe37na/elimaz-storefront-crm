@@ -12,12 +12,7 @@ import Image from "./Photo";
 import { QuickAdd } from "./QuickAdd";
 import Link from "./SmartLink";
 import { WishlistButton } from "./WishlistButton";
-export const money = (amount: number) =>
-	new Intl.NumberFormat("vi-VN", {
-		style: "currency",
-		currency: "VND",
-		maximumFractionDigits: 0,
-	}).format(amount);
+export { money } from "../features/format/money";
 export function ProductCard({
 	product,
 	preferredColor,

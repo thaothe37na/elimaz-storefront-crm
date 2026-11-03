@@ -800,7 +800,7 @@ export function Checkout({
 												<b>{product?.name ?? "Sản phẩm không còn khả dụng"}</b>
 												{variant && (
 													<small>
-														{variant.color} · Size {variant.size} · SL{" "}
+														{variant.color} / {variant.size} · SL{" "}
 														{line.quantity}
 													</small>
 												)}
@@ -1268,7 +1268,7 @@ export function Checkout({
 										{cityName(recipient.cityId)
 											? ` tại ${cityName(recipient.cityId)}`
 											: ""}
-										: <b>{eta}</b>
+										: <strong>{eta}</strong>
 									</span>
 								</p>
 							)}

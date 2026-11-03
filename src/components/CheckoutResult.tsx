@@ -149,6 +149,55 @@ export function CheckoutResult() {
 							</ol>
 						</div>
 						{order && <BirthdayGift orderRef={result.orderRef} />}
+						{order && (
+							<details className="disc box result-money">
+								<summary>
+									Sản phẩm và chi tiết tiền <Icon name="down" />
+								</summary>
+								<div className="result-detail">
+									{order.lines.map((line) => {
+										const product = items.find((p) =>
+											p.variants.some((v) => v.id === line.variantId),
+										);
+										const variant = product?.variants.find(
+											(v) => v.id === line.variantId,
+										);
+										return (
+											<div className="lp line-pair" key={line.variantId}>
+												<span>
+													{product?.name ?? "Sản phẩm"}
+													{variant
+														? ` · ${variant.color} / ${variant.size}`
+														: ""}{" "}
+													× {line.quantity}
+												</span>
+												<span className="money">{money(line.lineTotal)}</span>
+											</div>
+										);
+									})}
+									<div className="lp line-pair">
+										<span>Tiền hàng</span>
+										<span className="money">
+											{money(order.merchandiseTotal)}
+										</span>
+									</div>
+									<div className="lp line-pair">
+										<span>Phí giao hàng</span>
+										<span>{fee === null ? "Chờ xác nhận" : money(fee)}</span>
+									</div>
+									{order.payableTotal != null && (
+										<div className="lp line-pair total">
+											<span>Tổng đơn hàng</span>
+											<span className="money">{money(order.payableTotal)}</span>
+										</div>
+									)}
+									<div className="lp line-pair">
+										<span>Thanh toán</span>
+										<span>Chưa thu tiền</span>
+									</div>
+								</div>
+							</details>
+						)}
 						{order?.recipient && (
 							<details className="disc box">
 								<summary>
@@ -201,7 +250,7 @@ export function CheckoutResult() {
 										? product.galleryByColor[variant.color]?.[0]
 										: undefined;
 								return (
-									<div className="oi line-pair" key={line.variantId}>
+									<div className="oi" key={line.variantId}>
 										<span className="th">
 											{photo && (
 												<Image src={photo.url} alt="" fill sizes="48px" />
@@ -221,30 +270,12 @@ export function CheckoutResult() {
 									</div>
 								);
 							})}
-							<div className="lp line-pair">
-								<span>Tiền hàng</span>
-								<span className="money">{money(order.merchandiseTotal)}</span>
-							</div>
-							<div className="lp line-pair">
-								<span>Phí giao hàng</span>
-								<span>
-									{fee === null
-										? "Chờ xác nhận"
-										: fee === 0
-											? "Miễn phí"
-											: money(fee)}
-								</span>
-							</div>
 							{order.payableTotal != null && (
-								<div className="lp tot line-pair total">
-									<span>Tổng đơn hàng</span>
+								<div className="lp tot">
+									<span>Tổng</span>
 									<span className="money">{money(order.payableTotal)}</span>
 								</div>
 							)}
-							<div className="lp line-pair">
-								<span>Thanh toán</span>
-								<span>Chưa thu tiền</span>
-							</div>
 							<p className="cod">
 								<Icon name="cash" /> Chưa thu tiền · thanh toán khi nhận hàng
 							</p>

@@ -22,8 +22,8 @@ export default async function Page({
 	const guide = guides.find((g) => g.slug === slug);
 	if (!guide) notFound();
 	return (
-		<article className="shell-container reading-page">
-			<div className="breadcrumbs">
+		<article className="narrow2 reading-page">
+			<div className="crumbs breadcrumbs">
 				<Link href="/">Trang chủ</Link>
 				<span aria-hidden="true">/</span>
 				<Link href="/cam-nang">Cẩm nang</Link>
@@ -38,10 +38,10 @@ export default async function Page({
 					))}
 				</section>
 			))}
-			<div className="help-panel">
+			<div className="helpbox help-panel">
 				<h3>Xem thêm</h3>
 				{guide.related.map((r) => (
-					<Link key={r.href} className="text-link" href={r.href}>
+					<Link key={r.href} className="lnk" href={r.href}>
 						{r.label}
 					</Link>
 				))}

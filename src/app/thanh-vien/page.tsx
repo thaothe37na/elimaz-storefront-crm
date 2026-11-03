@@ -9,8 +9,8 @@ export default function Page() {
 	const flags = promoFlags();
 	if (!flags.loyalty) notFound();
 	return (
-		<article className="shell-container reading-page loyalty-page">
-			<p className="kicker">THÀNH VIÊN ELIMAZ</p>
+		<article className="narrow2 reading-page loyalty-page">
+			<p className="eyebrow">THÀNH VIÊN ELIMAZ</p>
 			<h1>Tích điểm khi mua sắm cùng ELIMAZ</h1>
 			<p className="muted">
 				Điểm thành viên gắn với số điện thoại mua hàng và được hệ thống bán hàng
@@ -59,18 +59,18 @@ export default function Page() {
 					chờ, bạn có thể hỏi điểm qua {support.label}.
 				</p>
 			</section>
-			<div className="help-panel">
+			<div className="helpbox help-panel">
 				<h2>Cần tra điểm ngay?</h2>
 				<p>{support.hours}</p>
 				<a
-					className="button secondary"
+					className="btn btn-line"
 					href={support.zalo}
 					target="_blank"
 					rel="noopener noreferrer"
 				>
 					Hỏi ELIMAZ qua Zalo
 				</a>
-				<Link className="text-link" href="/tai-khoan">
+				<Link className="lnk" href="/tai-khoan">
 					Về tài khoản
 				</Link>
 			</div>

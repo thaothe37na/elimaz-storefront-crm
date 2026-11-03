@@ -1,4 +1,4 @@
-import { money } from "../ProductCard";
+import { money } from "../../features/format/money";
 
 /** The lab's price: sale price in red with the list price struck through, or the one price. */
 export function Price({ price, sale }: { price: number; sale?: number }) {

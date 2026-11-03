@@ -71,13 +71,13 @@ export default function Page() {
 		},
 	];
 	return (
-		<div className="shell-container sitemap-page">
-			<div className="breadcrumbs">
+		<div className="narrow2 sitemap-page">
+			<div className="crumbs breadcrumbs">
 				<Link href="/">Trang chủ</Link>
 				<span aria-hidden="true">/</span>
 				<span>Sơ đồ trang</span>
 			</div>
-			<div className="page-heading">
+			<div className="page-h">
 				<h1>Sơ đồ trang</h1>
 			</div>
 			<div className="sitemap-groups">

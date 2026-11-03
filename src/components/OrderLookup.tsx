@@ -9,6 +9,8 @@ import {
 	isHumanCheckCode,
 } from "../features/security/human-check";
 import { FormField } from "./FormField";
+import { Crumbs } from "./lab/Crumbs";
+import { Icon } from "./lab/Icon";
 import Link from "./SmartLink";
 /** `accounts`: customer accounts enabled; when off there is no sign-in link that only leads to a notice. */
 export function OrderLookup({ accounts = true }: { accounts?: boolean }) {
@@ -18,15 +20,16 @@ export function OrderLookup({ accounts = true }: { accounts?: boolean }) {
 		[error, setError] = useState(""),
 		router = useRouter();
 	return (
-		<div className="shell-container order-lookup">
-			<p className="kicker">ELIMAZ / HỖ TRỢ SAU MUA</p>
-			<h1>Tra cứu đơn hàng</h1>
-			<p className="lookup-lead">
-				Nhập mã đơn và số điện thoại đã dùng khi đặt hàng để xem đơn trên bất kỳ
-				thiết bị nào.
+		<div className="narrow2 order-lookup">
+			<Crumbs trail={[["Trang chủ", "/"], ["Tra cứu đơn hàng"]]} />
+			<span className="eyebrow">Hỗ trợ sau mua</span>
+			<h1 className="h-disp">Tra cứu đơn hàng</h1>
+			<p className="lead">
+				Nhập mã đơn và số điện thoại đã dùng khi đặt hàng để xem tiến độ, đổi
+				hàng hoặc gửi yêu cầu hỗ trợ trên bất kỳ thiết bị nào.
 			</p>
 			<form
-				className="lookup-form"
+				className="formcard lookup-form"
 				onSubmit={async (e) => {
 					e.preventDefault();
 					setError("");
@@ -54,7 +57,7 @@ export function OrderLookup({ accounts = true }: { accounts?: boolean }) {
 				<FormField
 					id="orderReference"
 					label="Mã đơn hàng"
-					placeholder="Nhập mã đơn hàng"
+					placeholder="Ví dụ: EZ-261103-4821"
 					value={ref}
 					onChange={(e) => setRef(e.target.value)}
 					required
@@ -74,26 +77,31 @@ export function OrderLookup({ accounts = true }: { accounts?: boolean }) {
 					autoComplete="tel"
 				/>
 				{error && (
-					<p role="alert" className="field-error">
+					<em role="alert" className="ferr field-error">
 						{error}
-					</p>
+					</em>
 				)}
-				<button className="button full" disabled={busy}>
+				<button className="btn btn-dark wide" disabled={busy}>
 					{busy ? "Đang kiểm tra…" : "Xem đơn hàng"}
 				</button>
 			</form>
-			<section className="lookup-help">
-				<h2>Không còn mã đơn?</h2>
-				<p>ELIMAZ hỗ trợ 8:30–17:30 hằng ngày.</p>
-				<Link className="text-link" href="/thong-tin/lien-he">
-					Nhờ ELIMAZ kiểm tra
+			<div className="helpbox lookup-help">
+				<span>
+					<b>Không còn mã đơn?</b>
+					Gửi số điện thoại qua Zalo, ELIMAZ kiểm tra giúp bạn (8:30–17:30 hằng
+					ngày).
+				</span>
+				<Link className="btn btn-line sm" href="/thong-tin/lien-he">
+					<Icon name="chat" /> Nhờ ELIMAZ kiểm tra
 				</Link>
-				{accounts && (
-					<Link className="text-link" href="/tai-khoan/dang-nhap">
+			</div>
+			{accounts && (
+				<p className="muted center">
+					<Link className="lnk" href="/tai-khoan/dang-nhap">
 						Đăng nhập để xem đơn thuộc tài khoản
 					</Link>
-				)}
-			</section>
+				</p>
+			)}
 		</div>
 	);
 }

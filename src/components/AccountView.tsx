@@ -16,7 +16,6 @@ import {
 } from "../features/security/human-check";
 import { Dialog } from "./Dialog";
 import { FormField } from "./FormField";
-import Image from "./Photo";
 import Link from "./SmartLink";
 export type AccountCustomer = {
 	id: string;
@@ -28,9 +27,9 @@ export type AccountCustomer = {
 function Password({ name, label }: { name: string; label: string }) {
 	const [show, setShow] = useState(false);
 	return (
-		<label className="form-field" htmlFor={name}>
+		<label className="fld2 form-field" htmlFor={name}>
 			<span id={name + "-label"}>{label}</span>
-			<span className="password-field">
+			<span className="pw password-field">
 				<input
 					id={name}
 					name={name}
@@ -60,15 +59,15 @@ function Password({ name, label }: { name: string; label: string }) {
 }
 function Terms() {
 	return (
-		<label className="account-consent">
+		<label className="chk account-consent">
 			<input type="checkbox" name="terms" required />
 			<span>
 				Tôi đồng ý{" "}
-				<Link href="/thong-tin/dieu-khoan" className="text-link">
+				<Link href="/thong-tin/dieu-khoan" className="lnk">
 					Điều khoản
 				</Link>{" "}
 				và đã đọc{" "}
-				<Link href="/thong-tin/bao-mat" className="text-link">
+				<Link href="/thong-tin/bao-mat" className="lnk">
 					Chính sách bảo mật
 				</Link>
 			</span>
@@ -254,7 +253,7 @@ export function AccountView({
 				</div>
 			)}
 			{view === "xac-minh" && linkExpired && !status && (
-				<div className="field-error" role="alert">
+				<div className="ferr field-error" role="alert">
 					<strong>Liên kết xác minh chưa thể sử dụng</strong>
 					<p>
 						Liên kết có thể hết hạn hoặc không hợp lệ. Yêu cầu liên kết mới để
@@ -263,7 +262,7 @@ export function AccountView({
 				</div>
 			)}
 			{error && (
-				<p className="field-error" role="alert">
+				<p className="ferr field-error" role="alert">
 					{error}
 				</p>
 			)}
@@ -313,10 +312,10 @@ export function AccountView({
 						</Link>
 					)}
 				</div>
-				<div className="help-panel">
+				<div className="helpbox help-panel">
 					<h2>ELIMAZ đồng hành cùng bạn</h2>
 					<p>Cần hỗ trợ với đơn cũ hoặc thông tin tài khoản?</p>
-					<Link className="text-link" href="/thong-tin/lien-he">
+					<Link className="lnk" href="/thong-tin/lien-he">
 						Liên hệ ELIMAZ
 					</Link>
 				</div>
@@ -329,9 +328,9 @@ export function AccountView({
 					Chỉ hiển thị đơn đã được liên kết và cấp quyền cho tài khoản này.
 				</p>
 				{orders.length ? (
-					<div className="account-order-list">
+					<div className="accorders account-order-list">
 						{orders.map((order) => (
-							<article className="account-order-card" key={order.publicRef}>
+							<article className="gl account-order-card" key={order.publicRef}>
 								<div>
 									<Link href={"/don-hang/" + order.publicRef}>
 										{order.publicRef}
@@ -339,7 +338,7 @@ export function AccountView({
 									<span className="account-order-status">Chờ xác nhận</span>
 								</div>
 								<Link
-									className="button secondary"
+									className="btn btn-line"
 									href={"/don-hang/" + order.publicRef}
 									aria-label={"Xem đơn hàng " + order.publicRef}
 								>
@@ -349,16 +348,16 @@ export function AccountView({
 						))}
 					</div>
 				) : (
-					<div className="inline-state">
+					<div className="fstate inline-state">
 						<h2>Chưa có đơn hàng trong tài khoản</h2>
 						<p>
 							Chưa thấy đơn đã mua trước đây? Bạn có thể tra cứu hoặc nhờ ELIMAZ
 							kiểm tra.
 						</p>
-						<Link className="button" href="/san-pham">
+						<Link className="btn btn-dark" href="/san-pham">
 							Khám phá sản phẩm
 						</Link>
-						<Link className="text-link" href="/tra-cuu">
+						<Link className="lnk" href="/tra-cuu">
 							Tra cứu đơn đã mua
 						</Link>
 					</div>
@@ -367,7 +366,7 @@ export function AccountView({
 		);
 	else if (view === "ho-so")
 		content = (
-			<form className="account-form" onSubmit={submit}>
+			<form className="formcard account-form" onSubmit={submit}>
 				<FormField
 					id="fullName"
 					name="fullName"
@@ -394,7 +393,7 @@ export function AccountView({
 					readOnly
 				/>
 				{feedback}
-				<button className="button full" disabled={busy}>
+				<button className="btn btn-dark wide" disabled={busy}>
 					{busy ? "Đang lưu…" : "Lưu thông tin"}
 				</button>
 			</form>
@@ -403,7 +402,7 @@ export function AccountView({
 		content = verified ? (
 			<>
 				<p>Tài khoản đã sẵn sàng. Đăng nhập để tiếp tục.</p>
-				<Link className="button" href="/tai-khoan/dang-nhap">
+				<Link className="btn btn-dark" href="/tai-khoan/dang-nhap">
 					Đăng nhập
 				</Link>
 			</>
@@ -413,7 +412,7 @@ export function AccountView({
 				<p className="muted">
 					Chưa thấy email? Kiểm tra thư rác hoặc gửi lại bên dưới.
 				</p>
-				<form className="account-form" onSubmit={submit}>
+				<form className="formcard account-form" onSubmit={submit}>
 					<FormField
 						id="verifyEmail"
 						name="email"
@@ -425,13 +424,13 @@ export function AccountView({
 						required
 					/>
 					{feedback}
-					<button className="button secondary" disabled={busy || cooldown > 0}>
+					<button className="btn btn-line" disabled={busy || cooldown > 0}>
 						{cooldown
 							? "Gửi lại sau " + cooldown + "s"
 							: "Gửi lại email xác minh"}
 					</button>
 				</form>
-				<Link className="text-link" href="/tai-khoan/dang-nhap">
+				<Link className="lnk" href="/tai-khoan/dang-nhap">
 					Quay lại đăng nhập
 				</Link>
 			</>
@@ -440,7 +439,7 @@ export function AccountView({
 		content = (
 			<>
 				{feedback}
-				<Link className="button secondary" href="/tai-khoan/dang-nhap">
+				<Link className="btn btn-line" href="/tai-khoan/dang-nhap">
 					Quay lại đăng nhập
 				</Link>
 			</>
@@ -450,7 +449,7 @@ export function AccountView({
 			<>
 				{feedback}
 				{!token && !status && (
-					<div className="field-error" role="alert">
+					<div className="ferr field-error" role="alert">
 						<strong>Liên kết đã hết hiệu lực</strong>
 						<p>
 							Liên kết đặt lại mật khẩu đã hết hạn hoặc không còn sử dụng được.
@@ -458,7 +457,7 @@ export function AccountView({
 					</div>
 				)}
 				<Link
-					className="button secondary"
+					className="btn btn-line"
 					href={status ? "/tai-khoan/dang-nhap" : "/tai-khoan/quen-mat-khau"}
 				>
 					{status ? "Đăng nhập" : "Yêu cầu liên kết mới"}
@@ -470,11 +469,11 @@ export function AccountView({
 			<>
 				{["dang-nhap", "dang-ky"].includes(view) && providers.length > 0 && (
 					<>
-						<div className="account-social">
+						<div className="row2 account-social">
 							{providers.map((provider) => (
 								<button
 									type="button"
-									className="button secondary"
+									className="btn btn-line"
 									key={provider}
 									disabled={busy}
 									onClick={() => social(provider)}
@@ -486,7 +485,7 @@ export function AccountView({
 								</button>
 							))}
 						</div>
-						<p className="account-divider">hoặc sử dụng tài khoản ELIMAZ</p>
+						<p className="or account-divider">hoặc sử dụng tài khoản ELIMAZ</p>
 					</>
 				)}
 				{view === "quen-mat-khau" && (
@@ -494,7 +493,7 @@ export function AccountView({
 						Nhập email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu.
 					</p>
 				)}
-				<form className="account-form" onSubmit={submit}>
+				<form className="formcard account-form" onSubmit={submit}>
 					{["dang-ky", "hoan-thien"].includes(view) && (
 						<FormField
 							id="fullName"
@@ -564,7 +563,7 @@ export function AccountView({
 					) : null}
 					{view === "dang-nhap" && (
 						<Link
-							className="text-link account-forgot"
+							className="lnk account-forgot"
 							href="/tai-khoan/quen-mat-khau"
 						>
 							Quên mật khẩu?
@@ -572,7 +571,7 @@ export function AccountView({
 					)}
 					{["dang-ky", "hoan-thien"].includes(view) && <Terms />}
 					{feedback}
-					<button className="button w-full" disabled={busy}>
+					<button className="btn btn-dark wide" disabled={busy}>
 						{busy
 							? "Đang xử lý…"
 							: view === "dang-ky"
@@ -587,22 +586,22 @@ export function AccountView({
 					</button>
 				</form>
 				{view === "dang-nhap" && (
-					<p className="account-switch">
+					<p className="center account-switch">
 						Chưa có tài khoản?{" "}
-						<Link className="text-link" href="/tai-khoan/dang-ky">
+						<Link className="lnk" href="/tai-khoan/dang-ky">
 							Đăng ký ngay
 						</Link>
 					</p>
 				)}
 				{view === "quen-mat-khau" && (
-					<Link className="text-link" href="/tai-khoan/dang-nhap">
+					<Link className="lnk" href="/tai-khoan/dang-nhap">
 						Quay lại đăng nhập
 					</Link>
 				)}
 				{view === "dang-ky" && (
-					<p className="account-switch">
+					<p className="center account-switch">
 						Đã có tài khoản?{" "}
-						<Link className="text-link" href="/tai-khoan/dang-nhap">
+						<Link className="lnk" href="/tai-khoan/dang-nhap">
 							Đăng nhập
 						</Link>
 					</p>
@@ -612,11 +611,12 @@ export function AccountView({
 	return (
 		<div
 			className={
-				"shell-container " + (protectedView ? "account-layout" : "auth-layout")
+				"narrow2 " +
+				(protectedView ? "wide2 account-layout" : "auth auth-layout")
 			}
 		>
 			{protectedView ? (
-				<nav className="account-nav" aria-label="Tài khoản">
+				<nav className="accnav account-nav" aria-label="Tài khoản">
 					<Link
 						href="/tai-khoan"
 						aria-current={view === "tong-quan" ? "page" : undefined}
@@ -644,30 +644,12 @@ export function AccountView({
 						Đăng xuất
 					</button>
 				</nav>
-			) : (
-				<aside className="auth-story">
-					<Image
-						src="/media/fixture/product-2.jpg"
-						alt="Thiết kế ELIMAZ"
-						width={600}
-						height={900}
-						loading="eager"
-					/>
-					<div>
-						<p className="kicker">ELIMAZ / DÀNH RIÊNG CHO BẠN</p>
-						<h2>
-							Những lựa chọn
-							<br />
-							cho mỗi ngày thanh lịch.
-						</h2>
-						<p>Theo dõi đơn thuộc tài khoản và cập nhật thông tin cá nhân.</p>
-					</div>
-				</aside>
-			)}
+			) : null}
 			<section className="account-content">
-				<h1>{labels[view]}</h1>
+				<span className="eyebrow">ELIMAZ · Dành riêng cho bạn</span>
+				<h1 className="h-disp">{labels[view]}</h1>
 				{params.get("error") === "social" && (
-					<p role="alert" className="field-error">
+					<p role="alert" className="ferr field-error">
 						Chưa thể hoàn tất đăng nhập xã hội. Bạn có thể dùng email và mật
 						khẩu.
 					</p>
@@ -677,7 +659,7 @@ export function AccountView({
 				{!protectedView && (
 					<div className="account-guest">
 						<Link
-							className="text-link"
+							className="lnk"
 							href={next.startsWith("/dat-hang") ? next : "/san-pham"}
 						>
 							Tiếp tục mua không cần đăng nhập
@@ -691,13 +673,13 @@ export function AccountView({
 				open={logout}
 				onOpenChange={setLogout}
 			>
-				<div className="grid gap-5">
+				<div className="formcard">
 					<p>
 						Thông tin tài khoản sẽ không còn hiển thị trên thiết bị này. Các món
 						trong giỏ mua sắm hiện tại vẫn được giữ.
 					</p>
 					<button
-						className="button"
+						className="btn btn-dark"
 						disabled={busy}
 						onClick={async () => {
 							setBusy(true);
@@ -715,7 +697,7 @@ export function AccountView({
 					>
 						Đăng xuất
 					</button>
-					<button className="button secondary" onClick={() => setLogout(false)}>
+					<button className="btn btn-line" onClick={() => setLogout(false)}>
 						Ở lại tài khoản
 					</button>
 				</div>

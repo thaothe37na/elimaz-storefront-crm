@@ -41,15 +41,15 @@ export default function Page() {
 	})();
 	return (
 		<div className="careers-page">
-			<div className="shell-container careers-head">
-				<div className="breadcrumbs">
+			<div className="narrow2 careers-head">
+				<div className="crumbs breadcrumbs">
 					<Link href="/">Trang chủ</Link>
 					<span aria-hidden="true">/</span>
 					<span>Cơ hội nghề nghiệp</span>
 				</div>
 				<section className="careers-hero">
 					<div>
-						<p className="kicker">CƠ HỘI NGHỀ NGHIỆP</p>
+						<p className="eyebrow">CƠ HỘI NGHỀ NGHIỆP</p>
 						<h1>
 							Cùng ELIMAZ làm thời trang công sở <em>thoải mái hơn</em> mỗi ngày
 						</h1>
@@ -59,11 +59,11 @@ export default function Page() {
 							làm điều đó tốt hơn mỗi tuần.
 						</p>
 						<div className="careers-actions">
-							<a className="button" href="#vi-tri">
+							<a className="btn btn-dark" href="#vi-tri">
 								Xem vị trí đang tuyển
 							</a>
 							<a
-								className="button secondary"
+								className="btn btn-line"
 								href={support.zalo}
 								target="_blank"
 								rel="noopener noreferrer"
@@ -94,7 +94,7 @@ export default function Page() {
 				<i>·</i>
 				<span>VẬN HÀNH</span>
 			</div>
-			<div className="shell-container careers-body">
+			<div className="narrow2 careers-body">
 				<section aria-labelledby="careers-values">
 					<h2 id="careers-values">Điều ELIMAZ theo đuổi</h2>
 					<div className="careers-values">
@@ -108,7 +108,7 @@ export default function Page() {
 					</div>
 				</section>
 				<section id="vi-tri" aria-labelledby="careers-openings">
-					<div className="section-head">
+					<div className="sec-h">
 						<h2 id="careers-openings">Vị trí đang tuyển</h2>
 						{openings.length > 0 && <span>{openings.length} vị trí</span>}
 					</div>
@@ -134,7 +134,7 @@ export default function Page() {
 						</p>
 					</div>
 					<a
-						className="button"
+						className="btn btn-dark"
 						href={support.zalo}
 						target="_blank"
 						rel="noopener noreferrer"
