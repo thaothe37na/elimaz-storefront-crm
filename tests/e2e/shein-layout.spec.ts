@@ -59,12 +59,15 @@ test("desktop menu row lists every category and marks the open one", async ({
 		nav.getByRole("link", { name: "Tất cả", exact: true }),
 	).toHaveCount(0);
 	await expect(nav.getByRole("link", { name: "Bộ sưu tập" })).toHaveCount(0);
-	const circles = page
-		.getByRole("navigation", { name: "Danh mục" })
-		.getByRole("link");
-	const names = (await circles.allInnerTexts())
-		.map((n) => n.trim().split("\n").pop()?.trim() ?? "")
-		.filter((n) => n !== "Tất cả");
+	// The category tiles' labels (lab "Mua theo nhu cầu"); a tile without a photo also shows the ELIMAZ mark.
+	const names = (
+		await page
+			.getByRole("navigation", { name: "Danh mục" })
+			.locator("a > span:not(.noimg)")
+			.allInnerTexts()
+	)
+		.map((n) => n.trim())
+		.filter((n) => n && n !== "Tất cả");
 	expect(names.length).toBeGreaterThan(0);
 	for (const name of names)
 		await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();

@@ -889,44 +889,43 @@ export function Checkout({
 								<Icon name="cash" /> Thanh toán khi nhận hàng (COD) · được kiểm
 								tra hàng trước khi trả tiền
 							</p>
-							{freeShipThreshold && valid && !pending && (
-								<div
-									className={
-										"ship freeship-progress checkout-freeship" +
-										(forFreeShip >= freeShipThreshold ? " ok" : "")
-									}
-								>
-									<span>
-										{forFreeShip >= freeShipThreshold ? (
-											<>
-												<Icon name="check" /> Đơn đủ điều kiện miễn phí giao
-												hàng.
-											</>
-										) : (
-											<>
-												Mua thêm <b>{money(freeShipThreshold - forFreeShip)}</b>{" "}
-												để được miễn phí giao hàng.
-											</>
-										)}
-									</span>
-									<div
-										className="b"
-										role="progressbar"
-										aria-label="Tiến độ miễn phí giao hàng"
-										aria-valuemin={0}
-										aria-valuemax={freeShipThreshold}
-										aria-valuenow={Math.min(forFreeShip, freeShipThreshold)}
-									>
-										<i
-											style={{
-												width: `${Math.min(100, (forFreeShip / freeShipThreshold) * 100)}%`,
-											}}
-										/>
-									</div>
-								</div>
-							)}
 						</div>
 					</details>
+					{freeShipThreshold && valid && !pending && (
+						<div
+							className={
+								"ship freeship-progress checkout-freeship" +
+								(forFreeShip >= freeShipThreshold ? " ok" : "")
+							}
+						>
+							<span>
+								{forFreeShip >= freeShipThreshold ? (
+									<>
+										<Icon name="check" /> Đơn đủ điều kiện miễn phí giao hàng.
+									</>
+								) : (
+									<>
+										Mua thêm <b>{money(freeShipThreshold - forFreeShip)}</b> để
+										được miễn phí giao hàng.
+									</>
+								)}
+							</span>
+							<div
+								className="b"
+								role="progressbar"
+								aria-label="Tiến độ miễn phí giao hàng"
+								aria-valuemin={0}
+								aria-valuemax={freeShipThreshold}
+								aria-valuenow={Math.min(forFreeShip, freeShipThreshold)}
+							>
+								<i
+									style={{
+										width: `${Math.min(100, (forFreeShip / freeShipThreshold) * 100)}%`,
+									}}
+								/>
+							</div>
+						</div>
+					)}
 					{!pending && (
 						<div
 							ref={dock}

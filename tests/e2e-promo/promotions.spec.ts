@@ -5,7 +5,7 @@ test("offers page shows the running programme with a countdown and its products"
 	page,
 }) => {
 	await page.goto("/uu-dai");
-	await expect(page.locator(".offers-hero .kicker")).toHaveText(
+	await expect(page.locator(".offers-hero .eyebrow")).toHaveText(
 		"Ưu đãi thử nghiệm",
 	);
 	await expect(page.locator(".offers-clock")).toContainText("Kết thúc sau");

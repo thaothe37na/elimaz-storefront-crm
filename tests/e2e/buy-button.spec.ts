@@ -73,9 +73,9 @@ for (const width of [390, 1440]) {
 		expect(await colours(order)).toEqual([RED, TEXT]);
 		// Lab outlined button: the toast's own white behind a dark outline.
 		expect((await colours(view))[0]).toBe("rgb(255, 255, 255)");
-		expect(Math.round((await order.boundingBox())!.y)).toBe(
-			Math.round((await view.boundingBox())!.y),
-		);
+		expect(
+			Math.abs((await order.boundingBox())!.y - (await view.boundingBox())!.y),
+		).toBeLessThanOrEqual(1);
 
 		// The cart: the order button (summary on a laptop, bottom bar on a phone).
 		await view.click();

@@ -541,8 +541,10 @@ body.shop {
 		max-height: calc(var(--vv-height, 100dvh) * 0.88);
 	}
 	.sheet.k-tall {
-		top: auto;
+		top: calc(var(--vv-top, 0px) + var(--vv-height, 100dvh) * 0.12);
+		bottom: auto;
 		height: calc(var(--vv-height, 100dvh) * 0.88);
+		max-height: none;
 	}
 	.psrch {
 		top: var(--vv-top, 0px);
@@ -871,5 +873,22 @@ body.shop {
 	}
 	.shop .l3-body {
 		gap: 10px;
+	}
+}
+/* Cart line unit price (today's price, the list price struck through on a sale). */
+.shop .line2 .cart-price {
+	margin: 0;
+	display: flex;
+	gap: 6px;
+	align-items: baseline;
+	font-size: 13.5px;
+}
+/* Checkout free-ship bar sits under the folded order on phones, under the order panel on laptops. */
+.shop .co-sum > .ship {
+	margin: 10px 16px 0;
+}
+@media (min-width: 760px) {
+	.shop .co-sum > .ship {
+		margin: 10px 0 0;
 	}
 }
