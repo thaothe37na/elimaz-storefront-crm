@@ -94,7 +94,8 @@ for (const width of [390, 1440]) {
 		await expect(submit).toBeVisible();
 		// The phone dock sits where the cart's bar was: move the pointer off it so the hover shade is not read.
 		await page.mouse.move(0, 0);
-		expect((await colours(submit))[0]).toBe(RED);
+		// Lab buttons ease their colour (0.15 s); read it once the hover shade has gone.
+		await expect.poll(async () => (await colours(submit))[0]).toBe(RED);
 		expect(
 			await page.evaluate(
 				() => document.documentElement.scrollWidth <= innerWidth,

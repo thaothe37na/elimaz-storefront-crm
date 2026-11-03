@@ -839,3 +839,37 @@ body.shop {
 		display: grid;
 	}
 }
+.shop .nav-measure .mlink {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 44px;
+}
+/* The measuring copy is text only (no links in the header's hidden copy); it keeps the menu items' widths. */
+.shop .nav-measure .mlink {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 44px;
+	padding-block: 13px 11px;
+}
+.shop .nav-measure .nv-more .mlink .ico {
+	width: 14px;
+	height: 14px;
+}
+/* Laptops up to ~860px high: the look's pieces sit tighter so "Thêm vào giỏ" / "Mua ngay" stay on the first screen. */
+@media (min-width: 760px) and (max-height: 860px) {
+	.shop .l3-head :is(h2, h3) {
+		font-size: 28px;
+	}
+	.shop .l3-pieces li {
+		grid-template-columns: 56px minmax(0, 1fr);
+		padding: 8px 0;
+	}
+	.shop .look3 .l3-grid {
+		row-gap: 10px;
+	}
+	.shop .l3-body {
+		gap: 10px;
+	}
+}

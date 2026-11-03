@@ -28,20 +28,28 @@ for (const width of [320, 375, 390, 414, 768, 1440])
 			await page.goto(route);
 			await expect(page.locator("h1")).toBeVisible();
 			expect(
-				await page.evaluate(
-					() => document.documentElement.scrollWidth <= innerWidth,
+				await page.evaluate(() =>
+					document.documentElement.scrollWidth <= innerWidth
+						? ""
+						: `${location.pathname} ${document.documentElement.scrollWidth}px: ` +
+							[...document.querySelectorAll("body *")]
+								.filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
+								.slice(0, 4)
+								.map((e) => `${e.tagName}.${[...e.classList].join(".")}`)
+								.join(", "),
 				),
-			).toBe(true);
+			).toBe("");
 			expect(
 				await page.locator(".site-header, .focus-header").evaluate((header) =>
 					[...header.querySelectorAll("a,button")]
 						.filter((x) => x.getClientRects().length)
-						.every((x) => {
+						.filter((x) => {
 							const r = x.getBoundingClientRect();
-							return r.left >= 0 && r.right <= innerWidth;
-						}),
+							return r.left < 0 || r.right > innerWidth;
+						})
+						.map((x) => `${location.pathname}: ${x.textContent?.trim()}`),
 				),
-			).toBe(true);
+			).toEqual([]);
 		}
 	});
 test("core shell and product page have no critical/serious automated accessibility violations", async ({

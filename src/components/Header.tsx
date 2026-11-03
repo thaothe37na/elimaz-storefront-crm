@@ -269,22 +269,22 @@ function DesktopNav({
 				{entries.map((e) =>
 					e.kind === "category" ? (
 						<span key={e.key} className="nv">
-							<a href={e.href}>{e.name}</a>
+							<span className="mlink">{e.name}</span>
 							<span className="nv-b">
 								<Icon name="down" />
 							</span>
 						</span>
 					) : (
-						<a key={e.key} href={e.href}>
+						<span key={e.key} className="mlink">
 							{e.name}
-						</a>
+						</span>
 					),
 				)}
 				<span className="nv nv-more">
-					<button type="button">
+					<span className="mlink">
 						Thêm
 						<Icon name="down" />
-					</button>
+					</span>
 				</span>
 			</div>
 			{open === "more" && (

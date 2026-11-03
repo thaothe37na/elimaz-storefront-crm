@@ -236,6 +236,9 @@ for (const [width, height] of widths)
 				.click();
 			const quick = page.locator(".dialog-quick");
 			await expect(quick).toBeVisible();
+			await quick.evaluate((el) =>
+				Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+			);
 			await expect(
 				quick.getByRole("button", {
 					name: /Thêm vào giỏ hàng|Chọn size để thêm/,
