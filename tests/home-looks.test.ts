@@ -94,6 +94,32 @@ describe("home looks (Hôm nay mặc gì?)", () => {
 		// The sold-out skirt is left out: the strip only offers what can be bought.
 		expect(chosen.more.map((p) => p.id)).toEqual(["3"]);
 	});
+	it("'Cùng dịp này' always has a full row of 4: other products on sale fill it, never 0 ₫ ones (owner 04/11)", () => {
+		const unpriced = product("5", "Áo chưa có giá", "skirts");
+		for (const v of unpriced.variants) v.unitPrice = 0;
+		const extra = ["6", "7", "8", "9"].map((id) =>
+			product(id, `Mẫu ${id}`, id === "6" ? "shirts" : "skirts"),
+		);
+		const [shown] = resolveLooks([look()], {
+			...ctx,
+			products: [...products, unpriced, ...extra],
+		});
+		// The occasion's own categories first (3, 6), then other products on sale, only as many as the row needs.
+		expect(shown.more.map((p) => p.id)).toEqual(["3", "6", "7", "8"]);
+		expect(shown.more.some((p) => p.id === "5")).toBe(false);
+		// Enough in the occasion's categories: nothing from elsewhere.
+		const many = ["a", "b", "c", "d", "e"].map((id) =>
+			product(id, id, "shirts"),
+		);
+		const [full] = resolveLooks([look()], {
+			...ctx,
+			products: [...products, ...many, ...extra],
+		});
+		expect(
+			full.more.every((p) => ["shirts", "pants"].includes(p.categoryId)),
+		).toBe(true);
+		expect(full.more.length).toBeGreaterThanOrEqual(4);
+	});
 	it("hides itself, with the reason, when a piece stops selling or sells out, or the photo is gone", () => {
 		const reasons = explainLooks(
 			[

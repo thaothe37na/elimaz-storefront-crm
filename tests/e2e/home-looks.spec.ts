@@ -95,6 +95,50 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 				() => document.documentElement.scrollWidth <= innerWidth,
 			),
 		).toBe(true);
+		// Lab option c (owner 04/11): "Cùng dịp này" in the panel always shows a full row of 4 buyable picks.
+		const picks = section.locator(".looks-picks .mini");
+		await expect(picks).toHaveCount(4);
+		// No unpriced pick: every price is a real amount (0 ₫ models are not for sale).
+		for (const price of await section
+			.locator(".looks-picks .pr")
+			.allTextContents())
+			expect(price).toMatch(/^[1-9][\d.]*\s₫/);
+		// The rail below only shows with a full row of its own; when it shows, the mouse wheel over it scrolls the page
+		// and the first colour dot is not cut at its left edge.
+		const rail = section.locator(".rail");
+		if (await rail.count()) {
+			await expect(rail.locator(".pc")).not.toHaveCount(0);
+			expect(await rail.locator(".pc").count()).toBeGreaterThanOrEqual(4);
+			await rail.scrollIntoViewIfNeeded();
+			expect(
+				await rail.evaluate((el) => el.scrollHeight - el.clientHeight),
+			).toBeLessThanOrEqual(0);
+			const dot = await rail.evaluate((el) => {
+				const r = el.getBoundingClientRect();
+				const i = el.querySelector(".swb i")?.getBoundingClientRect();
+				return i ? i.left - 4 - r.left : 0;
+			});
+			expect(dot).toBeGreaterThanOrEqual(0);
+			const railBox = (await rail.boundingBox())!;
+			const before = await page.evaluate(() => scrollY);
+			await page.mouse.move(
+				railBox.x + railBox.width / 2,
+				railBox.y + railBox.height / 2,
+			);
+			await page.mouse.wheel(0, 200);
+			await expect
+				.poll(() => page.evaluate(() => scrollY))
+				.toBeGreaterThan(before);
+		}
+		if (width >= 760) {
+			// Neither side is left empty: the photo is as tall as the panel beside it.
+			const photo = (await section.locator(".looks-photo").boundingBox())!;
+			const body = (await section.locator(".l3-body").boundingBox())!;
+			expect(
+				Math.abs(photo.y + photo.height - (body.y + body.height)),
+			).toBeLessThanOrEqual(2);
+		}
+		await page.evaluate(() => scrollTo(0, 0));
 		if (width >= 1000) {
 			// Lab "Thanh lịch tối giản" (owner 03/11: "giống 100%"): the look photo is 600px tall beside the pieces.
 			const box = await section.locator(".looks-photo").boundingBox();

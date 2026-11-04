@@ -70,7 +70,10 @@ export type ResolvedLook = {
 	photo: { url: string; alt: string };
 	model?: string;
 	items: ResolvedLookItem[];
-	/** "Thêm lựa chọn cho dịp này": other products of the chosen categories, newest first. */
+	/**
+	 * The occasion's other products, newest first: the first PICKS fill "Cùng dịp này" in the panel, the rest the
+	 * "Thêm lựa chọn cho dịp này" rail. Filled up to PICKS with other products on sale when the categories run short.
+	 */
 	more: PublicProduct[];
 };
 /** Why a look is not on the home right now (shown to staff next to it). */
@@ -120,6 +123,8 @@ export function modelLine(height?: number, size?: string) {
 	return undefined;
 }
 const MORE = 12;
+/** "Cùng dịp này" in the look panel: one full row on a laptop, two rows of two on a phone. */
+export const PICKS = 4;
 
 type Context = {
 	/** Products on sale now, with today's prices (the home's catalogue). */
@@ -172,15 +177,23 @@ export function explainLooks(looks: Look[], ctx: Context): LookExplained[] {
 				? l.categoryIds
 				: [...new Set(found.map((p) => p.categoryId))]
 		).filter((id) => known.has(id) || found.some((p) => p.categoryId === id));
-		const more = products
-			.filter(
-				(p) =>
-					wanted.includes(p.categoryId) &&
-					!found.some((f) => f.id === p.id) &&
-					p.mediaStatus === "AVAILABLE" &&
-					p.variants.some((v) => v.available > 0),
-			)
-			.slice(0, MORE);
+		// Only what can be bought: photos, a size in stock and a price (0 ₫ is not for sale, owner 04/11).
+		const buyable = (p: PublicProduct) =>
+			!found.some((f) => f.id === p.id) &&
+			p.mediaStatus === "AVAILABLE" &&
+			p.variants.some((v) => v.available > 0 && v.unitPrice > 0);
+		const matched = products.filter(
+			(p) => wanted.includes(p.categoryId) && buyable(p),
+		);
+		// "Cùng dịp này" always shows a full row of PICKS (owner 04/11: "luôn luôn phải có data"): when the occasion's
+		// categories run short, other products on sale fill it, and only as many as the row needs.
+		const fill =
+			matched.length < PICKS
+				? products
+						.filter((p) => !wanted.includes(p.categoryId) && buyable(p))
+						.slice(0, PICKS - matched.length)
+				: [];
+		const more = [...matched, ...fill].slice(0, MORE);
 		const model = modelLine(l.modelHeight, l.modelSize || undefined);
 		return {
 			id: l.id,

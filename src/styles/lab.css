@@ -1342,3 +1342,24 @@
   .shop .nv-more .nv-mb .ico { width: 14px; height: 14px; }
   .shop .mega-more { display: flex; flex-wrap: wrap; gap: 24px 48px; }
 }
+.shop .rail { overflow-y: hidden; padding-block: 10px; margin-block: -10px; }
+@media (min-width: 760px) {
+  .shop .rail { padding-inline: 16px; margin-inline: -16px; scroll-padding-inline: 16px; }
+}
+.shop .l3-more { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--s-rule); }
+.shop .l3-more-h { display: flex; justify-content: space-between; align-items: center; }
+.shop .l3-more-h b { font-size: 14px; font-weight: 600; }
+.shop .l3-more-h .lnk { min-height: 44px; margin-block: -12px; font-size: 13px; }
+.shop .l3-mini { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+.shop .l3-mini .mini { display: grid; gap: 4px; color: inherit; text-decoration: none; min-width: 0; }
+.shop .l3-mini .th { position: relative; display: block; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--s-r); background: var(--s-surface); }
+.shop .l3-mini .th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.shop .l3-mini .nm { font-size: 13px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop .l3-mini .pr { font-size: 13px; display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; }
+@media (min-width: 760px) {
+  .shop .l3v-c .l3-mini { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .shop .l3v-c .l3-pieces li { grid-template-columns: 104px minmax(0, 1fr); }
+}
+@media (min-width: 760px) {
+  .shop .l3v-c .l3-photo { aspect-ratio: auto; align-self: stretch; height: auto; min-height: clamp(400px, 33.75vw, 540px); }
+}

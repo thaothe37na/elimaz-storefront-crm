@@ -75,6 +75,12 @@ function saleChip(look: ResolvedLook, promos: Promos) {
 }
 const photoOf = (p: PublicProduct, color: string) =>
 	p.galleryByColor[color]?.[0] ?? Object.values(p.galleryByColor)[0]?.[0];
+/** "Cùng dịp này" in the panel: always one full row (server rules fill look.more up to this many). */
+const PICKS = 4;
+/** The colour a pick opens with: the first one that can be bought. */
+const buyColor = (p: PublicProduct) =>
+	(p.variants.find((v) => v.available > 0 && v.unitPrice > 0) ?? p.variants[0])
+		?.color ?? "";
 const sizesOf = (p: PublicProduct, color: string) =>
 	sortSizes(
 		new Set(p.variants.filter((v) => v.color === color).map((v) => v.size)),
@@ -281,6 +287,9 @@ export function HomeLooks({
 		{ price: 0, list: 0 },
 	);
 	const more = look.more;
+	// Lab option c (owner 04/11): the first picks fill the panel; the rail keeps the rest, shown only as a full row.
+	const picks = more.slice(0, PICKS);
+	const rest = more.slice(PICKS);
 	const moreHref = more[0]
 		? `/san-pham?categoryId=${encodeURIComponent(more[0].categoryId)}`
 		: "/san-pham";
@@ -297,7 +306,7 @@ export function HomeLooks({
 
 	return (
 		<section
-			className="sec wrapx look3 home-looks"
+			className="sec wrapx look3 l3v-c home-looks"
 			aria-labelledby="home-looks-heading"
 		>
 			<div className="l3-grid">
@@ -464,16 +473,54 @@ export function HomeLooks({
 							Hỏi size qua Zalo
 						</a>
 					</p>
+					{picks.length > 0 && (
+						<div className="l3-more looks-picks">
+							<div className="l3-more-h">
+								<b>Cùng dịp này</b>
+								<Link href={moreHref} className="lnk">
+									Xem tất cả
+								</Link>
+							</div>
+							<div className="l3-mini">
+								{picks.map((p) => {
+									const color = buyColor(p);
+									const img = photoOf(p, color);
+									return (
+										<Link
+											key={p.id}
+											href={`/san-pham/${p.slug}?mau=${encodeURIComponent(color)}`}
+											className="mini"
+										>
+											<span className="th">
+												{img && (
+													<Image
+														src={img.url}
+														alt=""
+														fill
+														sizes="(min-width:760px) 180px, 45vw"
+													/>
+												)}
+											</span>
+											<span className="nm">{p.name}</span>
+											<span className="pr">
+												<LookPrice p={p} color={color} promos={promos} />
+											</span>
+										</Link>
+									);
+								})}
+							</div>
+						</div>
+					)}
 				</div>
 			</div>
-			{more.length > 0 && (
+			{rest.length >= PICKS && (
 				<>
 					<div className="sec-h small more-h">
 						<b>Thêm lựa chọn cho dịp này</b>
 						<Link href={moreHref}>Xem tất cả</Link>
 					</div>
 					<div className="rail">
-						{more.map((p) => (
+						{rest.map((p) => (
 							<ProductCard key={p.id} product={p} />
 						))}
 					</div>
