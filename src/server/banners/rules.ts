@@ -141,7 +141,10 @@ const photo = (p: PublicProduct) => Object.values(p.galleryByColor)[0]?.[0];
 function item(p: PublicProduct): BannerItem | undefined {
 	const image = photo(p);
 	if (!image || p.mediaStatus !== "AVAILABLE") return undefined;
+	// A colour with no price yet (0 ₫) is not for sale (owner 04/11): only priced colours count, and a model with none
+	// never fills a banner slot.
 	const best = p.variants
+		.filter((v) => v.unitPrice > 0)
 		.map((v) => ({ price: v.saleUnitPrice ?? v.unitPrice, list: v.unitPrice }))
 		.sort((a, b) => a.price - b.price)[0];
 	if (!best) return undefined;

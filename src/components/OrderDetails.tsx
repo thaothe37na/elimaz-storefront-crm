@@ -248,7 +248,7 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 				</div>
 				<div className="lp tot line-pair total">
 					<span>
-						{order.payableTotal !== null ? "Tổng đơn hàng" : "Tiền hàng"}
+						{order.payableTotal !== null ? "Tổng đơn hàng" : "Tạm tính"}
 					</span>
 					<span className="money">
 						{money(order.payableTotal ?? order.merchandiseTotal)}

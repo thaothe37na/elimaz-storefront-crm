@@ -9,18 +9,18 @@ import {
 	useState,
 } from "react";
 import { useCart } from "../features/cart/store";
-import { rememberSearch } from "../features/search/recent";
 import { categoryScope, categoryTree } from "../features/catalog/category-tree";
 import {
 	type CollectionLink,
 	collectionHref,
 } from "../features/catalog/collections";
 import type { Category } from "../features/commerce/contracts";
+import { rememberSearch } from "../features/search/recent";
 import { FocusedHeader, focusedPath, rememberBrowse } from "./FocusedChrome";
 import { Icon } from "./lab/Icon";
+import { Price } from "./lab/Price";
 import { useWide } from "./lab/useWide";
 import Image from "./Photo";
-import { money } from "./ProductCard";
 import { SearchPreview } from "./SearchPreview";
 import Link from "./SmartLink";
 
@@ -357,16 +357,7 @@ function DesktopNav({
 											</span>
 											<b>{p.name}</b>
 											<span>
-												{p.salePrice !== undefined ? (
-													<>
-														<span className="money sale">
-															{money(p.salePrice)}
-														</span>{" "}
-														<span className="was">{money(p.price)}</span>
-													</>
-												) : (
-													<span className="money">{money(p.price)}</span>
-												)}
+												<Price price={p.price} sale={p.salePrice} />
 											</span>
 										</Link>
 									))}

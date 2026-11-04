@@ -132,6 +132,32 @@ describe("home banners", () => {
 			}),
 		).toEqual([]);
 	});
+	it("a model or colour with no price yet (0 ₫) never shows in a banner (owner 04/11)", () => {
+		const unpriced = product("z", "shirts", 0);
+		const mixed = product("m", "shirts", 0);
+		mixed.variants.push({
+			...mixed.variants[0],
+			id: "m-v2",
+			color: "Trắng",
+			unitPrice: 350000,
+		});
+		const [shown] = resolveBanners(
+			[banner({ kind: "new", productIds: ["z", "m"] })],
+			{
+				products: [unpriced, mixed, ...products],
+				categories,
+				campaigns: { revision: 0, campaigns: [] },
+				now,
+			},
+		);
+		expect(shown.items.map((i) => [i.slug, i.price])).not.toContainEqual([
+			"sp-z",
+			0,
+		]);
+		expect(shown.items.map((i) => i.slug)).not.toContain("sp-z");
+		expect(shown.items[0]).toMatchObject({ slug: "sp-m", price: 350000 });
+		expect(shown.items.every((i) => i.price > 0)).toBe(true);
+	});
 	it("staff text wins over the automatic text; schedule and switch are respected", () => {
 		const [shown] = resolve([
 			banner({

@@ -583,12 +583,9 @@ export function Checkout({
 		fee === 0
 			? (option?.fullFee ?? (optionFee ? optionFee : undefined))
 			: undefined;
-	const totalLabel =
-		payable != null
-			? "Tổng thanh toán"
-			: couponAmount || fee !== null
-				? "Tạm tính"
-				: "Tiền hàng";
+	// Lab dock: "Tạm tính" until the order's total is final, then "Tổng thanh toán" (owner 04/11: never two different
+	// "Tiền hàng" amounts on one screen).
+	const totalLabel = payable != null ? "Tổng thanh toán" : "Tạm tính";
 	const totalValue =
 		payable != null ? payable : merchandise - (couponAmount ?? 0) + (fee ?? 0);
 	const fieldErrors = {
@@ -909,7 +906,7 @@ export function Checkout({
 								</span>
 							</div>
 							<div className="lp tot line-pair total">
-								<span>{payable != null ? "Tổng đơn hàng" : "Tiền hàng"}</span>
+								<span>{payable != null ? "Tổng đơn hàng" : "Tạm tính"}</span>
 								<span className="money" data-testid="checkout-total">
 									{money(totalValue)}
 								</span>
