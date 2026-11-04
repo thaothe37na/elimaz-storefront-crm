@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	createFeedback,
 	FEEDBACK_PER_HOUR,
@@ -78,4 +78,24 @@ it("lets staff filter, change the state and keep an internal note", () => {
 	expect(() => s.update({ id: crypto.randomUUID(), state: "seen" })).toThrow(
 		"NOT_FOUND",
 	);
+});
+
+describe("feedback links from the shopping flow", () => {
+	it("open on a known topic and fall back to Sản phẩm otherwise", async () => {
+		const { feedbackTopic } = await import("../src/features/feedback/topics");
+		expect(feedbackTopic("website")).toBe("website");
+		expect(feedbackTopic("delivery")).toBe("delivery");
+		expect(feedbackTopic("spam")).toBe("product");
+		expect(feedbackTopic("")).toBe("product");
+		expect(feedbackTopic(undefined)).toBe("product");
+	});
+});
+it("keeps a full website order code (ELIMAZ- and a 36-character id, 43 characters)", () => {
+	const s = store();
+	const orderRef = "ELIMAZ-0f8fad5b-d9cb-469f-a165-70867728950e";
+	s.submit({ ...valid, orderRef }, { client: "5.6.7.8" });
+	expect(s.list().items[0].orderRef).toBe(orderRef);
+	expect(() =>
+		s.submit({ ...valid, orderRef: "x".repeat(65) }, { client: "5.6.7.9" }),
+	).toThrow();
 });

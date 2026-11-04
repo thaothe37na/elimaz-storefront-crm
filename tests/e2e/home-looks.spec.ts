@@ -95,14 +95,10 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 				() => document.documentElement.scrollWidth <= innerWidth,
 			),
 		).toBe(true);
-		// Lab option c (owner 04/11): "Cùng dịp này" in the panel always shows a full row of 4 buyable picks.
-		const picks = section.locator(".looks-picks .mini");
-		await expect(picks).toHaveCount(4);
-		// No unpriced pick: every price is a real amount (0 ₫ models are not for sale).
-		for (const price of await section
-			.locator(".looks-picks .pr")
-			.allTextContents())
-			expect(price).toMatch(/^[1-9][\d.]*\s₫/);
+		// Owner 05/11: the row under the look is "Bán chạy cho dịp này" — the occasion's best sellers of the last 30
+		// days, shown only with at least 4 (ranking in tests/home-looks.test.ts). The e2e catalogue has no sales
+		// figures, so no row is invented from other products.
+		await expect(section.locator(".looks-picks")).toHaveCount(0);
 		// The rail below only shows with a full row of its own; when it shows, the mouse wheel over it scrolls the page
 		// and the first colour dot is not cut at its left edge.
 		const rail = section.locator(".rail");
@@ -133,7 +129,7 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 		if (width >= 760) {
 			// Neither side is left empty: the photo is as tall as the panel beside it.
 			const photo = (await section.locator(".looks-photo").boundingBox())!;
-			const body = (await section.locator(".l3-body").boundingBox())!;
+			const body = (await section.locator(".la-panel").boundingBox())!;
 			expect(
 				Math.abs(photo.y + photo.height - (body.y + body.height)),
 			).toBeLessThanOrEqual(2);
@@ -147,44 +143,32 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 			await expect(section.locator(".looks-cta .button")).toBeInViewport();
 		}
 
-		// Buy the whole look: no size yet → nudged; leave one piece out → one line added.
+		// Owner 04/11, option A ("phương án A ok, nhỏ gọn, vừa một màn"): sizes are picked right in the panel and the
+		// whole look goes to the cart from there — no popup. No size yet → each piece is nudged.
+		const pick = (name: string) =>
+			section
+				.getByRole("group", { name: `Size ${name}` })
+				.locator("button:not(.is-out)")
+				.first()
+				.click();
 		await section.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
-		const dialog = page.getByRole("dialog");
-		await expect(
-			dialog.getByRole("heading", { name: "Mua cả bộ" }),
-		).toBeVisible();
-		if (width >= 1000) {
-			// As on the live site (owner 04/11, item 47): a popup in the middle of the screen, 820px wide.
-			await expect
-				.poll(async () => {
-					const r = (await dialog.boundingBox())!;
-					return [Math.round(r.width), Math.round(r.x + r.width / 2)];
-				})
-				.toEqual([820, Math.round(width / 2)]);
-		}
-		await dialog.getByRole("button", { name: "Thêm 2 món vào giỏ" }).click();
-		await expect(dialog.getByText("Chọn size trước nhé").first()).toBeVisible();
-		await dialog.getByRole("checkbox", { name: `Mua ${bottom.name}` }).click();
-		await dialog
-			.locator(".looks-row")
-			.first()
-			.locator(".looks-sizes button:not(.is-out)")
-			.first()
-			.click();
-		await dialog.getByRole("button", { name: "Thêm 1 món vào giỏ" }).click();
-		await expect(dialog).toHaveCount(0);
+		await expect(page.getByRole("dialog")).toHaveCount(0);
+		await expect(section.locator(".ferr", { hasText: "Chọn size trước nhé" })).toHaveCount(2);
+		await pick(top.name);
+		await expect(section.locator(".ferr", { hasText: "Chọn size trước nhé" })).toHaveCount(1);
+		await pick(bottom.name);
+		await section.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
 		await expect(
 			page
 				.getByRole("status")
 				.getByText(/Đã thêm/)
 				.first(),
 		).toBeVisible();
+		await page.keyboard.press("Escape");
 
-		// One piece's detail opens in the same sheet; "Cả bộ" goes back to the whole look.
-		await section.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
-		await dialog
-			.getByRole("button", { name: `Xem chi tiết ${bottom.name}` })
-			.click();
+		// A price tag on the photo opens that piece's detail; "Cả bộ" goes to the whole look, "Đóng" closes.
+		await section.getByRole("button", { name: `2. Xem ${bottom.name}` }).click();
+		const dialog = page.getByRole("dialog");
 		await expect(
 			dialog.getByRole("link", { name: /Xem trang sản phẩm đầy đủ/ }),
 		).toHaveAttribute("href", /\/san-pham\//);
@@ -193,6 +177,7 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 			dialog.getByRole("heading", { name: "Mua cả bộ" }),
 		).toBeVisible();
 		await dialog.getByRole("button", { name: "Đóng" }).click();
+		await expect(dialog).toHaveCount(0);
 
 		// Another occasion: one piece, so "Thêm vào giỏ" instead of "Thêm cả bộ vào giỏ".
 		await section.getByRole("tab", { name: "Họp quan trọng" }).click();
@@ -201,19 +186,10 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 		).toBeVisible();
 
 		// "Mua ngay" (owner 03/11): the chosen pieces go straight to checkout as the only ticked lines.
+		await pick(top.name);
 		await section
 			.getByRole("button", { name: "Mua ngay", exact: true })
 			.click();
-		await expect(
-			dialog.getByRole("heading", { name: "Chọn size" }),
-		).toBeVisible();
-		await dialog
-			.locator(".looks-row")
-			.first()
-			.locator(".looks-sizes button:not(.is-out)")
-			.first()
-			.click();
-		await dialog.getByRole("button", { name: "Mua ngay", exact: true }).click();
 		await expect(page).toHaveURL(/\/dat-hang/);
 		await expect(
 			page.locator(".checkout-products, .co-items").first(),

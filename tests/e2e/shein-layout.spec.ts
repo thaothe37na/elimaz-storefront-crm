@@ -10,27 +10,30 @@ const columns = async (page: import("@playwright/test").Page) =>
 			(grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length,
 		);
 
-// Lab "Thanh lịch tối giản" (owner 03/11): two columns on phones, four from 760px.
-for (const [width, cols] of [
-	[390, 2],
-	[700, 2],
-	[1000, 4],
-	[1440, 4],
+// Lab "Thanh lịch tối giản" (owner 03/11): two columns on phones, four from 760px, five on the home from 1440px (owner
+// 04/11 "2 bên thấy sát quá": wider screens show more, not bigger, cards). From 1000px the catalog and search lists
+// share the row with the filter column (owner 04/11), so they show three columns until 1440px, then four.
+for (const [width, cols, listCols] of [
+	[390, 2, 2],
+	[700, 2, 2],
+	[1000, 4, 3],
+	[1440, 5, 4],
 ] as const)
-	test(`catalog, search and home share the ${cols}-column grid with 3:4 photos at ${width}`, async ({
+	test(`catalog, search and home: ${cols}-column home grid, ${listCols}-column lists, 4:5 photos at ${width}`, async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
 		for (const url of ["/san-pham", "/tim-kiem?q=v%C3%A1y", "/"]) {
 			await page.goto(url);
 			await expect(page.locator("main .product-card").first()).toBeVisible();
-			expect(await columns(page)).toBe(cols);
+			expect(await columns(page)).toBe(url === "/" ? cols : listCols);
 			const box = await page
 				.locator("main .product-picture")
 				.first()
 				.boundingBox();
+			// Owner 04/11 ("ảnh cao quá"): 4:5 photos instead of 3:4.
 			expect(
-				Math.abs((box?.height ?? 0) / (box?.width ?? 1) - 4 / 3),
+				Math.abs((box?.height ?? 0) / (box?.width ?? 1) - 5 / 4),
 			).toBeLessThan(0.02);
 			await expect(page.locator(".badge-new, .card-sold")).toHaveCount(0);
 			expect(
@@ -39,12 +42,13 @@ for (const [width, cols] of [
 				),
 			).toBe(true);
 		}
-		// "Thiết kế mới" shows its eight newest models: two rows on laptops, four on phones.
+		// "Thiết kế mới" shows two rows of its newest models.
 		await page.goto("/");
 		const latest = page.getByRole("region", { name: "Thiết kế mới" });
 		const total = await latest.locator(".product-card").count();
+		// Two rows: eight up to 1439px, ten from 1440px (five columns).
 		await expect(latest.locator(".product-card:visible")).toHaveCount(
-			Math.min(total, 8),
+			Math.min(total, width >= 1440 ? 10 : 8),
 		);
 	});
 

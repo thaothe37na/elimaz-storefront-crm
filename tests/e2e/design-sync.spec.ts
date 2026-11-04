@@ -41,10 +41,17 @@ test("search clear uses one custom control and keeps focus in the field", async 
 	await input.click();
 	await input.fill("sơ mi");
 	await expect(dialog.locator(".search-preview-item").first()).toBeVisible();
-	// Lab search field has no clear button (owner-approved design 03/11): emptying the field brings the suggestions back.
-	await input.fill("");
+	// Owner 05/11: once something is typed, one small grey round × empties the field; the cursor stays in it and the
+	// suggestions come back. The browser's own clear control stays hidden.
+	const clear = page.getByRole("button", { name: "Xóa nội dung tìm kiếm" });
+	await expect(clear).toHaveCount(1);
+	expect(
+		await clear.locator(".ico").evaluate((e) => getComputedStyle(e).borderRadius),
+	).toBe("50%");
+	await clear.click();
 	await expect(input).toHaveValue("");
 	await expect(input).toBeFocused();
+	await expect(clear).toHaveCount(0);
 	// Suggestions come from the shop's data (best sellers, categories), not fixed words.
 	await expect(dialog.getByText("Khám phá theo danh mục")).toBeVisible();
 	await expect(
@@ -256,17 +263,25 @@ test("product page remembers recently viewed models", async ({ page }) => {
 	await page.goto("/san-pham/chan-vay-chu-a-xoe");
 	// No "Phối cùng" since collections were removed (owner 28/10).
 	await expect(page.getByRole("region", { name: "Phối cùng" })).toHaveCount(0);
-	await expect(
-		page.getByRole("region", { name: "Sản phẩm đã xem" }),
-	).toHaveCount(0);
+	// Owner 05/11: "Bạn vừa xem" shows only once two other models were seen, as small tiles.
+	await expect(page.getByRole("region", { name: "Bạn vừa xem" })).toHaveCount(0);
 	// The visit is stored after hydration; on a slow machine wait for it before leaving the page.
 	await expect
 		.poll(() => page.evaluate(() => localStorage.getItem("elimaz-recent-v1")))
 		.toContain("chan-vay-chu-a-xoe");
 	await page.goto("/san-pham/quan-suong-khoa-suon");
-	const recent = page.getByRole("region", { name: "Sản phẩm đã xem" });
-	await expect(recent.locator(".product-card")).toHaveCount(1);
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem("elimaz-recent-v1")))
+		.toContain("quan-suong-khoa-suon");
+	// One other model seen: still nothing.
+	await expect(page.getByRole("region", { name: "Bạn vừa xem" })).toHaveCount(0);
+	await page.goto("/san-pham/so-mi-co-duc-dai-tay");
+	const recent = page.getByRole("region", { name: "Bạn vừa xem" });
+	await expect(recent.locator(".rv")).toHaveCount(2);
 	await expect(recent).toContainText("Chân váy chữ A xòe");
+	await expect(recent).toContainText("Quần suông khóa sườn");
+	// The page being read is never in its own list.
+	await expect(recent).not.toContainText("Sơ mi cổ đức dài tay");
 	expect(
 		await page.evaluate(() => localStorage.getItem("elimaz-recent-v1")),
 	).not.toMatch(/name|mobile|address|price/);
@@ -292,10 +307,10 @@ test("cart shows free-shipping progress and checkout applies the same threshold"
 		.getByRole("button", { name: "Tăng số lượng Chân váy chữ A xòe" })
 		.click();
 	await expect(progress).toContainText("Đơn đủ điều kiện miễn phí giao hàng.");
-	await expect(page.getByRole("progressbar")).toHaveAttribute(
-		"aria-valuenow",
-		"500000",
-	);
+	// Owner 04/11: once free, the full bar gives way to the green tick line; the bar keeps the right value.
+	const bar = progress.locator('[role="progressbar"]');
+	await expect(bar).toHaveAttribute("aria-valuenow", "500000");
+	await expect(bar).toBeHidden();
 	await page
 		.locator(".cart-summary")
 		.getByRole("link", { name: /^Đặt hàng \(/ })

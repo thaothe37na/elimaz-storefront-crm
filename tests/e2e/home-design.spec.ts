@@ -14,12 +14,15 @@ for (const width of [390, 1440])
 			hero.getByRole("button", { name: "Xem banner 2" }),
 		).toHaveAttribute("aria-current", "true");
 		await hero.getByRole("button", { name: "Xem banner 1" }).click();
-		// Lab "Thanh lịch tối giản" (owner 03/11): one banner across the page, photos under the copy (phones: 4:5;
-		// laptops: 600px with three photos side by side).
+		// Owner 04/11 ("đừng fix cứng", then "cao lên chút trên tất cả các kích thước"): on phones the banner follows the
+		// width and the height of the screen — the width, never more than the screen minus 260px, 300–520px.
 		const box = await hero.boundingBox();
-		if (width < 760)
-			expect(Math.round(box?.height ?? 0)).toBe(Math.round((width * 5) / 4));
-		else expect(box?.height ?? 999).toBeLessThanOrEqual(620);
+		if (width < 760) {
+			const slide = await hero.locator(".hero2-slide").first().boundingBox();
+			expect(Math.round(slide!.height)).toBe(
+				Math.round(Math.min(520, Math.max(300, Math.min(width, 900 - 260)))),
+			);
+		} else expect(box?.height ?? 999).toBeLessThanOrEqual(620);
 		// Owner 28/10: no free-shipping / size-exchange strip on the home (the red bar at the top already says it).
 		await expect(page.locator(".home-shipping")).toHaveCount(0);
 		const cats = page.getByRole("region", { name: "Mua theo nhu cầu" });

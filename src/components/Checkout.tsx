@@ -49,6 +49,9 @@ import { PriceReview } from "./PriceReview";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
 
+/** As in the cart: at or below this many pieces left, the line says "Chỉ còn N". */
+const LOW_STOCK = 3;
+
 /** Engine coupon errors (spec 22/Q03) in customer words. */
 const couponMessages: Record<string, string> = {
 	NOT_FOUND: "Mã ưu đãi không đúng hoặc không còn áp dụng.",
@@ -838,6 +841,15 @@ export function Checkout({
 														{colorLabel(variant.color)} · Size {variant.size}
 													</small>
 												)}
+												{/* Owner 05/11: the cart's "Chỉ còn N" tag, only when 3 or fewer are left (never the exact
+												    stock otherwise). */}
+												{variant &&
+													variant.available > 0 &&
+													variant.available <= LOW_STOCK && (
+														<span className="ltag oi-low">
+															Chỉ còn {variant.available}
+														</span>
+													)}
 											</span>
 											{variant ? (
 												unit < variant.unitPrice ? (

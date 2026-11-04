@@ -54,19 +54,32 @@ for (const width of [390, 1440]) {
 
 		// Filters: an attribute is offered once it has two values; one value narrows nothing.
 		await page.goto("/san-pham");
-		await page
-			.getByRole("button", { name: "Bộ lọc sản phẩm", exact: true })
-			.click();
-		const sheet = page.getByRole("dialog", { name: "Bộ lọc" });
-		for (const name of ["Chất liệu", "Form dáng", "Họa tiết"])
-			await expect(sheet.getByRole("group", { name })).toBeVisible();
-		for (const name of ["Kiểu cổ", "Độ dài", "Kiểu tay", "Kiểu dáng"])
-			await expect(sheet.getByRole("group", { name })).toHaveCount(0);
-		await sheet
-			.getByRole("group", { name: "Chất liệu" })
-			.getByText("Tơ Hàn", { exact: true })
-			.click();
-		await sheet.getByRole("button", { name: "Xem kết quả" }).click();
+		if (width >= 1000) {
+			// Laptops (owner 04/11): every attribute is a section of the filter column; a tick applies at once.
+			const side = page.getByRole("complementary", { name: "Bộ lọc sản phẩm" });
+			for (const name of ["Chất liệu", "Form dáng", "Họa tiết"])
+				await expect(side.getByRole("radiogroup", { name })).toBeVisible();
+			for (const name of ["Kiểu cổ", "Độ dài", "Kiểu tay", "Kiểu dáng"])
+				await expect(side.getByRole("radiogroup", { name })).toHaveCount(0);
+			await side
+				.getByRole("radiogroup", { name: "Chất liệu" })
+				.locator("label", { hasText: /^Tơ Hàn \(\d+\)$/ })
+				.click();
+		} else {
+			await page
+				.getByRole("button", { name: "Bộ lọc sản phẩm", exact: true })
+				.click();
+			const sheet = page.getByRole("dialog", { name: "Bộ lọc" });
+			for (const name of ["Chất liệu", "Form dáng", "Họa tiết"])
+				await expect(sheet.getByRole("group", { name })).toBeVisible();
+			for (const name of ["Kiểu cổ", "Độ dài", "Kiểu tay", "Kiểu dáng"])
+				await expect(sheet.getByRole("group", { name })).toHaveCount(0);
+			await sheet
+				.getByRole("group", { name: "Chất liệu" })
+				.getByText("Tơ Hàn", { exact: true })
+				.click();
+			await sheet.getByRole("button", { name: "Xem kết quả" }).click();
+		}
 		await expect(page).toHaveURL(/tt\.chat-lieu=to-han/);
 		await expect(page.locator(".catalog-toolbar > span")).toHaveText(
 			"2 sản phẩm",
@@ -84,16 +97,21 @@ for (const width of [390, 1440]) {
 
 		// Inside one category only that category's values are offered.
 		await page.goto("/san-pham?categoryId=test-skirts");
-		await page
-			.getByRole("button", { name: "Bộ lọc sản phẩm", exact: true })
-			.click();
-		const skirtSheet = page.getByRole("dialog", { name: "Bộ lọc" });
-		const skirtMaterials = skirtSheet.getByRole("group", { name: "Chất liệu" });
+		const skirtBox =
+			width >= 1000
+				? page.getByRole("complementary", { name: "Bộ lọc sản phẩm" })
+				: page.getByRole("dialog", { name: "Bộ lọc" });
+		if (width < 1000)
+			await page
+				.getByRole("button", { name: "Bộ lọc sản phẩm", exact: true })
+				.click();
+		const role = width >= 1000 ? "radiogroup" : "group";
+		const skirtMaterials = skirtBox.getByRole(role, { name: "Chất liệu" });
 		await expect(
-			skirtMaterials.getByText("Chéo Hàn nhập", { exact: true }),
+			skirtMaterials.getByText("Chéo Hàn nhập", { exact: false }),
 		).toBeVisible();
 		await expect(
-			skirtSheet.getByRole("group", { name: "Họa tiết" }),
+			skirtBox.getByRole(role, { name: "Họa tiết" }),
 		).toHaveCount(0);
 	});
 }

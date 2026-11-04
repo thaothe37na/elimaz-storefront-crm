@@ -238,6 +238,18 @@ export function CheckoutResult() {
 								Tiếp tục mua sắm
 							</Link>
 						</div>
+						{/* Owner 05/11: one quiet line, no popup; the form opens with "Trang web" and this order filled in. */}
+						<p className="res-fbk">
+							Đặt hàng có dễ không?{" "}
+							<Link
+								href={
+									"/gop-y?chu-de=website&don=" +
+									encodeURIComponent(result.orderRef)
+								}
+							>
+								Góp ý cho ELIMAZ
+							</Link>
+						</p>
 						{error && (
 							<div className="warnbox" role="alert">
 								<Icon name="info" />

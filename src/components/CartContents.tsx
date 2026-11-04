@@ -546,7 +546,8 @@ export function CartContents({
 							<button
 								type="button"
 								className="vbtn cart-variant"
-								aria-label={`${colorLabel(variant.color)} · Size ${variant.size}, đổi màu/size ${product?.name}`}
+								// Keeps the live name first ("Đổi màu/size …"); the visible text follows so the name still contains it.
+								aria-label={`Đổi màu/size ${product?.name}: ${colorLabel(variant.color)} · Size ${variant.size}`}
 								disabled={busy}
 								onClick={(e) => open("edit", line, product, e.currentTarget)}
 							>

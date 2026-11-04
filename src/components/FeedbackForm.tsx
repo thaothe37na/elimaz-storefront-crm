@@ -1,6 +1,7 @@
 "use client";
 import { useId, useState } from "react";
 import { support } from "../features/content/config";
+import { FEEDBACK_TOPICS } from "../features/feedback/topics";
 import {
 	HUMAN_CHECK_MESSAGE,
 	humanHeaders,
@@ -9,13 +10,7 @@ import {
 import { Icon } from "./lab/Icon";
 import Link from "./SmartLink";
 
-const TOPICS = [
-	["product", "Sản phẩm"],
-	["delivery", "Giao hàng"],
-	["website", "Trang web"],
-	["service", "Tư vấn, chăm sóc"],
-	["other", "Khác"],
-] as const;
+const TOPICS = FEEDBACK_TOPICS;
 const MOODS = [
 	[1, "😞", "Rất tệ"],
 	[2, "🙁", "Chưa tốt"],
@@ -29,9 +24,15 @@ const MOODS = [
  * name, contact and order code are optional. It goes to the admin ("Góp ý khách hàng"), never to Nhanh. A hidden
  * field catches bots; the server also checks the human token and allows 5 a hour per client.
  */
-export function FeedbackForm() {
+export function FeedbackForm({
+	topic: startTopic = "product",
+	orderRef,
+}: {
+	topic?: string;
+	orderRef?: string;
+} = {}) {
 	const id = useId();
-	const [topic, setTopic] = useState<string>("product");
+	const [topic, setTopic] = useState<string>(startTopic);
 	const [mood, setMood] = useState<number | null>(null);
 	const [state, setState] = useState<
 		"idle" | "sending" | "done" | "error" | "unverified" | "limit"
@@ -79,6 +80,15 @@ export function FeedbackForm() {
 					className="fbk-form"
 					onSubmit={async (e) => {
 						e.preventDefault();
+						// Safari does not apply minLength to some typed or pasted text: check it here for every browser.
+						const area = e.currentTarget.elements.namedItem(
+							"body",
+						) as HTMLTextAreaElement | null;
+						if (area && area.value.trim().length < 10) {
+							area.setCustomValidity("Góp ý cần ít nhất 10 ký tự.");
+							area.reportValidity();
+							return;
+						}
 						const data = new FormData(e.currentTarget);
 						setState("sending");
 						const human = await humanHeaders().catch(() => null);
@@ -176,6 +186,7 @@ export function FeedbackForm() {
 							required
 							minLength={10}
 							maxLength={1000}
+							onInput={(e) => e.currentTarget.setCustomValidity("")}
 							rows={5}
 							placeholder="Ví dụ: Mong ELIMAZ có thêm size XL cho mẫu sơ mi cổ đức…"
 						/>
@@ -214,7 +225,8 @@ export function FeedbackForm() {
 						<input
 							className="inp"
 							name="orderRef"
-							maxLength={40}
+							maxLength={64}
+							defaultValue={orderRef}
 							placeholder="ELIMAZ-…"
 						/>
 					</label>

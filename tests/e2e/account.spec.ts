@@ -68,6 +68,9 @@ test("register, verify, login, edit profile and logout without losing guest cart
 	await page.getByLabel("Họ và tên", { exact: true }).fill("Tên mới");
 	await page.getByRole("button", { name: "Lưu thông tin" }).click();
 	await expect(page.getByRole("status")).toContainText("Đã lưu");
+	// Saving refreshes the page data (router.refresh, as on the live site); reload once that has finished, or Firefox
+	// aborts the reload (NS_BINDING_ABORTED).
+	await page.waitForLoadState("networkidle");
 	await page.reload();
 	await expect(page.getByLabel("Họ và tên", { exact: true })).toHaveValue(
 		"Tên mới",

@@ -50,24 +50,23 @@ for (const width of [390, 1440])
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		// Owner 04/11: the care section shows only when the model has real material or care lines
+		// (this fixture model has none), never an "đang cập nhật" filler.
+		await expect(page.locator(".product-care-disclosure")).toHaveCount(0);
 		// Lab accordions: a chevron that turns when the section opens.
-		const care = page.locator(".product-care-disclosure > summary");
-		await expect(care).toBeVisible();
-		await expect(page.locator(".product-care-disclosure")).not.toHaveAttribute(
-			"open",
-			"",
-		);
-		await care.click();
-		await expect(page.locator(".product-care-disclosure")).toHaveAttribute(
-			"open",
-			"",
-		);
+		// The first section starts open; the next one starts closed.
+		const box = page.locator("details.acc").nth(1);
+		await expect(box).not.toHaveAttribute("open", "");
+		const acc = box.locator("> summary");
+		await expect(acc).toBeVisible();
+		const accIcon = acc.locator(".ico");
+		const closed = await accIcon.evaluate((el) => getComputedStyle(el).transform);
+		await acc.click();
+		await expect(box).toHaveAttribute("open", "");
 		expect(
-			await care
-				.locator(".ico")
-				.evaluate((el) => getComputedStyle(el).transform),
-		).not.toBe("none");
-		await care.click();
+			await accIcon.evaluate((el) => getComputedStyle(el).transform),
+		).not.toBe(closed);
+		await acc.click();
 		await expect(page.locator(".product-panel .product-meta")).toContainText(
 			"ECV26.002",
 		);

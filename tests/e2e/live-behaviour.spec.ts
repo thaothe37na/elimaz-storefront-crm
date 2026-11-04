@@ -23,7 +23,7 @@ test("Zalo button: the Zalo logo with a hover label, hidden while a dialog is op
 		"/media/contact/zalo.webp",
 	);
 	// The hover label exists only where there is a mouse (touch phones hide it, as live).
-	if (!info.project.name.includes("iphone")) {
+	if (!info.project.use.hasTouch) {
 		await zalo.hover();
 		await expect(zalo.locator(".contact-label")).toBeVisible();
 	}
@@ -76,21 +76,26 @@ test("laptop quick add opens over its card with colour names and a plain button 
 	);
 });
 
-test("laptop Size / Màu sắc filter opens under its chip (owner 04/11)", async ({
+// The under-the-chip panel was replaced on laptops by the SHEIN-style filter column (owner 04/11, later the same day):
+// from 1000px the chips are hidden and Size / Màu sắc are sections of the column, open from the start.
+test("laptop Size / Màu sắc filters sit in the column beside the list (owner 04/11)", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1512, height: 767 });
 	await page.goto("/san-pham");
-	const chip = page.locator(".quick-filters .qf button").first();
-	const at = await chip.evaluate((e) => {
-		const r = e.getBoundingClientRect();
-		return { x: r.x, bottom: r.bottom };
-	});
-	await chip.click();
-	const panel = await rect(page, ".dialog-filter");
-	expect(Math.round(panel.w)).toBe(380);
-	expect(Math.abs(panel.y - (at.bottom + 8))).toBeLessThanOrEqual(1);
-	expect(Math.abs(panel.x - at.x)).toBeLessThanOrEqual(1);
+	await expect(page.locator(".quick-filters .qf button").first()).toBeHidden();
+	const side = page.getByRole("complementary", { name: "Bộ lọc sản phẩm" });
+	await expect(side).toBeVisible();
+	for (const name of ["Size", "Màu sắc"])
+		await expect(
+			side.getByRole("button", { name, exact: true }),
+		).toHaveAttribute("aria-expanded", "true");
+	const list = await rect(page, ".list-main");
+	const column = await rect(page, ".fside");
+	expect(column.x + column.w).toBeLessThanOrEqual(list.x);
+	await side.getByRole("checkbox", { name: /^M\b/ }).check();
+	await expect(page).toHaveURL(/variantSize=M/);
+	await expect(page.locator(".dialog-filter")).toHaveCount(0);
 });
 
 test("tablets slide sheets up from the bottom, as live (owner 04/11)", async ({

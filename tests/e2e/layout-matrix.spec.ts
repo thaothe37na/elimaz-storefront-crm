@@ -216,18 +216,29 @@ for (const [width, height] of widths)
 			const label = `${width}px`;
 			await page.goto("/san-pham");
 			await noSidewaysOverflow(page, label + " list");
-			await page.getByRole("button", { name: "Size", exact: true }).click();
-			const sheet = page.getByRole("dialog", { name: "Size" });
-			await expect(
-				sheet.getByRole("button", { name: /^Xem \d+ sản phẩm$/ }),
-			).toBeInViewport();
-			// Laptops: the sheet slides in from the right; measure once it has arrived.
-			await sheet.evaluate((el) =>
-				Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
-			);
-			await noSidewaysOverflow(page, label + " size sheet");
-			await sheet.getByRole("button", { name: /^Size M,/ }).click();
-			await sheet.getByRole("button", { name: /^Xem \d+ sản phẩm$/ }).click();
+			if (width >= 1000) {
+				// Laptops (owner 04/11, SHEIN): the filter column beside the list replaces the Size / Màu chips.
+				const side = page.getByRole("complementary", {
+					name: "Bộ lọc sản phẩm",
+				});
+				await expect(side).toBeVisible();
+				await side.getByRole("checkbox", { name: /^M\b/ }).check();
+			} else {
+				await page.getByRole("button", { name: "Size", exact: true }).click();
+				const sheet = page.getByRole("dialog", { name: "Size" });
+				await expect(
+					sheet.getByRole("button", { name: /^Xem \d+ sản phẩm$/ }),
+				).toBeInViewport();
+				// Tablets: the sheet slides in; measure once it has arrived.
+				await sheet.evaluate((el) =>
+					Promise.all(
+						el.getAnimations({ subtree: true }).map((a) => a.finished),
+					),
+				);
+				await noSidewaysOverflow(page, label + " size sheet");
+				await sheet.getByRole("button", { name: /^Size M,/ }).click();
+				await sheet.getByRole("button", { name: /^Xem \d+ sản phẩm$/ }).click();
+			}
 			await expect(page).toHaveURL(/variantSize=M/);
 			await noSidewaysOverflow(page, label + " filtered");
 			await page.goto(

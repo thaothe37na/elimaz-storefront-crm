@@ -8264,3 +8264,189 @@ body:has(.search-scrim) .contact-actions {
 	grid-column: 3;
 	justify-content: flex-end;
 }
+/* Release checks 05/11: the search hint must stay readable (WCAG AA 4.5:1 on the beige field → the site's muted
+   ink), and the docked "Đặt hàng" keeps its plain name — no arrow added through CSS content (it joined the name). */
+@media (min-width: 1000px) {
+	.shop .hdr .srch-hint,
+	.shop .hdr .srch-btn > .ico {
+		color: var(--s-muted);
+	}
+	.shop .odock .btn:not(:disabled)::after {
+		content: none;
+	}
+}
+/* Designer picture banners keep the live frame (236px phones, 300px from 760px; owner 29/10): their text sits in the
+   picture's safe zone, and a taller frame would crop it. The taller banner (owner 05/11) applies to the built-in
+   product banners only. */
+.shop .hero2.has-picture .hero2-slide,
+.shop .hero2.has-picture .hero2-slide.is-picture {
+	height: 236px;
+}
+@media (min-width: 760px) {
+	.shop .hero2.has-picture .hero2-slide,
+	.shop .hero2.has-picture .hero2-slide.is-picture {
+		height: 300px;
+	}
+}
+/* The red outline above must not hide the lab's "Đã thêm vào giỏ" moment: the outline turns moss green after an add. */
+.shop .pinfo .buyrow2 .btn-line-buy.is-added,
+.shop .pinfo .buyrow2 .btn-line-buy.is-added:hover {
+	border-color: var(--s-ok);
+	color: var(--s-ok);
+	background: #fff;
+}
+/* Price boxes in the laptop filter column keep the live example in the empty box ("Từ, ví dụ 200000"), so they stack
+   one per row: side by side the example was cut off. */
+@media (min-width: 1000px) {
+	.shop .fs-price .two {
+		grid-template-columns: 1fr;
+	}
+}
+/* "Thông tin sản phẩm" pairs: two columns only when the details panel is wide enough (about 1280px screens and up).
+   On a 1024px laptop the panel is ~370px and two columns left the values a few pixels wide ("EQ26.002" spilled past
+   the screen edge), so it keeps one column there. */
+.shop .product-information {
+	container-type: inline-size;
+}
+@media (min-width: 1000px) {
+	@container (max-width: 559px) {
+		.shop .product-information .spec {
+			grid-template-columns: minmax(0, 1fr);
+			column-gap: 0;
+		}
+		.shop .product-information .spec > div:nth-last-child(2):nth-child(odd) {
+			border-bottom: 1px solid var(--s-rule);
+		}
+	}
+}
+/* Feedback links in the shopping flow (owner 05/11): one quiet line, the link underlined in the text colour. */
+.shop .res-fbk,
+.shop .fstate-a .state-fbk {
+	margin: 0;
+	font-size: 13px;
+	color: var(--s-muted);
+}
+.shop .res-fbk {
+	margin-top: 14px;
+}
+.shop .fstate-a .state-fbk {
+	flex-basis: 100%;
+	margin-top: 6px;
+}
+.shop :is(.res-fbk, .state-fbk) a {
+	color: var(--s-ink);
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+/* Checkout lines: the cart's "Chỉ còn N" tag under "Màu · Size" (owner 05/11). */
+.shop .oi .oi-low {
+	display: inline-block;
+	width: max-content;
+	margin-top: 4px;
+}
+/* Search clear (owner 05/11, as in the owner's sample): a small grey round button with a white ×, only once
+   something is typed; the tap area stays 32px. */
+.shop .srch-field .srch-clear {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 32px;
+	height: 32px;
+	margin-right: -8px;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+.shop .srch-field .srch-clear .ico {
+	box-sizing: border-box;
+	width: 18px;
+	height: 18px;
+	padding: 4px;
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--s-muted) 70%, #fff);
+	color: #fff;
+	stroke-width: 3;
+}
+.shop .srch-field .srch-clear:hover .ico {
+	background: var(--s-muted);
+}
+/* Search panel headings (owner 05/11 "đậm chút cho nổi bật"): darker and bolder than the quiet eyebrow. */
+.shop .search-layer .srch-h .eyebrow {
+	color: var(--s-ink);
+	font-weight: 700;
+}
+/* Price boxes are typed, never stepped: no up/down arrows (Firefox drew them inside the box and cut the example). */
+input[name="minPrice"],
+input[name="maxPrice"] {
+	appearance: textfield;
+	-moz-appearance: textfield;
+}
+input[name="minPrice"]::-webkit-inner-spin-button,
+input[name="minPrice"]::-webkit-outer-spin-button,
+input[name="maxPrice"]::-webkit-inner-spin-button,
+input[name="maxPrice"]::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+/*
+ * Flash sale on phones (owner 05/11 "hơi bé, mất giá gốc, mua nhanh xuống dưới như sản phẩm khác"; web unchanged):
+ * bigger cards (about two on screen, 4:5 photos like the other product cards), the quick-add circle at the bottom
+ * right of the photo as on every other card, and the sale price with the full old price beside it.
+ */
+@media (max-width: 759px) {
+	.shop .fb-grid {
+		grid-auto-columns: 46%;
+		gap: 10px;
+	}
+	.shop .fb-c {
+		container-type: inline-size;
+	}
+	.shop .fb-ph {
+		aspect-ratio: 4 / 5;
+	}
+	.shop .fb-c .quick {
+		top: calc(125cqw - 52px);
+		right: 8px;
+		margin-top: 0;
+		width: 36px;
+		height: 36px;
+	}
+	.shop .fb-c .quick .ico {
+		width: 18px;
+		height: 18px;
+	}
+	.shop .fb-i {
+		gap: 3px;
+		padding: 9px 10px 11px;
+	}
+	.shop .fb-n {
+		font-size: 13px;
+	}
+	.shop .fb-p {
+		flex-wrap: wrap;
+		gap: 0 6px;
+		overflow: visible;
+	}
+	.shop .fb-p b {
+		font-size: 15px;
+	}
+	.shop .fb-p s {
+		font-size: 11.5px;
+	}
+}
+/* Wider phones and small tablets in portrait: about three cards on screen. */
+@media (min-width: 560px) and (max-width: 759px) {
+	.shop .fb-grid {
+		grid-auto-columns: 31%;
+	}
+}
+/* Phones: the Size / Màu sắc / Bộ lọc bar sticks right under the header. The lab placed it at 110px for a pinned
+   search row under the header; the 05/11 header has no such row (search is the icon), which left a 53px gap where the
+   products showed through while scrolling. */
+@media (max-width: 759px) {
+	.shop .fbar2 {
+		top: 57px;
+	}
+}

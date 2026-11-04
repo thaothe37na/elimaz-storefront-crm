@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 test("Size / Màu chips filter in-stock results, persist in URL and explain an empty result", async ({
 	page,
 }) => {
+	// The Size / Màu chips are the phone and tablet controls; from 1000px the filter column replaces them.
+	await page.setViewportSize({ width: 820, height: 1000 });
 	await page.goto("/san-pham");
 	// Size: a sheet with in-stock counts, several sizes at once, the button says how many products will show.
 	await page.getByRole("button", { name: "Size", exact: true }).click();

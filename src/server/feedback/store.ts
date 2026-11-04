@@ -49,7 +49,7 @@ export const feedbackInput = z.strictObject({
 	body: z.string().trim().min(10).max(1000),
 	name: optionalText(80),
 	contact: optionalText(120),
-	orderRef: optionalText(40),
+	orderRef: optionalText(64),
 	consent: z.literal(true),
 	/** Page the shopper came from (same-site path only). */
 	page: z

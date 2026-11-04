@@ -526,7 +526,15 @@ export function Header({
 		/>
 	);
 	const field = (big: boolean) => (
-		<label className={"srch-field" + (big ? " big2" : "")}>
+		// A div, not a label: it holds the clear button too. Pressing anywhere on the box still puts the cursor in it.
+		<div
+			className={"srch-field" + (big ? " big2" : "")}
+			onPointerDown={(e) => {
+				if ((e.target as Element).closest("input, button")) return;
+				e.preventDefault();
+				input.current?.focus();
+			}}
+		>
 			<Icon name="search" />
 			<input
 				ref={input}
@@ -546,7 +554,22 @@ export function Header({
 				enterKeyHint="search"
 				onChange={(e) => setQuery(e.target.value)}
 			/>
-		</label>
+			{/* Owner 05/11: once something is typed, a small grey round × empties the field and keeps the cursor in it. */}
+			{query && (
+				<button
+					type="button"
+					className="srch-clear"
+					aria-label="Xóa nội dung tìm kiếm"
+					onPointerDown={(e) => e.preventDefault()}
+					onClick={() => {
+						setQuery("");
+						input.current?.focus();
+					}}
+				>
+					<Icon name="x" />
+				</button>
+			)}
+		</div>
 	);
 	const close = (
 		<button
@@ -672,10 +695,7 @@ export function Header({
 						<Link
 							href="/gio-hang"
 							className="tap header-cart"
-							// The visible count is part of the name (WCAG 2.5.3, axe label-content-name-mismatch).
-							aria-label={
-								count > 0 ? `Giỏ hàng, ${count} sản phẩm` : "Giỏ hàng"
-							}
+							aria-label="Giỏ hàng"
 						>
 							<Icon name="bag" />
 							{count > 0 && <span className="badge cart-count">{count}</span>}

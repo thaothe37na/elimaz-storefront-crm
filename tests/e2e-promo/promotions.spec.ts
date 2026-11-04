@@ -116,16 +116,18 @@ test("membership page and footer entry are visible while loyalty is on", async (
 	).toBeVisible();
 });
 for (const width of [800, 1000, 1280, 1512]) {
-	test(`laptop menu keeps "Ưu đãi" last and on the row at ${width}px`, async ({
+	// Owner 05/11 ("Bỏ mục Ưu đãi"): the menu row has no "Ưu đãi" entry, not even inside "Thêm", while offers run;
+	// the flash sale block on the home carries them instead.
+	test(`laptop menu has no "Ưu đãi" entry and stays on one row at ${width}px`, async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 800 });
 		await page.goto("/");
 		const row = page.getByRole("navigation", { name: "Điều hướng chính" });
-		const offers = row.getByRole("link", { name: "Ưu đãi", exact: true });
-		await expect(offers).toBeVisible();
-		// Last on the row, after "Thêm" when some entries moved there; never inside the "Thêm" panel.
-		await expect(row.locator(":scope > *").last()).toHaveText("Ưu đãi");
+		await expect(row).toBeVisible();
+		await expect(
+			row.getByRole("link", { name: "Ưu đãi", exact: true }),
+		).toHaveCount(0);
 		const more = row.getByRole("button", { name: "Thêm" });
 		if (await more.count()) {
 			await more.click();
@@ -151,3 +153,52 @@ for (const width of [800, 1000, 1280, 1512]) {
 		expect(box.right).toBeLessThanOrEqual(width);
 	});
 }
+
+// Owner 05/11: on phones the flash sale cards are bigger, show the full old price and keep "Thêm nhanh" at the bottom
+// right of the photo like every other card; laptops stay as they were (quick add at the top right).
+for (const width of [360, 390, 430, 1512])
+	test(`home flash sale cards at ${width}px: full prices, quick add placed like the other cards`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/");
+		const card = page.locator(".home-flash .fb-c").first();
+		await card.scrollIntoViewIfNeeded();
+		await expect(card).toBeVisible();
+		const m = await card.evaluate((c) => {
+			const r = c.getBoundingClientRect();
+			const photo = c.querySelector(".fb-ph")!.getBoundingClientRect();
+			const quick = c.querySelector(".quick")!.getBoundingClientRect();
+			const old = c.querySelector(".fb-p s")!;
+			const o = old.getBoundingClientRect();
+			return {
+				width: r.width,
+				oldText: old.textContent ?? "",
+				oldInside: o.left >= r.left && o.right <= r.right + 0.5 && o.width > 0,
+				priceClipped: (() => {
+					const p = c.querySelector(".fb-p") as HTMLElement;
+					return p.scrollWidth > p.clientWidth + 1;
+				})(),
+				quickFromPhotoBottom: photo.bottom - quick.bottom,
+				quickFromPhotoTop: quick.top - photo.top,
+				quickRight: photo.right - quick.right,
+			};
+		});
+		expect(m.oldText).toMatch(/^\d{1,3}(\.\d{3})+\s₫$/);
+		expect(m.oldInside).toBe(true);
+		expect(m.priceClipped).toBe(false);
+		if (width < 760) {
+			// About two cards on the screen.
+			expect(m.width).toBeGreaterThanOrEqual(width * 0.4);
+			expect(m.quickFromPhotoBottom).toBeGreaterThanOrEqual(4);
+			expect(m.quickFromPhotoBottom).toBeLessThanOrEqual(16);
+		} else {
+			expect(m.quickFromPhotoTop).toBeLessThanOrEqual(16);
+		}
+		expect(m.quickRight).toBeGreaterThanOrEqual(4);
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+		).toBe(true);
+		await card.getByRole("button", { name: /^Thêm nhanh/ }).click();
+		await expect(page.locator(".dialog-quick")).toBeVisible();
+	});

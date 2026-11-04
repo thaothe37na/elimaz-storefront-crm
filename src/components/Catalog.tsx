@@ -150,6 +150,11 @@ export function Catalog({
 						<Link className="btn btn-dark" href="/san-pham">
 							Xem tất cả sản phẩm
 						</Link>
+						{/* Owner 05/11: a search with nothing found asks what the shopper wanted (topic "Sản phẩm"). */}
+						<p className="state-fbk">
+							Chưa có mẫu bạn tìm?{" "}
+							<Link href="/gop-y?chu-de=product">Góp ý để ELIMAZ nhập về</Link>
+						</p>
 					</StateBlock>
 					<div className="chips wrap">
 						{tree.map((c) => (
@@ -281,6 +286,15 @@ export function Catalog({
 								<Link className="btn btn-line" href="/san-pham">
 									Xem tất cả sản phẩm
 								</Link>
+								{/* Owner 05/11: a search with nothing found asks what the shopper wanted (topic "Sản phẩm"). */}
+								{query !== undefined && (
+									<p className="state-fbk">
+										Chưa có mẫu bạn tìm?{" "}
+										<Link href="/gop-y?chu-de=product">
+											Góp ý để ELIMAZ nhập về
+										</Link>
+									</p>
+								)}
 							</StateBlock>
 						)}
 					</div>

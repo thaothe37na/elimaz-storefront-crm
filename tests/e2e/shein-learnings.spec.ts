@@ -172,19 +172,38 @@ test("product page says “Đã thêm vào giỏ” for a moment and shows size 
 	await expect(buy).toHaveText("Thêm vào giỏ", { timeout: 3000 });
 });
 
-test("filter price boxes show an example", async ({ page }) => {
-	await page.goto("/san-pham");
-	await page.getByRole("button", { name: "Bộ lọc sản phẩm", exact: true }).click();
-	const sheet = page.getByRole("dialog", { name: "Bộ lọc" });
-	await expect(sheet.getByLabel("Giá từ")).toHaveAttribute(
-		"placeholder",
-		/Ví dụ/,
-	);
-	await expect(sheet.getByLabel("Giá đến")).toHaveAttribute(
-		"placeholder",
-		/Ví dụ/,
-	);
-});
+for (const width of [390, 1280])
+	test(`filter price boxes show an example at ${width}`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/san-pham");
+		// Phones: the "Bộ lọc" sheet; laptops (owner 04/11): the filter column beside the list.
+		const box =
+			width >= 1000
+				? page.getByRole("complementary", { name: "Bộ lọc sản phẩm" })
+				: page.getByRole("dialog", { name: "Bộ lọc" });
+		if (width < 1000)
+			await page
+				.getByRole("button", { name: "Bộ lọc sản phẩm", exact: true })
+				.click();
+		for (const label of ["Giá từ", "Giá đến"]) {
+			const field = box.getByLabel(label);
+			await expect(field).toHaveAttribute("placeholder", /[Vv]í dụ/);
+			// The example fits inside the box, not cut off.
+			expect(
+				await field.evaluate((el) => {
+					const i = el as HTMLInputElement;
+					const c = document.createElement("canvas").getContext("2d")!;
+					const cs = getComputedStyle(i);
+					c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+					const room =
+						i.clientWidth -
+						parseFloat(cs.paddingLeft) -
+						parseFloat(cs.paddingRight);
+					return c.measureText(i.placeholder).width <= room;
+				}),
+			).toBe(true);
+		}
+	});
 
 // Owner 2026-10-24 (after Yody): the add-to-cart toast is a small card in one fixed spot on every page and scroll
 // position (phones under the pinned search, desktop under the bag icon); the "Đã thêm vào giỏ" button stays brown.
@@ -257,6 +276,12 @@ test("the chosen colour photo has a thin brand-colour frame", async ({
 		const cs = getComputedStyle(b.querySelector(".ph") ?? b);
 		return [cs.borderTopColor, cs.borderTopWidth, getComputedStyle(b).color, cs.boxShadow];
 	});
-	// The brand colour of the palette: warm charcoal #2b2624 (lab: a 2px frame).
-	expect(style).toEqual(["rgb(43, 38, 36)", "2px", "rgb(43, 38, 36)", "none"]);
+	// Owner 04/11 ("sửa viền highlight cho đẹp"): no border on the photo, a 2px warm-charcoal ring (#2b2624) set 2px
+	// off it by a white gap.
+	expect(style).toEqual([
+		"rgb(43, 38, 36)",
+		"0px",
+		"rgb(43, 38, 36)",
+		"rgb(255, 255, 255) 0px 0px 0px 2px, rgb(43, 38, 36) 0px 0px 0px 4px",
+	]);
 });
