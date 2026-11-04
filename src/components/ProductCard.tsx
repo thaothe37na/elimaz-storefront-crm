@@ -38,6 +38,9 @@ export function ProductCard({
 	// A photo that fails to load shows the same placeholder as a product without photos, not a broken box.
 	const [broken, setBroken] = useState("");
 	const variant = product.variants.find((v) => v.color === color);
+	// Lab card: a model without a price yet (0 ₫ in Nhanh) reads "Chưa mở bán" and has no quick add.
+	const priced = !!variant && variant.unitPrice > 0;
+	const anyPriced = product.variants.some((v) => v.unitPrice > 0);
 	const promotions = usePromotions();
 	const sale = variant ? variantSale(promotions, variant) : undefined;
 	const href =
@@ -90,13 +93,13 @@ export function ProductCard({
 					name={product.name}
 					className="heart tap card-wishlist"
 				/>
-				<QuickAdd product={product} initialColor={color} />
+				{anyPriced && <QuickAdd product={product} initialColor={color} />}
 			</div>
 			<h3 className="nm">
 				<Link href={href}>{product.name}</Link>
 			</h3>
 			<div className="pr">
-				{variant ? (
+				{priced ? (
 					<Price price={variant.unitPrice} sale={sale?.price} />
 				) : (
 					<span className="muted">Chưa mở bán</span>

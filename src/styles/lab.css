@@ -1335,3 +1335,10 @@
   .shop .buybox { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "qty buy"; }
   .shop .buybox .ql { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+@media (min-width: 760px) {
+  .shop .nav.fnav { gap: 32px; padding-inline: var(--gut); }
+  .shop .nav.fnav > * { flex: none; white-space: nowrap; }
+  .shop .nv-more .nv-mb { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+  .shop .nv-more .nv-mb .ico { width: 14px; height: 14px; }
+  .shop .mega-more { display: flex; flex-wrap: wrap; gap: 24px 48px; }
+}
