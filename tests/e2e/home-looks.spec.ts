@@ -153,6 +153,15 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 		await expect(
 			dialog.getByRole("heading", { name: "Mua cả bộ" }),
 		).toBeVisible();
+		if (width >= 1000) {
+			// As on the live site (owner 04/11, item 47): a popup in the middle of the screen, 820px wide.
+			await expect
+				.poll(async () => {
+					const r = (await dialog.boundingBox())!;
+					return [Math.round(r.width), Math.round(r.x + r.width / 2)];
+				})
+				.toEqual([820, Math.round(width / 2)]);
+		}
 		await dialog.getByRole("button", { name: "Thêm 2 món vào giỏ" }).click();
 		await expect(dialog.getByText("Chọn size trước nhé").first()).toBeVisible();
 		await dialog.getByRole("checkbox", { name: `Mua ${bottom.name}` }).click();

@@ -24,6 +24,7 @@ export function Dialog({
 	variant = "standard",
 	modal = true,
 	className = "",
+	style,
 }: {
 	title: string;
 	trigger?: ReactNode;
@@ -37,6 +38,8 @@ export function Dialog({
 	/** false: the rest of the page stays usable. */
 	modal?: boolean;
 	className?: string;
+	/** Inline placement, e.g. a panel opened under the button that opened it. */
+	style?: React.CSSProperties;
 }) {
 	return (
 		<Primitive.Root open={open} onOpenChange={onOpenChange} modal={modal}>
@@ -46,6 +49,7 @@ export function Dialog({
 				<Primitive.Content
 					className={`sheet k-${KIND[variant]} dialog-content dialog-${variant} ${className}`}
 					aria-describedby={undefined}
+					style={style}
 					onCloseAutoFocus={(event) => {
 						const element = returnFocusRef?.current;
 						if (element?.isConnected) {

@@ -9,7 +9,7 @@ import { Icon } from "./lab/Icon";
 type Kind = "size" | "color";
 /**
  * Size / Màu sắc chips above the grid (approved 2026-10-24, after the SHEIN review): one tap opens the choice —
- * a bottom sheet on phones, a side panel on laptops (lab "Thanh lịch tối giản"). Several values per chip; every option
+ * a bottom sheet below 1000px, a panel under the chip from 1000px (as live, owner 04/11). Several values per chip; every option
  * shows how many models are in stock with it, and the button says exactly how many products the choice will show.
  */
 export function QuickFilters({
@@ -24,7 +24,8 @@ export function QuickFilters({
 	onApply: (sizes: string[], colors: string[]) => void;
 }) {
 	const [open, setOpen] = useState<Kind | null>(null),
-		[draft, setDraft] = useState<string[]>([]);
+		[draft, setDraft] = useState<string[]>([]),
+		[anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
 	const pairs = facets.flat().map((p) => p.split("|") as [string, string]);
 	const sizeOptions = sortSizes(new Set(pairs.map(([, s]) => s)));
 	const colorOptions = [...new Set(pairs.map(([c]) => c))].sort(
@@ -33,8 +34,15 @@ export function QuickFilters({
 	if (!facets.length || (sizeOptions.length < 2 && colorOptions.length < 2))
 		return null;
 
-	function show(kind: Kind) {
+	function show(kind: Kind, button: HTMLElement) {
 		setDraft(kind === "size" ? sizes : colors);
+		// As on the live site (owner 04/11): from 1000px the choice opens in a panel under the chip; below, a sheet.
+		const rect = button.getBoundingClientRect();
+		setAnchor(
+			matchMedia("(min-width:1000px)").matches
+				? { top: rect.bottom + 8, left: Math.min(rect.left, innerWidth - 400) }
+				: null,
+		);
 		setOpen(kind);
 	}
 	const toggle = (v: string) =>
@@ -48,7 +56,7 @@ export function QuickFilters({
 				type="button"
 				aria-haspopup="dialog"
 				aria-expanded={open === kind}
-				onClick={() => show(kind)}
+				onClick={(e) => show(kind, e.currentTarget)}
 			>
 				{chosen.length
 					? `${label}: ${chosen.map((v) => (kind === "color" ? colorLabel(v) : v)).join(", ")}`
@@ -86,7 +94,17 @@ export function QuickFilters({
 				title={open === "size" ? "Size" : "Màu sắc"}
 				open={open !== null}
 				onOpenChange={(v) => !v && setOpen(null)}
-				className="dialog-filter"
+				className={"dialog-filter" + (anchor ? " filter-anchored" : "")}
+				// Under the chip, never past the bottom of the window (the panel scrolls inside).
+				style={
+					anchor
+						? {
+								top: anchor.top,
+								left: anchor.left,
+								maxHeight: `calc(100dvh - ${anchor.top + 16}px)`,
+							}
+						: undefined
+				}
 				footer={
 					<>
 						<button

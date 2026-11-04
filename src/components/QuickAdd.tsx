@@ -13,7 +13,6 @@ import { AddedToast } from "./AddedToast";
 import { Icon } from "./lab/Icon";
 import { Price } from "./lab/Price";
 import Image from "./Photo";
-import { money } from "./ProductCard";
 import Link from "./SmartLink";
 
 /** The shop's free-shipping threshold, published on <html> by the layout (absent = no free-shipping line). */
@@ -55,7 +54,8 @@ export function QuickAdd({
 			variantId: string;
 			quantity: number;
 			at: number;
-		} | null>(null);
+		} | null>(null),
+		[anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
 	const trigger = useRef<HTMLButtonElement>(null);
 	const promotions = usePromotions();
 	// The same chart as the product page: chosen by the product's category in Nhanh, never guessed from its name.
@@ -105,7 +105,12 @@ export function QuickAdd({
 		}
 	}
 	function start() {
-		if (inStock.length === 1 && colors.length <= 1) {
+		// One colour and one size in stock: added straight away, unless it has no price yet (0 ₫ is never sold).
+		if (
+			inStock.length === 1 &&
+			colors.length <= 1 &&
+			inStock[0].unitPrice > 0
+		) {
 			void add(inStock[0].id);
 			return;
 		}
@@ -117,6 +122,18 @@ export function QuickAdd({
 		setColor(first);
 		setSize("");
 		setError("");
+		// As on the live site (owner 04/11, list item 64): from 1000px the panel opens over the card it came from.
+		const rect = trigger.current
+			?.closest(".product-card, .addon-card")
+			?.getBoundingClientRect();
+		setAnchor(
+			rect && matchMedia("(min-width:1000px)").matches
+				? {
+						top: Math.max(16, Math.min(rect.top, innerHeight - 460)),
+						left: Math.max(16, Math.min(rect.left, innerWidth - 376)),
+					}
+				: null,
+		);
 		setOpen(true);
 	}
 	return (
@@ -141,14 +158,18 @@ export function QuickAdd({
 					</>
 				)}
 			</button>
-			{/* Lab quick sheet: photo, name, price and "Xem chi tiết" on top; colour photos and sizes; the add button
-			    with its price at the bottom. A bottom sheet on phones, a side panel on laptops. */}
+			{/* Quick add: photo, name, price and "Xem chi tiết" on top; colour photos with their names and sizes; "Thêm vào
+			    giỏ hàng" at the bottom. A bottom sheet below 1000px; from 1000px a panel over the card (as live). */}
 			<Primitive.Root open={open} onOpenChange={setOpen}>
 				<Primitive.Portal>
 					<Primitive.Overlay className="scrim quick-overlay" />
 					<Primitive.Content
-						className="sheet k-sheet dialog-content dialog-quick"
+						className={
+							"sheet k-sheet dialog-content dialog-quick" +
+							(anchor ? " quick-anchored" : "")
+						}
 						aria-describedby={undefined}
+						style={anchor ? { top: anchor.top, left: anchor.left } : undefined}
 					>
 						<header className="sh-h">
 							<div className="qh">
@@ -193,7 +214,7 @@ export function QuickAdd({
 									Màu sắc: <b>{colorLabel(color)}</b>
 								</span>
 							</div>
-							<div className="colors">
+							<div className="colors colors-named">
 								{colors.map((c) => {
 									const img = product.galleryByColor[c]?.[0];
 									const any = product.variants.some(
@@ -214,7 +235,12 @@ export function QuickAdd({
 													setSize("");
 											}}
 										>
-											{img && <Image src={img.url} alt="" fill sizes="64px" />}
+											<span className="th">
+												{img && (
+													<Image src={img.url} alt="" fill sizes="48px" />
+												)}
+											</span>
+											<span className="nm">{colorLabel(c)}</span>
 										</button>
 									);
 								})}
@@ -276,12 +302,15 @@ export function QuickAdd({
 								}
 								onClick={() => variant && void add(variant.id)}
 							>
+								{!busy && !(variant && variant.unitPrice <= 0) && (
+									<Icon name="bag" />
+								)}
 								{busy
 									? "Đang thêm…"
 									: variant && variant.unitPrice <= 0
 										? "Chưa mở bán"
 										: variant
-											? `Thêm vào giỏ hàng${price !== undefined ? " · " + money(price) : ""}`
+											? "Thêm vào giỏ hàng"
 											: "Chọn size để thêm"}
 							</button>
 						</footer>

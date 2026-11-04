@@ -1023,3 +1023,347 @@ body.shop {
 .shop .ptitle.open .ptitle-more svg {
 	transform: rotate(180deg);
 }
+
+/*
+ * Zalo button exactly as on the live site (owner 04/11, list item 25 "trả về web thật"): the real Zalo app icon at
+ * 42px that rings every few seconds with two soft blue waves, a "Chat Zalo" label on hover, hidden while a dialog is
+ * open, lifted above the tab bar and the product buy bar. Breakpoints follow this layout (tab bar below 760px).
+ */
+.contact-actions {
+	position: fixed;
+	right: max(14px, env(safe-area-inset-right, 0px));
+	bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+	z-index: 24;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.contact-actions a {
+	position: relative;
+	isolation: isolate;
+	display: grid;
+	place-items: center;
+	transition: transform 0.18s ease;
+}
+.contact-actions .contact-zalo {
+	width: 42px;
+	height: 42px;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	border-radius: 11px;
+}
+.contact-actions .contact-zalo img {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: 11px;
+	filter: drop-shadow(0 4px 9px rgb(0 80 200 / 0.35)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.15));
+	transform-origin: 50% 60%;
+	animation: zalo-ring 3s ease-in-out infinite;
+}
+.contact-actions .contact-zalo::before,
+.contact-actions .contact-zalo::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: 50%;
+	background: rgb(0 104 255 / 0.4);
+	opacity: 0;
+	pointer-events: none;
+	animation: zalo-wave 3s ease-out infinite;
+}
+.contact-actions .contact-zalo::after {
+	animation-delay: 0.35s;
+}
+.contact-actions a:focus-visible {
+	outline: 2px solid var(--s-ink);
+	outline-offset: 5px;
+}
+.contact-actions .contact-zalo:hover img,
+.contact-actions .contact-zalo:hover::before,
+.contact-actions .contact-zalo:hover::after,
+.contact-actions .contact-zalo:focus-visible img,
+.contact-actions .contact-zalo:focus-visible::before,
+.contact-actions .contact-zalo:focus-visible::after {
+	animation-play-state: paused;
+}
+.contact-label {
+	position: absolute;
+	right: calc(100% + 12px);
+	top: 50%;
+	transform: translateY(-50%) translateX(4px);
+	padding: 7px 11px;
+	border-radius: 5px;
+	background: var(--s-band);
+	color: var(--s-on-band);
+	font: 500 11px / 1.5 var(--body);
+	white-space: nowrap;
+	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
+	transition:
+		opacity 0.18s ease,
+		transform 0.18s ease;
+}
+.contact-actions a:hover .contact-label,
+.contact-actions a:focus-visible .contact-label {
+	opacity: 1;
+	visibility: visible;
+	transform: translateY(-50%) translateX(0);
+}
+@media (hover: none) {
+	.contact-label {
+		display: none;
+	}
+}
+@media (min-width: 760px) {
+	.contact-actions {
+		right: 24px;
+		bottom: 24px;
+	}
+}
+/* Above the product buy bar while it shows (phones and laptops). */
+body:has(.product-sticky-buy.show) .contact-actions {
+	bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+/* Hidden only while a dialog is open; a closing dialog may stay mounted during its exit animation. */
+body:has([role="dialog"][data-state="open"]) .contact-actions {
+	display: none;
+}
+@keyframes zalo-ring {
+	0%,
+	34%,
+	100% {
+		transform: rotate(0);
+	}
+	4%,
+	12%,
+	20% {
+		transform: rotate(-12deg);
+	}
+	8%,
+	16%,
+	24% {
+		transform: rotate(12deg);
+	}
+	29% {
+		transform: rotate(-4deg);
+	}
+}
+@keyframes zalo-wave {
+	0% {
+		transform: scale(0.95);
+		opacity: 0.9;
+	}
+	50%,
+	100% {
+		transform: scale(1.8);
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.contact-actions .contact-zalo img,
+	.contact-actions .contact-zalo::before,
+	.contact-actions .contact-zalo::after {
+		animation: none;
+	}
+	.contact-actions a,
+	.contact-label {
+		transition: none;
+	}
+}
+
+/* Footer blocks as on the live site (owner 04/11, list items 26–28): Zalo OA card, social marks, payment. */
+.shop .footer-zalo-follow {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 12px;
+	background: var(--s-bg);
+	border: 1px solid var(--s-rule);
+	color: var(--s-ink);
+	text-decoration: none;
+}
+.shop .footer-zalo-follow img {
+	width: 34px;
+	height: 34px;
+	flex: none;
+	border-radius: 8px;
+}
+.shop .footer-zalo-follow span {
+	display: grid;
+}
+.shop .footer-zalo-follow strong {
+	font-size: 13px;
+	font-weight: 600;
+}
+.shop .footer-zalo-follow small {
+	font-size: 11px;
+	color: var(--s-muted);
+}
+.shop .footer-side-row {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 24px 32px;
+	align-items: start;
+	padding-top: 10px;
+}
+.shop .footer-title {
+	margin: 0 0 10px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--s-ink);
+}
+.shop .footer-social {
+	display: flex;
+	gap: 6px;
+}
+.shop .footer-social a {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	margin: -4px;
+	border-radius: 50%;
+}
+.shop .footer-social svg,
+.shop .footer-social img {
+	display: block;
+	width: 30px;
+	height: 30px;
+}
+.shop .footer-social img {
+	border-radius: 8px;
+}
+.shop .footer-payments {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.shop .footer-payments li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 30px;
+	font-size: 12px;
+	color: var(--s-ink);
+}
+.shop .footer-payments svg {
+	width: 20px;
+	height: 20px;
+	flex: none;
+	color: var(--s-ink);
+}
+
+/* Quick add as on the live site (owner 04/11, list item 64): colour photos with their names; from 1000px a 360px
+   panel over the card it came from (centred when opened without a card), with no dimmed page behind it. */
+.sheet .colors-named button {
+	display: grid;
+	justify-items: center;
+	gap: 4px;
+	width: auto;
+	min-width: 56px;
+	aspect-ratio: auto;
+	padding: 4px;
+	overflow: visible;
+	background: var(--s-bg);
+	color: var(--s-ink);
+	font: 500 11px / 1.3 var(--body);
+}
+.sheet .colors-named .th {
+	display: block;
+	width: 44px;
+	aspect-ratio: 3 / 4;
+	overflow: hidden;
+	background: var(--s-surface);
+}
+.sheet .colors-named button[aria-pressed="true"] {
+	border: 1px solid var(--s-ink);
+	font-weight: 600;
+}
+.sheet .colors-named button:disabled {
+	opacity: 0.4;
+}
+.dialog-quick .btn .ico {
+	width: 18px;
+	height: 18px;
+	margin-right: 6px;
+}
+@media (min-width: 1000px) {
+	.sheet.dialog-quick {
+		inset: auto;
+		width: 360px;
+		height: auto;
+		max-height: min(560px, 90dvh);
+		border: 1px solid var(--s-rule);
+		border-radius: 0;
+		box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+		animation: none;
+	}
+	.sheet.dialog-quick:not(.quick-anchored) {
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+	}
+	.scrim.quick-overlay {
+		background: transparent;
+	}
+}
+
+/* "Hôm nay mặc gì?" buy sheet as on the live site (owner 04/11, list item 47): a bottom sheet below 1000px, a popup
+   in the middle of the screen from 1000px (820px wide, at most 88% of the screen or 760px tall). */
+@media (min-width: 1000px) {
+	.sheet.looks-dialog {
+		inset: 50% auto auto 50%;
+		transform: translate(-50%, -50%);
+		width: min(820px, calc(100vw - 48px));
+		height: auto;
+		max-height: min(88dvh, 760px);
+		border-radius: 0;
+		box-shadow: 0 16px 48px rgb(0 0 0 / 0.18);
+		animation: none;
+	}
+}
+
+/* Tablets and small laptops (760–999px), as on the live site (owner 04/11 "xử lý như trước"): sheets slide up from
+   the bottom; the right-hand drawer starts at 1000px. Centred dialogs and full-screen photos stay as they are. */
+@media (min-width: 760px) and (max-width: 999px) {
+	.sheet.k-sheet,
+	.sheet.k-tall {
+		left: 0;
+		right: 0;
+		top: auto;
+		bottom: var(--kb-inset, 0px);
+		width: auto;
+		max-height: calc(var(--vv-height, 100dvh) * 0.88);
+		border-radius: calc(var(--s-r) + 8px) calc(var(--s-r) + 8px) 0 0;
+		animation: up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+	.sheet.k-tall {
+		height: calc(var(--vv-height, 100dvh) * 0.88);
+	}
+}
+
+/* Size / Màu sắc quick filter as on the live site (owner 04/11): from 1000px a 380px panel under the chip, with no
+   dimmed page behind it. */
+@media (min-width: 1000px) {
+	.sheet.dialog-filter.filter-anchored {
+		inset: auto;
+		width: 380px;
+		height: auto;
+		border: 1px solid var(--s-rule);
+		border-radius: 0;
+		box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+		animation: none;
+	}
+	body:has(.sheet.filter-anchored) .scrim {
+		background: transparent;
+	}
+}

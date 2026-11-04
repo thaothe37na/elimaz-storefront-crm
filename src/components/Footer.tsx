@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useRef } from "react";
+import { Banknote } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { acceptedPayments, support } from "../features/content/config";
 import type { SiteConfig } from "../server/site/config";
 import { Icon } from "./lab/Icon";
@@ -9,8 +10,8 @@ import { FocusedFooter, focusedPath } from "./FocusedChrome";
 import { NewsletterForm } from "./NewsletterForm";
 import Link from "./SmartLink";
 
-// Footer "Thanh lịch tối giản" (design lab, owner 03/11/2026): brand and Zalo OA, three link groups (folded on phones),
-// news sign-up; company details; copyright, social and payment, then the legal pages the law asks every shop to link.
+// Footer "Thanh lịch tối giản" (design lab, owner 03/11/2026): brand, three link groups (folded on phones), news sign-up
+// with the live Zalo OA card, social marks and payment; company details; copyright and the legal pages.
 const groups = [
 	{
 		title: "Về ELIMAZ",
@@ -49,6 +50,68 @@ const legal = [
 	["Sơ đồ trang", "/so-do-trang"],
 ];
 
+// Social marks, payment and the Zalo OA card as on the live site (owner 04/11, list items 26–28 "trả về web thật").
+const paymentIcon = { cash: Banknote };
+// Official brand marks in their own colours (owner: "icon chuẩn"); Zalo uses the same file as the contact button.
+const tiktokNote =
+	"M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z";
+const socialIcon: Record<string, React.ReactNode> = {
+	Facebook: (
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<circle cx="12" cy="12" r="12" fill="#0866FF" />
+			<path
+				fill="#fff"
+				d="M15.12 15.47l.53-3.47h-3.33V9.75c0-.95.47-1.88 1.96-1.88h1.51V4.92s-1.37-.23-2.68-.23c-2.74 0-4.53 1.66-4.53 4.66V12H5.53v3.47h3.05v8.39a12 12 0 0 0 3.75 0v-8.39h2.79Z"
+			/>
+		</svg>
+	),
+	TikTok: (
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<circle cx="12" cy="12" r="12" fill="#000" />
+			<g transform="translate(5.6 5.4) scale(.54)">
+				<path d={tiktokNote} fill="#25F4EE" transform="translate(-.9 -.7)" />
+				<path d={tiktokNote} fill="#FE2C55" transform="translate(.9 .7)" />
+				<path d={tiktokNote} fill="#fff" />
+			</g>
+		</svg>
+	),
+	Instagram: (
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<defs>
+				<radialGradient id="footer-ig" cx="30%" cy="107%" r="150%">
+					<stop offset="0" stopColor="#fdf497" />
+					<stop offset=".45" stopColor="#fd5949" />
+					<stop offset=".6" stopColor="#d6249f" />
+					<stop offset=".9" stopColor="#285AEB" />
+				</radialGradient>
+			</defs>
+			<circle cx="12" cy="12" r="12" fill="url(#footer-ig)" />
+			<rect
+				x="6"
+				y="6"
+				width="12"
+				height="12"
+				rx="3.6"
+				fill="none"
+				stroke="#fff"
+				strokeWidth="1.5"
+			/>
+			<circle
+				cx="12"
+				cy="12"
+				r="2.9"
+				fill="none"
+				stroke="#fff"
+				strokeWidth="1.5"
+			/>
+			<circle cx="15.6" cy="8.4" r=".9" fill="#fff" />
+		</svg>
+	),
+};
+const zaloMark = (
+	<img src="/media/contact/zalo.webp" alt="" width={40} height={40} />
+);
+
 export function Footer({
 	site,
 	programs = {},
@@ -84,18 +147,6 @@ export function Footer({
 						ELIMAZ
 					</Link>
 					<p>Feel free to buy · Thoải mái mua sắm.</p>
-					<div className="zoa">
-						<b>Quan tâm Zalo OA ELIMAZ</b>
-						<span>Nhận mẫu mới, mã ưu đãi và hỗ trợ đơn ngay trên Zalo.</span>
-						<a
-							className="btn btn-line sm"
-							href={support.zalo}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							Quan tâm
-						</a>
-					</div>
 				</div>
 				{groups.map((g) => (
 					<details key={g.title} className="ff-g">
@@ -124,7 +175,60 @@ export function Footer({
 				))}
 				<div className="ff-news">
 					<b>Nhận tin hàng mới</b>
+					<a
+						className="footer-zalo-follow"
+						href={support.zalo}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{zaloMark}
+						<span>
+							<strong>Quan tâm Zalo OA ELIMAZ</strong>
+							<small>Hàng mới và ưu đãi gửi thẳng vào Zalo</small>
+						</span>
+					</a>
 					<NewsletterForm />
+					<div className="footer-side-row">
+						<div>
+							<p className="footer-title">Tìm ELIMAZ trên</p>
+							<nav className="footer-social" aria-label="Mạng xã hội ELIMAZ">
+								{site.social.map((s) => (
+									<a
+										key={s.label}
+										href={s.href}
+										target="_blank"
+										rel="noopener noreferrer"
+										aria-label={s.label + " ELIMAZ"}
+									>
+										{socialIcon[s.label]}
+									</a>
+								))}
+								<a
+									className="footer-zalo"
+									href={support.zalo}
+									target="_blank"
+									rel="noopener noreferrer"
+									aria-label="Zalo ELIMAZ"
+								>
+									{zaloMark}
+								</a>
+							</nav>
+						</div>
+						<div>
+							<p className="footer-title">Chúng tôi chấp nhận</p>
+							<ul className="footer-payments">
+								{acceptedPayments.map((p) => {
+									const PayIcon = paymentIcon[p.icon];
+									return (
+										<li key={p.label}>
+											<PayIcon aria-hidden="true" />
+											{p.label}
+										</li>
+									);
+								})}
+							</ul>
+						</div>
+					</div>
 				</div>
 			</div>
 			<address className="ff-co footer-business">
@@ -168,27 +272,6 @@ export function Footer({
 			<div className="ff-bot">
 				<span>
 					© 2017–{new Date().getFullYear()} ELIMAZ. Bảo lưu mọi quyền.
-				</span>
-				<nav className="soc" aria-label="Mạng xã hội ELIMAZ">
-					{[...site.social, { label: "Zalo", href: support.zalo }].map(
-						(s, i) => (
-							<Fragment key={s.label}>
-								{i > 0 && " · "}
-								<a
-									href={s.href}
-									target="_blank"
-									rel="noopener noreferrer"
-									aria-label={s.label + " ELIMAZ"}
-								>
-									{s.label}
-								</a>
-							</Fragment>
-						),
-					)}
-				</nav>
-				<span>
-					Chúng tôi chấp nhận:{" "}
-					{acceptedPayments.map((p) => p.label).join(" · ")}
 				</span>
 				<nav className="ff-legal" aria-label="Pháp lý">
 					{legal.map(([name, url]) => (
