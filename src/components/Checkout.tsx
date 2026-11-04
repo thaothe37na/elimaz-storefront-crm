@@ -4,13 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { cartItems, useTrackOnce } from "../features/analytics/track";
 import { dropGiftCode, readGiftCode } from "../features/birthday/gift-link";
-import { itemsLabel } from "../features/cart/model";
 import { selectedLines, useCartSkip } from "../features/cart/selection";
 import { useCart } from "../features/cart/store";
 import {
 	type DeliveryEstimate as DeliveryEstimateValue,
 	deliveryEstimateSchema,
 } from "../features/catalog/delivery";
+import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
 import {
 	checkoutResultSchema,
@@ -761,7 +761,8 @@ export function Checkout({
 			)}
 		</details>
 	) : null;
-	const orderLabel = `Đơn hàng (${itemsLabel(cart)})`;
+	// Lab: "Đơn hàng (N món)", N counting pieces (two of one model are two món).
+	const orderLabel = `Đơn hàng (${cart.reduce((n, l) => n + l.quantity, 0)} món)`;
 	// Lab "Thanh lịch tối giản" checkout (checkoutFull): steps, promises, the form on the left; the order on the right
 	// (laptops) or folded under one bar at the top (phones); "Đặt hàng" in the summary or the bottom bar.
 	return (
@@ -831,8 +832,7 @@ export function Checkout({
 												<b>{product?.name ?? "Sản phẩm không còn khả dụng"}</b>
 												{variant && (
 													<small>
-														{variant.color} / {variant.size} · SL{" "}
-														{line.quantity}
+														{colorLabel(variant.color)} · Size {variant.size}
 													</small>
 												)}
 											</span>
@@ -906,7 +906,7 @@ export function Checkout({
 								</span>
 							</div>
 							<div className="lp tot line-pair total">
-								<span>{payable != null ? "Tổng đơn hàng" : "Tạm tính"}</span>
+								<span>Tổng đơn hàng</span>
 								<span className="money" data-testid="checkout-total">
 									{money(totalValue)}
 								</span>
@@ -987,6 +987,13 @@ export function Checkout({
 									}
 								>
 									{busy ? "Đang gửi…" : "Đặt hàng"}
+									{/* Lab laptop: "Đặt hàng · total" in the summary; the docked bar shows the total beside it. */}
+									{!busy && (
+										<span className="in-sum" aria-hidden="true">
+											{" "}
+											· {money(totalValue)}
+										</span>
+									)}
 								</button>
 							</div>
 						</div>

@@ -12,6 +12,7 @@ import {
 	restoreManyToCart,
 	useCart,
 } from "../features/cart/store";
+import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
@@ -59,12 +60,16 @@ function message(error: unknown) {
 				? "Chưa lưu được vào Yêu thích. Sản phẩm vẫn nằm trong giỏ; vui lòng thử lại."
 				: "Không thể lưu giỏ hàng. Các lựa chọn cũ vẫn được giữ; vui lòng thử lại.";
 }
-const day = (iso: string) =>
-	new Intl.DateTimeFormat("vi-VN", {
+/** Last day of a sale as the lab writes it, "20/11" (Intl's vi-VN pattern gives "20-11"). */
+const day = (iso: string) => {
+	const parts = new Intl.DateTimeFormat("en-GB", {
 		day: "2-digit",
 		month: "2-digit",
 		timeZone: "Asia/Ho_Chi_Minh",
-	}).format(new Date(Date.parse(iso) - 1));
+	}).formatToParts(new Date(Date.parse(iso) - 1));
+	const v = (t: string) => parts.find((x) => x.type === t)?.value;
+	return `${v("day")}/${v("month")}`;
+};
 /** Lab tick: a plain checkbox; with text it is the "chk" row, alone the per-line "lchk". */
 function Tick({
 	checked,
@@ -529,7 +534,8 @@ export function CartContents({
 								disabled={busy}
 								onClick={() => open("edit", line, product)}
 							>
-								{variant.color} / {variant.size} <Icon name="down" />
+								{colorLabel(variant.color)} · Size {variant.size}{" "}
+								<Icon name="down" />
 							</button>
 						)}
 
@@ -929,7 +935,7 @@ export function CartContents({
 											<span>
 												<b>{product?.name ?? "Sản phẩm"}</b>
 												<small>
-													{v ? `${v.color} / ${v.size} · ` : ""}SL{" "}
+													{v ? `${colorLabel(v.color)} · Size ${v.size} · ` : ""}SL{" "}
 													{line.quantity}
 												</small>
 											</span>

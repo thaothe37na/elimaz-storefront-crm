@@ -45,6 +45,9 @@ test("checkout: flash price is charged, voucher skips the sale item and freeship
 	await expect(page.locator(".cart-item .ltag.sale").first()).toContainText(
 		"Giảm 10%",
 	);
+	// Lab tag "Giảm 30% đến 20/11": the last day as day/month, never "20-11".
+	const tag = await page.locator(".cart-item .ltag.sale").first().textContent();
+	if (tag?.includes("đến")) expect(tag).toMatch(/đến \d{2}\/\d{2}$/);
 	await expect(page.locator("main")).toContainText("848.000");
 	// Owner 29/10: sale prices in red, the saving spelled out (cart and checkout).
 	const RED = "rgb(192, 57, 43)";

@@ -3,6 +3,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { trackPurchase } from "../features/analytics/track";
 import { applyPurchaseToCart } from "../features/cart/store";
+import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
 import {
 	checkoutResultSchema,
@@ -167,7 +168,7 @@ export function CheckoutResult() {
 												<span>
 													{product?.name ?? "Sản phẩm"}
 													{variant
-														? ` · ${variant.color} / ${variant.size}`
+														? ` · ${colorLabel(variant.color)} · Size ${variant.size}`
 														: ""}{" "}
 													× {line.quantity}
 												</span>
@@ -185,12 +186,12 @@ export function CheckoutResult() {
 										<span>Phí giao hàng</span>
 										<span>{fee === null ? "Chờ xác nhận" : money(fee)}</span>
 									</div>
-									{order.payableTotal != null && (
-										<div className="lp line-pair total">
-											<span>Tổng đơn hàng</span>
-											<span className="money">{money(order.payableTotal)}</span>
-										</div>
-									)}
+									<div className="lp line-pair total">
+										<span>Tổng đơn hàng</span>
+										<span className="money">
+											{money(order.payableTotal ?? order.merchandiseTotal)}
+										</span>
+									</div>
 									<div className="lp line-pair">
 										<span>Thanh toán</span>
 										<span>Chưa thu tiền</span>
@@ -277,8 +278,7 @@ export function CheckoutResult() {
 											<b>{product?.name ?? "Sản phẩm"}</b>
 											{variant && (
 												<small>
-													{variant.color} · Size {variant.size} ×{" "}
-													{line.quantity}
+													{colorLabel(variant.color)} · Size {variant.size}
 												</small>
 											)}
 										</span>
@@ -286,12 +286,21 @@ export function CheckoutResult() {
 									</div>
 								);
 							})}
-							{order.payableTotal != null && (
-								<div className="lp tot">
-									<span>Tổng</span>
-									<span className="money">{money(order.payableTotal)}</span>
-								</div>
-							)}
+							{/* Lab result summary: Tiền hàng, Phí giao, Tổng đơn hàng. */}
+							<div className="lp">
+								<span>Tiền hàng</span>
+								<span className="money">{money(order.merchandiseTotal)}</span>
+							</div>
+							<div className="lp">
+								<span>Phí giao</span>
+								<span>{fee === null ? "Chờ xác nhận" : money(fee)}</span>
+							</div>
+							<div className="lp tot">
+								<span>Tổng đơn hàng</span>
+								<span className="money">
+									{money(order.payableTotal ?? order.merchandiseTotal)}
+								</span>
+							</div>
 							<p className="cod">
 								<Icon name="cash" /> Chưa thu tiền · thanh toán khi nhận hàng
 							</p>

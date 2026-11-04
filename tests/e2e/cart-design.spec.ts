@@ -25,7 +25,7 @@ test("editing color/size merges the target SKU and retains only IDs and quantiti
 	]);
 	await page
 		.locator(".cart-item")
-		.filter({ hasText: "Xanh than / XL" })
+		.filter({ hasText: "Xanh than · Size XL" })
 		.getByRole("button", { name: /Đổi màu\/size/ })
 		.click();
 	const dialog = page.getByRole("dialog", { name: "Đổi màu và kích cỡ" });
@@ -48,7 +48,7 @@ test("editing color/size merges the target SKU and retains only IDs and quantiti
 	).toEqual([{ variantId: "test-skirt-black-m", quantity: 3 }]);
 	await expect(page.locator(".cart-focus-anchor")).toBeFocused();
 	await page.reload();
-	await expect(page.getByText("Đen / M", { exact: true })).toBeVisible();
+	await expect(page.getByText("Đen · Size M", { exact: true })).toBeVisible();
 });
 test("removal asks first, can be undone in place, and keeps the cart on screen", async ({
 	page,
@@ -67,7 +67,7 @@ test("removal asks first, can be undone in place, and keeps the cart on screen",
 	await removeShirt.click();
 	const ask = page.getByRole("dialog", { name: "Xóa sản phẩm này khỏi giỏ?" });
 	await expect(ask).toContainText("Sơ mi cổ đức dài tay");
-	await expect(ask).toContainText("Hồng / M · SL 1");
+	await expect(ask).toContainText("Hồng · Size M · SL 1");
 	await ask.getByRole("button", { name: "Giữ lại trong giỏ" }).click();
 	await expect(ask).toHaveCount(0);
 	await expect(page.locator(".cart-item")).toHaveCount(2);
@@ -241,5 +241,5 @@ test("failed SKU lookup preserves the cart and retry restores the same selection
 	await page.unroute("**/commerce/v1/cart-products?*");
 	await page.getByRole("button", { name: "Thử lại", exact: true }).click();
 	await expect(page.locator(".cart-item")).toHaveCount(1);
-	await expect(page.getByText("Hồng / M", { exact: true })).toBeVisible();
+	await expect(page.getByText("Hồng · Size M", { exact: true })).toBeVisible();
 });

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
 import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
 import { commerceRequest } from "../features/commerce/client";
@@ -218,7 +219,8 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 								<b>{product?.name ?? "Sản phẩm đã đặt"}</b>
 								{variant && (
 									<small>
-										{variant.color} · Size {variant.size} · SL {line.quantity}
+										{colorLabel(variant.color)} · Size {variant.size} · SL{" "}
+										{line.quantity}
 									</small>
 								)}
 							</span>
@@ -247,9 +249,7 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 					<span>Chưa thu tiền</span>
 				</div>
 				<div className="lp tot line-pair total">
-					<span>
-						{order.payableTotal !== null ? "Tổng đơn hàng" : "Tạm tính"}
-					</span>
+					<span>Tổng đơn hàng</span>
 					<span className="money">
 						{money(order.payableTotal ?? order.merchandiseTotal)}
 					</span>

@@ -27,7 +27,7 @@ test("color changes clear incompatible size; adding keeps exact SKU through relo
 	await page.getByRole("link", { name: "Xem giỏ hàng" }).click();
 	await expect(page).toHaveURL(/\/gio-hang$/);
 	await page.reload();
-	await expect(page.getByText("Đen / M", { exact: true })).toBeVisible();
+	await expect(page.getByText("Đen · Size M", { exact: true })).toBeVisible();
 	expect(
 		await page.evaluate(() => localStorage.getItem("elimaz-cart-v1")),
 	).not.toMatch(/price|recipient|mobile/);

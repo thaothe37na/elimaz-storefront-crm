@@ -108,6 +108,54 @@ for (const width of [390, 1366])
 		await expect(who).toContainText("Trần Thu Hà · 0912345678");
 		await expect(who).toContainText("Địa chỉ thử nghiệm");
 	});
+for (const width of [390, 1512])
+	test(`checkout and result read like the lab at ${width}px: "Màu · Size", "Đơn hàng (N món)", "Tổng đơn hàng"`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 800 });
+		await cart(page);
+		await recipient(page);
+		await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+		const summary = page.locator(".checkout-summary");
+		if (width < 760) {
+			await expect(page.locator(".sumtog")).toContainText("Đơn hàng (1 món)");
+			await page.locator(".sumtog").click();
+		} else
+			await expect(
+				summary.getByRole("heading", { name: "Đơn hàng (1 món)" }),
+			).toBeVisible();
+		await expect(
+			summary.getByText("Xanh than · Size XL", { exact: true }),
+		).toBeVisible();
+		await expect(summary.locator(".lp.tot")).toContainText("Tổng đơn hàng");
+		const order = page
+			.locator(".order-dock")
+			.getByRole("button", { name: "Đặt hàng", exact: true });
+		// Laptop summary: "Đặt hàng · 529.000 ₫"; phone bar: the total beside a plain "Đặt hàng".
+		if (width < 760) await expect(order.locator(".in-sum")).toBeHidden();
+		else {
+			await order.scrollIntoViewIfNeeded();
+			await expect(order).toHaveText(/^Đặt hàng · 529\.000/);
+			await expect(order.locator(".in-sum")).toBeVisible();
+		}
+		await order.click();
+		await expect(page).toHaveURL(/ket-qua-dat-hang/);
+		const res = page.locator(".res-sum");
+		if (width >= 760) {
+			await expect(
+				res.getByText("Xanh than · Size XL", { exact: true }),
+			).toBeVisible();
+			await expect(res.locator(".lp.tot")).toContainText("Tổng đơn hàng");
+			await expect(res).toContainText("Tiền hàng");
+		} else {
+			await page
+				.getByText("Sản phẩm và chi tiết tiền", { exact: true })
+				.click();
+			await expect(page.locator(".lp.total").first()).toContainText(
+				"Tổng đơn hàng",
+			);
+		}
+	});
 test("a copied result link opened in another browser says so instead of a lost connection", async ({
 	page,
 	browser,

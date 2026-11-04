@@ -355,6 +355,14 @@ body.shop {
 	.shop .co-sum .odock.show .dock-total {
 		display: grid;
 	}
+	/* Lab: "Đặt hàng · 753.600 ₫" while the button sits in the summary. */
+	.shop .co-sum .odock:not(.show) .in-sum {
+		display: inline;
+	}
+}
+/* The total in "Đặt hàng · …" shows only in the laptop summary (below); phone bars show it beside the button. */
+.shop .odock .in-sum {
+	display: none;
 }
 .shop .checkout-form,
 .shop .checkout-form > fieldset {
@@ -855,6 +863,9 @@ body.shop {
 	}
 	.shop .co-sum .odock .dock-total {
 		display: grid;
+	}
+	.shop .co-sum .odock:not(.show) .in-sum {
+		display: none;
 	}
 }
 .shop .nav-measure .mlink {

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
+import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { usePromotions, variantSale } from "../features/promotions/client";
@@ -104,7 +105,8 @@ export function AddedToast({
 					<b>{product.name}</b>
 					{variant && (
 						<small>
-							{variant.color} · Size {variant.size} · SL {added.quantity}
+							{colorLabel(variant.color)} · Size {variant.size} · SL{" "}
+							{added.quantity}
 						</small>
 					)}
 					{variant && (
