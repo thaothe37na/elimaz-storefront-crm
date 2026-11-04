@@ -331,9 +331,29 @@ body.shop {
 		background: none;
 		border: 0;
 		box-shadow: none;
+		transform: none;
 	}
 	.shop .co-sum .odock .dock-total {
 		display: none;
+	}
+	/* The button's place stays in the panel while it docks at the bottom (no jump). */
+	.shop .co-sum .odock-slot {
+		min-height: 48px;
+	}
+	.shop .co-sum .odock.show {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 12;
+		grid-template-columns: minmax(0, 1fr) 260px;
+		padding: 10px max(var(--gut), calc((100% - 1280px) / 2 + var(--gut)));
+		background: var(--s-bg);
+		border-top: 1px solid var(--s-rule);
+		box-shadow: 0 -8px 20px -16px rgba(0, 0, 0, 0.3);
+	}
+	.shop .co-sum .odock.show .dock-total {
+		display: grid;
 	}
 }
 .shop .checkout-form,
@@ -817,6 +837,10 @@ body.shop {
 @media (min-width: 760px) and (max-height: 560px) {
 	.shop .tbar {
 		display: grid;
+		transform: none;
+	}
+	.shop .co-sum .odock-slot {
+		min-height: 0;
 	}
 	.shop .co-sum .odock {
 		position: fixed;
@@ -875,17 +899,11 @@ body.shop {
 		text-overflow: ellipsis;
 	}
 }
-/* Wide screens: the filter row lines up with the product grid instead of running to the window edges. */
-@media (min-width: 1280px) {
-	.shop .fbar {
-		padding-inline: max(48px, calc((100% - 1280px) / 2 + 48px));
-	}
-}
 /* Menu row: the same side room as the header row, so on a narrow laptop the last entries move into "Thêm" rather
    than touching the window edges. */
 @media (min-width: 760px) {
 	.shop .nav.fnav {
-		padding-inline: 40px;
+		padding-inline: var(--gut, 40px);
 	}
 }
 /* Footer columns: the page's columns run taller than the lab's (more links), so the brand, Zalo and newsletter blocks
@@ -925,25 +943,45 @@ body.shop {
 	font: 600 14px / 1.4 var(--body);
 	color: var(--s-ink);
 }
-/* Owner review 03/11: the banner is lower than the lab's fixed 600px and follows the screen width (owner chose
-   "cao vừa": 400px at 1000px wide, 480px from 1512px), so the first screen also shows what comes under it; the
-   title scales with it. */
+/* Menu entries get more room than the lab's fluid gap (owner 03/11: "header sát nhau"); what does not fit goes into
+   "Thêm" and "Ưu đãi" stays last on the row. Banner height and type now come from the lab (lab.css). */
 @media (min-width: 760px) {
-	.shop .hero2:not(.has-picture) .hero2-slide {
-		height: clamp(340px, calc(243.75px + 15.625vw), 480px);
-	}
-	.shop .hero2 h1,
-	.shop .hero2 h2 {
-		font-size: clamp(40px, 4.375vw, 56px);
-	}
-	.shop .hero2-badge {
-		font-size: clamp(46px, 5vw, 64px);
-	}
-	.shop .hero2-rank {
-		font-size: clamp(62px, 6.875vw, 88px);
-	}
-	/* Menu entries get more room than the lab's 18px ("header sát nhau"); what does not fit goes into "Thêm". */
 	.shop .nav.fnav {
 		column-gap: 32px;
+	}
+}
+/* Multi-size review 04/11 (the lab's checks run on the web): the footer wordmark is a link, so its tap area is a full
+   44px without moving it; information pages keep the lab's text sizes and line lengths. */
+.shop .ff-brand .logo {
+	justify-self: start;
+	padding-block: 12px;
+	margin-block: -12px;
+}
+.shop .policy-layout > nav a {
+	font-size: 13.5px;
+}
+.shop .sitemap-groups h2 {
+	margin: 0 0 4px;
+	font-size: 14px;
+}
+.shop .lead {
+	max-width: 68ch;
+}
+.shop .ohero p {
+	max-width: 56ch;
+}
+/* Laptop cart bar: while it waits off screen it is also out of reach (no second "Đặt hàng" for keyboards and
+   screen readers); it becomes visible as it slides in. */
+@media (min-width: 760px) and (min-height: 561px) {
+	.shop .cart-total-bar {
+		transition:
+			transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+			visibility 0s linear 0.28s;
+	}
+	.shop .cart-total-bar:not(.show) {
+		visibility: hidden;
+	}
+	.shop .cart-total-bar.show {
+		transition-delay: 0s;
 	}
 }

@@ -121,8 +121,15 @@ async function endNotHidden(page: Page, bar: string, what: string) {
 		return;
 	await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
 	await page.waitForTimeout(250);
+	// Laptops: the bar slides in only while the summary's own button is out of sight; at the end of the page that
+	// button is back in view and the bar has gone back into the summary, so nothing can be covered.
+	await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+	await page.waitForTimeout(250);
 	const covered = await page.evaluate((bar) => {
-		const fixed = document.querySelector(bar)?.getBoundingClientRect();
+		const el = document.querySelector(bar);
+		if (!el || getComputedStyle(el).position !== "fixed") return 0;
+		if (getComputedStyle(el).visibility === "hidden") return 0;
+		const fixed = el.getBoundingClientRect();
 		const last = document
 			.querySelector(".focus-footer")
 			?.getBoundingClientRect();

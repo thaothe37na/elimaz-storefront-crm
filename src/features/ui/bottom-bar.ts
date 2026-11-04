@@ -13,9 +13,14 @@ export function useBottomBarSpace(bar: RefObject<HTMLElement | null>) {
 		const root = document.documentElement;
 		const sync = () => {
 			const style = getComputedStyle(el);
-			// A fixed element has no offsetParent, so read its own styles: hidden (keyboard open, desktop) reserves 0.
-			const shown = style.position === "fixed" && style.display !== "none";
-			getComputedStyle(el).position === "fixed" && el.offsetParent !== null;
+			// A fixed element has no offsetParent, so read its own styles: hidden (keyboard open) reserves 0. On a laptop
+			// the bar slides in (class "show") only while the summary's own button is out of sight: it reserves its height
+			// just then, so the end of the page never sits under it.
+			const shown =
+				style.position === "fixed" &&
+				style.display !== "none" &&
+				(!matchMedia("(min-width: 760px) and (min-height: 561px)").matches ||
+					el.classList.contains("show"));
 			root.style.setProperty(
 				"--bottom-bar",
 				shown ? `${el.offsetHeight}px` : "0px",
@@ -24,9 +29,12 @@ export function useBottomBarSpace(bar: RefObject<HTMLElement | null>) {
 		sync();
 		const observer = new ResizeObserver(sync);
 		observer.observe(el);
+		const classes = new MutationObserver(sync);
+		classes.observe(el, { attributes: true, attributeFilter: ["class"] });
 		addEventListener("resize", sync);
 		return () => {
 			observer.disconnect();
+			classes.disconnect();
 			removeEventListener("resize", sync);
 			root.style.removeProperty("--bottom-bar");
 		};

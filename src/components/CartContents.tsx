@@ -17,6 +17,7 @@ import type { PublicProduct } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { usePromotions, variantSale } from "../features/promotions/client";
 import { useBottomBarSpace } from "../features/ui/bottom-bar";
+import { useOutOfSight } from "../features/ui/out-of-sight";
 import { toggleWishlist, useWishlist } from "../features/wishlist/store";
 import { CartItemEditor } from "./CartItemEditor";
 import { Dialog } from "./Dialog";
@@ -127,8 +128,11 @@ export function CartContents({
 		[confirm, setConfirm] = useState<Target[] | null>(null);
 	const [busy, setBusy] = useState(false);
 	const writing = useRef(false),
-		totalBar = useRef<HTMLDivElement>(null);
+		totalBar = useRef<HTMLDivElement>(null),
+		summary = useRef<HTMLElement>(null);
 	useBottomBarSpace(totalBar);
+	// Laptop: the total bar slides in while the summary's order button is out of sight.
+	const summaryHidden = useOutOfSight(summary, ".btn-buy, .field-error");
 	// Display uses the running flash price (spec 22/Q05); checkout re-prices on the server.
 	const promotions = usePromotions();
 	const priceOf = (v: { id: string; unitPrice: number }) =>
@@ -755,7 +759,7 @@ export function CartContents({
 					)}
 				</div>
 				{lines.length > 0 && status === "ready" && (
-					<aside className="sum cart-summary">
+					<aside className="sum cart-summary" ref={summary}>
 						<h2>Tóm tắt đơn hàng</h2>
 						<div className="lp line-pair">
 							<span>Tiền hàng ({count} món)</span>
@@ -818,7 +822,10 @@ export function CartContents({
 					</aside>
 				)}
 				{!drawer && lines.length > 0 && status === "ready" && (
-					<div className="tbar cart-total-bar" ref={totalBar}>
+					<div
+						className={"tbar cart-total-bar" + (summaryHidden ? " show" : "")}
+						ref={totalBar}
+					>
 						{buyable.length > 0 ? (
 							<Tick
 								checked={allPicked}

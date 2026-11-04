@@ -37,6 +37,7 @@ import { support } from "../features/content/config";
 import { usePromotions, variantSale } from "../features/promotions/client";
 import { isHumanCheckCode } from "../features/security/human-check";
 import { useBottomBarSpace } from "../features/ui/bottom-bar";
+import { useOutOfSight } from "../features/ui/out-of-sight";
 import { AddressPicker, cityName } from "./AddressPicker";
 import { useDeliveryRange } from "./DeliveryEstimate";
 import { FormField } from "./FormField";
@@ -150,6 +151,8 @@ export function Checkout({
 		submitButton = useRef<HTMLButtonElement>(null),
 		dock = useRef<HTMLDivElement>(null);
 	useBottomBarSpace(dock);
+	const dockSlot = useRef<HTMLDivElement>(null);
+	const slotHidden = useOutOfSight(dockSlot);
 	const lastBody = useRef(""),
 		selectionRun = useRef(0),
 		shippingRun = useRef(0),
@@ -927,31 +930,37 @@ export function Checkout({
 						</div>
 					)}
 					{!pending && (
-						<div
-							ref={dock}
-							className={
-								"odock order-dock " + (keyboard ? "keyboard-open" : "")
-							}
-						>
-							<div className="dock-total">
-								<small>{totalLabel}</small>
-								<b className="money">{money(totalValue)}</b>
-							</div>
-							<button
-								type="submit"
-								form="checkout-form"
-								className="btn btn-buy button buy"
-								ref={submitButton}
-								disabled={
-									busy ||
-									!valid ||
-									priceChanges.length > 0 ||
-									!!sourceNotice ||
-									(!!selected && !quote && !expired && recipientValid)
+						// Laptop: the slot keeps the button's place in the summary; while it is out of sight the same
+						// button docks at the bottom of the screen with the total (lab "Thanh lịch tối giản", 03/11).
+						<div className="odock-slot" ref={dockSlot}>
+							<div
+								ref={dock}
+								className={
+									"odock order-dock " +
+									(keyboard ? "keyboard-open" : "") +
+									(slotHidden ? " show" : "")
 								}
 							>
-								{busy ? "Đang gửi…" : "Đặt hàng"}
-							</button>
+								<div className="dock-total">
+									<small>{totalLabel}</small>
+									<b className="money">{money(totalValue)}</b>
+								</div>
+								<button
+									type="submit"
+									form="checkout-form"
+									className="btn btn-buy button buy"
+									ref={submitButton}
+									disabled={
+										busy ||
+										!valid ||
+										priceChanges.length > 0 ||
+										!!sourceNotice ||
+										(!!selected && !quote && !expired && recipientValid)
+									}
+								>
+									{busy ? "Đang gửi…" : "Đặt hàng"}
+								</button>
+							</div>
 						</div>
 					)}
 				</aside>

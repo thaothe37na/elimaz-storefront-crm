@@ -205,7 +205,8 @@ for (const [width, height] of [
 				.then((b) => b!);
 		const photos = await box(".product-gallery-track");
 		const panel = await box(".product-panel");
-		expect(panel.x).toBeGreaterThanOrEqual(photos.x + photos.width + 40);
+		// Lab multi-size layer (owner 03/11): the gap follows the width, 32px at its smallest.
+		expect(panel.x).toBeGreaterThanOrEqual(photos.x + photos.width + 32);
 		const first = await box(".gallery-slide");
 		expect(Math.abs(first.height / first.width - 4 / 3)).toBeLessThan(0.02);
 		await expect(page.locator(".gallery-dots")).toBeHidden();

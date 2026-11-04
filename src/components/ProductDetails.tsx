@@ -1,6 +1,13 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import {
+	Fragment,
+	useCallback,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+} from "react";
 import { track } from "../features/analytics/track";
 import { addToCart, buyNow, cartWriteMessage } from "../features/cart/store";
 import type { DeliveryEstimate as DeliveryEstimateValue } from "../features/catalog/delivery";
@@ -82,18 +89,28 @@ export function ProductDetails({
 	const closeAdded = useCallback(() => setCart(false), []);
 	const chart = sizeChartFor(categoryName);
 	const reviews = useReviewSummary(product.slug);
+	const buyRow = useRef<HTMLDivElement>(null);
+	const quantityLabel = useId();
 	const fitShare = trueFitShare(reviews.summary);
 	useEffect(() => {
 		const button = buyButton.current;
-		if (!button) return;
-		// Lab: the bar slides in once the buy buttons have scrolled up out of view (not before reaching them).
-		// Read on scroll, not by an intersection observer: a quick fling past the buttons crosses no edge.
+		const row = buyRow.current;
+		if (!button || !row) return;
+		// Lab: on a phone the bar slides in once the buy buttons have scrolled up out of view (not before reaching them);
+		// on a laptop whenever the buy row is not fully on screen (above, or still below on a low screen), so price and
+		// "Mua ngay" are always in sight. Read on scroll, not by an intersection observer: a quick fling crosses no edge.
+		const laptop = matchMedia("(min-width: 760px)");
 		let frame = 0;
 		const check = () => {
 			cancelAnimationFrame(frame);
-			frame = requestAnimationFrame(() =>
-				setShowDock(button.getBoundingClientRect().bottom < 0),
-			);
+			frame = requestAnimationFrame(() => {
+				const r = row.getBoundingClientRect();
+				setShowDock(
+					laptop.matches
+						? r.top < 0 || r.bottom > innerHeight
+						: button.getBoundingClientRect().bottom < 0,
+				);
+			});
 		};
 		check();
 		addEventListener("scroll", check, { passive: true });
@@ -473,18 +490,17 @@ export function ProductDetails({
 									</span>
 								</p>
 							)}
-							<a
-								className="lnk zl size-help"
-								href={support.zalo}
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								<Icon name="chat" /> Chưa chắc kích cỡ? Nhờ ELIMAZ tư vấn
-							</a>
 						</div>
-						<div className="qtyrow product-quantity">
-							<span>Số lượng</span>
-							<div className="qty quantity-control">
+						{/* Lab .buybox: quantity with the buttons (phone: its own line above them; wide laptops: one row). */}
+						<div className="buybox product-quantity">
+							<span className="ql" id={quantityLabel}>
+								Số lượng
+							</span>
+							<div
+								className="qty quantity-control"
+								role="group"
+								aria-labelledby={quantityLabel}
+							>
 								<button
 									type="button"
 									className="tap"
@@ -507,38 +523,46 @@ export function ProductDetails({
 									<Icon name="plus" />
 								</button>
 							</div>
+							<div className="buyrow2 buy-row" ref={buyRow}>
+								<button
+									type="button"
+									className={
+										"btn btn-line-buy button buy add-line" +
+										(justAdded ? " is-added" : "")
+									}
+									ref={buyButton}
+									aria-label="Thêm vào giỏ hàng"
+									disabled={disabled}
+									onClick={add}
+								>
+									{justAdded && <Icon name="check" />}
+									{addLabel}
+								</button>
+								<button
+									className="btn btn-buy button buy buy-now"
+									type="button"
+									disabled={disabled}
+									onClick={buy}
+								>
+									{buying ? "Đang chuyển…" : "Mua ngay"}
+								</button>
+								<WishlistButton
+									slug={product.slug}
+									variantId={product.variants[0]?.id}
+									name={product.name}
+									className="btn btn-line tap heart-b pdp-wishlist"
+									bare
+								/>
+							</div>
 						</div>
-						<div className="buyrow2 buy-row">
-							<button
-								type="button"
-								className={
-									"btn btn-line-buy button buy add-line" +
-									(justAdded ? " is-added" : "")
-								}
-								ref={buyButton}
-								aria-label="Thêm vào giỏ hàng"
-								disabled={disabled}
-								onClick={add}
-							>
-								{justAdded && <Icon name="check" />}
-								{addLabel}
-							</button>
-							<button
-								className="btn btn-buy button buy buy-now"
-								type="button"
-								disabled={disabled}
-								onClick={buy}
-							>
-								{buying ? "Đang chuyển…" : "Mua ngay"}
-							</button>
-							<WishlistButton
-								slug={product.slug}
-								variantId={product.variants[0]?.id}
-								name={product.name}
-								className="btn btn-line tap heart-b pdp-wishlist"
-								bare
-							/>
-						</div>
+						<a
+							className="lnk zl size-help"
+							href={support.zalo}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							<Icon name="chat" /> Chưa chắc kích cỡ? Nhờ ELIMAZ tư vấn
+						</a>
 						<div className="perks2">
 							<DeliveryEstimate
 								estimate={deliveryEstimate}
@@ -730,6 +754,7 @@ export function ProductDetails({
 					<Icon name="chat" />
 				</a>
 				<div className="dk-i">
+					<span className="dk-n">{product.name}</span>
 					<small>
 						{size ? `${colorLabel(color)} · Size ${size}` : "Chưa chọn size"}
 					</small>
