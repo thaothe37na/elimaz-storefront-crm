@@ -24,7 +24,7 @@ import {
 } from "../features/catalog/collections";
 import { searchKeywords } from "../features/catalog/search-keywords";
 import type { PublicProduct } from "../features/commerce/contracts";
-import { announcementLines } from "../features/content/config";
+import { topBarLines } from "../features/content/config";
 import { customerAuthAvailable } from "../server/auth/config";
 import { readCommerce } from "../server/commerce/read";
 import { promoFlags } from "../server/promotions/source";
@@ -205,7 +205,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
 					previews={previews}
 					collections={collections}
 					offers={promoFlags().flash}
-					announcements={announcementLines(siteConfig().freeShipThreshold)}
+					announcements={topBarLines(siteConfig().freeShipThreshold)}
 				/>
 				<main id="main" tabIndex={-1}>
 					<PageTransition>{children}</PageTransition>

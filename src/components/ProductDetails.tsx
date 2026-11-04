@@ -31,6 +31,7 @@ import {
 } from "../features/promotions/client";
 import { trueFitShare, useReviewSummary } from "../features/reviews/summary";
 import { AddedToast } from "./AddedToast";
+import { ProductTitle } from "./lab/ProductTitle";
 import { CopyCode } from "./CopyCode";
 import { DeliveryEstimate } from "./DeliveryEstimate";
 import { Dialog } from "./Dialog";
@@ -327,9 +328,7 @@ export function ProductDetails({
 							<span className="eyebrow product-code">
 								{brandName(product)} · {categoryName}
 							</span>
-							<h1 className="h-disp" style={{ marginTop: 6 }}>
-								{product.name}
-							</h1>
+							<ProductTitle name={product.name} />
 							{/* SHEIN-style meta line under the title: product code (tap to copy) · rating · sold. */}
 							<div className="pmeta product-meta">
 								{(variant?.sku ?? product.code) && (

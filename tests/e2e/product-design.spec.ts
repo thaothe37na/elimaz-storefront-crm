@@ -292,3 +292,55 @@ test("laptop header has one bag", async ({ page }) => {
 			.getByRole("link", { name: "Giỏ hàng", exact: true }),
 	).toBeVisible();
 });
+
+for (const [width, height] of [
+	[390, 844],
+	[1512, 767],
+] as const)
+	test(`a long Nhanh name stays two lines with "…" and a ▾ for the whole name; the top bar reads like the lab at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		// Lab top bar, word for word (owner 04/11 "theo thiết kế").
+		const top = page.locator(".top.announcement");
+		await expect(top).toContainText("Miễn phí giao từ 500.000 ₫");
+		if (width >= 760) {
+			await expect(top).toContainText("Đổi size 7 ngày");
+			await expect(top).toContainText("Kiểm hàng khi nhận");
+		}
+		const title = page.getByRole("heading", { level: 1 });
+		const more = page.locator(".ptitle-more");
+		// A short name: no ▾.
+		await expect(title).toHaveText("Chân váy chữ A xòe");
+		await expect(more).toHaveCount(0);
+		const long =
+			"Set Bộ Nữ Công Sở Áo Tay Ngắn Cổ Sơ Mi Phối Trắng Kết Hợp Chân Váy Xếp Ly Dài Màu Ghi Cao Cấp Thanh Lịch Dự Tiệc";
+		await title.evaluate((h, text) => {
+			h.textContent = text;
+		}, long);
+		await expect(more).toBeVisible();
+		await expect(more).toHaveAttribute("aria-expanded", "false");
+		const lines = () =>
+			title.evaluate((h) =>
+				Math.round(
+					h.getBoundingClientRect().height /
+						Number.parseFloat(getComputedStyle(h).lineHeight),
+				),
+			);
+		expect(await lines()).toBe(2);
+		// The ▾ is a full tap target and sits beside the title, never over it.
+		const box = (await more.boundingBox())!;
+		const head = (await title.boundingBox())!;
+		expect(box.width).toBeGreaterThanOrEqual(44);
+		expect(box.x).toBeGreaterThanOrEqual(head.x + head.width - 1);
+		await more.click();
+		await expect(more).toHaveAttribute("aria-expanded", "true");
+		expect(await lines()).toBeGreaterThan(2);
+		await more.click();
+		expect(await lines()).toBe(2);
+		// Nothing on the page is pushed sideways.
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBeLessThanOrEqual(width);
+	});

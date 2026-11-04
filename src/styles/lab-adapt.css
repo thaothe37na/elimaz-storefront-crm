@@ -996,3 +996,30 @@ body.shop {
 		transition-delay: 0s;
 	}
 }
+
+/* Product title: two lines and "…" with a ▾ for the full Nhanh name (SHEIN pattern, owner 04/11). */
+.shop .ptitle {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: start;
+	column-gap: 4px;
+	margin-top: 6px;
+}
+.shop .ptitle h1.clamped {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow: hidden;
+	text-wrap: wrap;
+}
+.shop .ptitle-more {
+	margin: -6px -10px 0 0;
+	color: var(--s-muted);
+}
+.shop .ptitle-more svg {
+	transition: transform 0.2s;
+}
+.shop .ptitle.open .ptitle-more svg {
+	transform: rotate(180deg);
+}

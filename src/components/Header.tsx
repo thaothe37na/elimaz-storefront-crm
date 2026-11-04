@@ -482,10 +482,8 @@ export function Header({
 	if (focusedPath(path))
 		return <FocusedHeader checkout={path.startsWith("/dat-hang")} />;
 	const hintText = keywords[hint] ?? "";
-	// The lab's top bar carries three short promises (free delivery or delivery time · size exchange · checking on
-	// delivery); payment and the tagline stay in the footer.
-	const top = announcements.filter((t) => !/COD|Feel free/.test(t));
-	if (top.length > 3) top.splice(1, 1);
+	// The lab's top bar: three short promises (topBarLines); payment and the tagline stay in the footer.
+	const top = announcements;
 	const panel = (
 		<SearchPreview
 			query={query}

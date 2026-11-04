@@ -1,3 +1,4 @@
+import { money } from "../format/money";
 export const support = {
 	// One contact point for advice, care and complaints (owner brief): Zalo, no phone line.
 	zalo: "https://zalo.me/266922216953909495", // Zalo OA "Elimaz fashion" (owner, 2026-10-24)
@@ -26,19 +27,15 @@ export function withFreeShip(text: string, threshold?: number | null) {
 	return threshold ? text.replaceAll("{freeShip}", vnd(threshold)) : null;
 }
 /**
- * The red line running across the top of every page (owner 2026-10-28: a moving, eye-catching bar in the sale red so
- * shoppers see it at once). Standing shop policies only; the free-shipping line drops out without a threshold.
+ * The lab's top bar, word for word (owner 04/11: "theo thiết kế"): "Miễn phí giao từ 498.000 ₫ · Đổi size 7 ngày ·
+ * Kiểm hàng khi nhận". The amount uses the site's price format; without a threshold the first promise drops out.
  */
-export const announcements = [
-	"Miễn phí giao hàng cho đơn từ {freeShip}",
-	`Nhận hàng trong ${deliveryDays}`,
-	"Đổi size trong 7 ngày",
-	"Kiểm tra hàng khi nhận",
-	"Thanh toán khi nhận hàng (COD)",
-	"ELIMAZ · Feel free to buy",
-];
-export function announcementLines(threshold?: number | null) {
-	return announcements.flatMap((text) => withFreeShip(text, threshold) ?? []);
+export function topBarLines(threshold?: number | null) {
+	return [
+		...(threshold ? [`Miễn phí giao từ ${money(threshold)}`] : []),
+		"Đổi size 7 ngày",
+		"Kiểm hàng khi nhận",
+	];
 }
 type Section = { title: string; paragraphs: string[] };
 // Privacy-page cookie paragraph. ANALYTICS_CONSENT=off (owner 31/10, while testing) loads the measuring tools without
