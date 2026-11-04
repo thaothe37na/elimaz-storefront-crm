@@ -435,6 +435,34 @@ export function Header({
 	const wide = useWide();
 	const router = useRouter();
 	const path = usePathname();
+	// Laptops: the open search panel never runs past the bottom of the screen — its top is measured each time it opens
+	// (top bar, header and scroll vary), and the panel is at most the rest of the screen (lab-adapt --srch-top).
+	// Measured before the first paint (layout effect) so the field does not appear in one place and jump to the header
+	// box a frame later (owner 05/11 "bấm vào ô search giật một phát").
+	useLayoutEffect(() => {
+		const el = layer.current;
+		if (!open || !el) return;
+		const fit = () => {
+			el.style.setProperty(
+				"--srch-top",
+				`${Math.round(el.getBoundingClientRect().top) + 16}px`,
+			);
+			// Owner 05/11: on laptops the shopper types in the header's own search box — the panel's field is laid
+			// exactly over it (its place is measured here), so there is one search box, not a second one inside.
+			const box = document
+				.querySelector(".hdr .srch-btn")
+				?.getBoundingClientRect();
+			if (box) {
+				el.style.setProperty("--sb-x", `${Math.round(box.left)}px`);
+				el.style.setProperty("--sb-y", `${Math.round(box.top)}px`);
+				el.style.setProperty("--sb-w", `${Math.round(box.width)}px`);
+				el.style.setProperty("--sb-h", `${Math.round(box.height)}px`);
+			}
+		};
+		fit();
+		window.addEventListener("resize", fit);
+		return () => window.removeEventListener("resize", fit);
+	}, [open]);
 	// The pages shoppers open most (home, all products, cart) are prefetched in full once the browser is idle, once
 	// per visit: a plain router.prefetch() stops at loading.tsx for these per-request pages. Other links prefetch on
 	// touch/hover (SmartLink). Re-running this after every navigation re-downloaded whole pages on phone data.
@@ -574,18 +602,20 @@ export function Header({
 			<div className="topwrap">
 				{top.length > 0 && (
 					<section className="top announcement" aria-label="Thông tin mua sắm">
-						{top.map((text, i) =>
-							i === 0 ? (
-								<span key={text}>{text}</span>
-							) : (
-								<Fragment key={text}>
+						{/* Owner 05/11: each promise with a small icon (truck, swap, shield) instead of dots between them. */}
+						{top.map((text, i) => (
+							<Fragment key={text}>
+								{i > 0 && (
 									<span className="sep more" aria-hidden="true">
 										·
 									</span>
-									<span className="more">{text}</span>
-								</Fragment>
-							),
-						)}
+								)}
+								<span className={i ? "more ann-i" : "ann-i"}>
+									<Icon name={(["truck", "swap", "shield"] as const)[i % 3]} />
+									{text}
+								</span>
+							</Fragment>
+						))}
 					</section>
 				)}
 				<Link href="/tra-cuu" className="top-link">
@@ -612,6 +642,10 @@ export function Header({
 						>
 							<Icon name="search" />
 							<span>Tìm kiếm</span>
+							{/* Laptops show a hint like a real search field (owner 05/11); screen readers keep "Tìm kiếm". */}
+							<small className="srch-hint" aria-hidden="true">
+								Tìm áo sơ mi, set bộ, váy công sở…
+							</small>
 						</button>
 					</div>
 					<Link className="logo" href="/" aria-label="ELIMAZ — Trang chủ">
@@ -638,7 +672,10 @@ export function Header({
 						<Link
 							href="/gio-hang"
 							className="tap header-cart"
-							aria-label="Giỏ hàng"
+							// The visible count is part of the name (WCAG 2.5.3, axe label-content-name-mismatch).
+							aria-label={
+								count > 0 ? `Giỏ hàng, ${count} sản phẩm` : "Giỏ hàng"
+							}
 						>
 							<Icon name="bag" />
 							{count > 0 && <span className="badge cart-count">{count}</span>}
@@ -672,6 +709,9 @@ export function Header({
 					</div>
 				)}
 			</header>
+			{/* Laptop search (owner 04/11): the panel is as wide as the header's content and the page behind is dimmed;
+			    a click anywhere outside it closes it. */}
+			{open && wide && <div className="search-scrim" aria-hidden="true" />}
 			{open && !wide && (
 				<div className="psrch search-layer" id="site-search" ref={layer}>
 					{form}

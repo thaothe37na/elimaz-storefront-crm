@@ -782,28 +782,6 @@ input[type="search"]::-webkit-search-results-button {
 .lookup-lead {
 	color: var(--muted);
 }
-.lookup-form {
-	display: flex;
-	flex-direction: column;
-	gap: 22px;
-	margin-top: 8px;
-}
-.lookup-help {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 8px;
-	padding: 22px;
-	margin-top: 4px;
-	background: var(--surface);
-}
-.lookup-help h2 {
-	font: 500 17px / 1.5 var(--font-body);
-}
-.lookup-help p {
-	font-size: 12px;
-	color: var(--muted);
-}
 /* Requests: CancelRequest / SupportCase (approved-updates u-case-*). */
 .support-form-shell,
 .support-case {
@@ -1373,17 +1351,6 @@ input[type="search"]::-webkit-search-results-button {
 }
 /* Green on every page (owner 02/11: it was green in the cart, black on the checkout). */
 /* Wishlist (spec 22/Q02). */
-.wishlist-page {
-	display: flex;
-	flex-direction: column;
-	gap: 20px;
-}
-.wishlist-page .page-heading {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	padding-bottom: 0;
-}
 .wishlist-gone {
 	font-size: 12px;
 }
@@ -1434,53 +1401,8 @@ input[type="search"]::-webkit-search-results-button {
 }
 /* Owner 29/10: one compact line read left to right, "ƯU ĐÃI · Tiết kiệm 119.700 ₫ · Còn 13 ngày", instead of three
    items pushed to the edges of a wide band. */
-.offers-page {
-	display: flex;
-	flex-direction: column;
-	gap: 28px;
-}
-.offers-hero {
-	display: grid;
-	gap: 24px;
-	padding: 24px;
-	background: var(--tint);
-}
-.offers-hero > div:first-child {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 16px;
-}
-.offers-hero .kicker {
-	font-size: 10px;
-	font-weight: 600;
-	text-transform: uppercase;
-}
-.offers-hero h1 {
-	color: var(--brand);
-	font-size: clamp(30px, 5vw, 52px);
-}
-.offers-clock {
-	font-size: 14px;
-	font-weight: 500;
-}
-.offers-hero-image {
-	position: relative;
-	aspect-ratio: 4 / 5;
-	overflow: hidden;
-}
-.offers-hero-image img {
-	object-fit: cover;
-}
 #san-pham-uu-dai .section-head {
 	margin-bottom: 18px;
-}
-@media (min-width: 640px) {
-	.offers-hero {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		align-items: center;
-		padding: 32px;
-	}
 }
 .loyalty-tiers {
 	display: grid;

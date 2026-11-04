@@ -186,8 +186,7 @@ for (const width of [390, 1440])
 		).toBe(true);
 		await page
 			.getByRole("button", {
-				name: "Đổi màu/size Sơ mi cổ đức dài tay",
-				exact: true,
+				name: /đổi màu\/size Sơ mi cổ đức dài tay$/,
 			})
 			.click();
 		const dialog = page.getByRole("dialog", { name: "Đổi màu và kích cỡ" });

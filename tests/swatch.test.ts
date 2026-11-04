@@ -26,3 +26,8 @@ it("shows uppercase source names in sentence case", () => {
 	expect(colorLabel("TRẮNG XANH")).toBe("Trắng xanh");
 	expect(colorLabel("Xanh than")).toBe("Xanh than");
 });
+it("draws navy (and Nhanh's 'xanh lavy' typo) as the dark navy of 'xanh than', not the generic blue", () => {
+	expect(swatchStyle("XANH NAVY")).toEqual({ background: "#1f2a44" });
+	expect(swatchStyle("XANH LAVY")).toEqual({ background: "#1f2a44" });
+	expect(swatchStyle("Xanh")).toEqual({ background: "#4a78ad" });
+});

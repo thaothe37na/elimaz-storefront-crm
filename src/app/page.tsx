@@ -1,5 +1,5 @@
 import { categoryScope, categoryTree } from "../features/catalog/category-tree";
-import { HomeFlash, HomeOffer } from "../components/HomeFlash";
+import { HomeFlash } from "../components/HomeFlash";
 import { HomeLooks } from "../components/HomeLooks";
 import {
 	type HeroSlide,
@@ -10,7 +10,6 @@ import { HomeProducts } from "../components/HomeShowcase";
 import { Icon } from "../components/lab/Icon";
 import Image from "../components/Photo";
 import { money } from "../features/format/money";
-import { HomeResume } from "../components/RecentlyViewed";
 import Link from "../components/SmartLink";
 import { delivery, support } from "../features/content/config";
 import { departmentOf } from "../features/catalog/departments";
@@ -100,20 +99,15 @@ export default function Page() {
 		: slides;
 	const looks = api.homeLooks(available, categories) ?? [];
 	const freeShip = siteConfig().freeShipThreshold || undefined;
-	// Lab "Thanh lịch tối giản · bản đầy đủ" home (owner 03/11/2026): banner, "Xem tiếp", the running offer, "Hôm nay
-	// mặc gì?", the categories, new designs, flash sale, "Có thể bạn thích", then the four promises.
+	// Lab "Thanh lịch tối giản · bản đầy đủ" home (owner 03/11/2026): banner, the running offer, the categories, "Hôm nay
+	// mặc gì?", new designs, flash sale, "Có thể bạn thích", then the four promises.
 	return (
 		<div className="home-root">
 			{heroSlides.length > 0 && <HomeHero slides={heroSlides} />}
-			<HomeResume />
-			<HomeOffer />
-			{looks.length > 0 && (
-				<HomeLooks
-					looks={looks}
-					zalo={support.zalo}
-					freeShipThreshold={freeShip}
-				/>
-			)}
+			{/* Owner 04/11: the running flash sale (products, price, clock) right under the banner, in place of the red
+			    strip. */}
+			<HomeFlash />
+			{/* Owner 04/11: the categories right under the offer, so a first visit sees what the shop sells. */}
 			<section className="sec wrapx" aria-labelledby="home-cats-heading">
 				<div className="sec-h">
 					<div>
@@ -154,36 +148,43 @@ export default function Page() {
 					})}
 				</nav>
 			</section>
+			{looks.length > 0 && (
+				<HomeLooks
+					looks={looks}
+					zalo={support.zalo}
+					freeShipThreshold={freeShip}
+				/>
+			)}
 			<HomeProducts items={items} categories={categories} />
-			<HomeFlash />
 			<HomeForYou items={available} />
+			{/* Owner 04/11: no "Bạn vừa xem" block on the home. */}
 			<section className="trust" aria-label="Cam kết của ELIMAZ">
+				{/* Owner 04/11: icon, title and line as separate pieces so the four cells line up exactly. */}
 				<div>
+					<Icon name="truck" />
 					<b>
-						<Icon name="truck" /> Giao {delivery.minDays}–{delivery.maxDays}{" "}
-						ngày
+						Giao {delivery.minDays}–{delivery.maxDays} ngày
 					</b>
-					{freeShip
-						? `Miễn phí giao từ ${money(freeShip)}`
-						: "Giao hàng toàn quốc"}
+					<small>
+						{freeShip
+							? `Miễn phí giao từ ${money(freeShip)}`
+							: "Giao hàng toàn quốc"}
+					</small>
 				</div>
 				<div>
-					<b>
-						<Icon name="swap" /> Đổi size 7 ngày
-					</b>
-					Theo điều kiện đổi hàng
+					<Icon name="swap" />
+					<b>Đổi size 7 ngày</b>
+					<small>Theo điều kiện đổi hàng</small>
 				</div>
 				<div>
-					<b>
-						<Icon name="shield" /> Kiểm hàng khi nhận
-					</b>
-					Xem hàng trước khi trả tiền
+					<Icon name="shield" />
+					<b>Kiểm hàng khi nhận</b>
+					<small>Xem hàng trước khi trả tiền</small>
 				</div>
 				<div>
-					<b>
-						<Icon name="cash" /> Thanh toán COD
-					</b>
-					Trả tiền khi nhận hàng
+					<Icon name="cash" />
+					<b>Thanh toán COD</b>
+					<small>Trả tiền khi nhận hàng</small>
 				</div>
 			</section>
 		</div>

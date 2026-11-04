@@ -1712,6 +1712,22 @@ export function createCommerce(config: Config) {
 		inventory,
 		// Same source as quote/checkout: Nhanh read-only promotions in nhanh mode, fixture otherwise.
 		promotions: promoSource,
+		/**
+		 * Website campaigns running now that are not clearance ("Flash sale 11.11" made in the admin), as display
+		 * programs for the home offer strip and the offers page (owner 04/11). Clearance runs under "Siêu ưu đãi".
+		 */
+		campaignOffers(now = Date.now()) {
+			if (!promoFlags().campaigns) return [];
+			const snapshot = campaignSnapshot(config.dataDir);
+			return campaignPrograms(
+				{
+					...snapshot,
+					campaigns: snapshot.campaigns.filter((c) => c.clearance !== true),
+				},
+				campaignCatalog(),
+				now,
+			).sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt));
+		},
 		async previewPromotion(input: {
 			lines: { variantId: string; quantity: number }[];
 			couponCode: string;
@@ -1828,8 +1844,11 @@ export function createCommerce(config: Config) {
 				(filter.minPrice === undefined ||
 					effectivePrice(v) >= filter.minPrice) &&
 				(filter.maxPrice === undefined || effectivePrice(v) <= filter.maxPrice);
+			// Owner 04/11: a model with no price yet in Nhanh (0 ₫, "Chưa mở bán") is left out of every list, search and
+			// shelf; its own page still opens from a saved link.
 			const filtered = catalogRows.filter(
 				(p) =>
+					(!p.variants.length || p.variants.some((v) => v.unitPrice > 0)) &&
 					(!matches || matches(p, categoryNames.get(p.categoryId))) &&
 					(!inCategory || inCategory.has(p.categoryId)) &&
 					matchesSpecs(p, specs) &&

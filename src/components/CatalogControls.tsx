@@ -1,15 +1,17 @@
 "use client";
-import { categoryTree } from "../features/catalog/category-tree";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { type CSSProperties, useRef, useState, useTransition } from "react";
+import { categoryTree } from "../features/catalog/category-tree";
 import type { FacetRow } from "../features/catalog/facets";
 import {
 	type CatalogFilter,
 	filterValues,
 	SPEC_PARAM,
 } from "../features/catalog/filters";
+import { keepListInView } from "../features/catalog/keep-list-in-view";
 import type { SpecOption } from "../features/catalog/specs";
 import type { Category } from "../features/commerce/contracts";
+import { dropdownBelow } from "../features/ui/anchor";
 import { Dialog } from "./Dialog";
 import { Icon } from "./lab/Icon";
 import { QuickFilters } from "./QuickFilters";
@@ -25,11 +27,13 @@ export function CatalogControls({
 	categories = [],
 	specOptions = [],
 	facets = [],
+	colorImages = {},
 }: {
 	filters: CatalogFilter;
 	total: number;
 	/** In-stock colour/size pairs per product of this category/search, for the Size / Màu chips. */
 	facets?: FacetRow[];
+	colorImages?: Record<string, string>;
 	categories?: Category[];
 	/** Attribute choices from Nhanh (Chất liệu, Kiểu cổ…): one choice per attribute in the dialog. */
 	specOptions?: SpecOption[];
@@ -44,6 +48,13 @@ export function CatalogControls({
 		// While the filtered/sorted page loads, the toolbar is marked busy and the grid dims (CSS :has), so a tap is
 		// acknowledged at once instead of nothing happening for up to a few hundred ms.
 		[pending, startTransition] = useTransition();
+	// Laptops: "Bộ lọc" and "Sắp xếp" open as a list right under their button (owner 04/11); phones and tablets keep
+	// the sheet from the bottom.
+	const filterButton = useRef<HTMLButtonElement>(null),
+		sortButton = useRef<HTMLButtonElement>(null);
+	const [filterAt, setFilterAt] = useState<CSSProperties>(),
+		[sortAt, setSortAt] = useState<CSSProperties>(),
+		[catQuery, setCatQuery] = useState("");
 	// Size and colour live in the chips above the grid; the dialog keeps category, attributes and price.
 	const active = (["minPrice", "maxPrice"] as const).filter(
 		(k) => filters[k] !== undefined,
@@ -68,7 +79,10 @@ export function CatalogControls({
 	function go(next: URLSearchParams) {
 		next.delete("cursor");
 		const search = next.toString();
-		startTransition(() => router.push(path + (search ? "?" + search : "")));
+		startTransition(() =>
+			router.push(path + (search ? "?" + search : ""), { scroll: false }),
+		);
+		keepListInView();
 	}
 	function change(key: string, value: string) {
 		const next = new URLSearchParams(query.toString());
@@ -84,6 +98,7 @@ export function CatalogControls({
 			<div className="tools">
 				<QuickFilters
 					facets={facets}
+					colorImages={colorImages}
 					sizes={filterValues(filters.variantSize)}
 					colors={filterValues(filters.color)}
 					onApply={(sizes, colors) => {
@@ -101,9 +116,17 @@ export function CatalogControls({
 						title="Bộ lọc"
 						open={open}
 						onOpenChange={(value) => {
+							if (value) {
+								setFilterAt(
+									dropdownBelow(filterButton.current, 420, "right", 260),
+								);
+								setCatQuery("");
+							}
 							setOpen(value);
 							setError("");
 						}}
+						className={filterAt ? "dd" : ""}
+						style={filterAt}
 						footer={
 							<>
 								<button
@@ -131,9 +154,10 @@ export function CatalogControls({
 						}
 						trigger={
 							<button
+								ref={filterButton}
 								type="button"
 								className="toolchip"
-								aria-label="Lọc sản phẩm"
+								aria-label="Bộ lọc sản phẩm"
 							>
 								<Icon name="filter" />
 								Bộ lọc
@@ -174,6 +198,19 @@ export function CatalogControls({
 									<legend>
 										<h3>Loại sản phẩm</h3>
 									</legend>
+									{categories.length > 8 && (
+										<label className="dd-search">
+											<Icon name="search" />
+											<input
+												type="search"
+												className="inp"
+												placeholder="Tìm loại sản phẩm"
+												aria-label="Tìm loại sản phẩm"
+												value={catQuery}
+												onChange={(e) => setCatQuery(e.target.value)}
+											/>
+										</label>
+									)}
 									<div className="chips wrap">
 										{[
 											{ id: "", name: "Tất cả", sub: false },
@@ -186,6 +223,13 @@ export function CatalogControls({
 											<label
 												className={"chip" + (c.sub ? " sub" : "")}
 												key={c.id}
+												hidden={
+													!!catQuery &&
+													!!c.id &&
+													!c.name
+														.toLocaleLowerCase("vi")
+														.includes(catQuery.trim().toLocaleLowerCase("vi"))
+												}
 											>
 												<input
 													type="radio"
@@ -223,15 +267,6 @@ export function CatalogControls({
 									</div>
 								</fieldset>
 							))}
-							{!specOptions.length && (
-								<>
-									<h3>Chất liệu</h3>
-									<p className="muted sm">
-										Thông tin theo mẫu đang được bổ sung. Bạn có thể hỏi ELIMAZ
-										trước khi chọn.
-									</p>
-								</>
-							)}
 							<h3>Khoảng giá</h3>
 							<div className="two">
 								<label className="fld2">
@@ -271,9 +306,20 @@ export function CatalogControls({
 					<Dialog
 						title="Sắp xếp"
 						open={sortOpen}
-						onOpenChange={setSortOpen}
+						onOpenChange={(value) => {
+							if (value)
+								setSortAt(dropdownBelow(sortButton.current, 260, "right", 170));
+							setSortOpen(value);
+						}}
+						className={sortAt ? "dd dd-list" : ""}
+						style={sortAt}
 						trigger={
-							<button type="button" className="toolchip" aria-label="Sắp xếp">
+							<button
+								ref={sortButton}
+								type="button"
+								className="toolchip"
+								aria-label={`Sắp xếp: ${sortOptions.find(([v]) => v === sort)?.[1] ?? "Mới nhất"}`}
+							>
 								{sortOptions.find(([v]) => v === sort)?.[1] ?? "Sắp xếp"}{" "}
 								<Icon name="down" />
 							</button>

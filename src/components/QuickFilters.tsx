@@ -2,8 +2,9 @@
 import { useState } from "react";
 import { countMatches, type FacetRow } from "../features/catalog/facets";
 import { sortSizes } from "../features/catalog/sizes";
-import { colorLabel, swatchStyle } from "../features/catalog/swatch";
+import { colorLabel } from "../features/catalog/swatch";
 import { Dialog } from "./Dialog";
+import { ColorThumb } from "./lab/ColorThumb";
 import { Icon } from "./lab/Icon";
 
 type Kind = "size" | "color";
@@ -17,11 +18,13 @@ export function QuickFilters({
 	sizes,
 	colors,
 	onApply,
+	colorImages = {},
 }: {
 	facets: FacetRow[];
 	sizes: string[];
 	colors: string[];
 	onApply: (sizes: string[], colors: string[]) => void;
+	colorImages?: Record<string, string>;
 }) {
 	const [open, setOpen] = useState<Kind | null>(null),
 		[draft, setDraft] = useState<string[]>([]),
@@ -147,7 +150,9 @@ export function QuickFilters({
 								aria-label={`${open === "size" ? "Size " + v : colorLabel(v)}, ${n} mẫu`}
 								onClick={() => toggle(v)}
 							>
-								{open === "color" && <i style={swatchStyle(v)} />}
+								{open === "color" && (
+									<ColorThumb color={v} src={colorImages[v]} />
+								)}
 								<b>{open === "color" ? colorLabel(v) : v}</b>
 								<small>{n} mẫu</small>
 							</button>

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Montserrat, Playfair_Display } from "next/font/google";
+import { Mulish, Playfair_Display } from "next/font/google";
 import { headers } from "next/headers";
 import { type ReactNode, Suspense } from "react";
 import { turnstileSiteKey } from "../server/security/human-check";
@@ -37,10 +37,12 @@ const description =
 // Runtime metadata: the public origin and stage come from env (staging stays out of search results).
 // Self-hosted at build time (no request to Google), preloaded, Latin + Vietnamese only, one variable file per
 // subset instead of a file per weight; metric-matched fallbacks avoid text reflow while they load.
-const bodyFont = Montserrat({
+// Owner 04/11 (chosen, "Keep SHEIN fonts"): SHEIN's pairing — Mulish (their "Muli") for headings, names, prices, buttons and menus, the
+// device's own system font for running text; Playfair stays for the ELIMAZ wordmark only. (Before: Be Vietnam Pro.)
+const bodyFont = Mulish({
 	subsets: ["latin", "vietnamese"],
 	display: "swap",
-	variable: "--font-montserrat",
+	variable: "--font-mulish",
 });
 const displayFont = Playfair_Display({
 	subsets: ["latin", "vietnamese"],
@@ -197,6 +199,8 @@ export default async function Layout({ children }: { children: ReactNode }) {
 						Môi trường thử nghiệm — không tiếp nhận đơn hàng thật
 					</div>
 				)}
+				{/* Owner 04/11: no separate "Ưu đãi" menu item (Flash Sale and Siêu ưu đãi already list what is on sale);
+				    the offers page stays, reached from the home offer strip, banners and the footer. */}
 				<Header
 					categories={categories}
 					categoryImages={categoryImages}
@@ -204,7 +208,6 @@ export default async function Layout({ children }: { children: ReactNode }) {
 					upcoming={upcoming}
 					previews={previews}
 					collections={collections}
-					offers={promoFlags().flash}
 					announcements={topBarLines(siteConfig().freeShipThreshold)}
 				/>
 				<main id="main" tabIndex={-1}>
@@ -213,7 +216,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
 				<Footer
 					site={siteConfig()}
 					programs={{
-						offers: promoFlags().flash,
+						offers: promoFlags().flash || !!promoFlags().campaigns,
 						loyalty: promoFlags().loyalty,
 					}}
 				/>
@@ -222,7 +225,6 @@ export default async function Layout({ children }: { children: ReactNode }) {
 					collections={collections}
 					upcoming={upcoming}
 					categoryImages={categoryImages}
-					offers={promoFlags().flash}
 					accounts={customerAuthAvailable()}
 				/>
 				<ContactActions />

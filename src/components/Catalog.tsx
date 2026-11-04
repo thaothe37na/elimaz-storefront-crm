@@ -12,6 +12,7 @@ import type { Category, PublicProduct } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { CatalogControls } from "./CatalogControls";
 import { CatalogGrid } from "./CatalogGrid";
+import { FilterSidebar } from "./FilterSidebar";
 import { Icon } from "./lab/Icon";
 import { StateBlock } from "./lab/StateBlock";
 import { SearchForm } from "./SearchField";
@@ -27,6 +28,7 @@ export function Catalog({
 	next = null,
 	total = items.length,
 	facets = [],
+	colorImages = {},
 	description,
 	specOptions = [],
 }: {
@@ -42,6 +44,8 @@ export function Catalog({
 	total?: number;
 	/** In-stock colour/size pairs per product of this category/search (Size / Màu chips, empty-result help). */
 	facets?: FacetRow[];
+	/** A photo per colour name, for the colour thumbnails in the filters. */
+	colorImages?: Record<string, string>;
 	description?: string;
 	/** Attribute filter choices (Chất liệu, Kiểu cổ…) counted over this category/search. */
 	specOptions?: SpecOption[];
@@ -211,62 +215,76 @@ export function Catalog({
 					</p>
 				)}
 			</div>
-			<CatalogControls
-				filters={filters}
-				facets={facets}
-				total={total}
-				categories={categories}
-				specOptions={specOptions}
-			/>
-			<div className="list-grid">
-				{items.length ? (
-					<CatalogGrid
-						key={JSON.stringify(filters)}
-						initial={{ items, next, total }}
+			{/* Laptops (owner 04/11, SHEIN): the filter column on the left of the list; phones keep the chips. */}
+			<div className="list-body">
+				<FilterSidebar
+					key={JSON.stringify(filters)}
+					filters={filters}
+					facets={facets}
+					colorImages={colorImages}
+					categories={categories}
+					specOptions={specOptions}
+				/>
+				<div className="list-main">
+					<CatalogControls
 						filters={filters}
+						facets={facets}
+						colorImages={colorImages}
+						total={total}
+						categories={categories}
+						specOptions={specOptions}
 					/>
-				) : chosenSizes.length || chosenColors.length ? (
-					<StateBlock
-						icon="search"
-						className="filter-empty"
-						title={emptyTitle}
-						text={
-							otherColors.length > 0
-								? `Size ${chosenSizes.join(", ")} đang có màu ${otherColors.map(colorLabel).join(", ")}. Bỏ bớt lọc để xem thêm mẫu.`
-								: "Bỏ bớt lọc để xem thêm mẫu."
-						}
-					>
-						{chosenColors.length > 0 && chosenSizes.length > 0 && (
-							<Link className="btn btn-line" href={without("color")}>
-								Bỏ lọc màu
-							</Link>
+					<div className="list-grid">
+						{items.length ? (
+							<CatalogGrid
+								key={JSON.stringify(filters)}
+								initial={{ items, next, total }}
+								filters={filters}
+							/>
+						) : chosenSizes.length || chosenColors.length ? (
+							<StateBlock
+								icon="search"
+								className="filter-empty"
+								title={emptyTitle}
+								text={
+									otherColors.length > 0
+										? `Size ${chosenSizes.join(", ")} đang có màu ${otherColors.map(colorLabel).join(", ")}. Bỏ bớt lọc để xem thêm mẫu.`
+										: "Bỏ bớt lọc để xem thêm mẫu."
+								}
+							>
+								{chosenColors.length > 0 && chosenSizes.length > 0 && (
+									<Link className="btn btn-line" href={without("color")}>
+										Bỏ lọc màu
+									</Link>
+								)}
+								<Link
+									className="btn btn-line"
+									href={without("variantSize", "color")}
+								>
+									Bỏ lọc size và màu
+								</Link>
+								<a
+									className="btn btn-dark"
+									href={support.zalo}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									<Icon name="chat" /> Nhờ ELIMAZ tư vấn size
+								</a>
+							</StateBlock>
+						) : (
+							<StateBlock
+								icon="search"
+								title="Chưa tìm thấy sản phẩm"
+								text="Thử từ khóa ngắn hơn hoặc khám phá theo loại sản phẩm."
+							>
+								<Link className="btn btn-line" href="/san-pham">
+									Xem tất cả sản phẩm
+								</Link>
+							</StateBlock>
 						)}
-						<Link
-							className="btn btn-line"
-							href={without("variantSize", "color")}
-						>
-							Bỏ lọc size và màu
-						</Link>
-						<a
-							className="btn btn-dark"
-							href={support.zalo}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							<Icon name="chat" /> Nhờ ELIMAZ tư vấn size
-						</a>
-					</StateBlock>
-				) : (
-					<StateBlock
-						icon="search"
-						title="Chưa tìm thấy sản phẩm"
-						text="Thử từ khóa ngắn hơn hoặc khám phá theo loại sản phẩm."
-					>
-						<Link className="btn btn-line" href="/san-pham">
-							Xem tất cả sản phẩm
-						</Link>
-					</StateBlock>
-				)}
+					</div>
+				</div>
 			</div>
 		</div>
 	);

@@ -79,7 +79,7 @@ export default async function Page({
 				<div className="rail">
 					{all
 						.filter((p) => p.id !== product.id && p.mediaStatus === "AVAILABLE")
-						.slice(0, 5)
+						.slice(0, 8)
 						.map((p) => (
 							<ProductCard key={p.id} product={p} />
 						))}

@@ -3,6 +3,8 @@
 const PATHS = {
 	arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
 	back: '<path d="M15 6l-6 6 6 6"/>',
+	// Lightning (owner 04/11: the Flash sale tag).
+	bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
 	bag: '<path d="M6 7h12l1 14H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
 	box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4V7Z"/><path d="m3 7 9 4 9-4M12 11v10"/>',
 	camera:

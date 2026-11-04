@@ -213,7 +213,7 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 			.locator(".looks-sizes button:not(.is-out)")
 			.first()
 			.click();
-		await dialog.getByRole("button", { name: "Mua ngay 1 món" }).click();
+		await dialog.getByRole("button", { name: "Mua ngay", exact: true }).click();
 		await expect(page).toHaveURL(/\/dat-hang/);
 		await expect(
 			page.locator(".checkout-products, .co-items").first(),

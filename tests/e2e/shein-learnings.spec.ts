@@ -174,7 +174,7 @@ test("product page says “Đã thêm vào giỏ” for a moment and shows size 
 
 test("filter price boxes show an example", async ({ page }) => {
 	await page.goto("/san-pham");
-	await page.getByRole("button", { name: "Lọc sản phẩm", exact: true }).click();
+	await page.getByRole("button", { name: "Bộ lọc sản phẩm", exact: true }).click();
 	const sheet = page.getByRole("dialog", { name: "Bộ lọc" });
 	await expect(sheet.getByLabel("Giá từ")).toHaveAttribute(
 		"placeholder",
@@ -252,9 +252,10 @@ test("the chosen colour photo has a thin brand-colour frame", async ({
 	await page.goto("/san-pham/chan-vay-chu-a-xoe");
 	const chosen = page.locator('.colors button[aria-pressed="true"]');
 	await expect(chosen).toHaveCount(1);
+	// Owner 04/11: the frame sits on the photo, the name under it turns dark and bold.
 	const style = await chosen.evaluate((b) => {
-		const cs = getComputedStyle(b);
-		return [cs.borderTopColor, cs.borderTopWidth, cs.color, cs.boxShadow];
+		const cs = getComputedStyle(b.querySelector(".ph") ?? b);
+		return [cs.borderTopColor, cs.borderTopWidth, getComputedStyle(b).color, cs.boxShadow];
 	});
 	// The brand colour of the palette: warm charcoal #2b2624 (lab: a 2px frame).
 	expect(style).toEqual(["rgb(43, 38, 36)", "2px", "rgb(43, 38, 36)", "none"]);

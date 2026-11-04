@@ -62,6 +62,8 @@ const look = (patch: Partial<Look> = {}): Look => ({
 	enabled: true,
 	name: "Đi làm ngày thường",
 	title: "",
+	headline: "",
+	story: "",
 	items: [
 		{ productId: "1", color: "Trắng", x: 50, y: 32 },
 		{ productId: "2", color: "", x: 48, y: 66 },
@@ -84,41 +86,37 @@ describe("home looks (Hôm nay mặc gì?)", () => {
 		expect(shown.photo.url).toBe("https://img/2-trang-1.jpg");
 		expect(shown.title).toBe("Sơ mi dài tay nhún vai, quần suông");
 	});
-	it("'Thêm lựa chọn' lists the pieces' categories (or the chosen ones), never the pieces themselves", () => {
-		const [auto] = resolveLooks([look()], ctx);
-		expect(auto.more.map((p) => p.id)).toEqual(["3"]);
-		const [chosen] = resolveLooks(
-			[look({ categoryIds: ["skirts", "shirts"] })],
-			ctx,
-		);
-		// The sold-out skirt is left out: the strip only offers what can be bought.
-		expect(chosen.more.map((p) => p.id)).toEqual(["3"]);
-	});
-	it("'Cùng dịp này' always has a full row of 4: other products on sale fill it, never 0 ₫ ones (owner 04/11)", () => {
-		const unpriced = product("5", "Áo chưa có giá", "skirts");
+	it("'Bán chạy cho dịp này': the occasion's best sellers, most sold first, hidden under 4 (owner 04/11)", () => {
+		const sold = (p: PublicProduct, n: number) =>
+			({ ...p, soldRecently: n }) as PublicProduct;
+		const unpriced = sold(product("5", "Áo chưa có giá", "shirts"), 99);
 		for (const v of unpriced.variants) v.unitPrice = 0;
-		const extra = ["6", "7", "8", "9"].map((id) =>
-			product(id, `Mẫu ${id}`, id === "6" ? "shirts" : "skirts"),
-		);
+		const sellers = [
+			sold(product("a", "a", "shirts"), 3),
+			sold(product("b", "b", "pants"), 9),
+			sold(product("c", "c", "shirts"), 5),
+			sold(product("d", "d", "pants"), 1),
+			product("e", "never sold", "shirts"),
+			sold(product("f", "other category", "skirts"), 50),
+		];
 		const [shown] = resolveLooks([look()], {
 			...ctx,
-			products: [...products, unpriced, ...extra],
+			products: [
+				sold(shirt, 40),
+				sold(pants, 40),
+				...products.slice(2),
+				unpriced,
+				...sellers,
+			],
 		});
-		// The occasion's own categories first (3, 6), then other products on sale, only as many as the row needs.
-		expect(shown.more.map((p) => p.id)).toEqual(["3", "6", "7", "8"]);
-		expect(shown.more.some((p) => p.id === "5")).toBe(false);
-		// Enough in the occasion's categories: nothing from elsewhere.
-		const many = ["a", "b", "c", "d", "e"].map((id) =>
-			product(id, id, "shirts"),
-		);
-		const [full] = resolveLooks([look()], {
+		// Pieces of the look, unpriced, unsold and other categories stay out; the rest by sales.
+		expect(shown.more.map((p) => p.id)).toEqual(["b", "c", "a", "d"]);
+		// Fewer than 4 best sellers: no row at all, nothing filled in from elsewhere.
+		const [few] = resolveLooks([look()], {
 			...ctx,
-			products: [...products, ...many, ...extra],
+			products: [...products, ...sellers.slice(0, 2), sellers[5]],
 		});
-		expect(
-			full.more.every((p) => ["shirts", "pants"].includes(p.categoryId)),
-		).toBe(true);
-		expect(full.more.length).toBeGreaterThanOrEqual(4);
+		expect(few.more).toEqual([]);
 	});
 	it("hides itself, with the reason, when a piece stops selling or sells out, or the photo is gone", () => {
 		const reasons = explainLooks(

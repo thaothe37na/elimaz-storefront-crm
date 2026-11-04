@@ -70,7 +70,7 @@ export function SearchPreview({
 		const timer = setTimeout(() => {
 			setStatus("loading");
 			commerceRequest(
-				"catalog?" + new URLSearchParams({ size: "4", q: term }),
+				"catalog?" + new URLSearchParams({ size: "6", q: term }),
 				catalogSchema,
 				{ method: "GET", signal: controller.signal },
 			)
@@ -93,7 +93,14 @@ export function SearchPreview({
 		const photo = Object.values(product.galleryByColor)[0]?.[0];
 		return (
 			<span className="th">
-				{photo && <Image src={photo.url} alt="" fill sizes="56px" />}
+				{photo && (
+					<Image
+						src={photo.url}
+						alt=""
+						fill
+						sizes="(min-width:1000px) 180px, 56px"
+					/>
+				)}
 			</span>
 		);
 	};
@@ -229,6 +236,18 @@ export function SearchPreview({
 	}
 	const ready = status === "ready" && result?.query === term;
 	const category = (id: string) => categories.find((c) => c.id === id)?.name;
+	const fold = (x: string) =>
+		x
+			.normalize("NFD")
+			.replace(/[\u0300-\u036f]/g, "")
+			.replace(/đ/g, "d")
+			.toLowerCase();
+	const wordHits = keywords
+		.filter((k) => fold(k).includes(fold(term)) && fold(k) !== fold(term))
+		.slice(0, 6);
+	const catHits = categories
+		.filter((c) => fold(c.name).includes(fold(term)))
+		.slice(0, 6);
 	return (
 		<section
 			className="srch-in one search-preview"
@@ -277,45 +296,83 @@ export function SearchPreview({
 					</button>
 				</StateBlock>
 			) : (
-				<>
-					{/* While the next term loads, the previous matches stay (dimmed) so the panel does not jump. */}
-					<div className="srch-h">
-						<span className="eyebrow" role="status">
-							{ready
-								? `${result.total} sản phẩm phù hợp`
-								: "Đang tìm sản phẩm…"}
-						</span>
+				<div className="srch-res">
+					{/* Laptops (owner 04/11, review P1): matching words and categories on the left, product cards on the
+					    right. Phones keep the rows. */}
+					{(wordHits.length > 0 || catHits.length > 0) && (
+						<aside className="srch-side">
+							{wordHits.length > 0 && (
+								<>
+									<span className="eyebrow">Từ khóa gợi ý</span>
+									{wordHits.map((q) => (
+										<button
+											type="button"
+											key={q}
+											className="srch-word"
+											onClick={() => onQuery(q)}
+										>
+											{q}
+										</button>
+									))}
+								</>
+							)}
+							{catHits.length > 0 && (
+								<>
+									<span className="eyebrow">Danh mục</span>
+									{catHits.map((c) => (
+										<Link
+											key={c.id}
+											href={"/san-pham?categoryId=" + encodeURIComponent(c.id)}
+											onClick={onNavigate}
+											className="srch-word"
+										>
+											{c.name}
+										</Link>
+									))}
+								</>
+							)}
+						</aside>
+					)}
+					<div className="srch-main">
+						{/* While the next term loads, the previous matches stay (dimmed) so the panel does not jump. */}
+						<div className="srch-h">
+							<span className="eyebrow" role="status">
+								{ready
+									? `${result.total} sản phẩm phù hợp`
+									: "Đang tìm sản phẩm…"}
+							</span>
+						</div>
+						<div className={"srch-hits" + (ready ? "" : " busy")}>
+							{result.items.map((product) => {
+								const meta = [product.code, category(product.categoryId)]
+									.filter(Boolean)
+									.join(" · ");
+								return (
+									<Link
+										key={product.id}
+										href={"/san-pham/" + product.slug}
+										className="srow search-preview-item"
+										onClick={onNavigate}
+									>
+										{thumb(product)}
+										<span>
+											<b>{product.name}</b>
+											{meta && <small>{meta}</small>}
+										</span>
+										<span className="pr">{prices(product)}</span>
+									</Link>
+								);
+							})}
+						</div>
+						<Link
+							href={"/tim-kiem?q=" + encodeURIComponent(term)}
+							onClick={onNavigate}
+							className="btn btn-dark wide"
+						>
+							Xem tất cả kết quả
+						</Link>
 					</div>
-					<div className={"srch-hits" + (ready ? "" : " busy")}>
-						{result.items.map((product) => {
-							const meta = [product.code, category(product.categoryId)]
-								.filter(Boolean)
-								.join(" · ");
-							return (
-								<Link
-									key={product.id}
-									href={"/san-pham/" + product.slug}
-									className="srow search-preview-item"
-									onClick={onNavigate}
-								>
-									{thumb(product)}
-									<span>
-										<b>{product.name}</b>
-										{meta && <small>{meta}</small>}
-									</span>
-									<span className="pr">{prices(product)}</span>
-								</Link>
-							);
-						})}
-					</div>
-					<Link
-						href={"/tim-kiem?q=" + encodeURIComponent(term)}
-						onClick={onNavigate}
-						className="btn btn-dark wide"
-					>
-						Xem tất cả kết quả
-					</Link>
-				</>
+				</div>
 			)}
 		</section>
 	);

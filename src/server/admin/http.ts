@@ -49,6 +49,7 @@ import { LookError, lookSnapshot, saveLooks } from "../looks/store";
 import { readNhanhSettings, readStoredToken } from "../nhanh/config";
 import { createNhanhStore } from "../nhanh/store";
 import { promoFlags } from "../promotions/source";
+import { FeedbackError, readFeedback } from "../feedback/store";
 import { listCases, staffAction } from "../support/staff";
 import { accessConfig, type CertsFetcher, verifyAccessToken } from "./access";
 import {
@@ -510,6 +511,39 @@ export function createAdminHandler(config: Config) {
 					});
 				}
 				return fail("NOT_FOUND", 404);
+			}
+			// "Góp ý khách hàng" (owner 05/11): every admin account may read feedback and set its state or note; each
+			// change goes to the operator log.
+			if (route === "feedback" && request.method === "GET") {
+				const values = strictQuery(request, ["state", "topic"]);
+				const state = values.state;
+				if (
+					(state && !["new", "seen", "answered"].includes(state)) ||
+					(values.topic &&
+						!["product", "delivery", "website", "service", "other"].includes(
+							values.topic,
+						))
+				)
+					return fail("INVALID_INPUT", 400);
+				return json({
+					data: readFeedback().list({
+						state: state as "new" | "seen" | "answered" | undefined,
+						topic: values.topic,
+					}),
+				});
+			}
+			if (route === "feedback/update" && request.method === "POST") {
+				try {
+					const updated = readFeedback().update(await body(request));
+					recordAudit(config.dataDir, staff.email, "feedback.update", {
+						id: updated.id,
+						state: updated.state,
+					});
+					return json({ data: updated });
+				} catch (e) {
+					if (e instanceof FeedbackError) return fail(e.code, e.status);
+					throw e;
+				}
 			}
 			if (route === "support-cases" && request.method === "GET")
 				return json({ data: listCases(config.dataDir) });

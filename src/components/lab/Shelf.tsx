@@ -8,17 +8,20 @@ export function Shelf({
 	items,
 	href,
 	label,
+	priority = 0,
 }: {
 	items: PublicProduct[];
 	href: string;
 	label: string;
+	/** How many of the first photos load first (the first shelf on a page holds its largest paint). */
+	priority?: number;
 }) {
 	return (
-		<div className="grid product-grid">
-			{items.map((p) => (
-				<ProductCard key={p.id} product={p} />
+		<div className="grid product-grid rows-1">
+			{items.map((p, i) => (
+				<ProductCard key={p.id} product={p} priority={i < priority} />
 			))}
-			{items.length < 4 && (
+			{items.length < 6 && (
 				<Link href={href} className="filltile">
 					<span>{label}</span>
 					<Icon name="arrow" />

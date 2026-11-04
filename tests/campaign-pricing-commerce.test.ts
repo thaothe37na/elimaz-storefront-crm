@@ -325,3 +325,35 @@ it("tells CRM staff in the Nhanh order note which website campaign reduced the p
 	expect(order.products[0].price).toBe(90000);
 	expect(campaignNote([{}])).toBeUndefined();
 });
+it("offers a running admin campaign (not clearance) as an offer program for the home strip and the offers page", () => {
+	const { dataDir, api } = setup();
+	campaign(dataDir);
+	// Campaigns off: nothing.
+	expect(api.campaignOffers()).toEqual([]);
+	vi.stubEnv("PROMO_CAMPAIGNS_ENABLED", "1");
+	const [offer] = api.campaignOffers();
+	expect(offer.name).toBe("Sale");
+	expect(offer.prices["test-skirt-navy-xl"]).toBe(399200);
+	// Clearance runs under "Siêu ưu đãi", not the strip; a campaign not started yet is not shown.
+	const clear = saveCampaign(
+		dataDir,
+		{
+			name: "Xả kho",
+			scope: "products",
+			targetIds: ["test-skirt"],
+			percent: 40,
+			allowCoupon: false,
+			clearance: true,
+			startsAt: new Date(Date.now() - 3600000).toISOString(),
+			endsAt: new Date(Date.now() + 3600000).toISOString(),
+		},
+		"test",
+	);
+	setCampaignState(
+		dataDir,
+		{ id: clear.id, revision: clear.revision, state: "enabled", reason: "t" },
+		"test",
+	);
+	expect(api.campaignOffers().map((p) => p.name)).toEqual(["Sale"]);
+	expect(api.campaignOffers(Date.now() - 7200000)).toEqual([]);
+});

@@ -9,48 +9,48 @@ export function SizeChartTable({
 	selected?: string;
 }) {
 	const current = (size: string) => (selected === size ? "true" : undefined);
+	const heights = [...new Set(chart.byHeight?.map((r) => r.height) ?? [])];
+	const sizes = [...new Set(chart.byHeight?.map((r) => r.size) ?? [])];
 	if (chart.byHeight)
 		return (
 			<div className="tblx size-chart">
-				<table className="stbl">
+				{/* Owner 04/11 ("cồng kềnh, dài"): one row per size and one column per height range, the weight in the
+				    cell — 5 rows instead of 15. */}
+				<table className="stbl size-matrix">
 					<caption>
-						Bảng size {chart.title.toLowerCase()} theo chiều cao – cân nặng
+						Bảng size {chart.title.toLowerCase()} · cân nặng (kg) theo chiều cao
 					</caption>
 					<thead>
 						<tr>
 							<th scope="col">Size</th>
-							<th scope="col">Chiều cao</th>
-							<th scope="col">Cân nặng (kg)</th>
+							{heights.map((h) => (
+								<th scope="col" key={h}>
+									{h}
+								</th>
+							))}
 						</tr>
 					</thead>
 					<tbody>
-						{chart.byHeight.map((row, i, all) => {
-							const first = all[i - 1]?.size !== row.size;
-							const span = all.filter((r) => r.size === row.size).length;
-							return (
-								<tr
-									key={`${row.size}-${row.height}`}
-									aria-current={current(row.size)}
-									className={
-										[first && "size-chart-group", current(row.size) && "on"]
-											.filter(Boolean)
-											.join(" ") || undefined
-									}
-								>
-									{first && (
-										<th scope="rowgroup" rowSpan={span}>
-											{row.size}
-										</th>
-									)}
-									<td>{row.height}</td>
-									<td>{row.weight}</td>
-								</tr>
-							);
-						})}
+						{sizes.map((size) => (
+							<tr
+								key={size}
+								aria-current={current(size)}
+								className={current(size) && "on"}
+							>
+								<th scope="row">{size}</th>
+								{heights.map((h) => (
+									<td key={h}>
+										{chart.byHeight?.find(
+											(r) => r.size === size && r.height === h,
+										)?.weight ?? "—"}
+									</td>
+								))}
+							</tr>
+						))}
 					</tbody>
 				</table>
 				{chart.body && (
-					<table className="stbl">
+					<table className="stbl size-matrix">
 						<caption>Số đo cơ thể · đơn vị cm</caption>
 						<thead>
 							<tr>

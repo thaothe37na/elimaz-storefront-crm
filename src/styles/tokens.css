@@ -29,8 +29,14 @@
 	/* Lines and boxes that must stay visible (checkbox edges, 3.4:1). */
 	--edge: #8f857f;
 	--success: #3e6252;
-	--font-display: var(--font-playfair, "Playfair Display"), Georgia, serif;
-	--font-body: var(--font-montserrat, "Montserrat"), Arial, sans-serif;
+	/* Owner 04/11 (chosen): SHEIN's pairing — Mulish for the interface, the system font for running text
+	   (--font-text); the serif is kept for the ELIMAZ wordmark (--font-logo) only. Before: Be Vietnam Pro. */
+	--font-display: var(--font-mulish, "Mulish"), Arial, sans-serif;
+	/* Owner 05/11 "font giống SHEIN" (measured on us.shein.com): the device's system font for everything by default —
+	   text, prices, buttons, header — and Muli/Mulish for the navigation, category names and section titles. */
+	--font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	--font-text: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	--font-logo: var(--font-playfair, "Playfair Display"), Georgia, serif;
 	--space-xs: 4px;
 	--space-sm: 8px;
 	--space-md: 16px;

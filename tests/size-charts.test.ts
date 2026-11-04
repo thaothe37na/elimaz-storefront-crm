@@ -54,7 +54,7 @@ describe("Set bộ chart (owner image 2026-10-27)", () => {
 	});
 });
 describe("Set bộ chart rendering", () => {
-	it("groups the height rows under one size cell and highlights the chosen size in both tables", () => {
+	it("shows one row per size with a column per height range, and highlights the chosen size in both tables", () => {
 		const html = renderToStaticMarkup(
 			createElement(SizeChartTable, {
 				chart: sizeChartFor("Set Bộ")!,
@@ -62,9 +62,11 @@ describe("Set bộ chart rendering", () => {
 			}),
 		);
 		expect(html.match(/<table/g)).toHaveLength(2);
-		expect(html.match(/rowSpan="3"|rowspan="3"/g)).toHaveLength(5);
-		// 3 height rows + 1 body row for XL.
-		expect(html.match(/aria-current="true"/g)).toHaveLength(4);
+		// Owner 04/11: size × height matrix — 5 size rows, 3 height columns, no row spans.
+		expect(html).not.toMatch(/rowspan/i);
+		expect(html).toContain("1m55 – 1m58");
+		// 1 matrix row + 1 body row for XL.
+		expect(html.match(/aria-current="true"/g)).toHaveLength(2);
 		expect(html).toContain("Eo rốn");
 	});
 });

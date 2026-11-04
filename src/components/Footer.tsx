@@ -28,6 +28,7 @@ const groups = [
 			["Tra cứu đơn hàng", "/tra-cuu"],
 			["Hướng dẫn chọn size", "/thong-tin/chon-kich-co"],
 			["Liên hệ", "/thong-tin/lien-he"],
+			["Góp ý cho ELIMAZ", "/gop-y"],
 		],
 	},
 	{
@@ -141,53 +142,73 @@ export function Footer({
 	if (focused) return <FocusedFooter />;
 	return (
 		<footer className="ffoot footer" ref={root}>
-			<div className="ff-top">
+			{/* Owner 04/11 "thiết kế lại, học hỏi bản trước": like the earlier footer, the links on the left and a side
+			    column for news, Zalo OA, social and payment; on phones the side column comes right after the brand. */}
+			<div className="ff-main">
 				<div className="ff-brand">
 					<Link className="logo" href="/" aria-label="ELIMAZ — Trang chủ">
 						ELIMAZ
 					</Link>
 					<p>Feel free to buy · Thoải mái mua sắm.</p>
 				</div>
-				{groups.map((g) => (
-					<details key={g.title} className="ff-g">
-						<summary>
-							{g.title}
-							<Icon name="down" />
-						</summary>
-						<div>
-							{[
-								...g.links,
-								...(g.title === "Về ELIMAZ"
-									? [
-											...(programs.offers ? [["Ưu đãi", "/uu-dai"]] : []),
-											...(programs.loyalty
-												? [["Thành viên", "/thanh-vien"]]
-												: []),
-										]
-									: []),
-							].map(([name, url]) => (
-								<Link key={name} href={url}>
-									{name}
-								</Link>
-							))}
+				<div className="ff-groups">
+					{groups.map((g) => (
+						<details key={g.title} className="ff-g">
+							<summary>
+								{g.title}
+								<Icon name="down" />
+							</summary>
+							<div>
+								{[
+									...g.links,
+									...(g.title === "Về ELIMAZ"
+										? [
+												...(programs.offers ? [["Ưu đãi", "/uu-dai"]] : []),
+												...(programs.loyalty
+													? [["Thành viên", "/thanh-vien"]]
+													: []),
+											]
+										: []),
+								].map(([name, url]) => (
+									<Link key={name} href={url}>
+										{name}
+									</Link>
+								))}
+							</div>
+						</details>
+					))}
+				</div>
+				<aside className="ff-side" aria-label="Nhận tin và liên hệ">
+					{/* Owner 04/11 "sửa lại thiết kế": two equal tiles, one per channel — Zalo OA and email. */}
+					<div className="ff-news">
+						<b>Nhận tin hàng mới</b>
+						<div className="nw-tiles">
+							<a
+								className="footer-zalo-follow nw-tile"
+								href={support.zalo}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								<span className="nw-ic">{zaloMark}</span>
+								<span className="nw-tx">
+									<strong>Quan tâm Zalo OA ELIMAZ</strong>
+									<small>Hàng mới và ưu đãi gửi thẳng vào Zalo</small>
+								</span>
+								<span className="nw-go">
+									Quan tâm <Icon name="arrow" />
+								</span>
+							</a>
+							<div className="nw-tile nw-mail">
+								<span className="nw-ic">
+									<Icon name="mail" />
+								</span>
+								<span className="nw-tx">
+									<strong>Nhận tin qua email</strong>
+								</span>
+								<NewsletterForm />
+							</div>
 						</div>
-					</details>
-				))}
-				<div className="ff-news">
-					<b>Nhận tin hàng mới</b>
-					<a
-						className="footer-zalo-follow"
-						href={support.zalo}
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						{zaloMark}
-						<span>
-							<strong>Quan tâm Zalo OA ELIMAZ</strong>
-							<small>Hàng mới và ưu đãi gửi thẳng vào Zalo</small>
-						</span>
-					</a>
-					<NewsletterForm />
+					</div>
 					<div className="footer-side-row">
 						<div>
 							<p className="footer-title">Tìm ELIMAZ trên</p>
@@ -229,46 +250,46 @@ export function Footer({
 							</ul>
 						</div>
 					</div>
-				</div>
-			</div>
-			<address className="ff-co footer-business">
-				<span>
-					<strong>{b.name ?? "Tên doanh nghiệp " + pending}</strong> · Mã số
-					doanh nghiệp: {b.taxCode ?? pending}
-					{b.registrationDate || b.registrationPlace
-						? ` · Cấp ngày ${b.registrationDate ?? pending}${b.registrationPlace ? ` tại ${b.registrationPlace}` : ""}`
-						: ""}
-				</span>
-				{b.legalRepresentative && (
-					<span>Người đại diện: {b.legalRepresentative}</span>
-				)}
-				<span>Địa chỉ: {b.address ?? pending}</span>
-				<span>
-					<a href={support.zalo} target="_blank" rel="noopener noreferrer">
-						{support.label}
-					</a>{" "}
-					{support.hours}
-					{b.email && (
-						<>
-							{" · "}
-							<a href={"mailto:" + b.email}>{b.email}</a>
-						</>
-					)}
-				</span>
-				{site.moitUrl && (
-					<span className="moit">
-						<a href={site.moitUrl} target="_blank" rel="noopener noreferrer">
-							{/* The badge file online.gov.vn issues on registration, served from /public (their old hotlink is 404). */}
-							<img
-								src="/icons/da-thong-bao-bct.png"
-								alt="Đã thông báo Bộ Công Thương"
-								width={130}
-								height={49}
-							/>
-						</a>
+				</aside>
+				<address className="ff-co footer-business">
+					<span>
+						<strong>{b.name ?? "Tên doanh nghiệp " + pending}</strong> · Mã số
+						doanh nghiệp: {b.taxCode ?? pending}
+						{b.registrationDate || b.registrationPlace
+							? ` · Cấp ngày ${b.registrationDate ?? pending}${b.registrationPlace ? ` tại ${b.registrationPlace}` : ""}`
+							: ""}
 					</span>
-				)}
-			</address>
+					{b.legalRepresentative && (
+						<span>Người đại diện: {b.legalRepresentative}</span>
+					)}
+					<span>Địa chỉ: {b.address ?? pending}</span>
+					<span>
+						<a href={support.zalo} target="_blank" rel="noopener noreferrer">
+							{support.label}
+						</a>{" "}
+						{support.hours}
+						{b.email && (
+							<>
+								{" · "}
+								<a href={"mailto:" + b.email}>{b.email}</a>
+							</>
+						)}
+					</span>
+					{site.moitUrl && (
+						<span className="moit">
+							<a href={site.moitUrl} target="_blank" rel="noopener noreferrer">
+								{/* The badge file online.gov.vn issues on registration, served from /public (their old hotlink is 404). */}
+								<img
+									src="/icons/da-thong-bao-bct.png"
+									alt="Đã thông báo Bộ Công Thương"
+									width={130}
+									height={49}
+								/>
+							</a>
+						</span>
+					)}
+				</address>
+			</div>
 			<div className="ff-bot">
 				<span>
 					© 2017–{new Date().getFullYear()} ELIMAZ. Bảo lưu mọi quyền.

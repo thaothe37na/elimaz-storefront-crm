@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { cartItems, useTrackOnce } from "../features/analytics/track";
 import { type CartLine, itemsLabel } from "../features/cart/model";
@@ -18,6 +18,7 @@ import type { PublicProduct } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { usePromotions, variantSale } from "../features/promotions/client";
 import { useBottomBarSpace } from "../features/ui/bottom-bar";
+import { dropdownBeside } from "../features/ui/anchor";
 import { useOutOfSight } from "../features/ui/out-of-sight";
 import { toggleWishlist, useWishlist } from "../features/wishlist/store";
 import { CartItemEditor } from "./CartItemEditor";
@@ -142,6 +143,8 @@ export function CartContents({
 	const promotions = usePromotions();
 	const priceOf = (v: { id: string; unitPrice: number }) =>
 		variantSale(promotions, v)?.price ?? v.unitPrice;
+	const [editAt, setEditAt] = useState<CSSProperties>();
+	const [confirmAt, setConfirmAt] = useState<CSSProperties>();
 	const returnFocus = useRef<HTMLElement | null>(null),
 		heading = useRef<HTMLHeadingElement>(null);
 	const resolved = lines.map((line, index) => {
@@ -192,7 +195,7 @@ export function CartContents({
 				? [
 						...pool.filter((p) => lowest(p) >= gap),
 						...pool.filter((p) => lowest(p) < gap),
-					].slice(0, 4)
+					].slice(0, 6)
 				: [],
 		// A ticked line asking for more than is left must be fixed (or unticked) before ordering.
 		invalid = picked.some(
@@ -206,11 +209,19 @@ export function CartContents({
 			ids,
 		);
 	}
-	function open(kind: Action["kind"], line: CartLine, product?: PublicProduct) {
+	function open(
+		kind: Action["kind"],
+		line: CartLine,
+		product?: PublicProduct,
+		from?: HTMLElement,
+	) {
 		returnFocus.current =
-			document.activeElement instanceof HTMLElement
+			from ??
+			(document.activeElement instanceof HTMLElement
 				? document.activeElement
-				: null;
+				: null);
+		// Laptops: "Đổi màu và kích cỡ" opens as a list right under the colour/size button (owner 04/11).
+		setEditAt(kind === "edit" ? dropdownBeside(from, 344, 330) : undefined);
 		setActionError("");
 		setAction({ kind, line: { ...line }, product });
 	}
@@ -262,6 +273,10 @@ export function CartContents({
 				: 0;
 		returnFocus.current = from ?? null;
 		setError("");
+		// Laptops (owner 04/11, review P8): removing one line asks in a small box right by its ✕.
+		setConfirmAt(
+			targets.length === 1 ? dropdownBeside(from, 320, 190) : undefined,
+		);
 		setConfirm(targets);
 	}
 	function remove(targets: Target[], toWishlist: boolean) {
@@ -369,9 +384,10 @@ export function CartContents({
 								Có thể bạn thích
 							</h2>
 						</div>
-						<div className="grid">
-							{addOns.slice(0, 4).map((p) => (
-								<ProductCard key={p.id} product={p} />
+						<div className="grid rows-1">
+							{/* The first photos are the empty cart's largest content: load them first (LCP). */}
+							{addOns.slice(0, 6).map((p, i) => (
+								<ProductCard key={p.id} product={p} priority={i < 2} />
 							))}
 						</div>
 					</section>
@@ -530,9 +546,9 @@ export function CartContents({
 							<button
 								type="button"
 								className="vbtn cart-variant"
-								aria-label={"Đổi màu/size " + product?.name}
+								aria-label={`${colorLabel(variant.color)} · Size ${variant.size}, đổi màu/size ${product?.name}`}
 								disabled={busy}
-								onClick={() => open("edit", line, product)}
+								onClick={(e) => open("edit", line, product, e.currentTarget)}
 							>
 								{colorLabel(variant.color)} · Size {variant.size}{" "}
 								<Icon name="down" />
@@ -568,7 +584,9 @@ export function CartContents({
 										type="button"
 										className="lnk"
 										disabled={busy}
-										onClick={() => open("edit", line, product)}
+										onClick={(e) =>
+											open("edit", line, product, e.currentTarget)
+										}
 									>
 										Chọn màu hoặc size khác
 									</button>
@@ -879,6 +897,8 @@ export function CartContents({
 				<Dialog
 					variant="standard"
 					title="Đổi màu và kích cỡ"
+					className={editAt ? "dd" : ""}
+					style={editAt}
 					open={action !== null}
 					onOpenChange={(open) => {
 						if (!open) setAction(null);
@@ -909,6 +929,8 @@ export function CartContents({
 							? `Xóa ${confirm.length} sản phẩm đã chọn?`
 							: "Xóa sản phẩm này khỏi giỏ?"
 					}
+					className={confirmAt ? "dd cart-confirm-pop" : ""}
+					style={confirmAt}
 					open={confirm !== null}
 					onOpenChange={(open) => {
 						if (!open) setConfirm(null);
@@ -935,8 +957,10 @@ export function CartContents({
 											<span>
 												<b>{product?.name ?? "Sản phẩm"}</b>
 												<small>
-													{v ? `${colorLabel(v.color)} · Size ${v.size} · ` : ""}SL{" "}
-													{line.quantity}
+													{v
+														? `${colorLabel(v.color)} · Size ${v.size} · `
+														: ""}
+													SL {line.quantity}
 												</small>
 											</span>
 										</div>

@@ -162,7 +162,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 													href={"/san-pham/" + i.slug}
 													className="hero2-photo hero2-item home-hero-item"
 													tabIndex={rank ? -1 : undefined}
-													aria-label={`${slide.kind === "trending" ? `Top ${rank + 1}: ` : ""}${i.name}, ${money(i.price)}${i.compare ? `, giá gốc ${money(i.compare)}` : ""}`}
+													aria-label={`${slide.kind === "trending" ? `Top ${rank + 1}: ` : ""}${i.name}, ${money(i.price)}${i.compare ? ` ${money(i.compare)} (giá gốc)` : ""}`}
 												>
 													<Image
 														src={i.image.url}
@@ -181,7 +181,15 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 															{slide.badge}
 														</span>
 													)}
+													{/* Owner 05/11: a quiet frosted label — short name and price — not a sale sticker. */}
 													<span className="hero2-price" aria-hidden="true">
+														<span className="hp-n">{i.name}</span>
+														{/* Owner 05/11 "cho user thấy value": the saving, as a small red tag next to the price. */}
+														{i.compare && i.compare > i.price && (
+															<span className="hp-off">
+																−{Math.round((1 - i.price / i.compare) * 100)}%
+															</span>
+														)}
 														<Price
 															price={i.compare ?? i.price}
 															sale={i.compare ? i.price : undefined}
@@ -279,7 +287,7 @@ export function HomeForYou({ items }: { items: PublicProduct[] }) {
 	const [recent, setRecent] = useState<string[]>([]);
 	useEffect(() => setRecent(recentSlugs()), []);
 	const seen = [...recent, ...wishlist.map((w) => w.slug)];
-	const list = rankForYou(items, seen).slice(0, 8);
+	const list = rankForYou(items, seen).slice(0, 12);
 	if (!list.length) return null;
 	return (
 		<section
@@ -294,7 +302,7 @@ export function HomeForYou({ items }: { items: PublicProduct[] }) {
 					</h2>
 				</div>
 			</div>
-			<div className="grid product-grid">
+			<div className="grid product-grid rows-2">
 				{list.map((p) => (
 					<ProductCard key={p.id} product={p} />
 				))}

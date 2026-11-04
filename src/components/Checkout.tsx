@@ -627,7 +627,7 @@ export function Checkout({
 	);
 	if (!hydrated || status === "loading")
 		return (
-			<div className="checkout-page">
+			<div className="checkout-page state-page">
 				{steps}
 				<h1 className="sr-only">Thông tin đặt hàng</h1>
 				<StateBlock
@@ -826,7 +826,10 @@ export function Checkout({
 												) : (
 													<span className="noimg sm">ELIMAZ</span>
 												)}
-												<i>{line.quantity}</i>
+												{/* Owner 04/11: the quantity as a small badge on the photo. */}
+												<i aria-label={`Số lượng ${line.quantity}`}>
+													{line.quantity}
+												</i>
 											</span>
 											<span>
 												<b>{product?.name ?? "Sản phẩm không còn khả dụng"}</b>
@@ -970,8 +973,16 @@ export function Checkout({
 								}
 							>
 								<div className="dock-total">
-									<small>{totalLabel}</small>
+									<small>
+										{totalLabel} · {count} món
+									</small>
 									<b className="money">{money(totalValue)}</b>
+									{/* Owner 05/11: the docked bar also says what the order saves. */}
+									{listTotal > merchandise && (
+										<span className="dock-save">
+											Tiết kiệm {money(listTotal - merchandise)}
+										</span>
+									)}
 								</div>
 								<button
 									type="submit"

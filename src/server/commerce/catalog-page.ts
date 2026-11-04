@@ -24,8 +24,14 @@ export function catalogPage(
 		maxPrice: filters.maxPrice,
 	});
 	const specs = specFilterOf(filters);
+	// One photo per colour name (the first product that has it), for the colour thumbnails in the filters.
+	const colorImages: Record<string, string> = {};
+	for (const p of scope)
+		for (const [color, photos] of Object.entries(p.galleryByColor))
+			if (!colorImages[color] && photos[0]) colorImages[color] = photos[0].url;
 	return {
 		...page,
+		colorImages,
 		facets: facetRows(scope.filter((p) => matchesSpecs(p, specs))),
 		specOptions: specOptions(scope),
 	};

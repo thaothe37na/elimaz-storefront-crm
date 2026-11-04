@@ -6,7 +6,7 @@ test("opening a panel keeps the sticky header and the page width where they were
 }) => {
 	await page.setViewportSize({ width: 1366, height: 800 });
 	await page.goto("/san-pham");
-	const sort = page.getByRole("button", { name: "Sắp xếp", exact: true });
+	const sort = page.getByRole("button", { name: /^Sắp xếp: / });
 	// Scrolled so the sticky header is stuck and the button is on screen (as a shopper would tap it).
 	await page.evaluate(() => scrollTo(0, 200));
 	await sort.scrollIntoViewIfNeeded();

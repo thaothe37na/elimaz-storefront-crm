@@ -43,7 +43,7 @@ test("Size / Màu chips filter in-stock results, persist in URL and explain an e
 	);
 	await page.getByRole("link", { name: "Bỏ lọc size và màu" }).click();
 	await expect(page).toHaveURL(/\/san-pham$/);
-	await page.getByRole("button", { name: "Sắp xếp", exact: true }).click();
+	await page.getByRole("button", { name: /^Sắp xếp: / }).click();
 	await page.getByRole("option", { name: "Giá tăng dần" }).click();
 	await expect(page).toHaveURL(/sort=price-asc/);
 });

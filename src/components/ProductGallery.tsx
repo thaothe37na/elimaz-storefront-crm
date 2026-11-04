@@ -85,6 +85,19 @@ export function ProductGallery({
 		setZoom(true);
 	}
 	const frame = frames[Math.min(selected, frames.length - 1)];
+	// Owner 04/11: in the full-screen view the keyboard's ← → keys move between photos (wrapping round).
+	useEffect(() => {
+		if (!zoom || frames.length < 2) return;
+		const key = (e: KeyboardEvent) => {
+			if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+			e.preventDefault();
+			setMagnified(false);
+			const n = frames.length;
+			choose((active.current + (e.key === "ArrowLeft" ? n - 1 : 1)) % n);
+		};
+		window.addEventListener("keydown", key);
+		return () => window.removeEventListener("keydown", key);
+	});
 	if (!frame)
 		return (
 			<div className="product-gallery">
@@ -125,7 +138,23 @@ export function ProductGallery({
 				}}
 			>
 				{frames.map(({ image }, index) => (
-					<div className="gallery-slide" key={image.url}>
+					<div
+						className="gallery-slide"
+						key={image.url}
+						// Laptops: the photo magnifies under the pointer (owner 04/11, SHEIN-style).
+						onPointerMove={(e) => {
+							if (e.pointerType !== "mouse") return;
+							const r = e.currentTarget.getBoundingClientRect();
+							e.currentTarget.style.setProperty(
+								"--zx",
+								`${((e.clientX - r.left) / r.width) * 100}%`,
+							);
+							e.currentTarget.style.setProperty(
+								"--zy",
+								`${((e.clientY - r.top) / r.height) * 100}%`,
+							);
+						}}
+					>
 						{failed.includes(image.url) ? (
 							<div className="gerr" role="status">
 								<Icon name="info" />
@@ -146,7 +175,7 @@ export function ProductGallery({
 									src={image.url}
 									alt={image.alt}
 									fill
-									sizes="(min-width:760px) 34vw, 100vw"
+									sizes="(min-width:1000px) 600px, 100vw"
 									priority={index === 0}
 									onError={() =>
 										setFailed((old) =>
@@ -174,6 +203,46 @@ export function ProductGallery({
 				))}
 			</div>
 			{many && (
+				<>
+					{/* Laptops (owner 04/11, option A): a strip of small photos beside one big photo, with arrows. */}
+					<div className="gal-thumbs" role="group" aria-label="Chọn ảnh">
+						{frames.map(({ image }, index) => (
+							<button
+								type="button"
+								key={image.url}
+								aria-label={`Ảnh ${index + 1}`}
+								aria-pressed={index === selected}
+								onClick={() => choose(index)}
+								// Owner 04/11: hovering a small photo shows it in the big one, no click needed.
+								onPointerEnter={(e) => {
+									if (e.pointerType === "mouse") choose(index);
+								}}
+							>
+								<Image src={image.url} alt="" fill sizes="72px" />
+							</button>
+						))}
+					</div>
+					<button
+						type="button"
+						className="gal-nav prev"
+						aria-label="Ảnh trước"
+						disabled={selected === 0}
+						onClick={() => choose(selected - 1)}
+					>
+						<Icon name="back" />
+					</button>
+					<button
+						type="button"
+						className="gal-nav next"
+						aria-label="Ảnh sau"
+						disabled={selected === frames.length - 1}
+						onClick={() => choose(selected + 1)}
+					>
+						<Icon name="right" />
+					</button>
+				</>
+			)}
+			{many && (
 				<div className="gal-dots gallery-dots" aria-hidden="true">
 					{frames.map(({ image }, index) => (
 						<i
@@ -190,6 +259,29 @@ export function ProductGallery({
 				returnFocusRef={zoomFocus}
 				variant="gallery"
 			>
+				{many && (
+					<>
+						{/* Big arrows on the photo's sides (owner 04/11), as well as the ones in the bar below. */}
+						<button
+							type="button"
+							className="znav prev"
+							aria-label="Ảnh trước"
+							onClick={() =>
+								choose(selected - 1 < 0 ? frames.length - 1 : selected - 1)
+							}
+						>
+							<Icon name="back" />
+						</button>
+						<button
+							type="button"
+							className="znav next"
+							aria-label="Ảnh sau"
+							onClick={() => choose((selected + 1) % frames.length)}
+						>
+							<Icon name="right" />
+						</button>
+					</>
+				)}
 				<div className={"zimg" + (magnified ? " big" : "")}>
 					<Image
 						src={frame.image.url}

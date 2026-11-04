@@ -9,7 +9,6 @@ import {
 } from "../features/catalog/variant-selection";
 import type { PublicProduct } from "../features/commerce/contracts";
 import Image from "./Photo";
-import { money } from "./ProductCard";
 export function CartItemEditor({
 	product,
 	line,
@@ -32,15 +31,14 @@ export function CartItemEditor({
 	const original = product.variants.find((v) => v.id === line.variantId);
 	const [color, setColor] = useState(original?.color ?? ""),
 		[size, setSize] = useState(original?.size ?? "");
-	const variant = resolveVariant(product.variants, color, size),
-		photo = product.galleryByColor[color]?.[0];
+	const variant = resolveVariant(product.variants, color, size);
 	const existing =
 		variant && variant.id !== line.variantId
 			? (lines.find((l) => l.variantId === variant.id)?.quantity ?? 0)
 			: 0;
 	const combined = line.quantity + existing,
 		available = variant?.available ?? 0;
-	// Lab variant sheet: the line (photo, name, price), colours, sizes, notes, then "Cập nhật giỏ hàng".
+	// Colours, sizes, notes, then "Cập nhật giỏ hàng" pinned at the bottom of the box.
 	const colors = Object.keys(product.galleryByColor);
 	const photos =
 		colors.length > 1 &&
@@ -49,25 +47,14 @@ export function CartItemEditor({
 			colors.length;
 	return (
 		<div className="cart-editor" aria-busy={busy}>
-			<div className="qh">
-				<span className="th">
-					{photo && <Image src={photo.url} alt={photo.alt} fill sizes="56px" />}
-				</span>
-				<span>
-					<b>{product.name}</b>
-					{original && (
-						<small>
-							{colorLabel(original.color)} · Size {original.size} · SL{" "}
-							{line.quantity}
-						</small>
-					)}
-					{variant && (
-						<span className="pr">
-							<span className="money">{money(variant.unitPrice)}</span>
-						</span>
-					)}
-				</span>
-			</div>
+			{/* Owner 04/11: a small box right by the button, only the choices — the cart line already shows the photo,
+			    name and price. The name stays for screen readers. */}
+			<p className="sr-only">
+				{product.name}
+				{original
+					? ` · đang chọn ${colorLabel(original.color)}, size ${original.size}`
+					: ""}
+			</p>
 			<div className="opt-h">
 				<span>
 					Màu sắc: <b>{colorLabel(color)}</b>

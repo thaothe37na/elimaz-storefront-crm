@@ -18,7 +18,7 @@ export function HomeProducts({
 	const scope = category ? categoryScope(categories, category) : null;
 	const selected = items
 		.filter((p) => !scope || scope.has(p.categoryId))
-		.slice(0, 8);
+		.slice(0, 12);
 	// Lab "Thiết kế mới": a tab per top-level category, eight newest models.
 	return (
 		<section className="sec wrapx home-new" aria-labelledby="home-new-heading">
@@ -45,7 +45,7 @@ export function HomeProducts({
 				))}
 			</div>
 			{selected.length ? (
-				<div className="grid g-top product-grid">
+				<div className="grid g-top product-grid rows-2">
 					{selected.map((p) => (
 						<ProductCard key={p.id} product={p} />
 					))}

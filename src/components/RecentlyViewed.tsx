@@ -2,9 +2,8 @@
 import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
 import { usePromotions, variantSale } from "../features/promotions/client";
-import Image from "./Photo";
 import { Price } from "./lab/Price";
-import { Shelf } from "./lab/Shelf";
+import Image from "./Photo";
 import Link from "./SmartLink";
 
 const KEY = "elimaz-recent-v1";
@@ -29,7 +28,7 @@ export function RecentlyViewed({ current }: { current: Entry }) {
 	useEffect(() => {
 		const current = { slug, variantId };
 		const previous = read().filter((x) => x.slug !== current.slug);
-		setEntries(previous.slice(0, 4));
+		setEntries(previous.slice(0, 6));
 		try {
 			localStorage.setItem(
 				KEY,
@@ -39,25 +38,50 @@ export function RecentlyViewed({ current }: { current: Entry }) {
 			/* Storage blocked: the list is a convenience only. */
 		}
 	}, [slug, variantId]);
+	const promotions = usePromotions();
 	const { items, status } = useProducts(entries.map((x) => x.variantId));
 	const products = entries
 		.map((x) => items.find((p) => p.slug === x.slug))
 		.filter((p): p is NonNullable<typeof p> => Boolean(p));
-	if (!entries.length || status !== "ready" || !products.length) return null;
+	// Owner 05/11: only once two other pieces were seen, as one compact row (photo, name, price) — not a second shelf
+	// of big cards under "Sản phẩm gợi ý".
+	if (status !== "ready" || products.length < 2) return null;
 	return (
 		<section
-			className="sec wrapx related-products"
+			className="sec wrapx related-products recent-compact"
 			aria-labelledby="recent-heading"
 		>
 			<div className="sec-h">
-				<div>
-					<span className="eyebrow">Bạn vừa xem</span>
-					<h2 className="h-disp" id="recent-heading">
-						Sản phẩm đã xem
-					</h2>
-				</div>
+				<h2 className="h-disp" id="recent-heading">
+					Bạn vừa xem
+				</h2>
 			</div>
-			<Shelf items={products} href="/san-pham" label="Xem thêm sản phẩm" />
+			<div className="rv-row">
+				{products.map((p) => {
+					const entry = entries.find((x) => x.slug === p.slug);
+					const v =
+						p.variants.find((x) => x.id === entry?.variantId) ?? p.variants[0];
+					const img =
+						(v && p.galleryByColor[v.color]?.[0]) ??
+						Object.values(p.galleryByColor)[0]?.[0];
+					const sale = v ? variantSale(promotions, v) : undefined;
+					return (
+						<Link
+							key={p.id}
+							className="rv"
+							href={`/san-pham/${p.slug}${v ? `?mau=${encodeURIComponent(v.color)}` : ""}`}
+						>
+							<span className="th">
+								{img && <Image src={img.url} alt="" fill sizes="80px" />}
+							</span>
+							<span className="rv-t">
+								<b>{p.name}</b>
+								{v && <Price price={v.unitPrice} sale={sale?.price} />}
+							</span>
+						</Link>
+					);
+				})}
+			</div>
 		</section>
 	);
 }
@@ -78,7 +102,7 @@ export function HomeResume() {
 	// Lab "Xem tiếp": small chips with photo, name and today's price.
 	return (
 		<nav className="resume wrapx home-resume" aria-label="Xem tiếp">
-			<span className="eyebrow">Xem tiếp</span>
+			<span className="eyebrow">Bạn vừa xem</span>
 			<div className="chips">
 				{products.map((p) => {
 					const entry = entries.find((x) => x.slug === p.slug);
@@ -95,7 +119,7 @@ export function HomeResume() {
 							href={`/san-pham/${p.slug}${v ? `?mau=${encodeURIComponent(v.color)}` : ""}`}
 						>
 							<span className="th">
-								{img && <Image src={img.url} alt="" fill sizes="40px" />}
+								{img && <Image src={img.url} alt="" fill sizes="96px" />}
 							</span>
 							<span>
 								<b>{p.name}</b>

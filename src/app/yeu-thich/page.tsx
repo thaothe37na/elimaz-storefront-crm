@@ -4,9 +4,6 @@ export const metadata = {
 	robots: { index: false, follow: false },
 };
 export default function Page() {
-	return (
-		<div className="narrow2">
-			<WishlistPage />
-		</div>
-	);
+	// Full page width like the lab's wishlist (the list grid sets its own frame and gutters).
+	return <WishlistPage />;
 }

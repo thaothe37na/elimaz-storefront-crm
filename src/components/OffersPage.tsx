@@ -170,8 +170,8 @@ export function OffersPage({ fallback }: { fallback: PublicProduct[] }) {
 						Đang tải sản phẩm…
 					</p>
 				) : (
-					<div className="grid product-grid">
-						{products.slice(0, 8).map((p) => (
+					<div className="grid product-grid rows-2">
+						{products.slice(0, 12).map((p) => (
 							<ProductCard key={p.id} product={p} />
 						))}
 					</div>

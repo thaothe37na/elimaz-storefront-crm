@@ -1,5 +1,5 @@
-import { Catalog } from "../../components/Catalog";
 import { redirect } from "next/navigation";
+import { Catalog } from "../../components/Catalog";
 import {
 	catalogFiltersFromSearch,
 	catalogSearch,
@@ -29,7 +29,14 @@ export default async function Page({
 		api = readCommerce(),
 		page = q
 			? catalogPage(api, filters)
-			: { items: [], total: 0, next: null, facets: [], specOptions: [] };
+			: {
+					items: [],
+					total: 0,
+					next: null,
+					facets: [],
+					specOptions: [],
+					colorImages: {},
+				};
 	return (
 		<Catalog
 			title={q ? "Kết quả cho “" + q + "”" : "Tìm sản phẩm"}
@@ -40,6 +47,7 @@ export default async function Page({
 			next={page.next}
 			total={page.total}
 			facets={page.facets}
+			colorImages={page.colorImages}
 			specOptions={page.specOptions}
 		/>
 	);

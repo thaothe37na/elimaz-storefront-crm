@@ -336,11 +336,27 @@ export function ProductDetails({
 								)}
 								{reviews.summary && reviews.summary.count > 0 && (
 									<a className="product-rating" href="#danh-gia">
-										<Icon name="star" />
-										{reviews.summary.average?.toLocaleString("vi-VN", {
-											maximumFractionDigits: 1,
-										})}{" "}
-										({reviews.summary.count} đánh giá)
+										{/* Owner 04/11: five stars, the score and the count, not one lone star. */}
+										<span className="stars" aria-hidden="true">
+											{[1, 2, 3, 4, 5].map((i) => (
+												<Icon
+													key={i}
+													name="star"
+													className={
+														i <= Math.round(reviews.summary?.average ?? 0)
+															? "ico"
+															: "ico off"
+													}
+												/>
+											))}
+										</span>
+										<b>
+											{reviews.summary.average?.toLocaleString("vi-VN", {
+												minimumFractionDigits: 1,
+												maximumFractionDigits: 1,
+											})}
+										</b>
+										<span className="cnt">{reviews.summary.count} đánh giá</span>
 									</a>
 								)}
 								{/* "Đã bán …" lives here, not on product cards (owner 28/10: the home looked crowded). */}
@@ -366,9 +382,19 @@ export function ProductDetails({
 						)}
 						{sale && price !== undefined && !unpriced && (
 							<div className="band-sale pdp-sale-band">
-								<b>{sale.kind === "campaign" ? "Ưu đãi" : "Flash sale"}</b>
-								<span>Tiết kiệm {money(price - sale.price)}</span>
-								{countdown && <span>{countdown.label}</span>}
+								<b>
+									<Icon name="gift" />
+									{sale.kind === "campaign" ? "Ưu đãi" : "Flash sale"}
+								</b>
+								<span className="save">
+									Tiết kiệm <strong>{money(price - sale.price)}</strong>
+								</span>
+								{countdown && (
+									<span className="left">
+										<Icon name="clock" />
+										{countdown.label}
+									</span>
+								)}
 							</div>
 						)}
 						<div className="variant-section">
@@ -378,32 +404,30 @@ export function ProductDetails({
 									<strong>{color ? colorLabel(color) : "Đang cập nhật"}</strong>
 								</p>
 							</div>
-							<div
-								className={photoChoices ? "colors" : "chips wrap color-choices"}
-								style={{ marginTop: 8 }}
-							>
+							{/* Owner 04/11: each colour is a small 3:4 photo of the piece in that colour with its name under it
+							    (a coloured dot when Nhanh has no photo for it); the chosen one has a dark frame. */}
+							<div className="colors pcolors">
 								{colors.map((c, i) => (
 									<button
 										key={c}
 										type="button"
-										className={photoChoices ? undefined : "chip"}
 										aria-label={"Chọn màu " + colorLabel(c)}
 										aria-pressed={color === c}
 										onClick={() => changeColor(c)}
 									>
-										{photoChoices && colorPhotos[i] ? (
-											<Image
-												src={colorPhotos[i].url}
-												alt=""
-												fill
-												sizes="56px"
-											/>
-										) : (
-											<>
+										<span className="ph">
+											{photoChoices && colorPhotos[i] ? (
+												<Image
+													src={colorPhotos[i].url}
+													alt=""
+													fill
+													sizes="64px"
+												/>
+											) : (
 												<i className="swatch-dot" style={swatchStyle(c)} />
-												{colorLabel(c)}
-											</>
-										)}
+											)}
+										</span>
+										<span className="nm">{colorLabel(c)}</span>
 									</button>
 								))}
 							</div>
@@ -547,7 +571,7 @@ export function ProductDetails({
 									disabled={disabled}
 									onClick={add}
 								>
-									{justAdded && <Icon name="check" />}
+									<Icon name={justAdded ? "check" : "bag"} />
 									{addLabel}
 								</button>
 								<button
@@ -612,11 +636,14 @@ export function ProductDetails({
 								<summary>
 									Thông tin sản phẩm <Icon name="down" />
 								</summary>
-								{product.description?.length
-									? product.description.map((line, i) => (
-											<p key={`${i}-${line.slice(0, 16)}`}>{line}</p>
-										))
-									: null}
+								{/* Owner 04/11: Nhanh's description lines read as a short list of points, not loose paragraphs. */}
+								{product.description?.length ? (
+									<ul className="pdesc-list">
+										{product.description.map((line, i) => (
+											<li key={`${i}-${line.slice(0, 16)}`}>{line}</li>
+										))}
+									</ul>
+								) : null}
 								<dl className="spec">
 									<div>
 										<dt>Thương hiệu</dt>
@@ -677,35 +704,29 @@ export function ProductDetails({
 										<dd>{sizes.join(" / ") || "Đang cập nhật"}</dd>
 									</div>
 								</dl>
-								<details className="acc sub product-care-disclosure">
-									<summary>
-										Chất liệu & hướng dẫn bảo quản <Icon name="down" />
-									</summary>
-									{content?.material || content?.care?.length ? (
-										<>
-											{content.material && (
-												<p>
-													<b>Chất liệu:</b> {content.material}
-												</p>
-											)}
-											{content.care?.length ? (
-												<p>
-													{content.care.map((line, i) => (
-														<Fragment key={line}>
-															{i > 0 && <br />}
-															{line}
-														</Fragment>
-													))}
-												</p>
-											) : null}
-										</>
-									) : (
-										<p>
-											Thông tin chất liệu của mẫu đang được cập nhật. Liên hệ
-											ELIMAZ để được tư vấn chất liệu và bảo quản.
-										</p>
-									)}
-								</details>
+								{/* Owner 04/11: shown only when Nhanh has material or care lines (no "đang cập nhật" filler). */}
+								{content?.material || content?.care?.length ? (
+									<details className="acc sub product-care-disclosure">
+										<summary>
+											Chất liệu & hướng dẫn bảo quản <Icon name="down" />
+										</summary>
+										{content.material && (
+											<p>
+												<b>Chất liệu:</b> {content.material}
+											</p>
+										)}
+										{content.care?.length ? (
+											<p>
+												{content.care.map((line, i) => (
+													<Fragment key={line}>
+														{i > 0 && <br />}
+														{line}
+													</Fragment>
+												))}
+											</p>
+										) : null}
+									</details>
+								) : null}
 							</details>
 							<details className="acc">
 								<summary>
@@ -733,18 +754,30 @@ export function ProductDetails({
 								<summary>
 									Hướng dẫn mua hàng và hỗ trợ <Icon name="down" />
 								</summary>
-								<p>
-									<b>Đặt hàng và xác nhận.</b> Chọn màu, kích cỡ, thêm vào giỏ
-									và gửi thông tin nhận hàng. Kiểm tra phí theo địa chỉ và dịch
-									vụ trước khi đặt.
-									<br />
-									<b>Theo dõi đơn hàng.</b> Dùng liên kết được cấp sau khi tiếp
-									nhận đơn. Nếu cần hỗ trợ, nhắn {support.label}.
-									<br />
-									<b>Yêu cầu đổi sản phẩm.</b> Gửi mã đơn, sản phẩm và nhu cầu
-									hỗ trợ. Nhân viên kiểm tra điều kiện trước khi xác nhận phương
-									án.
-								</p>
+								{/* Owner 04/11 "trình bày đẹp": three numbered steps instead of one run-on paragraph. */}
+								<ol className="help-steps">
+									<li>
+										<b>Đặt hàng và xác nhận</b>
+										<span>
+											Chọn màu, kích cỡ, thêm vào giỏ và gửi thông tin nhận hàng.
+											Kiểm tra phí theo địa chỉ và dịch vụ trước khi đặt.
+										</span>
+									</li>
+									<li>
+										<b>Theo dõi đơn hàng</b>
+										<span>
+											Dùng liên kết được cấp sau khi tiếp nhận đơn. Nếu cần hỗ trợ,
+											nhắn {support.label}.
+										</span>
+									</li>
+									<li>
+										<b>Yêu cầu đổi sản phẩm</b>
+										<span>
+											Gửi mã đơn, sản phẩm và nhu cầu hỗ trợ. Nhân viên kiểm tra
+											điều kiện trước khi xác nhận phương án.
+										</span>
+									</li>
+								</ol>
 							</details>
 						</div>
 					</section>
@@ -765,19 +798,32 @@ export function ProductDetails({
 				>
 					<Icon name="chat" />
 				</a>
+				{/* Laptops (owner 04/11): a small photo, the name on one line, and the price with the chosen size under it. */}
+				<span className="dk-th" aria-hidden="true">
+					{product.galleryByColor[color]?.[0] && (
+						<Image
+							src={product.galleryByColor[color][0].url}
+							alt=""
+							fill
+							sizes="44px"
+						/>
+					)}
+				</span>
 				<div className="dk-i">
 					<span className="dk-n">{product.name}</span>
-					<small>
-						{size ? `${colorLabel(color)} · Size ${size}` : "Chưa chọn size"}
-					</small>
-					{price !== undefined &&
-						(unpriced ? (
-							<b className="money">Chưa mở bán</b>
-						) : (
-							<b className={"money" + (sale ? " sale" : "")}>
-								{money((sale?.price ?? price) * quantity)}
-							</b>
-						))}
+					<span className="dk-meta">
+						{price !== undefined &&
+							(unpriced ? (
+								<b className="money">Chưa mở bán</b>
+							) : (
+								<b className={"money" + (sale ? " sale" : "")}>
+									{money((sale?.price ?? price) * quantity)}
+								</b>
+							))}
+						<small>
+							{size ? `${colorLabel(color)} · Size ${size}` : "Chưa chọn size"}
+						</small>
+					</span>
 				</div>
 				<button
 					className={
@@ -788,6 +834,7 @@ export function ProductDetails({
 					onClick={add}
 					disabled={disabled}
 				>
+					<Icon name={justAdded ? "check" : "bag"} />
 					<span className="dock-add-text">
 						{unpriced
 							? "Chưa mở bán"

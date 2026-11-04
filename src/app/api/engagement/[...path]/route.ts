@@ -6,6 +6,10 @@ import {
 	EngagementError,
 	readEngagement,
 } from "../../../../server/engagement/store";
+import {
+	FeedbackError,
+	readFeedback,
+} from "../../../../server/feedback/store";
 import { promoFlags } from "../../../../server/promotions/source";
 import { PayloadTooLarge, readCapped } from "../../../../server/security/body";
 import { clientKey } from "../../../../server/security/client-ip";
@@ -84,6 +88,27 @@ async function handle(request: Request, path: string[]) {
 			return json({ data: store.unsubscribe(String(body?.token ?? "")) });
 		}
 	}
+	// "Góp ý cho ELIMAZ" (owner 05/11): anyone may send; the human check, a hidden honeypot field and at most 5 per
+	// hour per client keep it clean. Stored for staff in the admin; nothing goes to Nhanh.
+	if (resource === "feedback" && method === "POST" && !id) {
+		if (!(await verifyHuman(request)))
+			throw new EngagementError("HUMAN_CHECK_FAILED", 403);
+		try {
+			return json(
+				{
+					data: readFeedback().submit(await readBody(request), {
+						client: clientKey(request.headers),
+						device: request.headers.get("user-agent") ?? undefined,
+					}),
+				},
+				201,
+			);
+		} catch (e) {
+			if (e instanceof FeedbackError)
+				throw new EngagementError(e.code, e.status);
+			throw e;
+		}
+	}
 	// "Hủy nhận quà sinh nhật" link in the gift email (server/birthday).
 	if (resource === "birthday" && method === "POST" && id === "stop") {
 		const body = (await readBody(request)) as { token?: unknown };
@@ -95,16 +120,22 @@ async function handle(request: Request, path: string[]) {
 		// Public display data only; quote/checkout recompute everything server-side.
 		const flags = promoFlags(),
 			now = Date.now();
-		const programs = flags.flash
-			? // Display only: an unavailable source shows no flash prices rather than failing the page.
-				await (async () =>
-					readCommerce().promotions().flashPrograms(now))().catch(() => [])
-			: [];
+		const programs = [
+			// Owner 04/11: a campaign made in the admin ("Flash sale 11.11") is an offer program too: it drives the
+			// home offer strip and the offers page, soonest ending first.
+			...readCommerce().campaignOffers(now),
+			...(flags.flash
+				? // Display only: an unavailable source shows no flash prices rather than failing the page.
+					await (async () =>
+						readCommerce().promotions().flashPrograms(now))().catch(() => [])
+				: []),
+		];
 		return json({
 			data: {
 				flags: {
 					voucher: flags.voucher,
-					flash: flags.flash,
+					// "Offer programs on": Nhanh flash price lists or admin campaigns.
+					flash: flags.flash || !!flags.campaigns,
 					loyalty: flags.loyalty,
 				},
 				now: new Date(now).toISOString(),

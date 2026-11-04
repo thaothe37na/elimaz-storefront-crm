@@ -30,6 +30,11 @@ export const lookSchema = z
 		name: z.string().trim().min(1).max(28),
 		/** Headline under it; blank = the pieces' names. */
 		title: text(60),
+		/** Owner 04/11 (option A): the occasion as a moment, "Sáng thứ Hai, họp quan trọng — mặc gì để tự tin?";
+		 * blank = "Mặc gì cho <occasion>?". Written by staff, never generated. */
+		headline: text(90),
+		/** One or two sentences on why this look suits the moment; blank = not shown. Written by staff. */
+		story: text(220),
 		items: z.array(lookItemSchema).min(1).max(MAX_LOOK_ITEMS),
 		/** One of the pieces' Nhanh photos (its URL as the catalogue gives it). */
 		photo: z.string().trim().min(1).max(500),
@@ -67,12 +72,14 @@ export type ResolvedLook = {
 	id: string;
 	name: string;
 	title: string;
+	headline?: string;
+	story?: string;
 	photo: { url: string; alt: string };
 	model?: string;
 	items: ResolvedLookItem[];
 	/**
-	 * The occasion's other products, newest first: the first PICKS fill "Cùng dịp này" in the panel, the rest the
-	 * "Thêm lựa chọn cho dịp này" rail. Filled up to PICKS with other products on sale when the categories run short.
+	 * The occasion's best sellers (last 30 days), most sold first: "Bán chạy cho dịp này" under the look. Empty when
+	 * fewer than PICKS of them sold.
 	 */
 	more: PublicProduct[];
 };
@@ -122,7 +129,7 @@ export function modelLine(height?: number, size?: string) {
 	if (size) return `Mẫu mặc size ${size}`;
 	return undefined;
 }
-const MORE = 12;
+const MORE = 7;
 /** "Cùng dịp này" in the look panel: one full row on a laptop, two rows of two on a phone. */
 export const PICKS = 4;
 
@@ -185,15 +192,12 @@ export function explainLooks(looks: Look[], ctx: Context): LookExplained[] {
 		const matched = products.filter(
 			(p) => wanted.includes(p.categoryId) && buyable(p),
 		);
-		// "Cùng dịp này" always shows a full row of PICKS (owner 04/11: "luôn luôn phải có data"): when the occasion's
-		// categories run short, other products on sale fill it, and only as many as the row needs.
-		const fill =
-			matched.length < PICKS
-				? products
-						.filter((p) => !wanted.includes(p.categoryId) && buyable(p))
-						.slice(0, PICKS - matched.length)
-				: [];
-		const more = [...matched, ...fill].slice(0, MORE);
+		// "Bán chạy cho dịp này" (owner 04/11, replaces "Cùng dịp này"): the occasion's best sellers of the last 30 days,
+		// newest first on a tie; no filling with other products, and nothing when fewer than PICKS sell.
+		const ranked = matched
+			.filter((p) => (p.soldRecently ?? 0) > 0)
+			.sort((x, y) => (y.soldRecently ?? 0) - (x.soldRecently ?? 0));
+		const more = ranked.length >= PICKS ? ranked.slice(0, MORE) : [];
 		const model = modelLine(l.modelHeight, l.modelSize || undefined);
 		return {
 			id: l.id,
@@ -202,6 +206,8 @@ export function explainLooks(looks: Look[], ctx: Context): LookExplained[] {
 				id: l.id,
 				name: l.name,
 				title: l.title || auto,
+				...(l.headline ? { headline: l.headline } : {}),
+				...(l.story ? { story: l.story } : {}),
 				photo: { url: photo.url, alt: `${l.name}: ${l.title || auto}` },
 				...(model ? { model } : {}),
 				items,

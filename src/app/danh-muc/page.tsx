@@ -43,7 +43,7 @@ export default function Page() {
 				<h1 className="h-disp">Khám phá ELIMAZ</h1>
 			</div>
 			{sections.length ? (
-				sections.map((c) => {
+				sections.map((c, n) => {
 					const href = "/san-pham?categoryId=" + encodeURIComponent(c.id);
 					const kids = c.children.filter((x) => !x.soon).map((x) => x.name);
 					return (
@@ -64,9 +64,10 @@ export default function Page() {
 								<Link href={href}>Xem danh mục</Link>
 							</div>
 							<Shelf
-								items={c.products.slice(0, 4)}
+								items={c.products.slice(0, 6)}
 								href={href}
 								label={"Xem tất cả " + c.name}
+								priority={n === 0 ? 2 : 0}
 							/>
 						</section>
 					);

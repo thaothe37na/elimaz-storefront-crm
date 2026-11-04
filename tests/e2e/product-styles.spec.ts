@@ -55,7 +55,7 @@ for (const width of [390, 1440]) {
 		// Filters: an attribute is offered once it has two values; one value narrows nothing.
 		await page.goto("/san-pham");
 		await page
-			.getByRole("button", { name: "Lọc sản phẩm", exact: true })
+			.getByRole("button", { name: "Bộ lọc sản phẩm", exact: true })
 			.click();
 		const sheet = page.getByRole("dialog", { name: "Bộ lọc" });
 		for (const name of ["Chất liệu", "Form dáng", "Họa tiết"])
@@ -85,7 +85,7 @@ for (const width of [390, 1440]) {
 		// Inside one category only that category's values are offered.
 		await page.goto("/san-pham?categoryId=test-skirts");
 		await page
-			.getByRole("button", { name: "Lọc sản phẩm", exact: true })
+			.getByRole("button", { name: "Bộ lọc sản phẩm", exact: true })
 			.click();
 		const skirtSheet = page.getByRole("dialog", { name: "Bộ lọc" });
 		const skirtMaterials = skirtSheet.getByRole("group", { name: "Chất liệu" });

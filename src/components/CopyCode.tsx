@@ -12,7 +12,7 @@ export function CopyCode({ code }: { code: string }) {
 		<button
 			type="button"
 			className="copy copy-code"
-			aria-label={`Sao chép mã sản phẩm ${code}`}
+			aria-label={`Mã: ${code}, sao chép`}
 			title="Sao chép mã"
 			onClick={async (e) => {
 				const target = e.currentTarget.querySelector("b");

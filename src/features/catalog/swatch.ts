@@ -7,6 +7,10 @@ import type { CSSProperties } from "react";
  */
 const compound: Record<string, string> = {
 	"xanh than": "#1f2a44",
+	// Owner 04/11: navy reads as the near-black navy of the garment, like "xanh than", not the generic blue.
+	// "xanh lavy" is how several navy sets are typed in Nhanh.
+	"xanh navy": "#1f2a44",
+	"xanh lavy": "#1f2a44",
 	"xanh rêu": "#5b6b3a",
 	"xanh cốm": "#9cc58a",
 	"xanh ngọc": "#3aa29a",

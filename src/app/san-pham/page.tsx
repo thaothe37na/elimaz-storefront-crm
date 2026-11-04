@@ -1,11 +1,11 @@
-import { Catalog } from "../../components/Catalog";
 import { redirect } from "next/navigation";
+import { Catalog } from "../../components/Catalog";
+import { collectionName } from "../../features/catalog/collections";
 import {
 	catalogFiltersFromSearch,
 	catalogSearch,
 	hasLegacyParams,
 } from "../../features/catalog/filters";
-import { collectionName } from "../../features/catalog/collections";
 import { catalogPage } from "../../server/commerce/catalog-page";
 import { readCommerce } from "../../server/commerce/read";
 export const metadata = { title: "Sản phẩm" };
@@ -44,6 +44,7 @@ export default async function Page({
 			next={page.next}
 			total={page.total}
 			facets={page.facets}
+			colorImages={page.colorImages}
 			specOptions={page.specOptions}
 		/>
 	);

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useCart } from "../features/cart/store";
 import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
@@ -71,7 +72,8 @@ export function AddedToast({
 		return () => window.removeEventListener("keydown", key);
 	}, [onClose]);
 	// Lab "Thanh lịch tối giản" toast (ftoast): under the header, no overlay.
-	return (
+	// Rendered on <body> (owner 05/11): inside a moving or clipped card (Flash sale) a fixed box was cut off.
+	return createPortal(
 		<section
 			className="ftoast added-toast"
 			onPointerEnter={() => setPaused(true)}
@@ -117,26 +119,26 @@ export function AddedToast({
 					)}
 				</span>
 			</div>
+			{/* Owner 04/11: one quiet line, no bar and no lone tick. */}
 			{freeShipThreshold && complete && (
-				<div className="tt-s added-toast-ship">
+				<p
+					className={
+						"tt-s added-toast-ship" +
+						(subtotal >= freeShipThreshold ? " ok" : "")
+					}
+				>
+					<Icon name="truck" />
 					{subtotal >= freeShipThreshold ? (
-						<>
-							<Icon name="check" /> Đơn của bạn được miễn phí giao hàng
-						</>
+						<span>
+							Đơn đã được <b>miễn phí giao hàng</b>
+						</span>
 					) : (
-						<>
+						<span>
 							Mua thêm <b>{money(freeShipThreshold - subtotal)}</b> để được miễn
 							phí giao hàng
-						</>
+						</span>
 					)}
-					<div className="b" aria-hidden="true">
-						<i
-							style={{
-								width: `${Math.min(100, (subtotal / freeShipThreshold) * 100)}%`,
-							}}
-						/>
-					</div>
-				</div>
+				</p>
 			)}
 			<div className="tt-a">
 				<Link href="/gio-hang" className="btn btn-line" onClick={onClose}>
@@ -151,6 +153,7 @@ export function AddedToast({
 				aria-hidden="true"
 				style={{ animationPlayState: paused ? "paused" : "running" }}
 			/>
-		</section>
+		</section>,
+		document.body,
 	);
 }
