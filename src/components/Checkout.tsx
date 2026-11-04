@@ -16,6 +16,7 @@ import {
 	checkoutResultSchema,
 	type Quote,
 	quoteSchema,
+	receiverSchema,
 	recipientSchema,
 	type ShippingOption,
 	shippingOptionsSchema,
@@ -79,6 +80,10 @@ const draftSchema = z.object({
 		})
 		.partial(),
 	note: z.string().max(500).optional(),
+	other: z.boolean().optional(),
+	receiver: z
+		.object({ name: z.string().max(100), mobile: z.string().max(14) })
+		.optional(),
 });
 export function Checkout({
 	freeShipThreshold,
@@ -100,7 +105,9 @@ export function Checkout({
 							new Set(),
 							(id) =>
 								!items.some((p) =>
-									p.variants.some((v) => v.id === id && v.available > 0),
+									p.variants.some(
+										(v) => v.id === id && v.available > 0 && v.unitPrice > 0,
+									),
 								),
 						)
 					: ticked,
@@ -119,6 +126,9 @@ export function Checkout({
 			locationVersion: "v2" as const,
 		}),
 		[note, setNote] = useState(""),
+		// "Giao cho người khác nhận" (lab): who receives the parcel when it is not the buyer.
+		[other, setOther] = useState(false),
+		[receiver, setReceiver] = useState({ name: "", mobile: "" }),
 		[options, setOptions] = useState<ShippingOption[]>([]),
 		[selected, setSelected] = useState(""),
 		[quote, setQuote] = useState<Quote | null>(null),
@@ -167,6 +177,8 @@ export function Checkout({
 			if (parsed.success) {
 				setRecipient((r) => ({ ...r, ...parsed.data.recipient }));
 				setNote(parsed.data.note ?? "");
+				setOther(parsed.data.other ?? false);
+				if (parsed.data.receiver) setReceiver(parsed.data.receiver);
 			}
 		} catch {
 			/* No usable draft: start empty. */
@@ -175,11 +187,14 @@ export function Checkout({
 	useEffect(() => {
 		if (!hydrated) return;
 		try {
-			sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ recipient, note }));
+			sessionStorage.setItem(
+				DRAFT_KEY,
+				JSON.stringify({ recipient, note, other, receiver }),
+			);
 		} catch {
 			/* Storage blocked: the form still works, it just is not kept. */
 		}
-	}, [hydrated, recipient, note]);
+	}, [hydrated, recipient, note, other, receiver]);
 	// "Dự kiến nhận hàng" for the chosen province (approved 2026-10-24), from the shop's real delivery times.
 	const [estimate, setEstimate] = useState<DeliveryEstimateValue>(null);
 	useEffect(() => {
@@ -222,7 +237,14 @@ export function Checkout({
 	// Email is optional: an empty box is left out of the request.
 	const { email, ...required } = recipient;
 	const sent = email.trim() ? { ...required, email: email.trim() } : required;
-	const bodyKey = JSON.stringify({ lines: cart, recipient: sent });
+	// The receiver travels with the quote once it is complete; the order is created from that quote.
+	const receiverSent = { name: receiver.name.trim(), mobile: receiver.mobile };
+	const receiverValid = receiverSchema.safeParse(receiverSent).success;
+	const bodyKey = JSON.stringify({
+		lines: cart,
+		recipient: sent,
+		...(other && receiverValid ? { receiver: receiverSent } : {}),
+	});
 	const recipientValid = recipientSchema.safeParse(sent).success;
 	// The fee depends only on the cart and the destination: options load as soon as city and ward are chosen,
 	// before the shopper types a name or phone number.
@@ -570,7 +592,8 @@ export function Checkout({
 	const totalValue =
 		payable != null ? payable : merchandise - (couponAmount ?? 0) + (fee ?? 0);
 	const fieldErrors = {
-		name: recipient.name.trim().length < 2 ? "Nhập tên người nhận." : undefined,
+		name:
+			recipient.name.trim().length < 2 ? "Nhập họ tên người đặt." : undefined,
 		mobile: !/^0\d{9}$/.test(recipient.mobile)
 			? "Số điện thoại chưa hợp lệ."
 			: undefined,
@@ -583,6 +606,14 @@ export function Checkout({
 			email.trim() &&
 			!recipientSchema.shape.email.safeParse(email.trim()).success
 				? "Email chưa đúng định dạng."
+				: undefined,
+		receiverName:
+			other && receiver.name.trim().length < 2
+				? "Nhập tên người nhận."
+				: undefined,
+		receiverMobile:
+			other && !/^0\d{9}$/.test(receiver.mobile)
+				? "Số điện thoại người nhận chưa hợp lệ."
 				: undefined,
 	};
 	const addressReady = recipient.cityId > 0 && recipient.wardId > 0;
@@ -1076,7 +1107,7 @@ export function Checkout({
 						)}
 						<section className="fsec">
 							<h2>
-								<i>01</i>Thông tin người nhận
+								<i>01</i>Người đặt hàng
 							</h2>
 							<div className="two">
 								<FormField
@@ -1117,6 +1148,71 @@ export function Checkout({
 								maxLength={200}
 								error={showErrors ? fieldErrors.email : undefined}
 							/>
+							<div className={"other" + (other ? " on" : "")}>
+								<label className="chk">
+									<input
+										type="checkbox"
+										checked={other}
+										onChange={(e) => {
+											setOther(e.target.checked);
+											if (e.target.checked)
+												requestAnimationFrame(() =>
+													document.getElementById("receiverName")?.focus({
+														preventScroll: true,
+													}),
+												);
+										}}
+									/>{" "}
+									<span>
+										<b>Giao cho người khác nhận</b>
+										<small>
+											{other
+												? "ELIMAZ xác nhận đơn với bạn, gọi người nhận khi giao."
+												: "Mua tặng hoặc nhờ người nhà nhận giúp."}
+										</small>
+									</span>
+								</label>
+								{other && (
+									<div className="two">
+										<FormField
+											id="receiverName"
+											label="Họ tên người nhận"
+											placeholder="Ví dụ: Trần Thu Hà"
+											value={receiver.name}
+											onChange={(e) =>
+												setReceiver((r) => ({ ...r, name: e.target.value }))
+											}
+											required
+											minLength={2}
+											maxLength={100}
+											autoComplete="off"
+											error={showErrors ? fieldErrors.receiverName : undefined}
+										/>
+										<FormField
+											id="receiverMobile"
+											label="Số điện thoại người nhận"
+											placeholder="Shipper gọi số này"
+											type="tel"
+											value={receiver.mobile}
+											onChange={(e) =>
+												setReceiver((r) => ({
+													...r,
+													mobile: e.target.value
+														.replace(/\s/g, "")
+														.replace(/^\+84/, "0"),
+												}))
+											}
+											required
+											inputMode="tel"
+											autoComplete="off"
+											maxLength={14}
+											error={
+												showErrors ? fieldErrors.receiverMobile : undefined
+											}
+										/>
+									</div>
+								)}
+							</div>
 						</section>
 						<section className="fsec">
 							<h2>

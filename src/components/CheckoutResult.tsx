@@ -203,11 +203,27 @@ export function CheckoutResult() {
 								<summary>
 									Thông tin người nhận <Icon name="down" />
 								</summary>
-								<p className="result-detail">
-									{order.recipient.name} · {order.recipient.mobile}
-									<br />
-									{order.recipient.address}
-								</p>
+								{order.receiver ? (
+									// Lab result: buyer, receiver and address when the parcel goes to someone else.
+									<dl className="who result-detail">
+										<dt>Người đặt</dt>
+										<dd>
+											{order.recipient.name} · {order.recipient.mobile}
+										</dd>
+										<dt>Người nhận</dt>
+										<dd>
+											{order.receiver.name} · {order.receiver.mobile}
+										</dd>
+										<dt>Địa chỉ</dt>
+										<dd>{order.recipient.address}</dd>
+									</dl>
+								) : (
+									<p className="result-detail">
+										{order.recipient.name} · {order.recipient.mobile}
+										<br />
+										{order.recipient.address}
+									</p>
+								)}
 							</details>
 						)}
 						<div className="row2">

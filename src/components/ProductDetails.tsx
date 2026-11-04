@@ -273,16 +273,24 @@ export function ProductDetails({
 		colors.length > 0 &&
 		colorPhotos.every(Boolean) &&
 		new Set(colorPhotos.map((p) => p?.url)).size === colors.length;
+	// A colour with no price yet in Nhanh (0 ₫) is shown but not sold (owner 04/11), as the lab card reads it.
+	const unpriced = price !== undefined && price <= 0;
 	const disabled =
-		adding || buying || !product.variants.length || variant?.available === 0;
+		adding ||
+		buying ||
+		!product.variants.length ||
+		variant?.available === 0 ||
+		unpriced;
 	const soldOutSize = variant?.available === 0;
-	const addLabel = soldOutSize
-		? "Tạm hết size"
-		: adding
-			? "Đang thêm…"
-			: justAdded
-				? "Đã thêm vào giỏ"
-				: "Thêm vào giỏ";
+	const addLabel = unpriced
+		? "Chưa mở bán"
+		: soldOutSize
+			? "Tạm hết size"
+			: adding
+				? "Đang thêm…"
+				: justAdded
+					? "Đã thêm vào giỏ"
+					: "Thêm vào giỏ";
 	const off = sale && price !== undefined ? percentOff(price, sale.price) : 0;
 	// Lab "Thanh lịch tối giản" product page (productFull): photos beside the details; the phone buy bar slides in once
 	// the buy buttons scroll away.
@@ -344,7 +352,12 @@ export function ProductDetails({
 								)}
 							</div>
 						</div>
-						{price !== undefined && (
+						{unpriced && (
+							<div className="price product-price">
+								<span className="muted">Chưa mở bán</span>
+							</div>
+						)}
+						{price !== undefined && !unpriced && (
 							<div
 								className={"price product-price" + (sale ? " sale-price" : "")}
 							>
@@ -352,7 +365,7 @@ export function ProductDetails({
 								{off > 0 && <span className="pct discount-pill">−{off}%</span>}
 							</div>
 						)}
-						{sale && price !== undefined && (
+						{sale && price !== undefined && !unpriced && (
 							<div className="band-sale pdp-sale-band">
 								<b>{sale.kind === "campaign" ? "Ưu đãi" : "Flash sale"}</b>
 								<span>Tiết kiệm {money(price - sale.price)}</span>
@@ -758,11 +771,14 @@ export function ProductDetails({
 					<small>
 						{size ? `${colorLabel(color)} · Size ${size}` : "Chưa chọn size"}
 					</small>
-					{price !== undefined && (
-						<b className={"money" + (sale ? " sale" : "")}>
-							{money((sale?.price ?? price) * quantity)}
-						</b>
-					)}
+					{price !== undefined &&
+						(unpriced ? (
+							<b className="money">Chưa mở bán</b>
+						) : (
+							<b className={"money" + (sale ? " sale" : "")}>
+								{money((sale?.price ?? price) * quantity)}
+							</b>
+						))}
 				</div>
 				<button
 					className={
@@ -774,13 +790,15 @@ export function ProductDetails({
 					disabled={disabled}
 				>
 					<span className="dock-add-text">
-						{soldOutSize
-							? "Tạm hết size"
-							: adding
-								? "Đang thêm…"
-								: justAdded
-									? "Đã thêm"
-									: "Thêm vào giỏ"}
+						{unpriced
+							? "Chưa mở bán"
+							: soldOutSize
+								? "Tạm hết size"
+								: adding
+									? "Đang thêm…"
+									: justAdded
+										? "Đã thêm"
+										: "Thêm vào giỏ"}
 					</span>
 				</button>
 				<button

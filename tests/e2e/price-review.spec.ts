@@ -177,3 +177,30 @@ test("an inaccessible pending request keeps the same key instead of opening a fr
 		),
 	).not.toBeNull();
 });
+test("a cart line without a price yet (0 ₫ in Nhanh) waits under Chưa mở bán and cannot be ordered", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.route("**/commerce/v1/cart-products?*", async (route) => {
+		const response = await route.fetch(),
+			body = await response.json();
+		for (const p of body.data.items)
+			for (const v of p.variants)
+				if (v.id === "test-skirt-navy-xl") v.unitPrice = 0;
+		await route.fulfill({ response, json: body });
+	});
+	await page.goto("/");
+	await page.evaluate(() =>
+		localStorage.setItem(
+			"elimaz-cart-v1",
+			JSON.stringify({
+				version: 1,
+				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+			}),
+		),
+	);
+	await page.goto("/gio-hang");
+	await expect(page.getByText("Chưa mở bán (1)")).toBeVisible();
+	await expect(page.locator(".cart-alert")).toContainText("Chưa mở bán.");
+	await expect(page.getByRole("link", { name: /^Đặt hàng/ })).toHaveCount(0);
+});

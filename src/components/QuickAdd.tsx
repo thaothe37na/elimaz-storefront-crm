@@ -271,14 +271,18 @@ export function QuickAdd({
 							<button
 								type="button"
 								className="btn btn-buy wide button buy"
-								disabled={!variant?.available || busy}
+								disabled={
+									!variant?.available || busy || (variant?.unitPrice ?? 1) <= 0
+								}
 								onClick={() => variant && void add(variant.id)}
 							>
 								{busy
 									? "Đang thêm…"
-									: variant
-										? `Thêm vào giỏ hàng${price !== undefined ? " · " + money(price) : ""}`
-										: "Chọn size để thêm"}
+									: variant && variant.unitPrice <= 0
+										? "Chưa mở bán"
+										: variant
+											? `Thêm vào giỏ hàng${price !== undefined ? " · " + money(price) : ""}`
+											: "Chọn size để thêm"}
 							</button>
 						</footer>
 					</Primitive.Content>

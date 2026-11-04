@@ -63,6 +63,51 @@ test("guest selects location and carrier, submits once and sees uncollected orde
 		),
 	).toEqual([]);
 });
+for (const width of [390, 1366])
+	test(`someone else receives the parcel: two boxes, checked, shown on the result at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await cart(page);
+		await expect(
+			page.getByRole("heading", { name: /Người đặt hàng/ }),
+		).toBeVisible();
+		await recipient(page);
+		// Lab: the box opens under the buyer's details and focuses the receiver's name.
+		await page
+			.getByRole("checkbox", { name: /Giao cho người khác nhận/ })
+			.check();
+		await expect(page.getByLabel("Họ tên người nhận")).toBeFocused();
+		await expect(
+			page.getByText("ELIMAZ xác nhận đơn với bạn, gọi người nhận khi giao."),
+		).toBeVisible();
+		await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+		// Empty receiver: the order is not sent and both receiver fields say why.
+		const order = page
+			.locator(".order-dock")
+			.getByRole("button", { name: "Đặt hàng", exact: true });
+		await expect(order).toBeEnabled();
+		await page
+			.locator("#checkout-form")
+			.evaluate((form: HTMLFormElement) => form.requestSubmit());
+		await expect(page.getByText("Nhập tên người nhận.")).toBeVisible();
+		await expect(
+			page.getByText("Số điện thoại người nhận chưa hợp lệ."),
+		).toBeVisible();
+		await expect(page).toHaveURL(/dat-hang/);
+		await page.getByLabel("Họ tên người nhận").fill("Trần Thu Hà");
+		await page.getByLabel("Số điện thoại người nhận").fill("0912 345 678");
+		await expect(order).toBeEnabled();
+		await order.scrollIntoViewIfNeeded();
+		await order.click();
+		await expect(page).toHaveURL(/ket-qua-dat-hang/);
+		await page.getByText("Thông tin người nhận", { exact: true }).click();
+		const who = page.locator("dl.who");
+		await expect(who).toContainText("Người đặt");
+		await expect(who).toContainText("Khách thử checkout · 0900000000");
+		await expect(who).toContainText("Trần Thu Hà · 0912345678");
+		await expect(who).toContainText("Địa chỉ thử nghiệm");
+	});
 test("a copied result link opened in another browser says so instead of a lost connection", async ({
 	page,
 	browser,

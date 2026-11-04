@@ -133,6 +133,41 @@ describe("fixture API contract", () => {
 			}),
 		).rejects.toThrow(/INVALID_INPUT/);
 	});
+	it("keeps the receiver on the quote and the order, and checks its phone", async () => {
+		const api = await setup();
+		const lines = [{ variantId: "test-skirt-navy-xl", quantity: 1 }];
+		const choices = await api.shippingOptions(owner, { lines, recipient });
+		const receiver = { name: "Trần Thu Hà", mobile: "0912345678" };
+		const q = await api.quote(owner, {
+			lines,
+			recipient,
+			receiver,
+			shippingOptionRef: choices.options[0].ref,
+		});
+		expect(q.receiver).toEqual(receiver);
+		const done = await api.checkout(owner, {
+			quoteId: q.id,
+			quoteVersion: q.version,
+			idempotencyKey: "checkout-receiver-1234",
+		});
+		expect((await api.order(owner, done.orderRef!)).receiver).toEqual(receiver);
+		await expect(
+			api.quote(owner, {
+				lines,
+				recipient,
+				receiver: { name: "Hà", mobile: "0912" },
+				shippingOptionRef: choices.options[0].ref,
+			}),
+		).rejects.toThrow(/INVALID_INPUT/);
+	});
+	it("never prices a model without a price yet (0 ₫ in Nhanh)", async () => {
+		const api = createCommerce({
+			...config,
+			dataDir: await mkdtemp(join(tmpdir(), "elimaz-zero-")),
+			fixturePrices: { "test-skirt-navy-xl": 0 },
+		});
+		await expect(quote(api)).rejects.toThrow(/VARIANT_UNAVAILABLE/);
+	});
 	it("creates one TEST order for concurrent retries and keeps it after restart", async () => {
 		const dataDir = await mkdtemp(join(tmpdir(), "elimaz-restart-"));
 		const api = createCommerce({ ...config, dataDir });
@@ -283,6 +318,34 @@ describe("fixture API contract", () => {
 		expect(mapped).not.toHaveProperty("carrier");
 		expect(mapped.shippingAddress.locationVersion).toBe("v2");
 		expect(mapped.shippingAddress).not.toHaveProperty("email");
+	});
+	it("puts the receiver first in the Nhanh note when someone else receives the parcel (owner 04/11)", () => {
+		const mapped = toNhanhOrder(
+			{
+				externalRef: "TEST-example",
+				recipient,
+				receiver: { name: "Trần Thu Hà", mobile: "0912345678" },
+				lines: [{ sourceVariantId: 2175, quantity: 1, unitPrice: 499000 }],
+				note: "Giao giờ hành chính",
+			},
+			{ depotId: 7, sourceName: "Website" },
+		);
+		// Nhanh keeps one person in shippingAddress: the buyer; the receiver is in the note, before the shopper's own.
+		expect(mapped.shippingAddress.name).toBe(recipient.name);
+		expect(mapped.info.description).toBe(
+			"Giao cho người khác nhận: Trần Thu Hà · 0912345678\nGiao giờ hành chính\nPhí giao hàng cần ELIMAZ xác nhận.",
+		);
+		expect(() =>
+			toNhanhOrder(
+				{
+					externalRef: "TEST-example",
+					recipient,
+					receiver: { name: "Hà", mobile: "123" },
+					lines: [{ sourceVariantId: 2175, quantity: 1, unitPrice: 499000 }],
+				},
+				{ depotId: 7, sourceName: "Website" },
+			),
+		).toThrow();
 	});
 	it("passes the shopper's optional email to Nhanh as shippingAddress.email", () => {
 		const mapped = toNhanhOrder(

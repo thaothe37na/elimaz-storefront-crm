@@ -145,7 +145,7 @@ test("checkout validates on submit like the approved CheckoutErrors state", asyn
 		.locator(".order-dock")
 		.getByRole("button", { name: "Đặt hàng" })
 		.click();
-	await expect(page.getByText("Nhập tên người nhận.")).toBeVisible();
+	await expect(page.getByText("Nhập họ tên người đặt.")).toBeVisible();
 	await expect(page.getByText("Số điện thoại chưa hợp lệ.")).toBeVisible();
 	await expect(page.getByLabel("Họ và tên", { exact: true })).toBeFocused();
 });

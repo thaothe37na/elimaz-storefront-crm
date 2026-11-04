@@ -30,6 +30,11 @@ export const recipientSchema = z.strictObject({
 	locationVersion: z.literal("v2"),
 	email: z.email().max(200).optional(),
 });
+/** "Giao cho người khác nhận": the person who receives the parcel when it is not the buyer. */
+export const receiverSchema = recipientSchema.pick({
+	name: true,
+	mobile: true,
+});
 export const pricedLineSchema = z.strictObject({
 	campaign: z
 		.strictObject({
@@ -66,6 +71,7 @@ export const quoteSchema = z.strictObject({
 	expiresAt: z.iso.datetime(),
 	currency: z.literal("VND"),
 	recipient: recipientSchema,
+	receiver: receiverSchema.optional(),
 	note: z.string().optional(),
 	/** Spec 22/Q03: promotions applied by the server engine (present only when one was requested or applies). */
 	promotion: z
@@ -98,6 +104,7 @@ export const checkoutResultSchema = z.strictObject({
 	source: z.enum(["fixture", "nhanh"]),
 });
 export type Recipient = z.infer<typeof recipientSchema>;
+export type Receiver = z.infer<typeof receiverSchema>;
 export type ShippingOption = z.infer<typeof shippingOptionSchema>;
 export type Quote = z.infer<typeof quoteSchema>;
 export type CheckoutResult = z.infer<typeof checkoutResultSchema>;
@@ -150,6 +157,7 @@ export const orderSchema = z.strictObject({
 	createdAt: z.iso.datetime(),
 	source: z.enum(["fixture", "nhanh"]),
 	recipient: recipientSchema.optional(),
+	receiver: receiverSchema.optional(),
 	note: z.string().optional(),
 });
 export type PublicOrder = z.infer<typeof orderSchema>;

@@ -82,6 +82,9 @@ const recipientSchema = z.strictObject({
 });
 // Shipping fee depends only on where the parcel goes (Nhanh shipping/fee: city + ward), so shoppers see it before
 // typing their name and phone; the quote still requires the full recipient.
+// "Giao cho người khác nhận" (lab, owner 04/11): Nhanh order/add has one person in shippingAddress (the buyer), so
+// the receiver goes into the order note for Sale and the shipper; the order keeps it to show both on the result page.
+const receiverSchema = recipientSchema.pick({ name: true, mobile: true });
 const destinationSchema = recipientSchema.partial({
 	name: true,
 	mobile: true,
@@ -94,6 +97,7 @@ const lineSchema = z.strictObject({
 const quoteInput = z.strictObject({
 	lines: z.array(lineSchema).min(1).max(30),
 	recipient: recipientSchema,
+	receiver: receiverSchema.optional(),
 	shippingOptionRef: z.uuid().optional(),
 	note: z.string().trim().max(500).optional(),
 	// Promotions (spec 22): the browser sends only the code / points request, never amounts.
@@ -228,6 +232,7 @@ type ShippingRecord = {
 	fullFee?: number;
 };
 type Recipient = z.infer<typeof recipientSchema>;
+type Receiver = z.infer<typeof receiverSchema>;
 type PricedLine = {
 	campaign?: FlashProgram["campaign"];
 	flashProgramId?: string;
@@ -252,6 +257,7 @@ export type Quote = {
 	campaignRevision?: number;
 	pricingFingerprint?: string;
 	note?: string;
+	receiver?: Receiver;
 	id: string;
 	version: number;
 	lines: PricedLine[];
@@ -302,6 +308,7 @@ type Order = {
 	pricingFingerprint?: string;
 	recovered?: boolean;
 	recipient?: Recipient;
+	receiver?: Receiver;
 	note?: string;
 	publicRef: string;
 	status: PublicOrderStatus;
@@ -855,6 +862,9 @@ export function createCommerce(config: Config) {
 			merged.set(l.variantId, (merged.get(l.variantId) ?? 0) + l.quantity);
 		return [...merged].map(([variantId, quantity]) => {
 			const variant = inventory(variantId);
+			// No price yet in Nhanh (0 ₫): not for sale, whatever the page sent (owner 04/11).
+			if (variant.unitPrice <= 0)
+				throw new CommerceError("VARIANT_UNAVAILABLE", 409);
 			if (quantity > variant.available)
 				throw new CommerceError("INSUFFICIENT_AVAILABLE", 409);
 			return {
@@ -1380,6 +1390,7 @@ export function createCommerce(config: Config) {
 				{
 					externalRef: publicRef,
 					recipient: q.recipient,
+					...(q.receiver ? { receiver: q.receiver } : {}),
 					lines: q.lines.map((l) => ({
 						sourceVariantId: Number(l.variantId.slice(VARIANT_PREFIX.length)),
 						quantity: l.quantity,
@@ -1426,6 +1437,7 @@ export function createCommerce(config: Config) {
 				...(customerId ? { customerId } : {}),
 				order: {
 					recipient: q.recipient,
+					...(q.receiver ? { receiver: q.receiver } : {}),
 					...(q.note ? { note: q.note } : {}),
 					publicRef,
 					status: "AwaitingConfirmation",
@@ -1483,6 +1495,9 @@ export function createCommerce(config: Config) {
 				row.nhanh?.dryRun ? "(chạy thử, chưa gửi Nhanh)" : "Đã tạo trên Nhanh",
 				"",
 				`Khách: ${order.recipient?.name ?? ""} · ${order.recipient?.mobile ?? ""}`,
+				...(order.receiver
+					? [`Người nhận: ${order.receiver.name} · ${order.receiver.mobile}`]
+					: []),
 				...lines,
 				`Phí giao: ${fee}${order.shipping ? ` · ${order.shipping.carrierName}` : ""}`,
 				`Tổng: ${order.payableTotal === null ? "chờ xác nhận" : vnd(order.payableTotal)}`,
@@ -1528,6 +1543,7 @@ export function createCommerce(config: Config) {
 					summary: order
 						? {
 								recipient: order.recipient,
+								receiver: order.receiver ?? null,
 								note: order.note ?? null,
 								lines,
 								merchandiseTotal: order.merchandiseTotal,
@@ -1891,6 +1907,7 @@ export function createCommerce(config: Config) {
 				quoteInput
 					.omit({
 						shippingOptionRef: true,
+						receiver: true,
 						note: true,
 						couponCode: true,
 						usePoints: true,
@@ -2065,6 +2082,7 @@ export function createCommerce(config: Config) {
 					expiresAt: new Date(expiry).toISOString(),
 					currency: "VND",
 					recipient: body.recipient,
+					...(body.receiver ? { receiver: body.receiver } : {}),
 					...(body.note ? { note: body.note } : {}),
 					...(shipment && fee !== null
 						? { shipping: { ...shipment.option, customerFee: fee } }
@@ -2118,6 +2136,7 @@ export function createCommerce(config: Config) {
 					...(customerId ? { customerId } : {}),
 					order: {
 						recipient: q.recipient,
+						...(q.receiver ? { receiver: q.receiver } : {}),
 						...(q.note ? { note: q.note } : {}),
 						publicRef: orderRef,
 						status: "AwaitingConfirmation",
@@ -2299,6 +2318,7 @@ export function toNhanhOrder(
 		z.strictObject({
 			externalRef: z.string().min(1).max(100),
 			recipient: recipientSchema,
+			receiver: receiverSchema.optional(),
 			lines: z
 				.array(
 					z.strictObject({
@@ -2337,6 +2357,10 @@ export function toNhanhOrder(
 			depotId: connection.depotId,
 			description: [
 				connection.testOrderNote,
+				// Before anything else for Sale and the shipper: shippingAddress holds the buyer, who is not the receiver.
+				order.receiver
+					? `Giao cho người khác nhận: ${order.receiver.name} · ${order.receiver.mobile}`
+					: undefined,
 				order.priceNote,
 				order.note,
 				order.carrier ? undefined : "Phí giao hàng cần ELIMAZ xác nhận.",

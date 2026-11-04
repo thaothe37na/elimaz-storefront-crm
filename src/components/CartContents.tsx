@@ -155,8 +155,13 @@ export function CartContents({
 	});
 	// A line that cannot be bought now (stopped selling, or none of that colour/size left) cannot be ticked: it waits
 	// under "Tạm hết hàng" and stays out of the order and the totals.
-	const buyable = resolved.filter((x) => x.variant && x.variant.available > 0),
-		soldOut = resolved.filter((x) => !x.variant || x.variant.available <= 0),
+	// A line with no price yet in Nhanh (0 ₫) is not for sale (owner 04/11): it waits with the sold-out lines.
+	const buyable = resolved.filter(
+			(x) => x.variant && x.variant.available > 0 && x.variant.unitPrice > 0,
+		),
+		soldOut = resolved.filter(
+			(x) => !x.variant || x.variant.available <= 0 || x.variant.unitPrice <= 0,
+		),
 		picked = buyable.filter((x) => !skip.has(x.line.variantId)),
 		allPicked = buyable.length > 0 && picked.length === buyable.length,
 		total = picked.reduce(
@@ -449,7 +454,8 @@ export function CartContents({
 				product.slug +
 				(variant ? "?mau=" + encodeURIComponent(variant.color) : "")
 			: "/san-pham";
-		const out = !variant || variant.available <= 0;
+		const unpriced = !!variant && variant.unitPrice <= 0;
+		const out = !variant || variant.available <= 0 || unpriced;
 		const on = !out && !skip.has(line.variantId);
 		const sale = variant ? variantSale(promotions, variant) : undefined;
 		const now = variant ? priceOf(variant) : 0;
@@ -461,7 +467,9 @@ export function CartContents({
 		const name = product?.name ?? "sản phẩm";
 		const otherSizes =
 			!!product &&
-			product.variants.some((v) => v.id !== line.variantId && v.available > 0);
+			product.variants.some(
+				(v) => v.id !== line.variantId && v.available > 0 && v.unitPrice > 0,
+			);
 		// Lab cart line (line2): tick, photo (with the discount), name and ×, colour · size button, tags or the stock
 		// note, then quantity and the line total.
 		return (
@@ -546,7 +554,9 @@ export function CartContents({
 							</p>
 						) : out ? (
 							<p className="msg bad inl cart-alert">
-								Hết {variant.color} / size {variant.size}.
+								{unpriced
+									? "Chưa mở bán."
+									: `Hết ${variant.color} / size ${variant.size}.`}
 								{otherSizes && (
 									<button
 										type="button"
@@ -708,7 +718,14 @@ export function CartContents({
 								{buyable.map(row)}
 								{soldOut.length > 0 && (
 									<p className="soldh cart-group-title">
-										Tạm hết hàng ({soldOut.length})
+										{soldOut.every((x) => x.variant && x.variant.unitPrice <= 0)
+											? "Chưa mở bán"
+											: soldOut.some(
+														(x) => x.variant && x.variant.unitPrice <= 0,
+													)
+												? "Chưa đặt được"
+												: "Tạm hết hàng"}{" "}
+										({soldOut.length})
 									</p>
 								)}
 								{soldOut.map(row)}

@@ -260,11 +260,26 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 					<summary>
 						Thông tin người nhận <Icon name="down" />
 					</summary>
-					<p>
-						{order.recipient.name} · {order.recipient.mobile}
-						<br />
-						{order.recipient.address}
-					</p>
+					{order.receiver ? (
+						<dl className="who">
+							<dt>Người đặt</dt>
+							<dd>
+								{order.recipient.name} · {order.recipient.mobile}
+							</dd>
+							<dt>Người nhận</dt>
+							<dd>
+								{order.receiver.name} · {order.receiver.mobile}
+							</dd>
+							<dt>Địa chỉ</dt>
+							<dd>{order.recipient.address}</dd>
+						</dl>
+					) : (
+						<p>
+							{order.recipient.name} · {order.recipient.mobile}
+							<br />
+							{order.recipient.address}
+						</p>
+					)}
 					{order.note && <p>Ghi chú: {order.note}</p>}
 				</details>
 			)}
