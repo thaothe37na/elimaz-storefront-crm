@@ -88,7 +88,7 @@ export default async function Page({
 		catalogAll(api, { campaign: campaign.id }).map((p) => p.categoryId),
 	);
 	for (const c of all) if (used.has(c.id) && c.parentId) used.add(c.parentId);
-	const scope = api.catalog({ campaign: campaign.id, size: 3 });
+	const scope = api.catalog({ campaign: campaign.id, size: 4 });
 	const photos = scope.items
 		.map((p) => Object.values(p.galleryByColor)[0]?.[0])
 		.filter((x): x is { url: string; alt: string } => !!x);

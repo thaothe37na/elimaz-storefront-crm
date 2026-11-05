@@ -181,8 +181,9 @@ export function HomeLooks({
 				row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 				// The first size that can be bought, never a sold-out one.
 				(
-					row?.querySelector<HTMLButtonElement>("button:not(:disabled):not(.is-out)") ??
-					row?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+					row?.querySelector<HTMLButtonElement>(
+						"button:not(:disabled):not(.is-out)",
+					) ?? row?.querySelector<HTMLButtonElement>("button:not(:disabled)")
 				)?.focus({
 					preventScroll: true,
 				});
@@ -293,7 +294,9 @@ export function HomeLooks({
 					</small>
 				)}
 				{draft.on[j] && !draft.size[j] && (
-					<small className={need.includes(j) ? "ferr looks-need-size" : "muted"}>
+					<small
+						className={need.includes(j) ? "ferr looks-need-size" : "muted"}
+					>
 						{need.includes(j) ? (
 							<>
 								<Icon name="info" /> Bạn chưa chọn size cho món này
@@ -441,7 +444,10 @@ export function HomeLooks({
 				</div>
 				<div className="la-panel">
 					<span className="eyebrow">{look.name}</span>
-					<h3 className="h-disp">{look.title}</h3>
+					{/* Owner 05/11: at most two lines; the full name stays in the text (screen readers) and on hover. */}
+					<h3 className="h-disp la-title" title={look.title}>
+						{look.title}
+					</h3>
 					{look.story && <p className="la-story-p">{look.story}</p>}
 					<ol className="la-pieces">
 						{look.items.map((i, j) => {
@@ -494,8 +500,8 @@ export function HomeLooks({
 					)}
 					{need.length > 0 && (
 						<p className="looks-need" role="alert" key={nudge}>
-							<Icon name="info" /> Chọn size cho {need.length} món ở trên trước khi{" "}
-							{mode === "buy" ? "mua ngay" : "thêm vào giỏ"}
+							<Icon name="info" /> Chọn size cho {need.length} món ở trên trước
+							khi {mode === "buy" ? "mua ngay" : "thêm vào giỏ"}
 						</p>
 					)}
 					<div className="l3-btns looks-cta">
@@ -540,7 +546,10 @@ export function HomeLooks({
 					<p className="trustline">
 						<Icon name="swap" /> Đổi size 7 ngày{" "}
 						<span aria-hidden="true">·</span> <Icon name="box" /> Kiểm hàng khi
-						nhận <span aria-hidden="true" className="trust-sep-zalo">·</span>{" "}
+						nhận{" "}
+						<span aria-hidden="true" className="trust-sep-zalo">
+							·
+						</span>{" "}
 						<a href={zalo} target="_blank" rel="noreferrer" className="lnk">
 							Hỏi size qua Zalo
 						</a>

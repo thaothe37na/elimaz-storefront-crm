@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useCountdown } from "../features/promotions/client";
 import { Dialog } from "./Dialog";
 import { Crumbs } from "./lab/Crumbs";
@@ -49,63 +49,77 @@ export function CampaignHero({ campaign }: { campaign: CampaignView }) {
 			<Crumbs
 				trail={[["Trang chủ", "/"], ["Ưu đãi", "/uu-dai"], [campaign.name]]}
 			/>
-			<section className="ohero offers-hero camp-hero">
-				<div className="txt">
-					<span className="eyebrow">
-						{upcoming ? "Sắp diễn ra" : "Đang diễn ra"} · {campaign.models} mẫu
-					</span>
-					<h1 className="h-disp">
-						{campaign.name}
-						<br />
-						<em>Giảm {campaign.percent}%</em>
-					</h1>
-					{upcoming ? (
-						<div className="cdbox big offers-clock">
-							<span>Bắt đầu</span>
-							<b>{dateTime(campaign.startsAt)}</b>
+			{/* Owner 05/11 picked option C: name, "−N%", time left and one dark button beside four photos. */}
+			<section className="camp-hero">
+				<div className="wrapx camp-in">
+					<div className="camp-t">
+						<span className="eyebrow">
+							{upcoming ? "Sắp diễn ra" : "Đang diễn ra"} · {campaign.models}{" "}
+							mẫu
+						</span>
+						<h1 className="h-disp">{campaign.name}</h1>
+						<div className="camp-row">
+							<span className="camp-tag">−{campaign.percent}%</span>
+							{upcoming ? (
+								<span className="offers-clock">
+									Bắt đầu <b>{dateTime(campaign.startsAt)}</b>
+								</span>
+							) : (
+								countdown && (
+									<span className="offers-clock" aria-live="off">
+										Kết thúc sau{" "}
+										<b>
+											{countdown.left >= 86_400_000
+												? `${Math.floor(countdown.left / 86_400_000)} ngày`
+												: countdown.text}
+										</b>
+									</span>
+								)
+							)}
 						</div>
-					) : (
-						countdown && (
-							<div className="cdbox big offers-clock" aria-live="off">
-								<span>Kết thúc sau</span>
-								<b>{countdown.label.replace("Kết thúc sau ", "")}</b>
-							</div>
-						)
-					)}
-					{upcoming && (
-						<p className="camp-note">
-							Giá ưu đãi áp dụng từ lúc bắt đầu. Bạn có thể xem trước sản phẩm.
-						</p>
-					)}
-					<div className="row2">
-						<a className="btn btn-buy" href="#san-pham-uu-dai">
-							{upcoming ? "Xem trước sản phẩm" : "Mua ngay"}
-						</a>
-						<button
-							type="button"
-							ref={trigger}
-							className="btn btn-line"
-							onClick={() => setTerms(true)}
+						{upcoming && (
+							<p className="camp-note">
+								Giá ưu đãi áp dụng từ lúc bắt đầu. Bạn có thể xem trước sản
+								phẩm.
+							</p>
+						)}
+						<div className="camp-row row2">
+							<a className="btn btn-dark" href="#san-pham-uu-dai">
+								{upcoming ? "Xem trước" : "Xem"} {campaign.models} mẫu ưu đãi
+							</a>
+							<button
+								type="button"
+								ref={trigger}
+								className="camp-terms"
+								onClick={() => setTerms(true)}
+							>
+								Điều kiện chương trình
+							</button>
+						</div>
+					</div>
+					{campaign.photos.length > 0 && (
+						<div
+							className="pics"
+							style={
+								{
+									"--n": Math.min(4, campaign.photos.length),
+								} as CSSProperties
+							}
 						>
-							Xem điều kiện chương trình
-						</button>
-					</div>
+							{campaign.photos.slice(0, 4).map((pic, i) => (
+								<div key={pic.url + i}>
+									<Image
+										src={pic.url}
+										alt={pic.alt}
+										fill
+										priority={i === 0}
+										sizes="(min-width:760px) 118px, 25vw"
+									/>
+								</div>
+							))}
+						</div>
+					)}
 				</div>
-				{campaign.photos.length > 0 && (
-					<div className="pics">
-						{campaign.photos.slice(0, 3).map((pic, i) => (
-							<div key={pic.url + i}>
-								<Image
-									src={pic.url}
-									alt={pic.alt}
-									fill
-									priority={i === 0}
-									sizes="(min-width:760px) 16vw, 30vw"
-								/>
-							</div>
-						))}
-					</div>
-				)}
 			</section>
 			<span id="san-pham-uu-dai" className="camp-anchor" />
 			<Dialog

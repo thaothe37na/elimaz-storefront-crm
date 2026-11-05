@@ -107,6 +107,7 @@ test("looks buttons and trust line fit from 320px to 1512px", async ({
 				id: "5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
 				enabled: true,
 				name: "Đi làm",
+				// No title: the panel names the set from its pieces, which is long (owner 05/11: two lines at most).
 				title: "",
 				items: [
 					{ productId: top.id, color: color(top).name, x: 50, y: 32 },
@@ -144,6 +145,20 @@ test("looks buttons and trust line fit from 320px to 1512px", async ({
 			expect((await add.innerText()).trim()).toBe(
 				rowWidth > 400 ? "Thêm cả bộ vào giỏ" : "Thêm cả bộ",
 			);
+			const title = page.locator(".la-panel .la-title").first();
+			const lines = await title.evaluate(
+				(h) =>
+					h.getBoundingClientRect().height /
+					Number.parseFloat(getComputedStyle(h).lineHeight),
+			);
+			expect(
+				Math.round(lines),
+				`title lines at ${width}px`,
+			).toBeLessThanOrEqual(2);
+			// The whole name is still there (hover, screen readers); only the drawing stops at two lines.
+			const name = (await title.getAttribute("title")) ?? "";
+			expect(name.length).toBeGreaterThan(40);
+			expect(await title.textContent()).toBe(name);
 			const trust = page.locator(".looks-cta ~ .trustline").first();
 			const zalo = trust.getByRole("link", { name: "Hỏi size qua Zalo" });
 			await expect(zalo).toBeVisible();

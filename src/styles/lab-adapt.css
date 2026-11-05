@@ -8973,17 +8973,28 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 	overflow: clip;
 }
 
-/* A campaign's own page (/uu-dai/<slug>, owner 05/11): the /uu-dai banner, then the usual list. */
-.shop .camp-hero .camp-note { margin:0; color:var(--s-mute, #6b6461); font-size:14px }
+/* A campaign's own page (/uu-dai/<slug>, owner 05/11, option C): text beside four photos on the beige band, aligned
+   with the breadcrumbs and the list; phones put the photos on top. */
+.shop .camp-hero { background:var(--s-surface); margin-top:10px }
+.shop .camp-hero .camp-in { display:grid; grid-template-columns:1fr; gap:14px; padding-block:18px }
+.shop .camp-hero .camp-t { display:grid; gap:12px; justify-items:start; min-width:0 }
+.shop .camp-hero h1 { margin:0; font-size:24px; line-height:1.12 }
+.shop .camp-hero .camp-row { display:flex; gap:16px; align-items:center; flex-wrap:wrap }
+.shop .camp-hero .camp-tag { display:inline-flex; align-items:center; height:26px; padding:0 10px; background:var(--s-sale); color:#fff; font-weight:600; font-size:14px; border-radius:2px }
+.shop .camp-hero .offers-clock { font-size:15px; color:var(--s-ink) }
+.shop .camp-hero .offers-clock b { color:var(--s-sale); font-weight:600 }
+.shop .camp-hero .camp-note { margin:0; color:var(--s-muted); font-size:14px }
+.shop .camp-hero .btn-dark { min-height:44px; padding-inline:22px }
+.shop .camp-hero .camp-terms { background:none; border:0; padding:0; min-height:44px; color:var(--s-ink); font:inherit; font-size:14px; text-decoration:underline; text-underline-offset:3px; cursor:pointer }
+.shop .camp-hero .pics { order:-1; display:grid; grid-template-columns:repeat(var(--n,4),minmax(0,calc((100% - 18px) / 4))); gap:6px }
+.shop .camp-hero .pics > div { position:relative; aspect-ratio:3/4; overflow:hidden; border-radius:2px; background:var(--s-rule) }
+.shop .camp-hero .pics img { object-fit:cover }
 .shop .camp-anchor { display:block; scroll-margin-top:96px }
-/* Shorter than the /uu-dai banner so the first row of products shows on a laptop (1512×767); phones skip the photos
-   because the list starts right below. */
-.shop .camp-hero h1 em { color:var(--s-sale) }
-@media (max-width:759px){ .shop .camp-hero .pics { display:none } .shop .camp-hero .txt { padding-block:20px } .shop .camp-hero h1 { font-size:28px } }
 @media (min-width:760px){
-	.shop .camp-hero { min-height:0; grid-template-columns:minmax(0,1fr) auto }
-	.shop .camp-hero .txt { padding-block:24px; gap:10px }
-	.shop .camp-hero h1 { font-size:clamp(30px,2.6vw,40px) }
-	.shop .camp-hero .pics { grid-template-columns:repeat(3,128px); padding:20px 48px 20px 0 }
+	.shop .camp-hero .camp-in { grid-template-columns:minmax(0,1fr) auto; gap:40px; align-items:center; padding-block:24px }
+	.shop .camp-hero h1 { font-size:clamp(28px,2.4vw,34px) }
+	.shop .camp-hero .pics { order:0; grid-template-columns:repeat(var(--n,4),118px); gap:8px }
 }
-.shop .camp-hero .row2 { max-width:520px }
+@media (min-width:760px) and (max-width:1023px){ .shop .camp-hero .pics { grid-template-columns:repeat(var(--n,4),88px) } }
+/* Look name on the home "Hôm nay mặc gì?" panel: two lines at most, then "…" (owner 05/11). */
+.shop .la-panel .la-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; overflow-wrap:anywhere }

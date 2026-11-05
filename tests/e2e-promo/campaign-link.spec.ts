@@ -151,22 +151,33 @@ for (const width of [360, 390, 768, 1024, 1512, 1920]) {
 		const errors: string[] = [];
 		page.on("pageerror", (e) => errors.push(e.message));
 		await page.goto(`/uu-dai/sale-cong-so-11-11-${key(running.id)}`);
+		// Option C (owner 05/11): name, "−15%", time left, one dark button, photos beside (on top on phones).
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-			/Sale công sở 11\.11\s*Giảm 15%/,
+			"Sale công sở 11.11",
 		);
+		await expect(page.locator(".camp-hero .camp-tag")).toHaveText("−15%");
+		await expect(
+			page.getByRole("link", { name: "Xem 2 mẫu ưu đãi" }),
+		).toBeVisible();
 		await expect(page.locator(".camp-hero .eyebrow")).toHaveText(
 			"Đang diễn ra · 2 mẫu",
 		);
-		await expect(page.locator(".camp-hero .offers-clock")).toContainText(
-			"Kết thúc sau",
+		await expect(page.locator(".camp-hero .offers-clock")).toHaveText(
+			/^Kết thúc sau (\d+ ngày|\d{2} : \d{2} : \d{2})$/,
 		);
 		await expect(page.locator(".crumbs")).toContainText("Ưu đãi");
 		await expect(page.locator(".list-h")).toContainText("2 sản phẩm");
 		const cards = page.locator(".product-grid .money.sale");
 		await expect(cards).toHaveCount(2);
-		await expect(page.locator(".camp-hero .pics")).toBeVisible({
-			visible: width >= 760,
-		});
+		const pics = page.locator(".camp-hero .pics > div");
+		await expect(pics).toHaveCount(2);
+		const [pic, title] = await Promise.all([
+			pics.first().boundingBox(),
+			page.locator(".camp-hero h1").boundingBox(),
+		]);
+		// Phones: photos above the name; wider: beside it on the right.
+		if (width < 760) expect(pic!.y + pic!.height).toBeLessThan(title!.y);
+		else expect(pic!.x).toBeGreaterThan(title!.x + title!.width);
 		// Tabs only for the campaign's categories, and they stay on the campaign's page.
 		const tabs = page.locator(".category-tabs .chip");
 		await expect(tabs).toHaveCount(3);
@@ -217,9 +228,7 @@ test("terms, share card and a renamed link", async ({ page }) => {
 	await expect(
 		page.locator('meta[property="og:image"]').first(),
 	).toHaveAttribute("content", /.+/);
-	await page
-		.getByRole("button", { name: "Xem điều kiện chương trình" })
-		.click();
+	await page.getByRole("button", { name: "Điều kiện chương trình" }).click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog.locator(".howto li")).toHaveCount(4);
 	await expect(dialog).toContainText(
@@ -243,7 +252,7 @@ for (const width of [390, 1512]) {
 			/Bắt đầu\s*\d{2}:\d{2} · \d{2}\/\d{2}/,
 		);
 		await expect(
-			page.getByRole("link", { name: "Xem trước sản phẩm" }),
+			page.getByRole("link", { name: "Xem trước 1 mẫu ưu đãi" }),
 		).toBeVisible();
 		await expect(page.locator(".product-grid .money")).toHaveCount(1);
 		// test-pants is also in the running campaign, so it shows that price; the 12.12 discount is not applied.
