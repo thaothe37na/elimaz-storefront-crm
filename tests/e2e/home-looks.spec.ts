@@ -162,8 +162,12 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 		await expect(section.locator(".looks-need")).toHaveText(
 			"Chọn size cho 2 món ở trên trước khi thêm vào giỏ",
 		);
+		// The keyboard lands on the first size that can be bought, never on a sold-out one.
 		await expect(
-			section.getByRole("group", { name: `Size ${top.name}` }).locator("button").first(),
+			section
+				.getByRole("group", { name: `Size ${top.name}` })
+				.locator("button:not(.is-out)")
+				.first(),
 		).toBeFocused();
 		await pick(top.name);
 		await expect(missing).toHaveCount(1);

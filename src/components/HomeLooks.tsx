@@ -179,7 +179,11 @@ export function HomeLooks({
 					`[data-look-sizes="${missing[0]}"]`,
 				);
 				row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-				row?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({
+				// The first size that can be bought, never a sold-out one.
+				(
+					row?.querySelector<HTMLButtonElement>("button:not(:disabled):not(.is-out)") ??
+					row?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+				)?.focus({
 					preventScroll: true,
 				});
 			});
