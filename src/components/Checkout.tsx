@@ -874,9 +874,14 @@ export function Checkout({
 								})}
 							</div>
 							{leftInCart > 0 && status === "ready" && (
-								<p className="muted sm checkout-left-note">
-									{leftInCart} món chưa chọn hoặc tạm hết hàng vẫn nằm trong
-									giỏ, không có trong đơn này.
+								// Owner 05/11 ("sao lại hiển thị text như thế"): one plain line, not a boxed paragraph — the other
+								// lines stay in the cart for later, with a way back to it.
+								<p className="checkout-left-note">
+									<Icon name="info" />
+									<span>
+										Còn {leftInCart} món khác trong giỏ, không có trong đơn này.{" "}
+										<Link href="/gio-hang">Xem giỏ</Link>
+									</span>
 								</p>
 							)}
 							<div className="lp line-pair">

@@ -59,7 +59,7 @@ test("only the ticked lines go to checkout and into the order; the rest stays in
 	await expect(box).toContainText("Chân váy chữ A xòe");
 	await expect(box).not.toContainText("Sơ mi cổ đức dài tay");
 	await expect(box).toContainText(
-		"1 món chưa chọn hoặc tạm hết hàng vẫn nằm trong giỏ",
+		"Còn 1 món khác trong giỏ, không có trong đơn này.",
 	);
 	await page
 		.getByLabel("Họ và tên", { exact: true })

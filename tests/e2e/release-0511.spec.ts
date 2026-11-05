@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
+import { openSearch } from "./search";
 
 // Release 05/11 (owner review 04–05/11): the new pieces each get their main path and their edge cases here.
 
@@ -322,3 +323,21 @@ for (const width of [320, 390, 430, 700, 820])
 				.toEqual({ gap: 0, opaque: true });
 		}
 	});
+
+// Owner 05/11 ("ô search tìm không ra sản phẩm có hiển thị góp ý đâu?"): the header search panel itself offers it too.
+test("the search panel with nothing found offers feedback on the product topic", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await openSearch(page);
+	await page.getByRole("searchbox", { name: "Tìm sản phẩm" }).fill("zzzkhongcomau");
+	const link = page
+		.locator(".search-layer")
+		.getByRole("link", { name: "Góp ý để ELIMAZ nhập về" });
+	await expect(link).toBeVisible();
+	await link.click();
+	await expect(page).toHaveURL(/\/gop-y\?chu-de=product$/);
+	await expect(
+		page.getByRole("button", { name: "Sản phẩm", exact: true }),
+	).toHaveAttribute("aria-pressed", "true");
+});

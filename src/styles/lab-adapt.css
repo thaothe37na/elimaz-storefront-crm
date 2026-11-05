@@ -4093,12 +4093,25 @@ body:has(.search-scrim) .contact-actions {
 	font-size: 12px;
 }
 .shop .co-sum .checkout-left-note {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
 	margin: 0;
-	padding: 10px 12px;
-	border-radius: 6px;
-	background: var(--s-bg);
+	color: var(--s-muted);
 	font-size: 12.5px;
 	line-height: 1.5;
+}
+.shop .co-sum .checkout-left-note .ico {
+	flex: none;
+	width: 15px;
+	height: 15px;
+	margin-top: 2px;
+}
+.shop .co-sum .checkout-left-note a {
+	color: var(--s-ink);
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 .shop .co-sum .line-pair {
 	font-size: 14px;
@@ -8449,4 +8462,98 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 	.shop .fbar2 {
 		top: 57px;
 	}
+}
+/*
+ * "Hôm nay mặc gì?" without a size (owner 05/11 "cảnh báo chưa nổi bật, tưởng lỗi bấm mãi ko được"): pressing
+ * "Thêm cả bộ vào giỏ" or "Mua ngay" outlines the missing pieces' sizes in red and shakes them, says so under each
+ * piece, and repeats it in a red line right above the buttons. Each new press shakes again.
+ */
+.shop .looks-sizes.need button:not(:disabled) {
+	border-color: var(--s-sale);
+	box-shadow: 0 0 0 1px var(--s-sale) inset;
+}
+.shop .looks-sizes.need {
+	animation: looks-shake 0.4s ease-in-out;
+}
+@keyframes looks-shake {
+	0%,
+	100% {
+		transform: translateX(0);
+	}
+	20%,
+	60% {
+		transform: translateX(-5px);
+	}
+	40%,
+	80% {
+		transform: translateX(5px);
+	}
+}
+.shop .looks-need-size {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-weight: 600;
+}
+.shop .looks-need-size .ico,
+.shop .looks-need .ico {
+	flex: none;
+	width: 15px;
+	height: 15px;
+}
+.shop .looks-need {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 10px;
+	padding: 10px 12px;
+	border-radius: 6px;
+	background: var(--s-soft);
+	color: var(--s-sale);
+	font-size: 13.5px;
+	font-weight: 600;
+	animation: looks-need-in 0.25s ease-out;
+}
+@keyframes looks-need-in {
+	from {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.shop .looks-sizes.need,
+	.shop .looks-need {
+		animation: none;
+	}
+}
+/* Product page colour photos (owner 05/11 "viền sáng hơn chút"): the chosen one gets the site's moss green ring, as
+   on the product cards (owner 05/11 "D · xanh rêu"), set 2px off the photo by a white gap. */
+.shop .colors.pcolors button[aria-pressed="true"] .ph {
+	box-shadow:
+		0 0 0 2px #fff,
+		0 0 0 4px var(--s-ok);
+}
+/* The feedback link stays on one line, so a phone tap on it always lands on the link (it wrapped on 412px screens). */
+.shop :is(.res-fbk, .state-fbk) a {
+	white-space: nowrap;
+}
+.search-layer .fstate-a .state-fbk {
+	flex-basis: 100%;
+	margin: 6px 0 0;
+	font-size: 13px;
+	color: var(--s-muted);
+}
+/* The feedback line under an empty search always takes its own row and wraps on narrow phones: beside the button
+   with the link kept on one line it pushed Android pages to 539px (found by the 05/11 Android e2e). */
+.shop .fstate-a:has(.state-fbk) {
+	flex-wrap: wrap;
+}
+.shop .fstate-a .state-fbk {
+	flex: 1 1 100%;
+	width: 100%;
+	min-width: 0;
+	white-space: normal;
+}
+.shop .fstate-a .state-fbk a {
+	white-space: normal;
 }

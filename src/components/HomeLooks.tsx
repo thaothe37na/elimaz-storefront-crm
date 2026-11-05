@@ -116,6 +116,8 @@ export function HomeLooks({
 	const [view, setView] = useState<"set" | number>("set");
 	const [draft, setDraft] = useState<Draft>(() => draftFor(looks[0]));
 	const [need, setNeed] = useState<number[]>([]);
+	/** Bumped on every press without a size, so the size rows shake again (owner 05/11: "tưởng lỗi bấm mãi ko được"). */
+	const [nudge, setNudge] = useState(0);
 	const [note, setNote] = useState<{ index: number; size: string } | null>(
 		null,
 	);
@@ -168,6 +170,19 @@ export function HomeLooks({
 		const missing = indexes.filter((j) => !variantOf(j)?.available);
 		if (missing.length) {
 			setNeed(missing);
+			setNudge((n) => n + 1);
+			// Bring the first piece without a size into view and put the keyboard on its first size.
+			requestAnimationFrame(() => {
+				// The open popup has its own size rows; otherwise the panel's.
+				const root = document.querySelector('[role="dialog"]') ?? document;
+				const row = root.querySelector<HTMLElement>(
+					`[data-look-sizes="${missing[0]}"]`,
+				);
+				row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+				row?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({
+					preventScroll: true,
+				});
+			});
 			return;
 		}
 		setBusy(true);
@@ -225,9 +240,15 @@ export function HomeLooks({
 		return (
 			<>
 				<div
-					className={"sizes looks-sizes" + (small ? " sm" : "")}
+					key={need.includes(j) ? `need-${nudge}` : "ok"}
+					className={
+						"sizes looks-sizes" +
+						(small ? " sm" : "") +
+						(need.includes(j) ? " need" : "")
+					}
 					role="group"
 					aria-label={`Size ${p.name}`}
+					data-look-sizes={j}
 				>
 					{sizesOf(p, color).map((s) => {
 						const v = resolveVariant(p.variants, color, s);
@@ -268,8 +289,14 @@ export function HomeLooks({
 					</small>
 				)}
 				{draft.on[j] && !draft.size[j] && (
-					<small className={need.includes(j) ? "ferr" : "muted"}>
-						Chọn size trước nhé
+					<small className={need.includes(j) ? "ferr looks-need-size" : "muted"}>
+						{need.includes(j) ? (
+							<>
+								<Icon name="info" /> Bạn chưa chọn size cho món này
+							</>
+						) : (
+							"Chọn size trước nhé"
+						)}
 					</small>
 				)}
 			</>
@@ -459,6 +486,12 @@ export function HomeLooks({
 					{error && (
 						<p className="ferr field-error" role="alert">
 							{error}
+						</p>
+					)}
+					{need.length > 0 && (
+						<p className="looks-need" role="alert" key={nudge}>
+							<Icon name="info" /> Chọn size cho {need.length} món ở trên trước khi{" "}
+							{mode === "buy" ? "mua ngay" : "thêm vào giỏ"}
 						</p>
 					)}
 					<div className="l3-btns looks-cta">
@@ -660,6 +693,12 @@ export function HomeLooks({
 							{error && (
 								<p className="ferr field-error" role="alert">
 									{error}
+								</p>
+							)}
+							{need.length > 0 && (
+								<p className="looks-need" role="alert" key={nudge}>
+									<Icon name="info" /> Chọn size cho {need.length} món ở trên
+									trước khi {mode === "buy" ? "mua ngay" : "thêm vào giỏ"}
 								</p>
 							)}
 						</div>

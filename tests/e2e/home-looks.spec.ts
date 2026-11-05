@@ -153,10 +153,23 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 				.click();
 		await section.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
 		await expect(page.getByRole("dialog")).toHaveCount(0);
-		await expect(section.locator(".ferr", { hasText: "Chọn size trước nhé" })).toHaveCount(2);
+		// Owner 05/11 ("cảnh báo chưa nổi bật, tưởng lỗi"): each piece without a size says so in red, its sizes are
+		// outlined, a red line above the buttons repeats it, and the keyboard lands on the first size to pick.
+		const missing = section.locator(".looks-need-size");
+		await expect(missing).toHaveCount(2);
+		await expect(missing.first()).toHaveText("Bạn chưa chọn size cho món này");
+		await expect(section.locator(".looks-sizes.need")).toHaveCount(2);
+		await expect(section.locator(".looks-need")).toHaveText(
+			"Chọn size cho 2 món ở trên trước khi thêm vào giỏ",
+		);
+		await expect(
+			section.getByRole("group", { name: `Size ${top.name}` }).locator("button").first(),
+		).toBeFocused();
 		await pick(top.name);
-		await expect(section.locator(".ferr", { hasText: "Chọn size trước nhé" })).toHaveCount(1);
+		await expect(missing).toHaveCount(1);
+		await expect(section.locator(".looks-need")).toContainText("1 món");
 		await pick(bottom.name);
+		await expect(section.locator(".looks-need")).toHaveCount(0);
 		await section.getByRole("button", { name: "Thêm cả bộ vào giỏ" }).click();
 		await expect(
 			page

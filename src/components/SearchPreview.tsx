@@ -294,6 +294,11 @@ export function SearchPreview({
 					>
 						Xóa từ khóa
 					</button>
+					{/* Owner 05/11: the search panel asks for the missing model too (topic "Sản phẩm"). */}
+					<p className="state-fbk">
+						Chưa có mẫu bạn tìm?{" "}
+						<Link href="/gop-y?chu-de=product">Góp ý để ELIMAZ nhập về</Link>
+					</p>
 				</StateBlock>
 			) : (
 				<div className="srch-res">
