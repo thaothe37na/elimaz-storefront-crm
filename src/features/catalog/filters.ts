@@ -11,6 +11,8 @@ export const catalogFilterSchema = z
 		categoryId: z.string().max(80).optional(),
 		/** A list the site fills by itself (features/catalog/collections.ts): moi, danh-cho-ban, flash-sale, sieu-uu-dai. */
 		collection: z.enum(COLLECTION_KEYS).optional(),
+		/** One discount campaign's models (its own page, /uu-dai/<slug>): the campaign id. */
+		campaign: z.string().uuid().optional(),
 		cursor: z.string().max(2048).optional(),
 		size: z.number().int().min(1).max(100).optional(),
 		/** One colour, or several joined by "," (quick filter chips). */
@@ -52,6 +54,7 @@ const plainKeys = [
 	"q",
 	"categoryId",
 	"collection",
+	"campaign",
 	"cursor",
 	"size",
 	"color",

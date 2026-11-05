@@ -8972,3 +8972,18 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 .shop .topwrap:has(.ann-run) {
 	overflow: clip;
 }
+
+/* A campaign's own page (/uu-dai/<slug>, owner 05/11): the /uu-dai banner, then the usual list. */
+.shop .camp-hero .camp-note { margin:0; color:var(--s-mute, #6b6461); font-size:14px }
+.shop .camp-anchor { display:block; scroll-margin-top:96px }
+/* Shorter than the /uu-dai banner so the first row of products shows on a laptop (1512×767); phones skip the photos
+   because the list starts right below. */
+.shop .camp-hero h1 em { color:var(--s-sale) }
+@media (max-width:759px){ .shop .camp-hero .pics { display:none } .shop .camp-hero .txt { padding-block:20px } .shop .camp-hero h1 { font-size:28px } }
+@media (min-width:760px){
+	.shop .camp-hero { min-height:0; grid-template-columns:minmax(0,1fr) auto }
+	.shop .camp-hero .txt { padding-block:24px; gap:10px }
+	.shop .camp-hero h1 { font-size:clamp(30px,2.6vw,40px) }
+	.shop .camp-hero .pics { grid-template-columns:repeat(3,128px); padding:20px 48px 20px 0 }
+}
+.shop .camp-hero .row2 { max-width:520px }

@@ -29,6 +29,7 @@ import { giftOwner, markGiftUsed } from "../birthday/service";
 import {
 	campaignPrograms,
 	campaignWindows,
+	campaignCovers,
 	clearanceProductIds,
 } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
@@ -1789,6 +1790,7 @@ export function createCommerce(config: Config) {
 					filter.q ?? "",
 					filter.categoryId ?? "",
 					filter.collection ?? "",
+					filter.campaign ?? "",
 					size,
 					filter.color ?? "",
 					filter.variantSize ?? "",
@@ -1868,8 +1870,20 @@ export function createCommerce(config: Config) {
 					matchesSpecs(p, specs) &&
 					(!constrained || p.variants.some(matchesVariant)),
 			);
+			// A campaign's own page lists the models its scope covers, whatever its state or time (the page says
+			// whether it is running); an unknown id lists nothing.
+			const campaign = filter.campaign
+				? campaignSnapshot(config.dataDir).campaigns.find(
+						(c) => c.id === filter.campaign,
+					)
+				: undefined;
+			const scoped = filter.campaign
+				? campaign
+					? filtered.filter((p) => campaignCovers(campaign, p))
+					: []
+				: filtered;
 			const rows = filter.collection
-				? collectionRows(filter.collection, filtered, {
+				? collectionRows(filter.collection, scoped, {
 						now: Date.now(),
 						rules: collectionRules(),
 						clearanceIds:
@@ -1883,7 +1897,7 @@ export function createCommerce(config: Config) {
 									)
 								: new Set<string>(),
 					})
-				: filtered;
+				: scoped;
 			// "Dành cho bạn" opens on its best sellers; every other list on the newest.
 			const sort =
 				filter.sort ??

@@ -1,0 +1,299 @@
+import { type APIRequestContext, expect, test } from "@playwright/test";
+
+// Owner 05/11: every discount campaign has its own link for staff to send to customers. It lists the campaign's
+// models with the usual filters; before the start it says when (today's prices); after the end, or when staff pause
+// it, it still opens and says it is over. Campaigns are made through the admin API like staff do, on two models no
+// other promo spec uses, and removed again at the end.
+// The server this project runs against (4177 in the promo suite).
+const origin = () => test.info().project.use.baseURL as string;
+const hour = 3600000;
+const iso = (offset: number) => new Date(Date.now() + offset).toISOString();
+type Saved = { id: string; revision: number; name: string };
+const made: Saved[] = [];
+const key = (id: string) => id.replace(/-/g, "").slice(0, 8);
+
+async function admin(request: APIRequestContext) {
+	const res = await request.post("/api/admin/login", {
+		data: { email: "e2e-admin@elimaz.test", password: "e2e-admin-password-1" },
+		headers: { Origin: origin() },
+	});
+	expect(res.status()).toBe(200);
+}
+async function post<T>(
+	request: APIRequestContext,
+	path: string,
+	data: unknown,
+) {
+	const res = await request.post("/api/admin/" + path, {
+		data,
+		headers: { Origin: origin() },
+	});
+	expect(res.status(), `${path}: ${await res.text()}`).toBe(200);
+	return (await res.json()).data as T;
+}
+async function campaign(
+	request: APIRequestContext,
+	input: {
+		name: string;
+		startsAt: string;
+		endsAt: string;
+		targetIds?: string[];
+	},
+	state?: "enabled" | "paused",
+) {
+	const body = {
+		scope: "products",
+		targetIds: ["test-pants", "test-skirt-long"],
+		percent: 15,
+		allowCoupon: false,
+		...input,
+	};
+	let c = await post<Saved>(request, "campaigns/save", body);
+	made.push(c);
+	if (state) {
+		const preview = await post<{ modelCount: number; variantCount: number }>(
+			request,
+			"campaigns/preview",
+			body,
+		);
+		c = await post<Saved>(request, "campaigns/state", {
+			id: c.id,
+			revision: c.revision,
+			state: "enabled",
+			reason: "e2e campaign link",
+			preview: {
+				modelCount: preview.modelCount,
+				variantCount: preview.variantCount,
+			},
+		});
+		if (state === "paused")
+			c = await post<Saved>(request, "campaigns/state", {
+				id: c.id,
+				revision: c.revision,
+				state: "paused",
+				reason: "e2e campaign link",
+			});
+		made[made.length - 1] = c;
+	}
+	return c;
+}
+
+let running: Saved, upcoming: Saved, ended: Saved, paused: Saved, draft: Saved;
+test.describe.configure({ mode: "serial" });
+test.beforeAll(async ({ request }) => {
+	await admin(request);
+	running = await campaign(
+		request,
+		{
+			name: "Sale công sở 11.11",
+			startsAt: iso(-hour),
+			endsAt: iso(48 * hour),
+		},
+		"enabled",
+	);
+	upcoming = await campaign(
+		request,
+		{
+			name: "Đồ ngủ 12.12",
+			startsAt: iso(5 * 24 * hour),
+			endsAt: iso(6 * 24 * hour),
+			targetIds: ["test-pants"],
+		},
+		"enabled",
+	);
+	ended = await campaign(
+		request,
+		{
+			name: "Black Friday",
+			startsAt: iso(-48 * hour),
+			endsAt: iso(-24 * hour),
+		},
+		"enabled",
+	);
+	paused = await campaign(
+		request,
+		{ name: "Tạm dừng thử", startsAt: iso(-hour), endsAt: iso(24 * hour) },
+		"paused",
+	);
+	draft = await campaign(request, {
+		name: "Bản nháp",
+		startsAt: iso(-hour),
+		endsAt: iso(24 * hour),
+	});
+});
+test.afterAll(async ({ request }) => {
+	await admin(request);
+	for (const m of made) {
+		const res = await request.get("/api/admin/campaigns/detail?id=" + m.id);
+		if (res.status() !== 200) continue;
+		let c = (await res.json()).data as Saved & { state: string };
+		if (c.state === "enabled")
+			c = {
+				...(await post<Saved>(request, "campaigns/state", {
+					id: c.id,
+					revision: c.revision,
+					state: "paused",
+					reason: "e2e cleanup",
+				})),
+				state: "paused",
+			};
+		await post(request, "campaigns/delete", {
+			id: c.id,
+			revision: c.revision,
+			reason: "e2e cleanup",
+		});
+	}
+});
+
+for (const width of [360, 390, 768, 1024, 1512, 1920]) {
+	test(`running campaign page at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: width < 760 ? 844 : 767 });
+		const errors: string[] = [];
+		page.on("pageerror", (e) => errors.push(e.message));
+		await page.goto(`/uu-dai/sale-cong-so-11-11-${key(running.id)}`);
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+			/Sale công sở 11\.11\s*Giảm 15%/,
+		);
+		await expect(page.locator(".camp-hero .eyebrow")).toHaveText(
+			"Đang diễn ra · 2 mẫu",
+		);
+		await expect(page.locator(".camp-hero .offers-clock")).toContainText(
+			"Kết thúc sau",
+		);
+		await expect(page.locator(".crumbs")).toContainText("Ưu đãi");
+		await expect(page.locator(".list-h")).toContainText("2 sản phẩm");
+		const cards = page.locator(".product-grid .money.sale");
+		await expect(cards).toHaveCount(2);
+		await expect(page.locator(".camp-hero .pics")).toBeVisible({
+			visible: width >= 760,
+		});
+		// Tabs only for the campaign's categories, and they stay on the campaign's page.
+		const tabs = page.locator(".category-tabs .chip");
+		await expect(tabs).toHaveCount(3);
+		// Laptops filter from the side column instead of the chips; either way the link stays on the campaign.
+		const href = (await tabs.nth(1).getAttribute("href"))!;
+		expect(href).toMatch(
+			new RegExp(
+				`^/uu-dai/sale-cong-so-11-11-${key(running.id)}\\?categoryId=`,
+			),
+		);
+		if (await tabs.nth(1).isVisible()) await tabs.nth(1).click();
+		else await page.goto(href);
+		await expect(page).toHaveURL(new RegExp(href.replace("?", "\\?") + "$"));
+		await expect(page.locator(".list-h")).toContainText("1 sản phẩm");
+		await expect(page.locator(".camp-hero")).toBeVisible();
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+		const buttons = await page
+			.locator(".camp-hero .row2 > *")
+			.evaluateAll((els) =>
+				els.map((b) => [
+					(b as HTMLElement).scrollWidth,
+					(b as HTMLElement).clientWidth,
+				]),
+			);
+		expect(buttons.every(([s, c]) => s <= c + 1)).toBe(true);
+		expect(errors).toEqual([]);
+	});
+}
+
+test("terms, share card and a renamed link", async ({ page }) => {
+	await page.goto(`/uu-dai/ten-cu-${key(running.id)}?color=x`);
+	await expect(page).toHaveURL(
+		`${origin()}/uu-dai/sale-cong-so-11-11-${key(running.id)}?color=x`,
+	);
+	await page.goto(`/uu-dai/sale-cong-so-11-11-${key(running.id)}`);
+	await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+		"content",
+		"Sale công sở 11.11 · Giảm 15% · ELIMAZ",
+	);
+	await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+		"content",
+		new RegExp(`/uu-dai/sale-cong-so-11-11-${key(running.id)}$`),
+	);
+	await expect(
+		page.locator('meta[property="og:image"]').first(),
+	).toHaveAttribute("content", /.+/);
+	await page
+		.getByRole("button", { name: "Xem điều kiện chương trình" })
+		.click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.locator(".howto li")).toHaveCount(4);
+	await expect(dialog).toContainText(
+		"Giảm 15% cho các sản phẩm trong trang này.",
+	);
+	await expect(dialog).toContainText("Không cộng dồn mã giảm giá");
+	await dialog.getByRole("button", { name: "Xem sản phẩm ưu đãi" }).click();
+	await expect(dialog).toBeHidden();
+});
+
+for (const width of [390, 1512]) {
+	test(`upcoming campaign shows the start and today's prices at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 844 });
+		await page.goto(`/uu-dai/do-ngu-12-12-${key(upcoming.id)}`);
+		await expect(page.locator(".camp-hero .eyebrow")).toHaveText(
+			"Sắp diễn ra · 1 mẫu",
+		);
+		await expect(page.locator(".camp-hero .offers-clock")).toContainText(
+			/Bắt đầu\s*\d{2}:\d{2} · \d{2}\/\d{2}/,
+		);
+		await expect(
+			page.getByRole("link", { name: "Xem trước sản phẩm" }),
+		).toBeVisible();
+		await expect(page.locator(".product-grid .money")).toHaveCount(1);
+		// test-pants is also in the running campaign, so it shows that price; the 12.12 discount is not applied.
+		await expect(page.locator(".product-grid .money.sale")).toHaveCount(1);
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+	});
+	test(`ended and paused campaigns still open at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 844 });
+		for (const [c, slug] of [
+			[ended, "black-friday"],
+			[paused, "tam-dung-thu"],
+		] as const) {
+			await page.goto(`/uu-dai/${slug}-${key(c.id)}`);
+			await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+				`Chương trình “${c.name}” đã kết thúc`,
+			);
+			await expect(
+				page.getByRole("link", { name: "Xem ưu đãi đang có" }),
+			).toHaveAttribute("href", "/uu-dai");
+			await expect(
+				page.getByRole("link", { name: "Xem hàng mới" }),
+			).toBeVisible();
+			await expect(page.locator(".product-grid")).toHaveCount(0);
+			expect(
+				await page.evaluate(
+					() => document.documentElement.scrollWidth <= innerWidth,
+				),
+			).toBe(true);
+		}
+	});
+}
+
+test("a draft or unknown campaign link is not found", async ({ page }) => {
+	for (const path of [
+		`/uu-dai/ban-nhap-${key(draft.id)}`,
+		"/uu-dai/khong-co-00000000",
+		"/uu-dai/khong-co-ma",
+	]) {
+		// Streamed pages answer 200 with the not-found screen once notFound() runs.
+		await page.goto(path);
+		await expect(
+			page.getByText("Trang này không còn ở đây"),
+			path,
+		).toBeVisible();
+		await expect(page.locator(".camp-hero")).toHaveCount(0);
+	}
+});

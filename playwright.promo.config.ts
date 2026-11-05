@@ -28,6 +28,8 @@ export default defineConfig({
 			SITE_FREE_SHIP_THRESHOLD: "500000",
 			PROMO_VOUCHER_ENABLED: "1",
 			PROMO_FLASH_ENABLED: "1",
+			// Admin discount campaigns (their own links, campaign-link.spec); each spec removes the ones it makes.
+			PROMO_CAMPAIGNS_ENABLED: "1",
 			LOYALTY_ENABLED: "1",
 			LOYALTY_POINT_VALUE: "1000",
 			// The birthday flow test signs in as staff and runs the gift itself.

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { categoryTree } from "../features/catalog/category-tree";
 import { collectionName } from "../features/catalog/collections";
 import type { FacetRow } from "../features/catalog/facets";
@@ -31,6 +32,8 @@ export function Catalog({
 	colorImages = {},
 	description,
 	specOptions = [],
+	basePath,
+	head,
 }: {
 	title: string;
 	items: PublicProduct[];
@@ -49,6 +52,10 @@ export function Catalog({
 	description?: string;
 	/** Attribute filter choices (Chất liệu, Kiểu cổ…) counted over this category/search. */
 	specOptions?: SpecOption[];
+	/** A list with its own page (a campaign, /uu-dai/<slug>): category tabs and "bỏ lọc" links stay on it. */
+	basePath?: string;
+	/** Shown above the list in place of the breadcrumbs (the campaign's banner, which has its own). */
+	head?: ReactNode;
 }) {
 	const category = categories.find((c) => c.id === categoryId);
 	// Tabs: inside a category that has sub-categories in Nhanh, "Tất cả <cha>" and its sub-categories; elsewhere the
@@ -63,12 +70,14 @@ export function Catalog({
 			)
 		: undefined;
 	const listName = collectionName(filters.collection);
-	const tabBase = filters.collection
-		? `/san-pham?collection=${filters.collection}`
-		: "/san-pham";
+	const tabBase =
+		basePath ??
+		(filters.collection
+			? `/san-pham?collection=${filters.collection}`
+			: "/san-pham");
 	const tabHref = (id?: string) =>
 		id
-			? tabBase + (filters.collection ? "&" : "?") + "categoryId=" + id
+			? tabBase + (tabBase.includes("?") ? "&" : "?") + "categoryId=" + id
 			: tabBase;
 	const chosenSizes = filterValues(filters.variantSize),
 		chosenColors = filterValues(filters.color);
@@ -93,10 +102,16 @@ export function Catalog({
 				: `Chưa có mẫu màu ${chosenColors.map(colorLabel).join(", ")} còn hàng`;
 	const without = (...keys: (keyof CatalogFilter)[]) => {
 		const next = catalogSearch({ ...filters, q: query });
-		for (const k of [...keys, "cursor", "size"]) next.delete(k);
+		for (const k of [
+			...keys,
+			"cursor",
+			"size",
+			...(basePath ? ["campaign"] : []),
+		])
+			next.delete(k);
 		const search = next.toString();
 		return (
-			(query !== undefined ? "/tim-kiem" : "/san-pham") +
+			(basePath ?? (query !== undefined ? "/tim-kiem" : "/san-pham")) +
 			(search ? "?" + search : "")
 		);
 	};
@@ -173,12 +188,17 @@ export function Catalog({
 	// Lab list (listFull): breadcrumbs, title and count, category tabs, the filter bar, the grid.
 	return (
 		<div className="catalog-page">
-			{crumbs}
+			{head ?? crumbs}
 			<div className="list-h">
 				{query !== undefined && (
 					<SearchForm label="Tìm sản phẩm" initial={query} />
 				)}
-				<h1 className="h-disp">{title}</h1>
+				{/* Under a campaign banner (its name is the page's h1) the list title is for screen readers only. */}
+				{head ? (
+					<h2 className="sr-only">{title}</h2>
+				) : (
+					<h1 className="h-disp">{title}</h1>
+				)}
 				{description && <p>{description}</p>}
 				<p>{total} sản phẩm</p>
 			</div>

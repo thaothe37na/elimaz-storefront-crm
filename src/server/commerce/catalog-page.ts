@@ -7,7 +7,7 @@ import { matchesSpecs, specOptions } from "../../features/catalog/specs";
 import { catalogAll, type readCommerce } from "./read";
 
 /**
- * What a product list page shows (/san-pham, /tim-kiem): one page of results through the paged catalogue query,
+ * What a product list page shows (/san-pham, /tim-kiem, /uu-dai/<campaign>): one page of results through the paged catalogue query,
  * plus the filter choices counted over everything this category/search/price shows: attribute choices before any
  * attribute filter, colour/size chips after it, so every number on the chips matches what the filter returns.
  */
@@ -20,6 +20,7 @@ export function catalogPage(
 		q: filters.q,
 		categoryId: filters.categoryId,
 		collection: filters.collection,
+		campaign: filters.campaign,
 		minPrice: filters.minPrice,
 		maxPrice: filters.maxPrice,
 	});

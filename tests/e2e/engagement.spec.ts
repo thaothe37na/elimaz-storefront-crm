@@ -62,7 +62,11 @@ test("cẩm nang lists guides and opens one", async ({ page }) => {
 });
 test("flagged programmes are hidden while switched off", async ({ page }) => {
 	// Streamed pages answer 200 with the not-found screen once notFound() runs.
-	for (const path of ["/uu-dai", "/thanh-vien"]) {
+	for (const path of [
+		"/uu-dai",
+		"/uu-dai/flash-sale-ffa3155f",
+		"/thanh-vien",
+	]) {
 		await page.goto(path);
 		await expect(
 			page.getByRole("heading", {
