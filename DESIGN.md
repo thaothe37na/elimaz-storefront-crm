@@ -83,11 +83,13 @@ palette options.
   Sections tagged `rows-1` / `rows-2` show exact full rows.
 - Product card: name one line + ellipsis on laptops, two lines on phones; up to 3 colour thumbs + "+N" on the photo.
   Long Nhanh names on the product page clamp to 2 lines + ▾.
-- Header: running promise bar on `--band` with white text (owner 05/11; not red), sticky 56px header with the centred
-  spaced ELIMAZ wordmark; the menu marks the open page with a red line. Desktop menu = Tất cả · each Nhanh category ·
-  Bộ sưu tập (· Ưu đãi when flash is on) plus "Thêm". Never add other top-level entries unasked.
-- Search ≠ order tracking: search is a text field (laptop: "TÌM KIẾM" opens a band under the header); tracking is a
-  labelled button "Đơn hàng" with a truck icon.
+- Header (measured on dev 05/11): running promise bar on `--band` with white text (owner 05/11; not red). Phones: one
+  56px sticky row — menu button, spaced ELIMAZ wordmark, search icon, bag. Laptops (from 1000px): wordmark left, a
+  search field in the middle that opens the search panel, Yêu thích and Giỏ hàng on the right, then the menu row
+  (categories and collections from Nhanh / admin, "Thêm" for overflow); the open page is marked with a red line.
+  Never add other top-level entries unasked.
+- Search ≠ order tracking: search looks like a text field; tracking is labelled — "Tra cứu đơn hàng" on the laptop
+  top bar, "Đơn hàng" with a truck icon in the phone tab bar.
 - Every `<select>` sits in `.select-wrap` with an inset `ChevronDown`; never the browser's own arrow.
 - Footer: white page background (owner 04/11, the dark band looked heavy), three tiers — news sign-up as a soft beige
   card with Zalo OA, brand + social + link groups + contact/payment, company details and legal links.
