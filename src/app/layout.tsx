@@ -35,17 +35,21 @@ const live = () => process.env.DEPLOYMENT_STAGE === "live";
 const description =
 	"ELIMAZ – Feel free to buy, thoải mái mua sắm. Thời trang công sở nữ cho dân văn phòng và giáo viên: sơ mi mẫu mới mỗi tuần, quần, chân váy giá dễ chọn. Giao toàn quốc.";
 // Runtime metadata: the public origin and stage come from env (staging stays out of search results).
-// Self-hosted at build time (no request to Google), preloaded, Latin + Vietnamese only, one variable file per
+// Self-hosted at build time (no request to Google), preloaded, Latin + Vietnamese subsets only, one variable file per
 // subset instead of a file per weight; metric-matched fallbacks avoid text reflow while they load.
 // Owner 04/11 (chosen, "Keep SHEIN fonts"): SHEIN's pairing — Mulish (their "Muli") for headings, names, prices, buttons and menus, the
 // device's own system font for running text; Playfair stays for the ELIMAZ wordmark only. (Before: Be Vietnam Pro.)
+// Google's "vietnamese" file already holds ă đ ơ ư and every toned letter (checked 05/11), so "latin-ext" is not needed.
 const bodyFont = Mulish({
 	subsets: ["latin", "vietnamese"],
 	display: "swap",
 	variable: "--font-mulish",
 });
+// Playfair draws only the six Latin letters of the ELIMAZ wordmark at weight 500 (measured on every page, 05/11), so
+// one weight of the Latin file is enough. It has no ₫ sign: never use --font-logo for prices or other text.
 const displayFont = Playfair_Display({
-	subsets: ["latin", "vietnamese"],
+	subsets: ["latin"],
+	weight: "500",
 	display: "swap",
 	variable: "--font-playfair",
 });
