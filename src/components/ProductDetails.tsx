@@ -572,7 +572,14 @@ export function ProductDetails({
 									onClick={add}
 								>
 									<Icon name={justAdded ? "check" : "bag"} />
-									{addLabel}
+									{/* Owner 05/11: on narrow phones the half-width button reads "Đã thêm" (it overflowed). */}
+									{justAdded && !adding && !unpriced && !soldOutSize ? (
+										<span>
+											Đã thêm<span className="add-tail"> vào giỏ</span>
+										</span>
+									) : (
+										addLabel
+									)}
 								</button>
 								<button
 									className="btn btn-buy button buy buy-now"

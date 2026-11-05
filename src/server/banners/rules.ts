@@ -92,6 +92,9 @@ export type BannerItem = {
 	slug: string;
 	name: string;
 	image: { url: string; alt: string };
+	/** A worn photo for the banner (owner 05/11 "ảnh người mẫu"): the colour's second photo, where Nhanh keeps the
+	 * model shots after the product shot; absent when the colour has one photo. */
+	model?: { url: string; alt: string };
 	price: number;
 	/** List price when the shown price is a sale price. */
 	compare?: number;
@@ -152,6 +155,9 @@ function item(p: PublicProduct): BannerItem | undefined {
 		slug: p.slug,
 		name: p.name,
 		image,
+		...(Object.values(p.galleryByColor)[0]?.[1]
+			? { model: Object.values(p.galleryByColor)[0][1] }
+			: {}),
 		price: best.price,
 		...(best.price < best.list ? { compare: best.list } : {}),
 	};

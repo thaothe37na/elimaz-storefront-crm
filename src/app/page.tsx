@@ -1,5 +1,5 @@
 import { categoryScope, categoryTree } from "../features/catalog/category-tree";
-import { HomeFlash } from "../components/HomeFlash";
+import { HomeFlashStrip } from "../components/HomeFlash";
 import { HomeLooks } from "../components/HomeLooks";
 import {
 	type HeroSlide,
@@ -103,10 +103,12 @@ export default function Page() {
 	// mặc gì?", new designs, flash sale, "Có thể bạn thích", then the four promises.
 	return (
 		<div className="home-root">
-			{heroSlides.length > 0 && <HomeHero slides={heroSlides} />}
-			{/* Owner 04/11: the running flash sale (products, price, clock) right under the banner, in place of the red
-			    strip. */}
-			<HomeFlash />
+			{/* Owner 05/11 "gộp lại 1" (option C): the banner and the running flash sale in one frame — the flash sale as a
+			    strip under the banner instead of its own section. */}
+			<div className="home-top">
+				{heroSlides.length > 0 && <HomeHero slides={heroSlides} />}
+				<HomeFlashStrip />
+			</div>
 			{/* Owner 04/11: the categories right under the offer, so a first visit sees what the shop sells. */}
 			<section className="sec wrapx" aria-labelledby="home-cats-heading">
 				<div className="sec-h">
@@ -125,9 +127,7 @@ export default function Page() {
 					{categoryTree(categories).map((c) => {
 						const scope = categoryScope(categories, c.id);
 						const inCat = available.filter((p) => scope.has(p.categoryId));
-						const photo = c.image
-							? { url: c.image }
-							: photoOf(inCat[0]);
+						const photo = c.image ? { url: c.image } : photoOf(inCat[0]);
 						const prices = inCat.flatMap((p) =>
 							p.variants.flatMap((v) =>
 								v.unitPrice > 0 ? [v.saleUnitPrice ?? v.unitPrice] : [],
@@ -163,9 +163,7 @@ export default function Page() {
 									<small>
 										{inCat.length} mẫu{from ? ` · từ ${money(from)}` : ""}
 									</small>
-									{off > 0 && (
-										<em className="cd-deal">Giảm đến {off}%</em>
-									)}
+									{off > 0 && <em className="cd-deal">Giảm đến {off}%</em>}
 								</span>
 							</Link>
 						);

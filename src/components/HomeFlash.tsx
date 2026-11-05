@@ -218,3 +218,132 @@ function FlashCard({ product }: { product: PublicProduct }) {
 		</article>
 	);
 }
+
+/**
+ * The running flash sale as a strip under the banner, in one frame with it (owner 05/11 "gộp lại 1", option C): "⚡ Flash
+ * sale" with the programme's best saving, the ticking clock, "Xem tất cả", and up to six small pieces with their sale
+ * price. Phones: the pieces scroll sideways. Only while a programme runs.
+ */
+export function HomeFlashStrip() {
+	const program = useRunningFlash();
+	const ids = program ? Object.keys(program.prices).slice(0, 30) : [];
+	const { items } = useProducts(ids);
+	const countdown = useCountdown(program?.endsAt);
+	const promotions = usePromotions();
+	if (!program || !items.length) return null;
+	const cards = items.flatMap((product) => {
+		const color =
+			Object.keys(product.galleryByColor).find((c) =>
+				product.variants.some((v) => v.color === c && v.available > 0),
+			) ?? Object.keys(product.galleryByColor)[0];
+		const variant =
+			product.variants.find((v) => v.color === color && v.available > 0) ??
+			product.variants.find((v) => v.color === color);
+		const sale = variant ? variantSale(promotions, variant) : undefined;
+		if (!variant || !sale || sale.price >= variant.unitPrice) return [];
+		return [
+			{
+				product,
+				color,
+				photo: product.galleryByColor[color]?.[0],
+				price: sale.price,
+				list: variant.unitPrice,
+				off: percentOff(variant.unitPrice, sale.price),
+			},
+		];
+	});
+	if (!cards.length) return null;
+	const best = Math.max(...cards.map((c) => c.off));
+	const left = countdown?.left ?? 0;
+	const pad = (n: number) => String(n).padStart(2, "0");
+	const days = Math.floor(left / 86_400_000);
+	const cells = [
+		...(days ? [String(days)] : []),
+		pad(Math.floor((left % 86_400_000) / 3_600_000)),
+		pad(Math.floor((left % 3_600_000) / 60_000)),
+		pad(Math.floor((left % 60_000) / 1000)),
+	];
+	return (
+		<section
+			className="fs home-flash-strip"
+			aria-labelledby="home-flash-heading"
+		>
+			<div className="fs-h">
+				{/* Owner 05/11 style C: a red bolt disc, "Flash sale" in red, the programme's short name in ink and its best
+				    saving on a light chip. */}
+				<h2 id="home-flash-heading" className="fs-t">
+					<span className="fs-bolt" aria-hidden="true">
+						<svg viewBox="0 0 24 24">
+							<path
+								d="M14.2 1.8 4.6 13.4c-.3.4 0 .9.5.9h5.4l-1.7 7.6c-.1.6.6.9 1 .4l9.6-11.6c.3-.4 0-.9-.5-.9h-5.4l1.7-7.6c.1-.6-.6-.9-1-.4Z"
+								fill="currentColor"
+							/>
+						</svg>
+					</span>
+					<em>Flash sale</em>
+					{program.name.replace(/^flash\s*sale\s*/i, "").trim() && (
+						<>
+							<span className="fs-dot" aria-hidden="true" />
+							<span className="fs-pn">
+								{program.name.replace(/^flash\s*sale\s*/i, "").trim()}
+							</span>
+						</>
+					)}
+					<span className="fs-chip">−{best}%</span>
+				</h2>
+				<div
+					className="fs-clock"
+					role="timer"
+					aria-live="off"
+					aria-label={"Kết thúc sau " + (countdown?.label ?? "")}
+				>
+					<span className="fs-cl">Kết thúc sau</span>
+					<span className="fs-cells" aria-hidden="true">
+						{cells.map((n, i) => (
+							<span key={i}>
+								{i > 0 && <i>:</i>}
+								<b>{n}</b>
+							</span>
+						))}
+					</span>
+				</div>
+				<Link className="fs-all" href="/san-pham?collection=flash-sale">
+					Xem tất cả <Icon name="arrow" />
+				</Link>
+			</div>
+			<div className="fs-row">
+				{cards.slice(0, 6).map((c) => {
+					const href = `/san-pham/${c.product.slug}?mau=${encodeURIComponent(c.color)}`;
+					return (
+						<div key={c.product.id} className="fs-w">
+							<Link href={href} className="fs-c">
+								<span className="fs-ph">
+									{c.photo && (
+										<Image
+											src={c.photo.url}
+											alt=""
+											fill
+											sizes="(min-width:760px) 64px, 150px"
+										/>
+									)}
+									<span className="fs-off">−{c.off}%</span>
+								</span>
+								<span className="fs-i">
+									<span className="fs-n">{c.product.name}</span>
+									<b className="fs-p">{money(c.price)}</b>
+									<s className="sr-only">{money(c.list)}</s>
+								</span>
+							</Link>
+							{/* Quick add on the piece's photo, as on every other card (approved mock 05/11). */}
+							<QuickAdd
+								product={c.product}
+								initialColor={c.color}
+								className="quick tap quick-add fs-qa"
+							/>
+						</div>
+					);
+				})}
+			</div>
+		</section>
+	);
+}
