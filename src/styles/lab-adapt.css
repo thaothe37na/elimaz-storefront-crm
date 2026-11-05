@@ -8588,3 +8588,58 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 		padding-inline: var(--gut, 48px);
 	}
 }
+/*
+ * Text colour C+ (owner 05/11, chosen from 5 demos): a clear hierarchy in one warm family, red kept for prices and
+ * offers. Section and page titles darkest and bold (#1a1614, 18:1); small labels above them in the band's dark taupe
+ * (#58504d, 7.9:1), bold; product names #4a423e (9.8:1); running text keeps --s-muted #6e6560 (5.1:1 on the beige).
+ */
+/* Titles and labels drawn on photos or dark bands (banner, flash sale) keep their own colours. */
+.shop main :is(h1, h2, .h-disp):not(:is(.hero2, .fb, .is-dark) *) {
+	color: #1a1614;
+	font-weight: 700;
+}
+.shop .eyebrow:not(:is(.hero2, .fb, .is-dark) *) {
+	color: var(--band, #58504d);
+	font-weight: 700;
+}
+.shop .pc .nm,
+.shop .pc .nm a {
+	color: #4a423e;
+}
+/* Header all white (owner 05/11 "header cho background trắng hết"): the promise bar and the search box on white, the
+   box outlined in the rule colour instead of a beige fill; a hairline keeps the bar apart from the header row. */
+.shop .topwrap,
+.shop .top.announcement {
+	background: #fff;
+}
+.shop .topwrap {
+	border-bottom: 1px solid var(--s-rule);
+}
+.shop .hdr .srch-btn {
+	background: #fff !important;
+	border: 1px solid var(--s-rule) !important;
+	box-shadow: none !important;
+}
+.shop .hdr .srch-btn:hover {
+	border-color: #cfc6bf !important;
+	box-shadow: none !important;
+}
+/*
+ * White panels (owner 05/11 chose areas 1–3): boxes that sat on the beige surface are white with a hairline in the
+ * rule colour. 1 "Hôm nay mặc gì?" panel and occasion pills; 2 product page "Thông tin sản phẩm", help box and review
+ * summary; 3 footer newsletter, order-lookup help box and the Zalo link on the feedback page. Photo placeholders, the
+ * flash sale band and the sale price box keep their tint on purpose.
+ */
+.shop :is(.la-main, .la-occ, .spec, .helpbox, .rev-sum, .ff-news, .fbk-zalo),
+.shop .product-information .spec,
+.shop .look3 :is(.la-main, .la-occ) {
+	background: #fff !important;
+	border: 1px solid var(--s-rule);
+}
+/* The chosen occasion stays a soft tint so it still reads as selected on the white strip. */
+.shop .la-occ [aria-selected="true"] {
+	background: var(--s-surface) !important;
+}
+.shop .ff-news .nw-ic {
+	background: var(--s-surface);
+}

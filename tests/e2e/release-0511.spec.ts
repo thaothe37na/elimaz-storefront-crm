@@ -104,7 +104,10 @@ test("feedback API refuses other sites, missing consent and too much in an hour"
 }) => {
 	// Its own client address (a documentation range, never a shopper), so the hourly limit counted here does not
 	// touch the form test or the next browser's run.
-	const client = `198.51.100.${1 + Math.floor(Math.random() * 250)}`;
+	// A random IPv6 /64 in the documentation range: never shared with another browser's run on the same server
+	// (one of 250 IPv4 addresses could collide; the limit is counted per /64).
+	const hex = () => Math.floor(Math.random() * 0xffff).toString(16);
+	const client = `2001:db8:${hex()}:${hex()}::1`;
 	const send = (data: unknown, origin = appOrigin()) =>
 		page.request.post("/api/engagement/feedback", {
 			data,
