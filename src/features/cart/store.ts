@@ -34,6 +34,8 @@ function subscribe(notify: () => void) {
 		window.removeEventListener(event, notify);
 	};
 }
+/** Resolves in a new event-loop task (not a microtask), so storage snapshots are taken afresh. */
+const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 // Every app writer uses one origin-scoped lock. Never await network work inside it.
 async function changeCart(change: (state: CartState) => CartState) {
 	if (!navigator.locks) throw new Error("CART_LOCK_UNSUPPORTED");
@@ -43,12 +45,18 @@ async function changeCart(change: (state: CartState) => CartState) {
 		await navigator.locks.request(
 			key,
 			{ mode: "exclusive", signal: controller.signal },
-			() => {
+			async () => {
+				// Firefox shares localStorage between tabs through per-task snapshots: a value another tab wrote just
+				// before releasing the lock can still be missing from a snapshot opened in the task that got the lock.
+				// Read in a fresh task, and keep the lock one more task after writing so this write has reached the
+				// other tabs before they read (found 05/11: 2 of 25 two-tab adds lost a line in Firefox).
+				await nextTask();
 				const state = writableCartState(localStorage.getItem(key));
 				const next = change(state);
 				// Cart and cleanup receipts commit in a single atomic storage write.
 				localStorage.setItem(key, JSON.stringify(next));
 				window.dispatchEvent(new Event(event));
+				await nextTask();
 			},
 		);
 	} finally {
