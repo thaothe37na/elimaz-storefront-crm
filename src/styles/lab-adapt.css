@@ -8570,3 +8570,14 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
+/* Banner product labels (owner 05/11 "không đồng bộ… chướng mắt"): every piece's name + price label sits in the same
+   spot, the top right of its photo, as on phones — clear of the text block on the left and of the TOP n tag. */
+@media (min-width: 760px) {
+	.shop .hero2-item .hero2-price,
+	.shop .hero2-item:first-child .hero2-price {
+		top: 14px;
+		bottom: auto;
+		left: auto;
+		right: 14px;
+	}
+}
