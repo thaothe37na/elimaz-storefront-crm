@@ -38,6 +38,11 @@ palette options.
 | Edge | `--edge` | #8f857f | lines that must stay visible (checkbox edges, 3.4:1) |
 | Success | `--success` / `--s-ok` | #3e6252 | confirmations; the free-ship bar is always green |
 
+- Text colour C+ (owner 05/11, chosen from 5 demos; `lab-adapt.css` "Text colour C+"): section and page titles
+  #1a1614 bold (18:1), small labels above them #58504d bold, product names #4a423e (9.8:1), running text `--muted`.
+  Titles on photos or dark bands keep their own colours. These three text shades are approved even though they are
+  not tokens yet.
+- Zalo's own blue #0068ff only inside Zalo buttons and the Zalo tile.
 - Sale price in red, struck old price in muted (`.was`); the discount label is ink, the amount red.
 - Product colour swatches keep the product's real colour, shown as round photo crops (`lab/ColorThumb.tsx`), never
   tinted to the palette.
@@ -63,7 +68,10 @@ palette options.
 
 ## 3. Shape, spacing, motion
 
-- Corners: `--s-r` = 2px on buttons, fields, cards, photos. Pills (999px) only for chips and badges.
+- Corners: product cards are style A (owner 05/11, "thử A"): a white tile with 14px corners and a soft shadow; the
+  news/Zalo tiles in the footer also use 14px. Fields and the search box keep `--s-r` 2px; chips, pills and badges
+  999px; round thumbs 50%. Measured 06/11, the code also uses 3, 4, 5, 6, 8, 10, 11 and 12px in places — that is drift,
+  not a scale: do not add new radii, and propose a reduced scale to the owner before changing existing ones.
 - Buttons: `.btn` min-height 48px, 600 weight; `.btn-buy` red, `.btn-dark` ink, `.btn-line` outline. Buttons and icon
   controls ≥ 44px on phones (`.tap`), ≥ 32px on laptops; a checkbox counts with its label, a text link inside a card
   with the card's photo link.
