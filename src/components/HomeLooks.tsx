@@ -293,17 +293,10 @@ export function HomeLooks({
 						để hỏi khi nào có lại.
 					</small>
 				)}
-				{draft.on[j] && !draft.size[j] && (
-					<small
-						className={need.includes(j) ? "ferr looks-need-size" : "muted"}
-					>
-						{need.includes(j) ? (
-							<>
-								<Icon name="info" /> Bạn chưa chọn size cho món này
-							</>
-						) : (
-							"Chọn size trước nhé"
-						)}
+				{/* Owner 05/11: no idle "Chọn size trước nhé"; the warning shows only when buying without a size. */}
+				{draft.on[j] && !draft.size[j] && need.includes(j) && (
+					<small className="ferr looks-need-size">
+						<Icon name="info" /> Bạn chưa chọn size cho món này
 					</small>
 				)}
 			</>

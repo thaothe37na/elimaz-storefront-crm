@@ -37,6 +37,7 @@ export type HeroSlide = {
 		slug: string;
 		name: string;
 		image: { url: string; alt: string };
+		model?: { url: string; alt: string };
 		price: number;
 		compare?: number;
 	}[];
@@ -165,11 +166,11 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 													aria-label={`${slide.kind === "trending" ? `Top ${rank + 1}: ` : ""}${i.name}, ${money(i.price)}${i.compare ? ` ${money(i.compare)} (giá gốc)` : ""}`}
 												>
 													<Image
-														src={i.image.url}
+														src={(i.model ?? i.image).url}
 														alt=""
 														fill
 														priority={index === 0 && rank === 0}
-														sizes="(min-width:760px) 34vw, 100vw"
+														sizes="(min-width:760px) 30vw, 100vw"
 													/>
 													{slide.kind === "trending" && (
 														<span className="hero2-rank" aria-hidden="true">
@@ -240,8 +241,15 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
 											)}
 										</h2>
 									)}
-									{slide.badge && <p className="hero2-badge">{slide.badge}</p>}
-									{slide.note && <p className="hero2-note">{slide.note}</p>}
+									{/* Owner 05/11: the figure with its end date beside it ("−30%  đến 23:59 20/11"). */}
+									{(slide.badge || slide.note) && (
+										<div className="hero2-fig">
+											{slide.badge && (
+												<p className="hero2-badge">{slide.badge}</p>
+											)}
+											{slide.note && <p className="hero2-note">{slide.note}</p>}
+										</div>
+									)}
 									<Link href={slide.href} className="hero2-cta">
 										{slide.cta} <Icon name="arrow" />
 									</Link>

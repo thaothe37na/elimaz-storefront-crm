@@ -4327,46 +4327,6 @@ body:has(.search-scrim) .contact-actions {
 		gap: 8px;
 	}
 }
-/* Occasion picker, style C chosen by the owner (04/11): one beige track holding all occasions; the chosen one rises as
-   a white pill with a soft shadow, the others sit flat in muted text. Replaces the earlier pill styles. */
-.shop .look3 .la-occ {
-	display: inline-flex;
-	justify-self: start;
-	max-width: 100%;
-	gap: 4px;
-	margin: 0;
-	padding: 5px;
-	border-radius: 999px;
-	background: #f2eee9;
-}
-.shop .look3 .la-occ button,
-.shop .look3 .la-occ button:not([aria-selected="true"]),
-.shop .look3 .la-occ button[aria-selected="true"] {
-	border: 0;
-	min-height: 0;
-	padding: 6px 18px 6px 6px;
-	border-radius: 999px;
-	background: transparent;
-	color: var(--s-muted);
-	box-shadow: none;
-}
-.shop .look3 .la-occ button:not([aria-selected="true"]):hover {
-	color: var(--s-ink);
-	background: rgb(255 255 255 / 0.5);
-}
-.shop .look3 .la-occ button[aria-selected="true"] {
-	background: #fff;
-	color: var(--s-ink);
-	box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
-}
-.shop .look3 .la-occ button[aria-selected="true"] small,
-.shop .look3 .la-occ button small {
-	color: var(--s-muted);
-}
-.shop .look3 .la-occ button .ph,
-.shop .look3 .la-occ button[aria-selected="true"] .ph {
-	box-shadow: none;
-}
 /* Card colours, all of them (owner 04/11 "logic như bản đang chạy"): every colour is a dot, the row scrolls sideways
    if a model has many (it never runs under the quick bag), and "N màu" closes the row on a small white tab. */
 .shop .pc .sw.sw-float {
@@ -8630,15 +8590,11 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
  * summary; 3 footer newsletter, order-lookup help box and the Zalo link on the feedback page. Photo placeholders, the
  * flash sale band and the sale price box keep their tint on purpose.
  */
-.shop :is(.la-main, .la-occ, .spec, .helpbox, .rev-sum, .ff-news, .fbk-zalo),
+.shop :is(.la-main, .spec, .helpbox, .rev-sum, .ff-news, .fbk-zalo),
 .shop .product-information .spec,
-.shop .look3 :is(.la-main, .la-occ) {
+.shop .look3 .la-main {
 	background: #fff !important;
 	border: 1px solid var(--s-rule);
-}
-/* The chosen occasion stays a soft tint so it still reads as selected on the white strip. */
-.shop .la-occ [aria-selected="true"] {
-	background: var(--s-surface) !important;
 }
 .shop .ff-news .nw-ic {
 	background: var(--s-surface);
@@ -8653,7 +8609,7 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 	margin: 0;
 	color: #1a1614;
 	font-size: 24px;
-	font-weight: 700;
+	font-weight: 600;
 }
 @media (max-width: 759px) {
 	.shop .sec-h.more-h .h-disp {
@@ -8998,3 +8954,235 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 @media (min-width:760px) and (max-width:1023px){ .shop .camp-hero .pics { grid-template-columns:repeat(var(--n,4),88px) } }
 /* Look name on the home "Hôm nay mặc gì?" panel: two lines at most, then "…" (owner 05/11). */
 .shop .la-panel .la-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; overflow-wrap:anywhere }
+/* "Hôm nay mặc gì?" on tablets and laptops, owner 05/11 style 2: lower block (588 → ~470px at 1512) — each piece is
+   name + price on one line, then its sizes; tighter title, rows and buttons. Phones keep their stacked layout. */
+@media (min-width:760px){
+	.shop .look3 .la-main .la-panel { padding:16px 32px; gap:8px; align-content:center }
+	.shop .look3 .la-main .la-panel h3 { font-size:24px; line-height:1.2; margin:0 }
+	.shop .look3 .la-main .la-pieces { gap:8px }
+	.shop .look3 .la-main .la-pieces li { padding:8px 10px; gap:12px; grid-template-columns:48px minmax(0,1fr); align-items:start }
+	.shop .look3 .la-main .la-pi .sizes { margin:0 }
+	.shop .look3 .la-main .la-pi .sizes button { height:30px; min-width:36px }
+	.shop .look3 .la-main .la-total { padding-top:10px; margin:2px 0 0 }
+	.shop .look3 .la-main .la-total .money { font-size:26px }
+	.shop .look3 .la-main .la-panel .l3-btns .btn { height:44px; min-height:44px }
+	.shop .look3 .la-main .la-panel .trustline { margin:0; padding:0 }
+}
+/* Name and price on one line only where the middle column is wide enough (laptops); tablets keep them stacked. */
+@media (min-width:1024px){
+	.shop .look3 .la-main .la-pi { grid-template-columns:minmax(0,1fr) auto; column-gap:12px; row-gap:6px; align-items:center }
+	.shop .look3 .la-main .la-pi .nm { grid-column:1 }
+	.shop .look3 .la-main .la-pi .pr { grid-column:2; grid-row:1; justify-self:end; white-space:nowrap }
+	.shop .look3 .la-main .la-pi > :not(.nm):not(.pr) { grid-column:1 / -1 }
+}
+/* Main menu in bold (owner 05/11: font-weight 700); the hidden measuring copy uses the same weight so "Thêm ▾" still
+   folds the right items. */
+.shop .nav.fnav :is(a, button, .nv-b) { font-weight:600 }
+/* Tablets (760–1023px, iPad portrait): the phone layout — photo on top across the width, then the panel (owner 05/11
+   "hiển thị giao diện như mobile đi"); side by side left the text column too narrow. */
+@media (min-width:760px) and (max-width:1023px){
+	.shop .look3 .la-main { grid-template-columns:minmax(0,1fr) }
+	.shop .look3 .la-main .la-photo { grid-column:1; grid-row:1; width:100%; height:clamp(420px, 62vw, 600px); min-height:0; aspect-ratio:auto }
+	.shop .look3 .la-main .la-panel { grid-column:1; grid-row:2; padding:20px 24px 24px }
+	.shop .look3 .la-main .la-photo img { object-position:center 15% }
+	.shop .look3 .la-main .la-pi { grid-template-columns:minmax(0,1fr) auto; column-gap:12px; row-gap:6px; align-items:center }
+	.shop .look3 .la-main .la-pi .nm { grid-column:1 }
+	.shop .look3 .la-main .la-pi .pr { grid-column:2; grid-row:1; justify-self:end; white-space:nowrap }
+	.shop .look3 .la-main .la-pi > :not(.nm):not(.pr) { grid-column:1 / -1 }
+}
+/* "Đã thêm vào giỏ" overflowed the product page's add button on phones and tablets (owner 05/11): where the buy row is
+   narrower than 420px (button under ~180px) it reads "Đã thêm". */
+.shop .buyrow2 { container-type:inline-size }
+@container (max-width:420px){ .shop .buyrow2 .add-line .add-tail { display:none } }
+@container (max-width:320px){ .shop .buyrow2 .btn.add-line { padding-inline:8px; gap:5px; letter-spacing:0; font-size:13px } .shop .buyrow2 .btn.add-line .ico, .shop .buyrow2 .btn.add-line svg { width:16px; height:16px } }
+/* Occasion picker as on the web before the lab port (owner 05/11 "mỗi hình tròn và text ở dưới"): a row of round
+   photos with the occasion's name under each, the chosen one in the brand red with a red ring and a short red line
+   underneath. Replaces the pill styles above (red frame, style C). */
+.shop .look3 .la-occ {
+	display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; max-width: 100%;
+	margin: 4px 0 0; padding: 0 0 2px; border: 0; border-bottom: 1px solid var(--s-rule); border-radius: 0; background: none;
+}
+.shop .look3 .la-occ::-webkit-scrollbar { display: none }
+.shop .look3 .la-occ button,
+.shop .look3 .la-occ button:not([aria-selected="true"]),
+.shop .look3 .la-occ button[aria-selected="true"] {
+	position: relative; flex: 1 0 76px; display: grid; justify-items: center; gap: 6px; min-height: 0;
+	padding: 4px 2px 10px; border: 0; border-radius: 0; background: none; box-shadow: none;
+	color: var(--s-muted); font: 600 11px / 1.3 var(--body); text-align: center; cursor: pointer;
+}
+.shop .look3 .la-occ button:not([aria-selected="true"]):hover { background: none; color: var(--s-ink) }
+.shop .look3 .la-occ button[aria-selected="true"] { color: var(--s-sale) }
+.shop .look3 .la-occ button::after {
+	content: ""; position: absolute; left: 25%; right: 25%; bottom: -1px; height: 2px; background: var(--s-sale);
+	transform: scaleX(0); transition: transform .2s;
+}
+.shop .look3 .la-occ button[aria-selected="true"]::after { transform: scaleX(1) }
+.shop .look3 .la-occ button .ph,
+.shop .look3 .la-occ button[aria-selected="true"] .ph {
+	position: relative; width: 64px; height: 64px; border-radius: 50%; overflow: hidden; background: var(--s-surface);
+	box-shadow: none; outline: 1.5px solid transparent; outline-offset: 2px;
+}
+.shop .look3 .la-occ button[aria-selected="true"] .ph { outline-color: var(--s-sale) }
+.shop .look3 .la-occ button .ph img { object-fit: cover; object-position: 50% 18% }
+.shop .look3 .la-occ button .nm { display: block; color: inherit; font: inherit; white-space: nowrap }
+.shop .look3 .la-occ button .nm small { display: none }
+@media (min-width: 760px) {
+	.shop .look3 .la-occ { gap: 12px; margin: 0; padding: 0 }
+	.shop .look3 .la-occ button,
+	.shop .look3 .la-occ button:not([aria-selected="true"]),
+	.shop .look3 .la-occ button[aria-selected="true"] { flex: 0 0 112px; gap: 4px; padding-bottom: 8px; font-size: 11.5px }
+	.shop .look3 .la-occ button .ph { width: 58px; height: 58px }
+}
+/*
+ * Home top, owner 05/11 option C ("gộp lại 1"): the banner and the running flash sale in one frame. Laptops and tablets:
+ * a rounded frame inside the page margins; phones: full width. Banner: no price labels on the photos, a quieter copy —
+ * "— ƯU ĐÃI CÓ HẠN", the name in a light weight (a staff title's second part in bold), the big figure with its end date
+ * beside it, a square button. The flash sale is a pale strip under the banner with the clock and six small pieces.
+ */
+.shop .home-top { margin: 0; overflow-x: clip }
+@media (min-width:760px){
+	/* Same edges as the sections below (.wrapx: the frame width less its gutter on each side). */
+	.shop .home-top { width: calc(min(100%, var(--frame, 1280px)) - 2 * var(--gut, 48px)); margin: 16px auto 0; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px var(--s-rule) }
+}
+.shop .home-top .hero2 { margin: 0 }
+.shop .home-top .hero2-price { display: none !important }
+.shop .home-top .hero2-kicker { display: flex; align-items: center; gap: 12px; font: 600 11.5px/1 var(--body); letter-spacing: .24em; text-transform: uppercase }
+.shop .home-top .hero2-kicker::before { content: ""; width: 28px; height: 1px; background: currentColor }
+.shop .home-top .hero2-copy .h-disp { margin: 14px 0 0; font-family: var(--body); font-weight: 300; font-size: clamp(28px, 2.7vw, 40px); line-height: 1.12; letter-spacing: -.005em; text-transform: none }
+.shop .home-top .hero2-copy .h-disp span { display: block; font-weight: 300 }
+.shop .home-top .hero2-copy .h-disp em { display: block; font-style: normal; font-weight: 800 }
+.shop .home-top .hero2-fig { display: flex; align-items: baseline; gap: 12px; margin-top: 16px }
+.shop .home-top .hero2-fig .hero2-badge { margin: 0; font: 800 clamp(44px, 4.2vw, 64px)/1 var(--body); letter-spacing: -.03em }
+.shop .home-top .hero2-fig .hero2-note { margin: 0; max-width: 7em; font: 600 13.5px/1.3 var(--body); opacity: .88 }
+.shop .home-top .hero2-cta { margin-top: 24px; border-radius: 2px; letter-spacing: .12em }
+
+.shop .fs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; padding: 14px 20px; background: var(--s-soft) }
+.shop .fs-h { display: grid; gap: 8px; min-width: 210px; justify-items: start }
+.shop .fs-t { margin: 0; display: flex; align-items: center; gap: 6px; font: 800 19px/1.2 var(--body); white-space: nowrap }
+.shop .fs-t em { font-style: normal; color: var(--s-sale) }
+.shop .fs-sub { font-weight: 800; color: var(--s-ink) }
+.shop .fs-clock { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--s-muted) }
+.shop .fs-cells { display: flex; align-items: center }
+.shop .fs-cells > span { display: flex; align-items: center }
+.shop .fs-cells i { font-style: normal; font-weight: 800; color: var(--s-ink); margin: 0 3px }
+.shop .fs-cells b { display: grid; place-items: center; min-width: 30px; height: 28px; padding: 0 5px; border-radius: 4px; background: var(--s-ink); color: #fff; font: 800 14px/1 var(--body) }
+.shop .fs-all { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font: 800 13px/1 var(--body); color: var(--s-sale); text-decoration: none }
+.shop .fs-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px }
+.shop .fs-c { position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px; border-radius: 8px; background: #fff; color: var(--s-ink); text-decoration: none; min-width: 0 }
+.shop .fs-ph { position: relative; width: 56px; height: 70px; overflow: hidden; border-radius: 5px; background: var(--s-surface) }
+.shop .fs-ph img { object-fit: cover }
+.shop .fs-off { position: absolute; left: 3px; top: 3px; z-index: 1; padding: 2px 5px; border-radius: 999px; background: var(--s-sale); color: #fff; font: 800 10px/1.2 var(--body) }
+.shop .fs-i { display: grid; gap: 3px; min-width: 0 }
+.shop .fs-n { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--s-muted) }
+.shop .fs-p { color: var(--s-sale); font: 800 14px/1.2 var(--body) }
+@media (max-width:1279px){ .shop .fs-row { grid-template-columns: repeat(4, minmax(0, 1fr)) } .shop .fs-row .fs-c:nth-child(n+5) { display: none } }
+@media (max-width:1023px){
+	.shop .fs { grid-template-columns: minmax(0, 1fr); gap: 12px }
+	.shop .fs-row { min-width: 0 }
+	.shop .fs-h { grid-template-columns: auto auto 1fr; align-items: center; gap: 16px }
+	.shop .fs-h .fs-all { justify-self: end }
+	.shop .fs-row { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+	.shop .fs-row .fs-c:nth-child(n+4) { display: none }
+}
+@media (max-width:759px){
+	.shop .fs { padding: 14px 16px }
+	.shop .fs-h { grid-template-columns: 1fr auto; gap: 8px 10px; min-width: 0 }
+	.shop .fs-h .fs-clock { grid-column: 1 / -1; order: 3 }
+	.shop .fs-t { font-size: 17px }
+	.shop .fs-sub { display: none }
+	.shop .fs-row { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 150px; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px }
+	.shop .fs-row .fs-c, .shop .fs-row .fs-c:nth-child(n+4) { display: grid; grid-template-columns: 1fr }
+	.shop .fs-ph { width: 100%; height: 150px }
+	.shop .fs-off { left: 6px; top: 6px; font-size: 11px }
+	.shop .fs-n { font-size: 13px }
+	.shop .fs-p { font-size: 15px }
+}
+/* Owner 05/11 approved the "10/10" banner: laptops and tablets — the copy on its own beige panel on the left (dark
+   text, red figure, dark square button, progress bars), two worn photos on the right; phones — one photo full width
+   with a dark fade under white copy. Picture banners (the designer's finished image) are left as they are. */
+@media (min-width:760px){
+	.shop .home-top .hero2-slide:not(.is-picture) { display: grid !important; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); background: #efe8e1 !important; height: clamp(420px, min(34vw, 100svh - 300px), 520px) !important }
+	.shop .home-top .hero2-slide:not(.is-picture)::before, .shop .home-top .hero2-slide:not(.is-picture)::after { display: none !important }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-copy { position: static !important; grid-column: 1; grid-row: 1; display: grid; align-content: center; justify-items: start; padding: 0 clamp(28px, 3.7vw, 56px) 40px !important; max-width: none !important; background: none !important; color: var(--s-ink) !important; text-shadow: none !important }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-kicker { color: var(--s-muted) !important }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-copy .h-disp, .shop .home-top .hero2-slide:not(.is-picture) .hero2-copy .h-disp * { color: var(--s-ink) !important; text-shadow: none !important }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-badge { color: var(--s-sale) !important; text-shadow: none !important }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-note { color: var(--s-muted) !important }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-cta { background: var(--s-ink) !important; color: #fff !important; border: 0 !important; height: 48px; padding: 0 28px }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-photos { position: static !important; grid-column: 2; grid-row: 1; display: grid !important; grid-template-columns: 1fr 1fr; gap: 4px; inset: auto !important; height: 100%; min-height: 0; overflow: hidden }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-photo { position: relative !important; width: auto !important; height: 100% !important; inset: auto !important }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-photo:nth-child(n+3) { display: none !important }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-photo img { object-fit: cover; object-position: center 12% }
+	.shop .home-top .hero2-off, .shop .home-top .hero2-rank { display: none !important }
+	.shop .home-top .hero2-dots { left: clamp(28px, 3.7vw, 56px) !important; right: auto !important; bottom: 28px !important; transform: none !important; gap: 8px !important }
+	.shop .home-top .hero2-dots button span { display: block; width: 34px !important; height: 3px !important; border-radius: 2px !important; background: rgb(43 38 36 / .18) !important }
+	.shop .home-top .hero2-dots button[aria-current="true"] span { background: var(--s-ink) !important }
+}
+@media (min-width:760px) and (max-width:1023px){
+	.shop .home-top .hero2-slide:not(.is-picture) { grid-template-columns: 1fr 1fr; height: 420px !important }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-photos { grid-template-columns: 1fr }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-photo:nth-child(n+2) { display: none !important }
+}
+@media (max-width:759px){
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-photo:nth-child(n+2) { display: none !important }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-photo img { object-position: center 8% }
+	.shop .home-top .hero2-slide:not(.is-picture)::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(0deg, rgb(26 21 19 / .78) 0%, rgb(26 21 19 / .4) 38%, rgb(26 21 19 / 0) 62%) !important; display: block !important }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-copy { z-index: 2; color: #fff !important }
+	.shop .home-top .hero2-off, .shop .home-top .hero2-rank { display: none !important }
+	.shop .home-top .hero2-dots button span { width: 26px !important; height: 3px !important; border-radius: 2px !important }
+}
+/* Flash strip refinements from the approved mock: "Xem tất cả" in ink, quick add on each piece's photo. */
+.shop .fs-all { color: var(--s-ink); border-bottom: 1px solid var(--s-ink); min-height: 0; padding-bottom: 2px }
+@media (min-width:760px){
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-copy { width: auto !important; min-width: 0 }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-copy * { text-shadow: none !important }
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-badge, .shop .home-top .hero2-slide:not(.is-picture) .hero2-cta { white-space: nowrap }
+}
+@media (max-width:759px){ .shop .home-top .hero2-slide:not(.is-picture) .hero2-photos { z-index: 0 } .shop .home-top .hero2-slide:not(.is-picture) .hero2-photo { z-index: 0 !important } }
+@media (max-width:759px){
+	.shop .home-top .hero2-slide:not(.is-picture) .hero2-photos::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(0deg, rgb(26 21 19 / .78) 0%, rgb(26 21 19 / .42) 40%, rgb(26 21 19 / 0) 64%) }
+}
+/* Flash strip pieces: a wrapper holds the card and its quick add (on the photo's lower corner). Phones: 130px cards. */
+.shop .fs-w { position: relative; min-width: 0 }
+.shop .fs-w .fs-c { height: 100% }
+.shop .fs-w .fs-qa { position: absolute; left: 40px; top: 54px; z-index: 2; width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .18) }
+.shop .fs-w .fs-qa svg { width: 14px; height: 14px }
+@media (max-width:1279px){ .shop .fs-row .fs-w:nth-child(n+5) { display: none } }
+@media (max-width:1023px){ .shop .fs-row .fs-w:nth-child(n+4) { display: none } }
+@media (max-width:759px){
+	.shop .fs-row { grid-auto-columns: 130px }
+	.shop .fs-row .fs-w, .shop .fs-row .fs-w:nth-child(n+4) { display: block }
+	.shop .fs-ph { height: 140px }
+	.shop .fs-w .fs-qa { left: auto; right: 10px; top: 112px; width: 30px; height: 30px }
+}
+@media (max-width:1439px) and (min-width:1024px){ .shop .fs-row { grid-template-columns: repeat(4, minmax(0, 1fr)) } .shop .fs-row .fs-w:nth-child(n+5) { display: none } }
+/* Flash strip header, owner 05/11 style C. */
+.shop .fs-t { gap: 8px; font-size: 19px }
+.shop .fs-t em { color: var(--s-sale); font-weight: 800 }
+.shop .fs-bolt { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--s-sale); color: #fff }
+.shop .fs-bolt svg { width: 15px; height: 15px }
+.shop .fs-dot { flex: none; width: 4px; height: 4px; border-radius: 50%; background: #d9c9c3 }
+.shop .fs-pn { color: var(--s-ink); font-weight: 800; overflow: hidden; text-overflow: ellipsis; max-width: 12em }
+.shop .fs-chip { flex: none; padding: 3px 8px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px #efc9c2; color: var(--s-sale); font: 800 12px/1.2 var(--body) }
+.shop .fs-clock { gap: 10px }
+.shop .fs-cl { font-weight: 600; font-size: 12px }
+.shop .fs-cells { gap: 0 }
+.shop .fs-cells i { color: #c9b9b3; margin: 0 4px }
+.shop .fs-cells b { min-width: 32px; height: 30px; padding: 0 6px; border-radius: 6px; font-variant-numeric: tabular-nums; box-shadow: inset 0 -2px 0 rgb(255 255 255 / .08) }
+.shop .fs-all { border-bottom-width: 1.5px }
+@media (max-width:759px){ .shop .fs-t { font-size: 17px } .shop .fs-pn { max-width: 7em } }
+@media (max-width:759px){
+	.shop .fs-h { grid-template-columns: minmax(0, 1fr) auto; overflow: hidden }
+	.shop .fs-t { min-width: 0 }
+}
+@media (max-width:389px){ .shop .fs-chip, .shop .fs-dot { display: none } }
+/* Every banner button the same (owner 05/11): the square dark "XEM BỘ MỚI" look on every slide, campaign slides too. */
+.shop .home-top .hero2-slide:not(.is-picture) .hero2-cta { border-radius: 2px !important; letter-spacing: .12em !important; text-transform: uppercase !important; font-weight: 800 !important; box-shadow: none !important }
+/* Lighter headings (owner 06/11 "tiêu đề, header hơi đậm, giảm xuống"): section titles and look names 600 (were 700),
+   small eyebrows 600, the flash strip title and the banner's bold line 700 (were 800). The menu is 600 above. */
+.shop :is(h2, h3).h-disp:not(.nm) { font-weight: 600 }
+.shop .eyebrow { font-weight: 600 }
+.shop .fs-t em, .shop .fs-pn { font-weight: 700 }
+.shop .home-top .hero2-copy .h-disp em { font-weight: 700 }
+.shop span.eyebrow, .shop .la-panel .eyebrow, .shop .sec-h .eyebrow { font-weight: 600 !important }
+.shop .la-panel h3.h-disp.la-title { font-weight: 600 }
