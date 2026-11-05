@@ -554,7 +554,8 @@ export function HomeLooks({
 			{picks.length > 0 && (
 				<div className="l3-more looks-picks">
 					<div className="sec-h small more-h">
-						<b>Bán chạy cho dịp này</b>
+						{/* A real sub-heading under "Hôm nay mặc gì?", bold and dark like the other titles (owner 05/11). */}
+						<h3 className="h-disp">Bán chạy cho dịp này</h3>
 						<Link href={moreHref}>Xem tất cả</Link>
 					</div>
 					<div className="grid product-grid rows-1">

@@ -8648,3 +8648,189 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 .shop .hdr .srch-btn .srch-hint {
 	font-weight: 400 !important;
 }
+/* "Bán chạy cho dịp này" under the looks block: same weight and colour as every section title, one step smaller. */
+.shop .sec-h.more-h .h-disp {
+	margin: 0;
+	color: #1a1614;
+	font-size: 24px;
+	font-weight: 700;
+}
+@media (max-width: 759px) {
+	.shop .sec-h.more-h .h-disp {
+		font-size: 19px;
+	}
+}
+/* Category block 05/11 (owner approved): deal-aware category tiles. */
+.shop .cats.cats-deal {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	gap: 12px;
+}
+.shop .cats-deal .cat-deal {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	aspect-ratio: auto;
+	height: auto;
+	padding: 10px 14px 10px 10px;
+	overflow: visible;
+	border: 1px solid var(--s-rule);
+	border-radius: 12px;
+	background: #fff;
+	color: var(--s-ink);
+	text-decoration: none;
+	transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+.shop .cats-deal .cat-deal::after,
+.shop .cats-deal .cat-deal::before {
+	content: none;
+}
+@media (hover: hover) {
+	.shop .cats-deal .cat-deal:hover {
+		border-color: #cfc6bf;
+		box-shadow: 0 10px 24px -18px rgb(0 0 0 / 0.5);
+		transform: translateY(-2px);
+	}
+}
+.shop .cats-deal .cd-ph {
+	position: relative;
+	flex: none;
+	width: 72px;
+	height: 72px;
+	overflow: hidden;
+	border-radius: 10px;
+	background: var(--s-surface);
+}
+.shop .cats-deal .cd-ph img {
+	object-fit: cover;
+}
+.shop .cats-deal .cd-off {
+	display: none;
+}
+.shop .cats-deal .cd-tx {
+	position: static;
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+	padding: 0;
+	background: none;
+	box-shadow: none;
+	text-align: left;
+}
+.shop .cats-deal .cd-tx b {
+	overflow: hidden;
+	color: #1a1614;
+	font-size: 15px;
+	font-weight: 700;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.shop .cats-deal .cd-tx small {
+	color: var(--s-muted);
+	font-size: 12.5px;
+}
+.shop .cats-deal .cd-deal {
+	justify-self: start;
+	margin-top: 4px;
+	padding: 2px 8px;
+	border-radius: 99px;
+	background: var(--s-soft);
+	color: var(--s-sale);
+	font-size: 12px;
+	font-style: normal;
+	font-weight: 700;
+}
+/* Phones: one swipe row of round photos, the name under each, the discount on the photo. */
+@media (max-width: 759px) {
+	.shop .cats.cats-deal {
+		display: flex;
+		gap: 14px;
+		margin-inline: -16px;
+		padding: 4px 16px 6px;
+		overflow-x: auto;
+		scrollbar-width: none;
+		scroll-snap-type: x proximity;
+	}
+	.shop .cats-deal .cat-deal {
+		flex: none;
+		flex-direction: column;
+		gap: 6px;
+		width: 76px;
+		padding: 0;
+		border: 0;
+		background: none;
+		scroll-snap-align: start;
+	}
+	.shop .cats-deal .cd-ph {
+		width: 68px;
+		height: 68px;
+		overflow: visible;
+		border-radius: 50%;
+	}
+	.shop .cats-deal .cd-ph img {
+		border-radius: 50%;
+	}
+	.shop .cats-deal .cd-off {
+		position: absolute;
+		right: -6px;
+		bottom: -2px;
+		display: block;
+		padding: 1px 6px;
+		border: 2px solid #fff;
+		border-radius: 99px;
+		background: var(--s-sale);
+		color: #fff;
+		font-size: 10.5px;
+		font-style: normal;
+		font-weight: 800;
+	}
+	.shop .cats-deal .cd-tx {
+		justify-items: center;
+		text-align: center;
+	}
+	.shop .cats-deal .cd-tx b {
+		max-width: 76px;
+		font-size: 12.5px;
+		font-weight: 600;
+	}
+	.shop .cats-deal .cd-tx small,
+	.shop .cats-deal .cd-deal {
+		display: none;
+	}
+}
+/* The old tile labelled its photo with an absolutely placed span: reset that for the new photo and text spans. */
+.shop .cats-deal .cat-deal > :is(.cd-ph, .cd-tx) {
+	inset: auto;
+	margin: 0;
+	padding: 0;
+	border-radius: 10px;
+	background-color: transparent;
+	box-shadow: none;
+	transform: none;
+}
+.shop .cats-deal .cat-deal > .cd-ph {
+	background-color: var(--s-surface);
+}
+@media (max-width: 759px) {
+	.shop .cats-deal .cat-deal > .cd-ph {
+		border-radius: 50%;
+	}
+}
+/* Tablet and small laptop: stack the photo over the text so five categories fit one row instead of leaving one alone. */
+@media (min-width: 760px) and (max-width: 1279px) {
+	.shop .cats.cats-deal {
+		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	}
+	.shop .cats-deal .cat-deal {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 10px;
+		padding: 10px;
+	}
+	.shop .cats-deal .cat-deal > .cd-ph {
+		width: 100%;
+		height: auto;
+		aspect-ratio: 4 / 3;
+	}
+}

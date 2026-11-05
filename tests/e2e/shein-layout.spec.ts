@@ -67,7 +67,7 @@ test("desktop menu row lists every category and marks the open one", async ({
 	const names = (
 		await page
 			.getByRole("navigation", { name: "Danh mục" })
-			.locator("a > span:not(.noimg)")
+			.locator("a .cd-tx > b")
 			.allInnerTexts()
 	)
 		.map((n) => n.trim())

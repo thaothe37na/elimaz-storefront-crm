@@ -118,31 +118,55 @@ export default function Page() {
 					</div>
 					<Link href="/san-pham">Tất cả</Link>
 				</div>
-				<nav className="cats" aria-label="Danh mục">
+				{/* Mockup 05/11 (owner: "phải có value, kích thích mua hàng"): each category says what is in it right now —
+				    how many models, the lowest price and the best running discount — from the live catalogue. Laptops: a row
+				    of compact tiles; phones: a swipe row of round photos with the discount. */}
+				<nav className="cats cats-deal" aria-label="Danh mục">
 					{categoryTree(categories).map((c) => {
-						// The category photo staff set in Nhanh, else the first photographed product of the category (a
-						// parent: of its sub-categories).
 						const scope = categoryScope(categories, c.id);
+						const inCat = available.filter((p) => scope.has(p.categoryId));
 						const photo = c.image
 							? { url: c.image }
-							: photoOf(available.find((p) => scope.has(p.categoryId)));
+							: photoOf(inCat[0]);
+						const prices = inCat.flatMap((p) =>
+							p.variants.flatMap((v) =>
+								v.unitPrice > 0 ? [v.saleUnitPrice ?? v.unitPrice] : [],
+							),
+						);
+						const from = prices.length ? Math.min(...prices) : 0;
+						const off = Math.max(
+							0,
+							...inCat.flatMap((p) =>
+								p.variants.map((v) =>
+									v.saleUnitPrice && v.unitPrice > v.saleUnitPrice
+										? Math.round((1 - v.saleUnitPrice / v.unitPrice) * 100)
+										: 0,
+								),
+							),
+						);
 						return (
 							<Link
 								href={"/san-pham?categoryId=" + c.id}
 								key={c.id}
-								className="cat"
+								className="cat cat-deal"
 							>
-								{photo ? (
-									<Image
-										src={photo.url}
-										alt=""
-										fill
-										sizes="(min-width:760px) 20vw, 50vw"
-									/>
-								) : (
-									<span className="noimg">ELIMAZ</span>
-								)}
-								<span>{c.name}</span>
+								<span className="cd-ph">
+									{photo ? (
+										<Image src={photo.url} alt="" fill sizes="96px" />
+									) : (
+										<span className="noimg">ELIMAZ</span>
+									)}
+									{off > 0 && <i className="cd-off">−{off}%</i>}
+								</span>
+								<span className="cd-tx">
+									<b>{c.name}</b>
+									<small>
+										{inCat.length} mẫu{from ? ` · từ ${money(from)}` : ""}
+									</small>
+									{off > 0 && (
+										<em className="cd-deal">Giảm đến {off}%</em>
+									)}
+								</span>
 							</Link>
 						);
 					})}
