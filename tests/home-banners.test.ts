@@ -132,6 +132,34 @@ describe("home banners", () => {
 			}),
 		).toEqual([]);
 	});
+	it("picks models other than the flash sale's first, and still fills in from them when nothing else is left (owner 05/11)", () => {
+		const avoidResolve = (b: Banner, avoid: string[]) =>
+			resolveBanners([b], {
+				products,
+				categories,
+				campaigns: { revision: 1, campaigns: [campaign] },
+				now,
+				avoid: new Set(avoid),
+			})[0];
+		// "Mẫu mới": a and b are in the flash sale → c and d come first, then a to make three.
+		expect(
+			avoidResolve(banner({ kind: "new" }), ["a", "b"]).items.map((i) => i.slug),
+		).toEqual(["sp-c", "sp-d", "sp-a"]);
+		// Trending: c is in the flash sale → a first, c still shown second (only two best sellers).
+		expect(
+			avoidResolve(banner({ kind: "trending" }), ["c"]).items.map((i) => i.slug),
+		).toEqual(["sp-a", "sp-c"]);
+		// A piece staff pinned stays first even when it is in the flash sale.
+		expect(
+			avoidResolve(banner({ kind: "new", productIds: ["a"] }), ["a"]).items.map(
+				(i) => i.slug,
+			),
+		).toEqual(["sp-a", "sp-b", "sp-c"]);
+		// Nothing to avoid: unchanged.
+		expect(avoidResolve(banner({ kind: "new" }), []).items.map((i) => i.slug)).toEqual(
+			resolve([banner({ kind: "new" })])[0].items.map((i) => i.slug),
+		);
+	});
 	it("a model or colour with no price yet (0 ₫) never shows in a banner (owner 04/11)", () => {
 		const unpriced = product("z", "shirts", 0);
 		const mixed = product("m", "shirts", 0);

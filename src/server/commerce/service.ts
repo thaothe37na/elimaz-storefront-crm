@@ -1689,9 +1689,23 @@ export function createCommerce(config: Config) {
 		) {
 			const { banners } = bannerSnapshot(config.dataDir);
 			if (!banners) return null;
+			// The flash sale block under the banner shows the running campaign's pieces (its first 30 variants, as
+			// HomeFlash asks for): the banner picks other models first.
+			const flash = this.campaignOffers(now).find(
+				(p) => Date.parse(p.startsAt) <= now && now < Date.parse(p.endsAt),
+			);
+			const flashVariants = new Set(
+				flash ? Object.keys(flash.prices).slice(0, 30) : [],
+			);
+			const avoid = new Set(
+				products
+					.filter((p) => p.variants.some((v) => flashVariants.has(v.id)))
+					.map((p) => p.id),
+			);
 			return resolveBanners(banners, {
 				products,
 				categories,
+				avoid,
 				hasImage: (id) => bannerImageExists(config.dataDir, id),
 				campaigns: promoFlags().campaigns
 					? campaignSnapshot(config.dataDir)

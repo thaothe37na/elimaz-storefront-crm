@@ -8643,3 +8643,8 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 .shop .ff-news .nw-ic {
 	background: var(--s-surface);
 }
+/* Search hint at normal weight (owner 05/11 "placeholder ô search đừng cho đậm"), like a real empty field. */
+.shop .hdr .srch-btn,
+.shop .hdr .srch-btn .srch-hint {
+	font-weight: 400 !important;
+}

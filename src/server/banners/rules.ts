@@ -156,13 +156,25 @@ function item(p: PublicProduct): BannerItem | undefined {
 		...(best.price < best.list ? { compare: best.list } : {}),
 	};
 }
-const items = (products: PublicProduct[], pinned: string[] = []) =>
-	[
+/**
+ * The three pieces a banner shows: the ones staff pinned first, then the pool. Pieces already shown just below (the
+ * running flash sale, `avoid`) go last, so the banner and the flash block do not repeat the same models (owner 05/11
+ * "flash sale bị duplicate với banner"); they still fill in when nothing else is left.
+ */
+const items = (
+	products: PublicProduct[],
+	pinned: string[] = [],
+	avoid: ReadonlySet<string> = new Set(),
+) => {
+	const rest = products.filter((p) => !pinned.includes(p.id));
+	return [
 		...pinned.flatMap((id) => products.find((p) => p.id === id) ?? []),
-		...products.filter((p) => !pinned.includes(p.id)),
+		...rest.filter((p) => !avoid.has(p.id)),
+		...rest.filter((p) => avoid.has(p.id)),
 	]
 		.flatMap((p) => item(p) ?? [])
 		.slice(0, 3);
+};
 /** Up to two lines: a staff title is split at its first comma or " - "; long automatic titles stay one line. */
 function lines(title: string) {
 	const m = title.match(/^(.+?[,–-])\s+(.+)$/);
@@ -183,6 +195,8 @@ type Context = {
 	categories: Category[];
 	campaigns: CampaignSnapshot;
 	now: number;
+	/** Product ids already shown right under the banner (the running flash sale): picked last. */
+	avoid?: ReadonlySet<string>;
 	/** Whether an uploaded picture is still on the volume (image banners); absent = assume it is. */
 	hasImage?: (id: string) => boolean;
 	/** Public address of an uploaded picture, full width or the phone copy. */
@@ -221,7 +235,7 @@ export function explainBanners(
 			if (b.startsAt && now < Date.parse(b.startsAt))
 				return hide("scheduled", auto);
 			if (b.endsAt && now >= Date.parse(b.endsAt)) return hide("expired", auto);
-			const shownItems = items(a.pool, b.productIds ?? []);
+			const shownItems = items(a.pool, b.productIds ?? [], ctx.avoid);
 			if (!shownItems.length) return hide("no-products", auto);
 			const theme =
 				b.theme && b.theme !== "auto"
