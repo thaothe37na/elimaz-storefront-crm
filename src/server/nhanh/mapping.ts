@@ -402,21 +402,31 @@ export function carrierUsage(orders: unknown[]): CarrierUsage[] {
 	return [...counts.values()].sort((a, b) => b.count - a.count);
 }
 
-/** The single delivery choice matching the CRM's most used carrier + service that Nhanh can quote now. */
+/**
+ * The delivery choices the CRM actually uses (owner 05/11: "đơn vị vận chuyển là 3 bên, sao chỉ hiển thị 1"): for
+ * each carrier the shop's staff use, its most used service that Nhanh can quote now, most used carrier first. A
+ * carrier or service the CRM never uses is not offered; one carrier never appears twice.
+ */
 export function pickByUsage<T extends { carrier: CarrierChoice["carrier"] }>(
 	choices: T[],
 	usage: CarrierUsage[],
 ): T[] {
+	const picked: T[] = [];
+	const carriers = new Set<number>();
 	for (const u of usage) {
+		if (carriers.has(u.carrierId)) continue;
 		const match = choices.find(
 			(c) =>
 				c.carrier.sendCarrierType === 2 &&
 				c.carrier.id === u.carrierId &&
 				c.carrier.serviceCode === u.serviceCode,
 		);
-		if (match) return [match];
+		if (match) {
+			picked.push(match);
+			carriers.add(u.carrierId);
+		}
 	}
-	return [];
+	return picked;
 }
 
 export type DeliveryWindow = {

@@ -449,12 +449,15 @@ describe("COMMERCE_MODE=nhanh", () => {
 			lines: [{ variantId: "nhanh-2175", quantity: 1 }],
 			recipient,
 		});
-		expect(options.options).toHaveLength(1);
+		// Owner 05/11 ("đơn vị vận chuyển là 3 bên, sao chỉ hiển thị 1"): every carrier the CRM uses, with its own
+		// service, the most used one first (SPX 2 orders, then Best 1); the type 1 price-list order is ignored.
+		expect(options.options.map((o) => o.carrierName)).toHaveLength(2);
 		expect(options.options[0]).toMatchObject({
 			carrierName: "SPX",
 			serviceName: "Giao tiêu chuẩn",
 			customerFee: 25000,
 		});
+		expect(options.options[1].carrierName).not.toBe("SPX");
 		const asked = fake.calls
 			.filter((x) => x.path === "shipping/fee")
 			.map((x) => (x.body.filters as { carrier: { id: number } }).carrier.id);

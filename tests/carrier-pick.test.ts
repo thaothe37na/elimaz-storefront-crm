@@ -51,19 +51,40 @@ it("counts shop-account carrier services used on CRM orders, most used first", (
 		{ carrierId: 29, serviceCode: "DefaultService", count: 1 },
 	]);
 });
-it("picks the most used CRM carrier service that Nhanh can quote now", () => {
+it("offers each carrier the CRM uses, with its most used service, most used carrier first", () => {
 	const choice = (id: number, serviceCode: string) => ({
 		carrier: { sendCarrierType: 2 as const, id, serviceCode, accountId: 1 },
 	});
+	// As on the live CRM 05/11: Best Express 448, SPX 421, Viettel 93 orders.
 	const usage = [
-		{ carrierId: 26, serviceCode: "12490", count: 9 },
-		{ carrierId: 29, serviceCode: "DefaultService", count: 5 },
+		{ carrierId: 26, serviceCode: "12490", count: 448 },
+		{ carrierId: 29, serviceCode: "DefaultService", count: 421 },
+		{ carrierId: 26, serviceCode: "12491", count: 7 },
+		{ carrierId: 2, serviceCode: "ECOD", count: 93 },
 	];
+	// All three carriers, in the CRM's order; Best's less used service is not offered twice.
+	expect(
+		pickByUsage(
+			[
+				choice(2, "ECOD"),
+				choice(26, "12491"),
+				choice(29, "DefaultService"),
+				choice(26, "12490"),
+			],
+			usage,
+		),
+	).toEqual([choice(26, "12490"), choice(29, "DefaultService"), choice(2, "ECOD")]);
+	// A carrier Nhanh cannot quote right now is simply left out; its next used service is the fallback.
 	expect(
 		pickByUsage([choice(26, "12491"), choice(29, "DefaultService")], usage),
-	).toEqual([choice(29, "DefaultService")]);
+	).toEqual([choice(29, "DefaultService"), choice(26, "12491")]);
+	// Services and carriers the CRM never uses are never offered.
+	expect(pickByUsage([choice(5, "X"), choice(29, "Express")], usage)).toEqual([]);
+	// Shop-price-list rows (type 1) never match the shop's own accounts.
 	expect(
-		pickByUsage([choice(26, "12491"), choice(26, "12490")], usage),
-	).toEqual([choice(26, "12490")]);
-	expect(pickByUsage([choice(5, "X")], usage)).toEqual([]);
+		pickByUsage(
+			[{ carrier: { sendCarrierType: 1 as const, id: 26, serviceId: 12490 } }],
+			usage,
+		),
+	).toEqual([]);
 });
