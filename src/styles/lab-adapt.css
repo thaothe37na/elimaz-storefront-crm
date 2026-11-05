@@ -8977,7 +8977,7 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 }
 /* Main menu in bold (owner 05/11: font-weight 700); the hidden measuring copy uses the same weight so "Thêm ▾" still
    folds the right items. */
-.shop .nav.fnav :is(a, button, .nv-b) { font-weight:600 }
+.shop .nav.fnav :is(a, button, .nv-b) { font-weight:700 }
 /* Tablets (760–1023px, iPad portrait): the phone layout — photo on top across the width, then the panel (owner 05/11
    "hiển thị giao diện như mobile đi"); side by side left the text column too narrow. */
 @media (min-width:760px) and (max-width:1023px){
@@ -9179,7 +9179,7 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 /* Every banner button the same (owner 05/11): the square dark "XEM BỘ MỚI" look on every slide, campaign slides too. */
 .shop .home-top .hero2-slide:not(.is-picture) .hero2-cta { border-radius: 2px !important; letter-spacing: .12em !important; text-transform: uppercase !important; font-weight: 800 !important; box-shadow: none !important }
 /* Lighter headings (owner 06/11 "tiêu đề, header hơi đậm, giảm xuống"): section titles and look names 600 (were 700),
-   small eyebrows 600, the flash strip title and the banner's bold line 700 (were 800). The menu is 600 above. */
+   small eyebrows 600, the flash strip title and the banner's bold line 700 (were 800). The main menu stays 700 (owner 05/11). */
 .shop :is(h2, h3).h-disp:not(.nm) { font-weight: 600 }
 .shop .eyebrow { font-weight: 600 }
 .shop .fs-t em, .shop .fs-pn { font-weight: 700 }
