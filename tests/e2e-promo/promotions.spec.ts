@@ -202,3 +202,25 @@ for (const width of [360, 390, 430, 1512])
 		await card.getByRole("button", { name: /^Thêm nhanh/ }).click();
 		await expect(page.locator(".dialog-quick")).toBeVisible();
 	});
+
+// Owner 05/11 ("căn lề bằng với bên dưới"): the flash sale title and cards share the page gutter of the sections
+// below, at every width.
+for (const width of [390, 760, 1000, 1512, 1920])
+	test(`home flash sale lines up with the sections below at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/");
+		const edges = (selector: string) =>
+			page.locator(selector).first().evaluate((e) => {
+				const r = e.getBoundingClientRect();
+				return [Math.round(r.left), Math.round(r.right)];
+			});
+		await expect(page.locator(".home-flash .fb-grid")).toBeVisible();
+		const below = await edges(".g-top");
+		expect(await edges(".home-flash .fb-grid")).toEqual(below);
+		expect((await edges(".home-flash .fb-t"))[0]).toBe(below[0]);
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+		).toBe(true);
+	});

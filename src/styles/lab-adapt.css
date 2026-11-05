@@ -8581,3 +8581,10 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 		right: 14px;
 	}
 }
+/* Flash sale lines up with the sections below (owner 05/11 "căn lề bằng với bên dưới"): the same page gutter as
+   every .wrapx section (--gut grows with the screen), not a fixed 48px. Phones already share the 16px gutter. */
+@media (min-width: 760px) {
+	.shop .fb-in {
+		padding-inline: var(--gut, 48px);
+	}
+}
