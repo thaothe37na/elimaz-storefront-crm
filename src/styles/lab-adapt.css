@@ -8834,3 +8834,141 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 		aspect-ratio: 4 / 3;
 	}
 }
+/* Owner 05/11 (phone screenshot): "Thêm cả bộ vào giỏ" overflowed its half-width button. When the button row is
+   narrower than the full label needs, the button says "Thêm cả bộ" (the bag icon already says cart). The Zalo link
+   gets its own line on phones so no dot is left dangling at the end of a line. */
+.shop .looks-cta {
+	container-type: inline-size;
+}
+.shop .looks-cta > .btn {
+	min-width: 0;
+}
+@container (max-width: 400px) {
+	.shop .looks-cta .cta-tail {
+		display: none;
+	}
+}
+@media (max-width: 759px) {
+	.shop .looks-cta ~ .trustline .trust-sep-zalo {
+		display: none;
+	}
+	.shop .looks-cta ~ .trustline .lnk {
+		flex-basis: 100%;
+		margin-top: 2px;
+		text-align: center;
+	}
+}
+/* Running top bar 05/11 (owner approved on the taupe band, see below): the promises scroll in a loop. */
+.shop .topwrap:has(.ann-run) {
+	border-bottom: 0;
+	background: var(--s-sale);
+}
+.shop .top.announcement.ann-run {
+	display: block;
+	position: relative;
+	height: 34px;
+	overflow: hidden;
+	background: var(--s-sale);
+	color: #fff;
+	font-size: 12.5px;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+}
+.shop .ann-run .ann-track {
+	display: flex;
+	width: max-content;
+	height: 100%;
+	animation: ann-run 38s linear infinite;
+}
+.shop .ann-run .ann-copy {
+	display: flex;
+	flex: none;
+	align-items: center;
+}
+.shop .ann-run .ann-i {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding-inline: 28px;
+}
+.shop .ann-run .ann-i .ico {
+	width: 15px;
+	height: 15px;
+	color: #fff;
+}
+.shop .ann-run:hover .ann-track,
+.shop .ann-run:focus-within .ann-track {
+	animation-play-state: paused;
+}
+@keyframes ann-run {
+	to {
+		transform: translateX(-50%);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.shop .ann-run .ann-track {
+		animation: none;
+	}
+}
+.shop .topwrap:has(.ann-run) .top-link {
+	z-index: 1;
+	padding-left: 16px;
+	background: linear-gradient(90deg, rgb(192 57 43 / 0), var(--s-sale) 14px);
+	color: #fff;
+}
+@media (min-width: 1000px) {
+	.shop .topwrap:has(.ann-run) .top-link {
+		right: 0;
+		padding: 0 40px 0 48px;
+		background: linear-gradient(90deg, rgb(192 57 43 / 0), var(--s-sale) 36px);
+	}
+}
+/* Owner 05/11 "thấy web nhiều màu đỏ quá": the running bar drops the red fill — white like the header, ink text,
+   the small icons keep the site red; a hairline under it as before. */
+.shop .topwrap:has(.ann-run) {
+	border-bottom: 1px solid var(--s-rule);
+	background: #fff;
+}
+.shop .top.announcement.ann-run {
+	background: #fff;
+	color: var(--s-ink);
+}
+.shop .ann-run .ann-i .ico {
+	color: var(--s-sale);
+}
+.shop .topwrap:has(.ann-run) .top-link {
+	background: linear-gradient(90deg, rgb(255 255 255 / 0), #fff 36px);
+	color: var(--s-ink);
+}
+/* Suggestion 05/11 (owner "m suggest giúp t"): the running bar on the taupe band colour with white text — it reads
+   as a notice without adding red; the header menu stays as it is (it already marks the open page with a red line). */
+.shop .topwrap:has(.ann-run),
+.shop .top.announcement.ann-run {
+	border-bottom: 0;
+	background: var(--band);
+	color: #fff;
+}
+.shop .ann-run .ann-i .ico {
+	color: #fff;
+}
+.shop .topwrap:has(.ann-run) .top-link {
+	background: linear-gradient(90deg, rgb(88 80 77 / 0), var(--band) 36px);
+	color: #fff;
+}
+/* Very narrow phones (320px): the two half buttons get tighter insides so "Thêm cả bộ" still fits. */
+@container (max-width: 330px) {
+	.shop .looks-cta > .btn {
+		gap: 5px;
+		padding-inline: 6px;
+		font-size: 13px;
+		letter-spacing: 0;
+	}
+	.shop .looks-cta > .btn .ico {
+		width: 16px;
+		height: 16px;
+	}
+}
+/* The running copies never widen the page, even before the bar's own clipping applies. */
+.shop .topwrap:has(.ann-run) {
+	overflow: clip;
+}

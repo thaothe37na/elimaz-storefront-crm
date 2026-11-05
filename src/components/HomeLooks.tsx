@@ -502,6 +502,8 @@ export function HomeLooks({
 						<button
 							type="button"
 							className="btn btn-line-buy button"
+							// Phones show "Thêm cả bộ"; the name stays whole for screen readers.
+							aria-label={many ? "Thêm cả bộ vào giỏ" : undefined}
 							disabled={busy}
 							onClick={() => {
 								setMode("add");
@@ -511,7 +513,14 @@ export function HomeLooks({
 								);
 							}}
 						>
-							<Icon name="bag" /> {many ? "Thêm cả bộ vào giỏ" : "Thêm vào giỏ"}
+							<Icon name="bag" />{" "}
+							{many ? (
+								<span>
+									Thêm cả bộ<span className="cta-tail"> vào giỏ</span>
+								</span>
+							) : (
+								"Thêm vào giỏ"
+							)}
 						</button>
 						<button
 							type="button"
@@ -531,7 +540,7 @@ export function HomeLooks({
 					<p className="trustline">
 						<Icon name="swap" /> Đổi size 7 ngày{" "}
 						<span aria-hidden="true">·</span> <Icon name="box" /> Kiểm hàng khi
-						nhận <span aria-hidden="true">·</span>{" "}
+						nhận <span aria-hidden="true" className="trust-sep-zalo">·</span>{" "}
 						<a href={zalo} target="_blank" rel="noreferrer" className="lnk">
 							Hỏi size qua Zalo
 						</a>

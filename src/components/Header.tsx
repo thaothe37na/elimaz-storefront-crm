@@ -1,7 +1,6 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-	Fragment,
 	Suspense,
 	useEffect,
 	useLayoutEffect,
@@ -624,21 +623,34 @@ export function Header({
 		<>
 			<div className="topwrap">
 				{top.length > 0 && (
-					<section className="top announcement" aria-label="Thông tin mua sắm">
-						{/* Owner 05/11: each promise with a small icon (truck, swap, shield) instead of dots between them. */}
-						{top.map((text, i) => (
-							<Fragment key={text}>
-								{i > 0 && (
-									<span className="sep more" aria-hidden="true">
-										·
-									</span>
-								)}
-								<span className={i ? "more ann-i" : "ann-i"}>
-									<Icon name={(["truck", "swap", "shield"] as const)[i % 3]} />
-									{text}
-								</span>
-							</Fragment>
-						))}
+					<section
+						className="top announcement ann-run"
+						aria-label="Thông tin mua sắm"
+					>
+						{/* Owner 05/11 ("dòng chạy ở trên cùng liên tục", approved on the taupe band): the promises scroll in a
+						    loop. Screen readers read the list once; the moving copies are hidden from
+						    them. It stops on hover or keyboard focus, and stands still for "reduce motion". */}
+						<ul className="sr-only">
+							{top.map((text) => (
+								<li key={text}>{text}</li>
+							))}
+						</ul>
+						<div className="ann-track" aria-hidden="true">
+							{[0, 1].map((copy) => (
+								<div className="ann-copy" key={copy}>
+									{[0, 1, 2].flatMap((round) =>
+										top.map((text, i) => (
+											<span className="ann-i" key={`${round}-${text}`}>
+												<Icon
+													name={(["truck", "swap", "shield"] as const)[i % 3]}
+												/>
+												{text}
+											</span>
+										)),
+									)}
+								</div>
+							))}
+						</div>
 					</section>
 				)}
 				<Link href="/tra-cuu" className="top-link">
