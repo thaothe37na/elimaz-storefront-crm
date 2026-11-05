@@ -58,8 +58,12 @@ export function createHandler(
 			});
 			if (newCookie) headers.set("Set-Cookie", newCookie);
 			if (status === 405) headers.set("Allow", "GET, POST");
+			if (status === 200 && cacheFor)
+				headers.set("Cache-Control", `private, max-age=${cacheFor}`);
 			return new Response(JSON.stringify(body), { status, headers });
 		};
+		/** Seconds the shopper's own browser may keep a successful answer (public lists only; never shared caches). */
+		let cacheFor = 0;
 		try {
 			const api = createCommerce(config);
 			void api.recoverStuck().catch(() => {});
@@ -338,6 +342,9 @@ export function createHandler(
 					)
 						throw new CommerceError("INVALID_INPUT");
 					data = await api.addresses(parent);
+					// Provinces and wards hardly ever change (owner 05/11: "đặt hàng chờ hơi lâu"): the browser keeps
+					// them a day, so the next checkout opens the lists at once.
+					cacheFor = 86_400;
 				} else if (path.length === 2 && resource === "products")
 					data = api.product(path[1]);
 				else if (path.length === 2 && resource === "inventory")

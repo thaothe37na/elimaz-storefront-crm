@@ -341,3 +341,21 @@ test("the search panel with nothing found offers feedback on the product topic",
 		page.getByRole("button", { name: "Sản phẩm", exact: true }),
 	).toHaveAttribute("aria-pressed", "true");
 });
+
+// Found by the 05/11 Android run: an empty search pushed phones sideways (the feedback line sat beside the button,
+// the search header grew with a long word). Every phone width stays inside the screen.
+for (const width of [320, 360, 390, 412])
+	test(`empty and long searches stay inside a ${width}px phone`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 800 });
+		for (const q of ["zzzkhongcomau", "a".repeat(60)]) {
+			await page.goto("/tim-kiem?q=" + q);
+			await expect(page.getByRole("heading", { name: "Chưa tìm thấy sản phẩm" })).toBeVisible();
+			const link = page.getByRole("link", { name: "Góp ý để ELIMAZ nhập về" });
+			await expect(link).toBeInViewport();
+			const box = (await link.boundingBox())!;
+			expect(box.x + box.width).toBeLessThanOrEqual(width);
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+			).toBe(true);
+		}
+	});

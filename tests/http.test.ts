@@ -171,3 +171,27 @@ it("looks up only requested cart SKUs and rejects malformed or write requests", 
 		).status,
 	).toBe(405);
 });
+it("lets the shopper's browser keep the province and ward lists for a day, nothing else (owner 05/11)", async () => {
+	const handle = await handler();
+	for (const [url, path] of [
+		["/commerce/v1/addresses", ["addresses"]],
+		["/commerce/v1/addresses?parentId=1", ["addresses"]],
+	] as const) {
+		const response = await handle(new Request(origin + url), [...path]);
+		expect(response.status).toBe(200);
+		// Private: a shared cache (Cloudflare) never stores it, only the visitor's own browser.
+		expect(response.headers.get("Cache-Control")).toBe("private, max-age=86400");
+	}
+	// A bad parent id is refused and never cached.
+	const bad = await handle(
+		new Request(origin + "/commerce/v1/addresses?parentId=-3"),
+		["addresses"],
+	);
+	expect(bad.status).toBe(400);
+	expect(bad.headers.get("Cache-Control")).toContain("no-store");
+	// Everything else stays private, no-store.
+	const catalog = await handle(new Request(origin + "/commerce/v1/catalog"), [
+		"catalog",
+	]);
+	expect(catalog.headers.get("Cache-Control")).toContain("no-store");
+});

@@ -42,6 +42,7 @@ import { useOutOfSight } from "../features/ui/out-of-sight";
 import { AddressPicker, cityName } from "./AddressPicker";
 import { useDeliveryRange } from "./DeliveryEstimate";
 import { FormField } from "./FormField";
+import { prepareHumanCheck } from "../features/security/human-check";
 import { Icon } from "./lab/Icon";
 import { StateBlock } from "./lab/StateBlock";
 import Image from "./Photo";
@@ -173,6 +174,9 @@ export function Checkout({
 	useEffect(() => {
 		setHydrated(true);
 		setPending(pendingCheckout());
+		// Owner 05/11 ("đặt hàng chờ hơi lâu"): the "Tôi là con người" check runs while the form is filled in, so
+		// "Đặt hàng" sends at once instead of waiting ~2.4 s for it.
+		prepareHumanCheck();
 		// The draft of this tab (name, phone, address, note) survives a trip back to the cart.
 		try {
 			const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null");

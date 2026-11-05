@@ -75,6 +75,16 @@ export function AddressPicker({
 	useEffect(() => {
 		setSearch("");
 	}, [step]);
+	// The province list is fetched as checkout opens (owner 05/11), so the first tap on "Tỉnh / thành phố" shows it
+	// at once instead of waiting for the server.
+	useEffect(() => {
+		if (addressCache.has("addresses")) return;
+		commerceRequest("addresses", addressSchema)
+			.then((rows) => addressCache.set("addresses", rows))
+			.catch(() => {
+				/* The picker loads it again when opened. */
+			});
+	}, []);
 	// A restored checkout draft arrives with ids only: load those lists (cached) so the fields show the names.
 	useEffect(() => {
 		if (!cityId) return;

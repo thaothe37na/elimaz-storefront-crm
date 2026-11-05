@@ -276,12 +276,12 @@ test("the chosen colour photo has a thin brand-colour frame", async ({
 		const cs = getComputedStyle(b.querySelector(".ph") ?? b);
 		return [cs.borderTopColor, cs.borderTopWidth, getComputedStyle(b).color, cs.boxShadow];
 	});
-	// Owner 04/11 ("sửa viền highlight cho đẹp"), brighter 05/11: no border on the photo, a 2px moss-green ring
-	// (#3e6252, as on the product cards) set 2px off it by a white gap; the name stays dark.
+	// Owner 04/11 ("sửa viền highlight cho đẹp"), brighter 05/11 (option B): no border on the photo, a 2.5px bright
+	// moss-green ring (#5f9a7b) set 2px off it by a white gap; the name stays dark.
 	expect(style).toEqual([
 		"rgb(43, 38, 36)",
 		"0px",
 		"rgb(43, 38, 36)",
-		"rgb(255, 255, 255) 0px 0px 0px 2px, rgb(62, 98, 82) 0px 0px 0px 4px",
+		"rgb(255, 255, 255) 0px 0px 0px 2px, rgb(95, 154, 123) 0px 0px 0px 4.5px",
 	]);
 });

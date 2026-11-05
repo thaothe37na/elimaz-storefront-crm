@@ -54,7 +54,7 @@ function loadTurnstile() {
  * One widget per request, mounted inside the open modal when there is one (a modal makes everything outside it
  * inert, so a card on <body> could not be clicked), removed again once it answered.
  */
-async function token(siteKey: string) {
+async function token(siteKey: string, silent = false) {
 	const turnstile = await loadTurnstile();
 	const host =
 		document.querySelector<HTMLElement>('[role="dialog"][data-state="open"]') ??
@@ -106,7 +106,10 @@ async function token(siteKey: string) {
 					"error-callback": () => finish({ error: "HUMAN_CHECK_FAILED" }),
 					"expired-callback": () => finish({ error: "HUMAN_CHECK_EXPIRED" }),
 					"before-interactive-callback": () => {
-						card.hidden = false;
+						// A token fetched ahead of time never interrupts the shopper: if Cloudflare wants a click,
+						// give up here and let the real request show the card when they press the button.
+						if (silent) finish({ error: "HUMAN_CHECK_NEEDS_CLICK" });
+						else card.hidden = false;
 					},
 					"after-interactive-callback": () => {
 						card.hidden = true;
@@ -119,9 +122,46 @@ async function token(siteKey: string) {
 	});
 }
 
-/** Headers for a protected request: empty when the check is off, otherwise a fresh token. */
+/**
+ * A token fetched ahead of time (owner 05/11: "đặt hàng chờ hơi lâu" — the check took ~2.4 s after pressing
+ * "Đặt hàng"). Turnstile tokens are single use and valid for 300 s, so one is kept for at most FRESH_MS and handed to
+ * the next protected request only once.
+ */
+const FRESH_MS = 240_000;
+let ready: { at: number; value: Promise<string | null> } | null = null;
+let refresh: ReturnType<typeof setTimeout> | undefined;
+let refreshes = 0;
+
+/**
+ * Starts the check in the background while the shopper fills a form (checkout), so pressing the button sends at
+ * once. Silent: it never shows the card. Keeps a fresh token for up to ~30 minutes on an open page.
+ */
+export function prepareHumanCheck() {
+	const siteKey = document.documentElement.dataset.turnstile;
+	if (!siteKey) return;
+	if (ready && Date.now() - ready.at < FRESH_MS) return;
+	ready = {
+		at: Date.now(),
+		value: token(siteKey, true).catch(() => null),
+	};
+	clearTimeout(refresh);
+	if (refreshes++ < 7)
+		refresh = setTimeout(() => {
+			ready = null;
+			prepareHumanCheck();
+		}, FRESH_MS);
+}
+
+/** Headers for a protected request: empty when the check is off, otherwise a prepared or fresh token. */
 export async function humanHeaders(): Promise<Record<string, string>> {
 	const siteKey = document.documentElement.dataset.turnstile;
 	if (!siteKey) return {};
+	const prepared = ready && Date.now() - ready.at < FRESH_MS ? ready : null;
+	ready = null; // single use, whatever happens next
+	const early = prepared ? await prepared.value : null;
+	if (early) {
+		refreshes = 0;
+		return { "x-captcha-response": early };
+	}
 	return { "x-captcha-response": await token(siteKey) };
 }
