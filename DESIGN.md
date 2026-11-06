@@ -91,6 +91,10 @@ palette options.
   Sections tagged `rows-1` / `rows-2` show exact full rows.
 - Product card: name one line + ellipsis on laptops, two lines on phones; up to 3 colour thumbs + "+N" on the photo.
   Long Nhanh names on the product page clamp to 2 lines + ▾.
+- Product page buy row: quantity, "Thêm vào giỏ", "Mua ngay" and the heart. The bottom buy bar appears on laptops
+  only while that row is not fully on screen, on phones once the buy buttons have scrolled up out of view — so a
+  first screen without the bar is correct when the row is visible. The "khách đánh giá thấy vừa size" line comes from
+  real reviews (`trueFitShare`) and shows only when there are any.
 - Header (measured on dev 05/11): running promise bar on `--band` with white text (owner 05/11; not red). Phones: one
   56px sticky row — menu button, spaced ELIMAZ wordmark, search icon, bag. Laptops (from 1000px): wordmark left, a
   search field in the middle that opens the search panel, Yêu thích and Giỏ hàng on the right, then the menu row
