@@ -2,7 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { POST } from "../src/app/api/engagement/[...path]/route";
+import { POST, POST as route } from "../src/app/api/engagement/[...path]/route";
 import { resetRateLimits } from "../src/server/security/rate-limit";
 
 const origin = "http://127.0.0.1:4175";
@@ -56,5 +56,42 @@ describe("voucher preview endpoint", () => {
 		const ok = await preview(valid);
 		expect(ok.status).toBe(200);
 		expect((await ok.json()).data.couponError).toBe("NOT_FOUND");
+	});
+});
+
+// 06/11 audit: every page reads the wishlist once; a guest is a normal answer (no 401 in the console), saving
+// still needs a sign-in.
+describe("wishlist endpoint for guests", () => {
+	beforeEach(async () => {
+		vi.stubEnv("APP_ORIGIN", origin);
+		vi.stubEnv(
+			"FIXTURE_DATA_DIR",
+			await mkdtemp(join(tmpdir(), "elimaz-eng-wish-")),
+		);
+	});
+	afterEach(() => vi.unstubAllEnvs());
+	const call = (method: string, path: string[], body?: string) =>
+		route(
+			new Request(`${origin}/api/engagement/${path.join("/")}`, {
+				method,
+				headers: { Origin: origin, "Content-Type": "application/json" },
+				body,
+			}),
+			{ params: Promise.resolve({ path }) },
+		);
+	it("reading the list answers 200 with no data", async () => {
+		const res = await call("GET", ["wishlist"]);
+		expect(res.status).toBe(200);
+		expect((await res.json()).data).toBeNull();
+	});
+	it("saving or removing still needs a sign-in", async () => {
+		const item = JSON.stringify({
+			slug: "chan-vay-chu-a-xoe",
+			variantId: "v1",
+		});
+		expect((await call("POST", ["wishlist"], item)).status).toBe(401);
+		expect(
+			(await call("DELETE", ["wishlist", "chan-vay-chu-a-xoe"])).status,
+		).toBe(401);
 	});
 });

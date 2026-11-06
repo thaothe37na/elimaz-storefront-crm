@@ -181,6 +181,9 @@ async function handle(request: Request, path: string[]) {
 		return json({ data: store.reviewSummary(id) });
 	const customer = await getVerifiedCustomer(request.headers);
 	if (resource === "wishlist") {
+		// Every page asks for the list once; a guest is a normal answer, not an error (no 401 in the console,
+		// 06/11 audit): data null tells the browser to keep the list on this device. Saving still needs a sign-in.
+		if (!customer && method === "GET" && !id) return json({ data: null });
 		if (!customer) throw new EngagementError("UNAUTHENTICATED", 401);
 		if (method === "GET" && !id)
 			return json({ data: store.wishlist(customer.id) });

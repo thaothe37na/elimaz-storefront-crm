@@ -259,6 +259,11 @@ export function Catalog({
 						categories={categories}
 						specOptions={specOptions}
 					/>
+					{/* Product names are h3: give them an h2 under the page's h1 so headings do not skip a level
+					    (06/11 audit; the "Bộ lọc" h2 is hidden on phones). Under a campaign banner the title is that h2. */}
+					{items.length > 0 && !head && (
+						<h2 className="sr-only">Danh sách sản phẩm</h2>
+					)}
 					<div className="list-grid">
 						{items.length ? (
 							<CatalogGrid
