@@ -9056,46 +9056,46 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 .shop .home-top .hero2-fig .hero2-note { margin: 0; max-width: 7em; font: 600 13.5px/1.3 var(--body); opacity: .88 }
 .shop .home-top .hero2-cta { margin-top: 24px; border-radius: 2px; letter-spacing: .12em }
 
-.shop .fs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; padding: 14px 20px; background: var(--s-soft) }
-.shop .fs-h { display: grid; gap: 8px; min-width: 210px; justify-items: start }
-.shop .fs-t { margin: 0; display: flex; align-items: center; gap: 6px; font: 800 19px/1.2 var(--body); white-space: nowrap }
-.shop .fs-t em { font-style: normal; color: var(--s-sale) }
-.shop .fs-sub { font-weight: 800; color: var(--s-ink) }
-.shop .fs-clock { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--s-muted) }
-.shop .fs-cells { display: flex; align-items: center }
-.shop .fs-cells > span { display: flex; align-items: center }
-.shop .fs-cells i { font-style: normal; font-weight: 800; color: var(--s-ink); margin: 0 3px }
-.shop .fs-cells b { display: grid; place-items: center; min-width: 30px; height: 28px; padding: 0 5px; border-radius: 4px; background: var(--s-ink); color: #fff; font: 800 14px/1 var(--body) }
-.shop .fs-all { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font: 800 13px/1 var(--body); color: var(--s-sale); text-decoration: none }
-.shop .fs-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px }
-.shop .fs-c { position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px; border-radius: 8px; background: #fff; color: var(--s-ink); text-decoration: none; min-width: 0 }
-.shop .fs-ph { position: relative; width: 56px; height: 70px; overflow: hidden; border-radius: 5px; background: var(--s-surface) }
-.shop .fs-ph img { object-fit: cover }
-.shop .fs-off { position: absolute; left: 3px; top: 3px; z-index: 1; padding: 2px 5px; border-radius: 999px; background: var(--s-sale); color: #fff; font: 800 10px/1.2 var(--body) }
-.shop .fs-i { display: grid; gap: 3px; min-width: 0 }
-.shop .fs-n { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--s-muted) }
-.shop .fs-p { color: var(--s-sale); font: 800 14px/1.2 var(--body) }
-@media (max-width:1279px){ .shop .fs-row { grid-template-columns: repeat(4, minmax(0, 1fr)) } .shop .fs-row .fs-c:nth-child(n+5) { display: none } }
+.shop .hfs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; padding: 14px 20px; background: var(--s-soft) }
+.shop .hfs-h { display: grid; gap: 8px; min-width: 210px; justify-items: start }
+.shop .hfs-t { margin: 0; display: flex; align-items: center; gap: 6px; font: 800 19px/1.2 var(--body); white-space: nowrap }
+.shop .hfs-t em { font-style: normal; color: var(--s-sale) }
+.shop .hfs-sub { font-weight: 800; color: var(--s-ink) }
+.shop .hfs-clock { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--s-muted) }
+.shop .hfs-cells { display: flex; align-items: center }
+.shop .hfs-cells > span { display: flex; align-items: center }
+.shop .hfs-cells i { font-style: normal; font-weight: 800; color: var(--s-ink); margin: 0 3px }
+.shop .hfs-cells b { display: grid; place-items: center; min-width: 30px; height: 28px; padding: 0 5px; border-radius: 4px; background: var(--s-ink); color: #fff; font: 800 14px/1 var(--body) }
+.shop .hfs-all { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font: 800 13px/1 var(--body); color: var(--s-sale); text-decoration: none }
+.shop .hfs-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px }
+.shop .hfs-c { position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px; border-radius: 8px; background: #fff; color: var(--s-ink); text-decoration: none; min-width: 0 }
+.shop .hfs-ph { position: relative; width: 56px; height: 70px; overflow: hidden; border-radius: 5px; background: var(--s-surface) }
+.shop .hfs-ph img { object-fit: cover }
+.shop .hfs-off { position: absolute; left: 3px; top: 3px; z-index: 1; padding: 2px 5px; border-radius: 999px; background: var(--s-sale); color: #fff; font: 800 10px/1.2 var(--body) }
+.shop .hfs-i { display: grid; gap: 3px; min-width: 0 }
+.shop .hfs-n { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--s-muted) }
+.shop .hfs-p { color: var(--s-sale); font: 800 14px/1.2 var(--body) }
+@media (max-width:1279px){ .shop .hfs-row { grid-template-columns: repeat(4, minmax(0, 1fr)) } .shop .hfs-row .hfs-c:nth-child(n+5) { display: none } }
 @media (max-width:1023px){
-	.shop .fs { grid-template-columns: minmax(0, 1fr); gap: 12px }
-	.shop .fs-row { min-width: 0 }
-	.shop .fs-h { grid-template-columns: auto auto 1fr; align-items: center; gap: 16px }
-	.shop .fs-h .fs-all { justify-self: end }
-	.shop .fs-row { grid-template-columns: repeat(3, minmax(0, 1fr)) }
-	.shop .fs-row .fs-c:nth-child(n+4) { display: none }
+	.shop .hfs { grid-template-columns: minmax(0, 1fr); gap: 12px }
+	.shop .hfs-row { min-width: 0 }
+	.shop .hfs-h { grid-template-columns: auto auto 1fr; align-items: center; gap: 16px }
+	.shop .hfs-h .hfs-all { justify-self: end }
+	.shop .hfs-row { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+	.shop .hfs-row .hfs-c:nth-child(n+4) { display: none }
 }
 @media (max-width:759px){
-	.shop .fs { padding: 14px 16px }
-	.shop .fs-h { grid-template-columns: 1fr auto; gap: 8px 10px; min-width: 0 }
-	.shop .fs-h .fs-clock { grid-column: 1 / -1; order: 3 }
-	.shop .fs-t { font-size: 17px }
-	.shop .fs-sub { display: none }
-	.shop .fs-row { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 150px; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px }
-	.shop .fs-row .fs-c, .shop .fs-row .fs-c:nth-child(n+4) { display: grid; grid-template-columns: 1fr }
-	.shop .fs-ph { width: 100%; height: 150px }
-	.shop .fs-off { left: 6px; top: 6px; font-size: 11px }
-	.shop .fs-n { font-size: 13px }
-	.shop .fs-p { font-size: 15px }
+	.shop .hfs { padding: 14px 16px }
+	.shop .hfs-h { grid-template-columns: 1fr auto; gap: 8px 10px; min-width: 0 }
+	.shop .hfs-h .hfs-clock { grid-column: 1 / -1; order: 3 }
+	.shop .hfs-t { font-size: 17px }
+	.shop .hfs-sub { display: none }
+	.shop .hfs-row { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 150px; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px }
+	.shop .hfs-row .hfs-c, .shop .hfs-row .hfs-c:nth-child(n+4) { display: grid; grid-template-columns: 1fr }
+	.shop .hfs-ph { width: 100%; height: 150px }
+	.shop .hfs-off { left: 6px; top: 6px; font-size: 11px }
+	.shop .hfs-n { font-size: 13px }
+	.shop .hfs-p { font-size: 15px }
 }
 /* Owner 05/11 approved the "10/10" banner: laptops and tablets — the copy on its own beige panel on the left (dark
    text, red figure, dark square button, progress bars), two worn photos on the right; phones — one photo full width
@@ -9132,7 +9132,7 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 	.shop .home-top .hero2-dots button span { width: 26px !important; height: 3px !important; border-radius: 2px !important }
 }
 /* Flash strip refinements from the approved mock: "Xem tất cả" in ink, quick add on each piece's photo. */
-.shop .fs-all { color: var(--s-ink); border-bottom: 1px solid var(--s-ink); min-height: 0; padding-bottom: 2px }
+.shop .hfs-all { color: var(--s-ink); border-bottom: 1px solid var(--s-ink); min-height: 0; padding-bottom: 2px }
 @media (min-width:760px){
 	.shop .home-top .hero2-slide:not(.is-picture) .hero2-copy { width: auto !important; min-width: 0 }
 	.shop .home-top .hero2-slide:not(.is-picture) .hero2-copy * { text-shadow: none !important }
@@ -9143,46 +9143,55 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 	.shop .home-top .hero2-slide:not(.is-picture) .hero2-photos::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(0deg, rgb(26 21 19 / .78) 0%, rgb(26 21 19 / .42) 40%, rgb(26 21 19 / 0) 64%) }
 }
 /* Flash strip pieces: a wrapper holds the card and its quick add (on the photo's lower corner). Phones: 130px cards. */
-.shop .fs-w { position: relative; min-width: 0 }
-.shop .fs-w .fs-c { height: 100% }
-.shop .fs-w .fs-qa { position: absolute; left: 40px; top: 54px; z-index: 2; width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .18) }
-.shop .fs-w .fs-qa svg { width: 14px; height: 14px }
-@media (max-width:1279px){ .shop .fs-row .fs-w:nth-child(n+5) { display: none } }
-@media (max-width:1023px){ .shop .fs-row .fs-w:nth-child(n+4) { display: none } }
+.shop .hfs-w { position: relative; min-width: 0 }
+.shop .hfs-w .hfs-c { height: 100% }
+.shop .hfs-w .hfs-qa { position: absolute; left: 40px; top: 54px; z-index: 2; width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .18) }
+.shop .hfs-w .hfs-qa svg { width: 14px; height: 14px }
+@media (max-width:1279px){ .shop .hfs-row .hfs-w:nth-child(n+5) { display: none } }
+@media (max-width:1023px){ .shop .hfs-row .hfs-w:nth-child(n+4) { display: none } }
 @media (max-width:759px){
-	.shop .fs-row { grid-auto-columns: 130px }
-	.shop .fs-row .fs-w, .shop .fs-row .fs-w:nth-child(n+4) { display: block }
-	.shop .fs-ph { height: 140px }
-	.shop .fs-w .fs-qa { left: auto; right: 10px; top: 112px; width: 30px; height: 30px }
+	.shop .hfs-row { grid-auto-columns: 130px }
+	.shop .hfs-row .hfs-w, .shop .hfs-row .hfs-w:nth-child(n+4) { display: block }
+	.shop .hfs-ph { height: 140px }
+	.shop .hfs-w .hfs-qa { left: auto; right: 10px; top: 112px; width: 30px; height: 30px }
 }
-@media (max-width:1439px) and (min-width:1024px){ .shop .fs-row { grid-template-columns: repeat(4, minmax(0, 1fr)) } .shop .fs-row .fs-w:nth-child(n+5) { display: none } }
+@media (max-width:1439px) and (min-width:1024px){ .shop .hfs-row { grid-template-columns: repeat(4, minmax(0, 1fr)) } .shop .hfs-row .hfs-w:nth-child(n+5) { display: none } }
 /* Flash strip header, owner 05/11 style C. */
-.shop .fs-t { gap: 8px; font-size: 19px }
-.shop .fs-t em { color: var(--s-sale); font-weight: 800 }
-.shop .fs-bolt { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--s-sale); color: #fff }
-.shop .fs-bolt svg { width: 15px; height: 15px }
-.shop .fs-dot { flex: none; width: 4px; height: 4px; border-radius: 50%; background: #d9c9c3 }
-.shop .fs-pn { color: var(--s-ink); font-weight: 800; overflow: hidden; text-overflow: ellipsis; max-width: 12em }
-.shop .fs-chip { flex: none; padding: 3px 8px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px #efc9c2; color: var(--s-sale); font: 800 12px/1.2 var(--body) }
-.shop .fs-clock { gap: 10px }
-.shop .fs-cl { font-weight: 600; font-size: 12px }
-.shop .fs-cells { gap: 0 }
-.shop .fs-cells i { color: #c9b9b3; margin: 0 4px }
-.shop .fs-cells b { min-width: 32px; height: 30px; padding: 0 6px; border-radius: 6px; font-variant-numeric: tabular-nums; box-shadow: inset 0 -2px 0 rgb(255 255 255 / .08) }
-.shop .fs-all { border-bottom-width: 1.5px }
-@media (max-width:759px){ .shop .fs-t { font-size: 17px } .shop .fs-pn { max-width: 7em } }
+.shop .hfs-t { gap: 8px; font-size: 19px }
+.shop .hfs-t em { color: var(--s-sale); font-weight: 800 }
+.shop .hfs-bolt { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--s-sale); color: #fff }
+.shop .hfs-bolt svg { width: 15px; height: 15px }
+.shop .hfs-dot { flex: none; width: 4px; height: 4px; border-radius: 50%; background: #d9c9c3 }
+.shop .hfs-pn { color: var(--s-ink); font-weight: 800; overflow: hidden; text-overflow: ellipsis; max-width: 12em }
+.shop .hfs-chip { flex: none; padding: 3px 8px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px #efc9c2; color: var(--s-sale); font: 800 12px/1.2 var(--body) }
+.shop .hfs-clock { gap: 10px }
+.shop .hfs-cl { font-weight: 600; font-size: 12px }
+.shop .hfs-cells { gap: 0 }
+.shop .hfs-cells i { color: #c9b9b3; margin: 0 4px }
+.shop .hfs-cells b { min-width: 32px; height: 30px; padding: 0 6px; border-radius: 6px; font-variant-numeric: tabular-nums; box-shadow: inset 0 -2px 0 rgb(255 255 255 / .08) }
+.shop .hfs-all { border-bottom-width: 1.5px }
+@media (max-width:759px){ .shop .hfs-t { font-size: 17px } .shop .hfs-pn { max-width: 7em } }
 @media (max-width:759px){
-	.shop .fs-h { grid-template-columns: minmax(0, 1fr) auto; overflow: hidden }
-	.shop .fs-t { min-width: 0 }
+	.shop .hfs-h { grid-template-columns: minmax(0, 1fr) auto; overflow: hidden }
+	.shop .hfs-t { min-width: 0 }
 }
-@media (max-width:389px){ .shop .fs-chip, .shop .fs-dot { display: none } }
+@media (max-width:389px){ .shop .hfs-chip, .shop .hfs-dot { display: none } }
 /* Every banner button the same (owner 05/11): the square dark "XEM BỘ MỚI" look on every slide, campaign slides too. */
 .shop .home-top .hero2-slide:not(.is-picture) .hero2-cta { border-radius: 2px !important; letter-spacing: .12em !important; text-transform: uppercase !important; font-weight: 800 !important; box-shadow: none !important }
 /* Lighter headings (owner 06/11 "tiêu đề, header hơi đậm, giảm xuống"): section titles and look names 600 (were 700),
    small eyebrows 600, the flash strip title and the banner's bold line 700 (were 800). The main menu stays 700 (owner 05/11). */
 .shop :is(h2, h3).h-disp:not(.nm) { font-weight: 600 }
 .shop .eyebrow { font-weight: 600 }
-.shop .fs-t em, .shop .fs-pn { font-weight: 700 }
+.shop .hfs-t em, .shop .hfs-pn { font-weight: 700 }
 .shop .home-top .hero2-copy .h-disp em { font-weight: 700 }
 .shop span.eyebrow, .shop .la-panel .eyebrow, .shop .sec-h .eyebrow { font-weight: 600 !important }
 .shop .la-panel h3.h-disp.la-title { font-weight: 600 }
+
+/* Flash strip pieces never squeeze (owner 06/11: the price ran out of the card at 1024–1512px with 3 pieces in 4–6
+   columns): as many 200px+ columns as fit, the pieces share the width, pieces that do not fit are left out. Laptops
+   and tablets only; phones scroll sideways. */
+@media (min-width:760px){
+	.shop .hfs-row { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important; grid-template-rows: auto; grid-auto-rows: 0; overflow: hidden; row-gap: 0 }
+	.shop .hfs-row .hfs-w, .shop .hfs-row .hfs-w:nth-child(n) { display: block }
+	.shop .hfs-row .hfs-w { max-width: 340px }
+}

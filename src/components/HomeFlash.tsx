@@ -265,14 +265,14 @@ export function HomeFlashStrip() {
 	];
 	return (
 		<section
-			className="fs home-flash-strip"
+			className="hfs home-flash-strip"
 			aria-labelledby="home-flash-heading"
 		>
-			<div className="fs-h">
+			<div className="hfs-h">
 				{/* Owner 05/11 style C: a red bolt disc, "Flash sale" in red, the programme's short name in ink and its best
 				    saving on a light chip. */}
-				<h2 id="home-flash-heading" className="fs-t">
-					<span className="fs-bolt" aria-hidden="true">
+				<h2 id="home-flash-heading" className="hfs-t">
+					<span className="hfs-bolt" aria-hidden="true">
 						<svg viewBox="0 0 24 24">
 							<path
 								d="M14.2 1.8 4.6 13.4c-.3.4 0 .9.5.9h5.4l-1.7 7.6c-.1.6.6.9 1 .4l9.6-11.6c.3-.4 0-.9-.5-.9h-5.4l1.7-7.6c.1-.6-.6-.9-1-.4Z"
@@ -283,22 +283,22 @@ export function HomeFlashStrip() {
 					<em>Flash sale</em>
 					{program.name.replace(/^flash\s*sale\s*/i, "").trim() && (
 						<>
-							<span className="fs-dot" aria-hidden="true" />
-							<span className="fs-pn">
+							<span className="hfs-dot" aria-hidden="true" />
+							<span className="hfs-pn">
 								{program.name.replace(/^flash\s*sale\s*/i, "").trim()}
 							</span>
 						</>
 					)}
-					<span className="fs-chip">−{best}%</span>
+					<span className="hfs-chip">−{best}%</span>
 				</h2>
 				<div
-					className="fs-clock"
+					className="hfs-clock"
 					role="timer"
 					aria-live="off"
 					aria-label={"Kết thúc sau " + (countdown?.label ?? "")}
 				>
-					<span className="fs-cl">Kết thúc sau</span>
-					<span className="fs-cells" aria-hidden="true">
+					<span className="hfs-cl">Kết thúc sau</span>
+					<span className="hfs-cells" aria-hidden="true">
 						{cells.map((n, i) => (
 							<span key={i}>
 								{i > 0 && <i>:</i>}
@@ -307,17 +307,17 @@ export function HomeFlashStrip() {
 						))}
 					</span>
 				</div>
-				<Link className="fs-all" href="/san-pham?collection=flash-sale">
+				<Link className="hfs-all" href="/san-pham?collection=flash-sale">
 					Xem tất cả <Icon name="arrow" />
 				</Link>
 			</div>
-			<div className="fs-row">
+			<div className="hfs-row">
 				{cards.slice(0, 6).map((c) => {
 					const href = `/san-pham/${c.product.slug}?mau=${encodeURIComponent(c.color)}`;
 					return (
-						<div key={c.product.id} className="fs-w">
-							<Link href={href} className="fs-c">
-								<span className="fs-ph">
+						<div key={c.product.id} className="hfs-w">
+							<Link href={href} className="hfs-c">
+								<span className="hfs-ph">
 									{c.photo && (
 										<Image
 											src={c.photo.url}
@@ -326,11 +326,11 @@ export function HomeFlashStrip() {
 											sizes="(min-width:760px) 64px, 150px"
 										/>
 									)}
-									<span className="fs-off">−{c.off}%</span>
+									<span className="hfs-off">−{c.off}%</span>
 								</span>
-								<span className="fs-i">
-									<span className="fs-n">{c.product.name}</span>
-									<b className="fs-p">{money(c.price)}</b>
+								<span className="hfs-i">
+									<span className="hfs-n">{c.product.name}</span>
+									<b className="hfs-p">{money(c.price)}</b>
 									<s className="sr-only">{money(c.list)}</s>
 								</span>
 							</Link>
@@ -338,7 +338,7 @@ export function HomeFlashStrip() {
 							<QuickAdd
 								product={c.product}
 								initialColor={c.color}
-								className="quick tap quick-add fs-qa"
+								className="quick tap quick-add hfs-qa"
 							/>
 						</div>
 					);
