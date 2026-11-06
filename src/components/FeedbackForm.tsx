@@ -63,7 +63,8 @@ export function FeedbackForm({
 					<h1 className="h-disp">Bạn muốn ELIMAZ làm tốt hơn điều gì?</h1>
 					<p>
 						Mọi góp ý về sản phẩm, giao hàng hay trang web đều được đội ngũ
-						ELIMAZ đọc. Cần hỗ trợ đơn hàng gấp, nhắn Zalo để được trả lời ngay.
+						ELIMAZ đọc. Cần hỗ trợ đơn hàng gấp, nhắn Zalo ELIMAZ (8:30–17:30
+						hằng ngày).
 					</p>
 					<a
 						className="fbk-zalo"
@@ -263,7 +264,7 @@ export function FeedbackForm({
 						</p>
 					)}
 					<button
-						className="btn btn-buy fbk-send"
+						className="btn btn-dark fbk-send"
 						disabled={state === "sending"}
 					>
 						{state === "sending" ? "Đang gửi…" : "Gửi góp ý"}

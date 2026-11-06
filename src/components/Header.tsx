@@ -509,6 +509,10 @@ export function Header({
 	if (focusedPath(path))
 		return <FocusedHeader checkout={path.startsWith("/dat-hang")} />;
 	const hintText = keywords[hint] ?? "";
+	// Owner 06/11 (mockup "sửa lỗi rà soát"): hints come from product names, so "Tìm Sơ mi…" — lower the first letter
+	// after "Tìm".
+	const hintAfterTim =
+		hintText.charAt(0).toLocaleLowerCase("vi") + hintText.slice(1);
 	// The lab's top bar: three short promises (topBarLines); payment and the tagline stay in the footer.
 	const top = announcements;
 	const panel = (
@@ -544,7 +548,7 @@ export function Header({
 					big
 						? "Bạn tìm gì hôm nay?" + (hintText ? " Ví dụ: " + hintText : "")
 						: hintText
-							? "Tìm " + hintText + "…"
+							? "Tìm " + hintAfterTim + "…"
 							: "Tìm sơ mi, set bộ, đầm…"
 				}
 				value={query}
@@ -760,7 +764,9 @@ export function Header({
 					>
 						<Icon name="search" />
 						<span>
-							{hintText ? "Tìm " + hintText + "…" : "Tìm sơ mi, set bộ, đầm…"}
+							{hintText
+								? "Tìm " + hintAfterTim + "…"
+								: "Tìm sơ mi, set bộ, đầm…"}
 						</span>
 					</button>
 				</div>

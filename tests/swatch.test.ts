@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+	cardSwatches,
 	colorLabel,
 	parseColorName,
 	swatchStyle,
@@ -30,4 +31,20 @@ it("draws navy (and Nhanh's 'xanh lavy' typo) as the dark navy of 'xanh than', n
 	expect(swatchStyle("XANH NAVY")).toEqual({ background: "#1f2a44" });
 	expect(swatchStyle("XANH LAVY")).toEqual({ background: "#1f2a44" });
 	expect(swatchStyle("Xanh")).toEqual({ background: "#4a78ad" });
+});
+
+it("card colours: up to three all shown, 4+ show two and +N (owner 06/11, cách A)", () => {
+	expect(cardSwatches([])).toEqual({ shown: [], more: 0 });
+	expect(cardSwatches(["a", "b", "c"])).toEqual({
+		shown: ["a", "b", "c"],
+		more: 0,
+	});
+	expect(cardSwatches(["a", "b", "c", "d"])).toEqual({
+		shown: ["a", "b"],
+		more: 2,
+	});
+	expect(cardSwatches(["a", "b", "c", "d", "e", "f", "g"])).toEqual({
+		shown: ["a", "b"],
+		more: 5,
+	});
 });

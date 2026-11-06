@@ -98,7 +98,11 @@ palette options.
 - Product grid (measured 05/11): 2 per row on phones, 4 from 760px (tablet and laptop), 5 from 1440px, 6 from 1760px;
   beside the filter column (from 1000px) one fewer.
   Sections tagged `rows-1` / `rows-2` show exact full rows.
-- Product card: name one line + ellipsis on laptops, two lines on phones; up to 3 colour thumbs + "+N" on the photo.
+- Product card: name on one line + ellipsis at every width (owner 04/11, SHEIN-style compact cards; the full name is
+  on the product page); colours as round photo crops on the photo, bottom left, no "N màu" count (owner 04/11). Up to
+  three colours show them all; 4+ show the first two and a white "+N" crop that opens the product (owner 06/11, mockup
+  "sửa lỗi rà soát" cách A: beside the quick bag a phone has room for three cells; `cardSwatches` in
+  `features/catalog/swatch.ts`).
   Long Nhanh names on the product page clamp to 2 lines + ▾.
 - Product page buy row: quantity, "Thêm vào giỏ", "Mua ngay" and the heart. The bottom buy bar appears on laptops
   only while that row is not fully on screen, on phones once the buy buttons have scrolled up out of view — so a

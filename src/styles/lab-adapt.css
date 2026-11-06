@@ -9203,3 +9203,23 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 .shop .hfs-t > :not(.hfs-pn) { flex: none }
 @media (max-width:759px){ .shop .hfs-pn, .shop .hfs-dot { display: none } }
 @media (max-width:389px){ .shop .hfs-chip { display: none } }
+/* Audit fixes (owner 06/11, mockup "sửa lỗi rà soát"). Info-page notes ("Lưu ý" on the size page and the other info
+   pages) take the taupe band colour for their side bar: red reads as an error there. Cart and checkout warnings keep
+   the red bar. */
+.shop .warnbox.info-note {
+	border-left-color: var(--band);
+}
+/* Product card: "+N" after two colour crops when a model has 4+ colours (cách A); a white crop with the count, same
+   size as the colour crops. */
+.shop .pc .sw-float .swb.sw-more .cthumb:not(.is-dot) {
+	display: grid;
+	place-items: center;
+	background: rgb(255 255 255 / 0.95);
+	font: 600 12px/1 var(--font-body);
+	color: var(--s-ink);
+}
+/* Checkout summary: "Miễn phí" on the delivery line in the success green, semi-bold, as in the cart (mockup item 3). */
+.shop .sum .lp span.fee-free {
+	color: var(--s-ok);
+	font-weight: 600;
+}

@@ -110,3 +110,13 @@ export function colorLabel(name: string) {
 	const lower = name.toLocaleLowerCase("vi");
 	return lower.charAt(0).toLocaleUpperCase("vi") + lower.slice(1);
 }
+
+/**
+ * Colours on a product card (owner 06/11, mockup "sửa lỗi rà soát", cách A): beside the quick bag a phone has room for
+ * three cells, so a model with 4+ colours shows its first two and "+N" for the rest; up to three show them all.
+ */
+export function cardSwatches(colors: string[]) {
+	return colors.length > 3
+		? { shown: colors.slice(0, 2), more: colors.length - 2 }
+		: { shown: colors, more: 0 };
+}

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { colorLabel } from "../features/catalog/swatch";
+import { cardSwatches, colorLabel } from "../features/catalog/swatch";
 import type { PublicProduct } from "../features/commerce/contracts";
 import {
 	percentOff,
@@ -71,6 +71,7 @@ export function ProductCard({
 		product.slug +
 		(color ? "?mau=" + encodeURIComponent(color) : "");
 	const second = photos[1];
+	const swatches = cardSwatches(colors);
 	const off =
 		variant && sale && sale.price < variant.unitPrice
 			? percentOff(variant.unitPrice, sale.price)
@@ -126,7 +127,8 @@ export function ProductCard({
 						role="group"
 						aria-label={`${colors.length} màu của ${product.name}`}
 					>
-						{colors.map((c) => (
+						{/* 4+ colours: two crops and "+N", which opens the product with every colour (owner 06/11). */}
+						{swatches.shown.map((c) => (
 							<button
 								key={c}
 								className="swb swatch"
@@ -141,6 +143,17 @@ export function ProductCard({
 								/>
 							</button>
 						))}
+						{swatches.more > 0 && (
+							<Link
+								href={href}
+								className="swb sw-more"
+								aria-label={`Xem đủ ${colors.length} màu`}
+							>
+								<i className="cthumb" aria-hidden="true">
+									+{swatches.more}
+								</i>
+							</Link>
+						)}
 					</div>
 				)}
 			</div>

@@ -123,7 +123,7 @@ export default async function Page({
 						<p>{p}</p>
 					</section>
 				))}
-				<p className="warnbox notice">
+				<p className="warnbox notice info-note">
 					Kích cỡ có thể khác nhau theo thiết kế. Liên hệ để được tư vấn theo
 					sản phẩm.
 				</p>

@@ -296,7 +296,9 @@ export function HomeForYou({ items }: { items: PublicProduct[] }) {
 	useEffect(() => setRecent(recentSlugs()), []);
 	const seen = [...recent, ...wishlist.map((w) => w.slug)];
 	const list = rankForYou(items, seen).slice(0, 12);
-	if (!list.length) return null;
+	// Owner 06/11 (mockup "sửa lỗi rà soát"): with nothing viewed or saved the ranking is the plain newest order — the
+	// same products as "Thiết kế mới" above — so the block shows only once it differs for this shopper.
+	if (!list.length || list.every((p, i) => p === items[i])) return null;
 	return (
 		<section
 			className="sec wrapx home-for-you"

@@ -915,9 +915,12 @@ export function Checkout({
 							<div className="lp line-pair">
 								<span>Phí giao hàng</span>
 								<span>
-									{fee === null ? (
+									{/* Owner 06/11 (mockup "sửa lỗi rà soát"): an order at the free-ship threshold reads "Miễn phí"
+									    before a service is chosen, as the cart does — the server makes every service free then. */}
+									{fee === null &&
+									!(freeShipThreshold && forFreeShip >= freeShipThreshold) ? (
 										"Chọn dịch vụ"
-									) : fee === 0 ? (
+									) : fee === null || fee === 0 ? (
 										<>
 											{savedFee ? (
 												<s className="was fee-was">{money(savedFee)}</s>

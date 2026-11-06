@@ -46,11 +46,11 @@ for (const width of [390, 1440])
 		await expect(page.getByRole("region", { name: "Kệ nổi bật" })).toHaveCount(
 			0,
 		);
-		const forYou = page.getByRole("region", { name: "Có thể bạn thích" });
-		await expect(forYou.locator(".product-card").first()).toBeVisible();
+		// Owner 06/11 (mockup "sửa lỗi rà soát"): a first visit would get the same products as "Thiết kế mới", so
+		// "Có thể bạn thích" stays hidden until the shopper has viewed or saved something (next test).
 		await expect(
-			forYou.getByRole("link", { name: "Xem thêm sản phẩm" }),
-		).toHaveAttribute("href", "/san-pham");
+			page.getByRole("region", { name: "Có thể bạn thích" }),
+		).toHaveCount(0);
 		await page.evaluate(() => scrollTo(0, 0));
 		await page.screenshot({
 			path: `docs/release/screenshots/home-hero-${width}.png`,
@@ -96,4 +96,9 @@ test("Có thể bạn thích starts with the category the shopper viewed", async
 		.locator(".product-card h3")
 		.first();
 	await expect(first).toContainText(/Quần/);
+	await expect(
+		page
+			.getByRole("region", { name: "Có thể bạn thích" })
+			.getByRole("link", { name: "Xem thêm sản phẩm" }),
+	).toHaveAttribute("href", "/san-pham");
 });
