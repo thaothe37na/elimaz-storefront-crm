@@ -132,6 +132,9 @@ export function Checkout({
 			locationVersion: "v2" as const,
 		}),
 		[note, setNote] = useState(""),
+		// The note box opens and closes only when the shopper taps it: tying it to the text closed it whenever the
+		// box went empty, which a Vietnamese keyboard does for a moment while it adds a tone mark (owner 07/11).
+		[noteOpen, setNoteOpen] = useState(false),
 		// "Giao cho người khác nhận" (lab): who receives the parcel when it is not the buyer.
 		[other, setOther] = useState(false),
 		[receiver, setReceiver] = useState({ name: "", mobile: "" }),
@@ -186,6 +189,7 @@ export function Checkout({
 			if (parsed.success) {
 				setRecipient((r) => ({ ...r, ...parsed.data.recipient }));
 				setNote(parsed.data.note ?? "");
+				if (parsed.data.note) setNoteOpen(true);
 				setOther(parsed.data.other ?? false);
 				if (parsed.data.receiver) setReceiver(parsed.data.receiver);
 			}
@@ -1287,7 +1291,8 @@ export function Checkout({
 							/>
 							<details
 								className="disc checkout-note"
-								open={note ? true : undefined}
+								open={noteOpen}
+								onToggle={(e) => setNoteOpen(e.currentTarget.open)}
 							>
 								<summary>
 									<Icon name="plus" /> Thêm ghi chú cho đơn hàng
