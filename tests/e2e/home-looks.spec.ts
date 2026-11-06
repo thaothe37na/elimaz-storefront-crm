@@ -136,9 +136,10 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 		}
 		await page.evaluate(() => scrollTo(0, 0));
 		if (width >= 1000) {
-			// Lab "Thanh lịch tối giản" (owner 03/11: "giống 100%"): the look photo is 600px tall beside the pieces.
+			// Owner 05/11 style 2: a lower block (the panel sets the height), the photo stays a real picture beside the
+			// pieces — at least 360px tall — and the buttons are in view.
 			const box = await section.locator(".looks-photo").boundingBox();
-			expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(480);
+			expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(360);
 			await section.locator(".looks-cta .button").scrollIntoViewIfNeeded();
 			await expect(section.locator(".looks-cta .button")).toBeInViewport();
 		}
@@ -184,7 +185,9 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 		await page.keyboard.press("Escape");
 
 		// A price tag on the photo opens that piece's detail; "Cả bộ" goes to the whole look, "Đóng" closes.
-		await section.getByRole("button", { name: `2. Xem ${bottom.name}` }).click();
+		await section
+			.getByRole("button", { name: `2. Xem ${bottom.name}` })
+			.click();
 		const dialog = page.getByRole("dialog");
 		await expect(
 			dialog.getByRole("link", { name: /Xem trang sản phẩm đầy đủ/ }),

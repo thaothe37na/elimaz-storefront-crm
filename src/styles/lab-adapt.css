@@ -9195,3 +9195,11 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 	.shop .hfs-row .hfs-w, .shop .hfs-row .hfs-w:nth-child(n) { display: block }
 	.shop .hfs-row .hfs-w { max-width: 340px }
 }
+/* Long programme names ("Mở bán Elimaz Homewear", owner 06/11): the title shrinks before the link — the name is cut
+   with "…" inside the title, the chip stays visible, nothing runs under "Xem tất cả". Phones show "Flash sale" and the
+   chip only; the name is on the programme's own page. */
+.shop .hfs-t { min-width: 0; overflow: hidden }
+.shop .hfs-pn { min-width: 0; flex: 0 1 auto; white-space: nowrap }
+.shop .hfs-t > :not(.hfs-pn) { flex: none }
+@media (max-width:759px){ .shop .hfs-pn, .shop .hfs-dot { display: none } }
+@media (max-width:389px){ .shop .hfs-chip { display: none } }
