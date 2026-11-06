@@ -52,3 +52,64 @@ test("checkout shows the expected delivery dates for the chosen province", async
 	);
 	await expect(line.locator("strong")).toContainText(dates);
 });
+
+// Owner 06/11 (review items 2–4): the date range never breaks inside, each tick keeps to its words with no hanging
+// "·"; on phones "Đánh giá sản phẩm" stays on one line with the sign-in link under it; "Hướng dẫn chọn size" has a
+// 44px tap area without moving anything.
+for (const width of [360, 390, 430, 768, 1024, 1512])
+	test(`product page delivery line, reviews heading and size guide link at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		const block = page.locator(".delivery-estimate");
+		await expect(block.locator("strong")).toContainText(dates);
+		const d = await block.evaluate((el) => {
+			const strong = el.querySelector("strong")!;
+			const lh = Number.parseFloat(getComputedStyle(strong).lineHeight);
+			const checks = [...el.querySelectorAll("small .de-chk")].map((c) => ({
+				lines: Math.round(c.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(c).lineHeight)),
+				tick: c.firstElementChild?.tagName.toLowerCase(),
+				text: c.textContent?.replace(/\s+/g, " ").trim(),
+			}));
+			return {
+				rangeLines: Math.round(strong.getBoundingClientRect().height / lh),
+				checks,
+				dots: /·/.test(el.querySelector("small")!.textContent ?? ""),
+			};
+		});
+		expect(d.rangeLines).toBe(1);
+		expect(d.dots).toBe(false);
+		expect(d.checks.map((c) => c.text)).toEqual([
+			"Miễn phí giao từ 500.000 ₫",
+			"Thanh toán khi nhận hàng",
+		]);
+		for (const c of d.checks) expect(c).toMatchObject({ lines: 1, tick: "svg" });
+
+		const link = page.getByRole("link", { name: "Đăng nhập để đánh giá" });
+		await link.scrollIntoViewIfNeeded();
+		const heading = page.locator("#reviews-heading");
+		const h = await heading.evaluate((el) => ({
+			lines: Math.round(el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight)),
+		}));
+		expect(h.lines).toBe(1);
+		const hb = (await heading.boundingBox())!;
+		const lb = (await link.boundingBox())!;
+		if (width < 600) {
+			// Under the heading, lined up with it on the left.
+			expect(lb.y).toBeGreaterThanOrEqual(hb.y + hb.height - 1);
+			expect(Math.abs(lb.x - hb.x)).toBeLessThanOrEqual(1);
+		} else {
+			expect(lb.x).toBeGreaterThan(hb.x + hb.width);
+		}
+
+		const guide = page.locator(".pinfo .opt-h").getByRole("button", { name: "Hướng dẫn chọn size" });
+		const gb = (await guide.boundingBox())!;
+		expect(gb.height).toBeGreaterThanOrEqual(44);
+		// The tap area takes no room: the size buttons still start right under the heading.
+		const head = (await page.locator(".pinfo .variant-section:has(.size-choices) .opt-h").boundingBox())!;
+		expect(head.height).toBeLessThan(30);
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+		).toBe(true);
+	});

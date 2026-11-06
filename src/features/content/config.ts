@@ -70,7 +70,8 @@ export function policyPage(
 /** Policy pages: copy from the approved prototype (design.js `policy`, approved-updates u-policy-layout). */
 export const pages: Record<string, { title: string; sections: Section[] }> = {
 	"giao-hang": {
-		title: "Giao hàng & đặt hàng",
+		// 07/11 audit G4-13: page titles say what the footer link says.
+		title: "Chính sách giao hàng",
 		sections: [
 			{
 				title: `Giao hàng trong ${deliveryDays}`,
@@ -144,7 +145,7 @@ export const pages: Record<string, { title: string; sections: Section[] }> = {
 		],
 	},
 	"thanh-toan": {
-		title: "Thông tin thu tiền",
+		title: "Thanh toán",
 		sections: [
 			{
 				title: "Chưa thu tiền trên website",

@@ -87,9 +87,16 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 			section.getByRole("tab", { name: "Đi làm ngày thường" }),
 		).toHaveAttribute("aria-selected", "true");
 		await expect(section.getByText("Mẫu 1m62 · size S")).toBeVisible();
-		await expect(
-			section.getByRole("button", { name: `Xem ${top.name}` }),
-		).toBeVisible();
+		// Owner 06/11 (mockup "bộ phối + mua thêm", option B): on phones the photo is a 132px picture beside the title and
+		// price, so its price dots are dropped; laptops keep them.
+		if (width < 760)
+			await expect(
+				section.getByRole("button", { name: `Xem ${top.name}` }),
+			).toBeHidden();
+		else
+			await expect(
+				section.getByRole("button", { name: `Xem ${top.name}` }),
+			).toBeVisible();
 		expect(
 			await page.evaluate(
 				() => document.documentElement.scrollWidth <= innerWidth,
@@ -133,6 +140,22 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 			expect(
 				Math.abs(photo.y + photo.height - (body.y + body.height)),
 			).toBeLessThanOrEqual(2);
+		}
+		if (width < 760) {
+			// Option B: the whole look — photo, title, price, pieces with sizes and both buttons — fits the first screen
+			// once the look reaches the top (it took over a screen with the full-width 4:5 photo).
+			const photo = (await section.locator(".looks-photo").boundingBox())!;
+			expect(Math.round(photo.width)).toBe(132);
+			await section
+				.locator(".la-main")
+				.evaluate((e) =>
+					scrollTo(0, e.getBoundingClientRect().top + scrollY - 56),
+				);
+			await expect(section.locator(".looks-cta .button")).toBeInViewport({
+				ratio: 1,
+			});
+			const title = (await section.locator(".la-title").boundingBox())!;
+			expect(title.x).toBeGreaterThan(photo.x + photo.width);
 		}
 		await page.evaluate(() => scrollTo(0, 0));
 		if (width >= 1000) {
@@ -184,20 +207,23 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 		).toBeVisible();
 		await page.keyboard.press("Escape");
 
-		// A price tag on the photo opens that piece's detail; "Cả bộ" goes to the whole look, "Đóng" closes.
-		await section
-			.getByRole("button", { name: `2. Xem ${bottom.name}` })
-			.click();
-		const dialog = page.getByRole("dialog");
-		await expect(
-			dialog.getByRole("link", { name: /Xem trang sản phẩm đầy đủ/ }),
-		).toHaveAttribute("href", /\/san-pham\//);
-		await dialog.getByRole("button", { name: /Cả bộ \(2 món\)/ }).click();
-		await expect(
-			dialog.getByRole("heading", { name: "Mua cả bộ" }),
-		).toBeVisible();
-		await dialog.getByRole("button", { name: "Đóng" }).click();
-		await expect(dialog).toHaveCount(0);
+		// A price tag on the photo opens that piece's detail; "Cả bộ" goes to the whole look, "Đóng" closes. Laptops
+		// only since 06/11 (option B: phones show a small photo without price tags).
+		if (width >= 760) {
+			await section
+				.getByRole("button", { name: `2. Xem ${bottom.name}` })
+				.click();
+			const dialog = page.getByRole("dialog");
+			await expect(
+				dialog.getByRole("link", { name: /Xem trang sản phẩm đầy đủ/ }),
+			).toHaveAttribute("href", /\/san-pham\//);
+			await dialog.getByRole("button", { name: /Cả bộ \(2 món\)/ }).click();
+			await expect(
+				dialog.getByRole("heading", { name: "Mua cả bộ" }),
+			).toBeVisible();
+			await dialog.getByRole("button", { name: "Đóng" }).click();
+			await expect(dialog).toHaveCount(0);
+		}
 
 		// Another occasion: one piece, so "Thêm vào giỏ" instead of "Thêm cả bộ vào giỏ".
 		await section.getByRole("tab", { name: "Họp quan trọng" }).click();

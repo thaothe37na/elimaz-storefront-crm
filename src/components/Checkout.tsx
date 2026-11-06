@@ -36,13 +36,15 @@ import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { usePromotions, variantSale } from "../features/promotions/client";
-import { isHumanCheckCode } from "../features/security/human-check";
+import {
+	isHumanCheckCode,
+	prepareHumanCheck,
+} from "../features/security/human-check";
 import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { useOutOfSight } from "../features/ui/out-of-sight";
 import { AddressPicker, cityName } from "./AddressPicker";
 import { useDeliveryRange } from "./DeliveryEstimate";
 import { FormField } from "./FormField";
-import { prepareHumanCheck } from "../features/security/human-check";
 import { Icon } from "./lab/Icon";
 import { StateBlock } from "./lab/StateBlock";
 import Image from "./Photo";
@@ -598,9 +600,12 @@ export function Checkout({
 	const fieldErrors = {
 		name:
 			recipient.name.trim().length < 2 ? "Nhập họ tên người đặt." : undefined,
-		mobile: !/^0\d{9}$/.test(recipient.mobile)
-			? "Số điện thoại chưa hợp lệ."
-			: undefined,
+		// 07/11 audit G3-15: an empty field asks for it like the others; a wrong one says what is expected.
+		mobile: !recipient.mobile.trim()
+			? "Nhập số điện thoại."
+			: !/^0\d{9}$/.test(recipient.mobile)
+				? "Số điện thoại gồm 10 số, bắt đầu bằng 0."
+				: undefined,
 		city: !recipient.cityId ? "Chọn tỉnh/thành và phường/xã." : undefined,
 		address:
 			recipient.address.trim().length < 5
@@ -839,7 +844,7 @@ export function Checkout({
 												</i>
 											</span>
 											<span>
-												<b>{product?.name ?? "Sản phẩm không còn khả dụng"}</b>
+												<b>{product?.name ?? "Món này đã ngừng bán"}</b>
 												{variant && (
 													<small>
 														{colorLabel(variant.color)} · Size {variant.size}
@@ -932,8 +937,10 @@ export function Checkout({
 									)}
 								</span>
 							</div>
+							{/* 07/11 audit G3-02: "Tạm tính" until the total is final (as the bottom bar says) — "Tổng đơn hàng" read like
+							    the amount to pay while the delivery fee was still open. */}
 							<div className="lp tot line-pair total">
-								<span>Tổng đơn hàng</span>
+								<span>{payable != null ? "Tổng đơn hàng" : "Tạm tính"}</span>
 								<span className="money" data-testid="checkout-total">
 									{money(totalValue)}
 								</span>
@@ -1023,7 +1030,8 @@ export function Checkout({
 								>
 									{busy ? "Đang gửi…" : "Đặt hàng"}
 									{/* Lab laptop: "Đặt hàng · total" in the summary; the docked bar shows the total beside it. */}
-									{!busy && (
+									{/* Only a final total goes on the button (07/11 audit G3-02). */}
+									{!busy && payable != null && (
 										<span className="in-sum" aria-hidden="true">
 											{" "}
 											· {money(totalValue)}

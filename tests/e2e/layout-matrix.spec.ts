@@ -226,8 +226,9 @@ for (const [width, height] of widths)
 			} else {
 				await page.getByRole("button", { name: "Size", exact: true }).click();
 				const sheet = page.getByRole("dialog", { name: "Size" });
+				// Nothing chosen yet: "Xem tất cả" (07/11 audit G2-09).
 				await expect(
-					sheet.getByRole("button", { name: /^Xem \d+ sản phẩm$/ }),
+					sheet.getByRole("button", { name: /^Xem (\d+ sản phẩm|tất cả)$/ }),
 				).toBeInViewport();
 				// Tablets: the sheet slides in; measure once it has arrived.
 				await sheet.evaluate((el) =>

@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
 	deliveryRange,
 	type DeliveryEstimate as Estimate,
@@ -52,13 +52,13 @@ export function DeliveryEstimate({
 						"Giao hàng toàn quốc"
 					)}
 				</b>
+				{/* Owner 06/11: each tick stays with its words and no "·" hangs at a line end. */}
 				<small>
-					{checks.map((c, i) => (
-						<Fragment key={String(c)}>
-							{i > 0 && " · "}
+					{checks.map((c) => (
+						<span key={String(c)} className="de-chk">
 							<Icon name="check" />
 							{c}
-						</Fragment>
+						</span>
 					))}
 				</small>
 			</span>

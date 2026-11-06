@@ -9,7 +9,7 @@
 export const COLLECTIONS = [
 	{ key: "moi", name: "Sản phẩm mới" },
 	{ key: "danh-cho-ban", name: "Dành cho bạn" },
-	{ key: "flash-sale", name: "Flash Sale" },
+	{ key: "flash-sale", name: "Flash sale" }, // 07/11 audit: one spelling, as on the home strip and product pages
 	{ key: "sieu-uu-dai", name: "Siêu ưu đãi" },
 ] as const;
 export type CollectionKey = (typeof COLLECTIONS)[number]["key"];

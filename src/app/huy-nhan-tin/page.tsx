@@ -7,10 +7,8 @@ export const metadata = {
 };
 export default function Page() {
 	return (
-		<div className="narrow2">
-			<Suspense>
-				<Unsubscribe />
-			</Suspense>
-		</div>
+		<Suspense>
+			<Unsubscribe />
+		</Suspense>
 	);
 }

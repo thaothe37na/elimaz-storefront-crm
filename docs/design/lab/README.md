@@ -14,3 +14,4 @@ Change a lab rule here first, regenerate, then compare lab and web side by side 
 Changes since the copy: 06/11 corner scale 2 / 8 / 14 / round (owner-approved mockup in
 `reports/mockup-goc-bo-chu-12px`): odd badge/dot/bar radii set to round, toasts and dialogs 8px, sheet tops 14px, the
 help box 8px.
+07/11 audit: the card's second photo shows on hover only on devices that hover (a phone tap left it stuck).

@@ -1,4 +1,3 @@
-import { Info } from "lucide-react";
 import { notFound } from "next/navigation";
 import { FaqBrowser } from "../../../components/FaqBrowser";
 import Image from "../../../components/Photo";
@@ -9,7 +8,7 @@ import {
 	policyPage,
 	support,
 } from "../../../features/content/config";
-import { readCommerce } from "../../../server/commerce/read";
+import { catalogAll, readCommerce } from "../../../server/commerce/read";
 import { siteConfig } from "../../../server/site/config";
 
 const titles: Record<string, string> = {
@@ -32,16 +31,23 @@ export async function generateMetadata({
 			"Thông tin",
 	};
 }
+// 07/11 audit G4-10: one plain question for every info page and a real Zalo action (it said "Nhắn Zalo" with no way
+// to do it); the FAQ stays as a link.
 function HelpPanel() {
 	return (
 		<div className="helpbox help-panel">
-			<h3>Cần tư vấn về đơn hàng?</h3>
+			<h3>Cần hỏi thêm?</h3>
 			<p>
 				Nhắn {support.label} · {support.hours}.
 			</p>
-			<Link className="lnk" href="/thong-tin/lien-he">
-				Liên hệ ELIMAZ
-			</Link>
+			<a
+				className="btn btn-line sm"
+				href={support.zalo}
+				target="_blank"
+				rel="noopener noreferrer"
+			>
+				Nhắn Zalo ELIMAZ
+			</a>
 			<Link className="lnk" href="/thong-tin/cau-hoi">
 				Câu hỏi thường gặp
 			</Link>
@@ -50,9 +56,10 @@ function HelpPanel() {
 }
 function photo(code: string) {
 	try {
-		const product = readCommerce()
-			.catalog({ size: 100 })
-			.items.find((p) => p.code === code && p.mediaStatus === "AVAILABLE");
+		// The whole catalogue: the photo's product can sit past the first 100 (07/11 audit G4-02: empty hero column).
+		const product = catalogAll(readCommerce()).find(
+			(p) => p.code === code && p.mediaStatus === "AVAILABLE",
+		);
 		return product ? Object.values(product.galleryByColor)[0]?.[0] : undefined;
 	} catch {
 		return undefined;
@@ -90,11 +97,15 @@ export default async function Page({
 		return (
 			<div className="narrow2 reading-page contact-page">
 				<p className="eyebrow">ELIMAZ · LIÊN HỆ</p>
-				<h1 className="h-disp">ELIMAZ luôn lắng nghe</h1>
+				<h1 className="h-disp">Liên hệ ELIMAZ</h1>
+				{/* 07/11 audit G4-09: the Zalo box says when someone answers and has a real button (it was a text tile). */}
 				<div className="contact-options">
 					<a href={support.zalo} target="_blank" rel="noopener noreferrer">
 						<strong>Trò chuyện qua Zalo</strong>
-						<span>Tư vấn sản phẩm và đơn hàng</span>
+						<span>Tư vấn sản phẩm và đơn hàng · {support.hours}</span>
+						<span className="btn btn-dark sm contact-zalo-btn">
+							Nhắn Zalo ELIMAZ
+						</span>
 					</a>
 				</div>
 				<div className="helpbox help-panel">
@@ -246,28 +257,31 @@ export default async function Page({
 	const pending = pendingPages[slug];
 	if (pending)
 		return (
-			<div className="narrow2 state-page">
+			// 07/11 audit G4-04: the page's own name as the title (four pages were all "Thông tin đang được cập nhật"),
+			// the known facts, one plain line that the rest is being finished, and the two ways on.
+			<div className="narrow2 policy-page pending-page">
 				<div className="crumbs breadcrumbs">
 					<Link href="/">Trang chủ</Link>
 					<span aria-hidden="true">/</span>
 					<span>Thông tin mua sắm</span>
 				</div>
-				<Info aria-hidden="true" className="state-icon" />
-				<p className="eyebrow">{pending.title}</p>
-				<h1 className="h-disp">Thông tin đang được cập nhật</h1>
-				<p>{pending.lead}</p>
+				<h1 className="h-disp">{pending.title}</h1>
+				<p className="lead">{pending.lead}</p>
 				<div className="helpbox help-panel">
 					<h3>Thông tin đã có</h3>
 					{pending.known.map((line) => (
 						<p key={line}>{line}</p>
 					))}
 				</div>
-				<Link className="btn btn-line wide" href="/thong-tin/lien-he">
-					Liên hệ ELIMAZ
-				</Link>
-				<Link className="btn btn-line wide" href="/san-pham">
-					Quay lại mua sắm
-				</Link>
+				<p className="muted">Nội dung đầy đủ đang được ELIMAZ hoàn thiện.</p>
+				<div className="pending-actions">
+					<Link className="btn btn-dark" href="/thong-tin/lien-he">
+						Liên hệ ELIMAZ
+					</Link>
+					<Link className="btn btn-line" href="/san-pham">
+						Quay lại mua sắm
+					</Link>
+				</div>
 			</div>
 		);
 	const page = policyPage(slug, siteConfig().freeShipThreshold, {
@@ -283,13 +297,16 @@ export default async function Page({
 			</div>
 			<h1 className="h-disp">{page.title}</h1>
 			<div className="policy-layout">
-				<nav aria-label="Mục lục">
-					{page.sections.map((section, i) => (
-						<a key={section.title} href={`#muc-${i + 1}`}>
-							{section.title}
-						</a>
-					))}
-				</nav>
+				{/* 07/11 audit G4-14: a table of contents only where there is something to jump between. */}
+				{page.sections.length >= 4 && (
+					<nav aria-label="Mục lục">
+						{page.sections.map((section, i) => (
+							<a key={section.title} href={`#muc-${i + 1}`}>
+								{section.title}
+							</a>
+						))}
+					</nav>
+				)}
 				<article>
 					{page.sections.map((section, i) =>
 						i < 2 ? (
@@ -300,10 +317,13 @@ export default async function Page({
 								))}
 							</section>
 						) : (
+							// 07/11 audit G4-01: open by default — the table of contents jumped to folded sections that stayed
+							// shut. They still fold when tapped.
 							<details
 								className="disc box"
 								key={section.title}
 								id={`muc-${i + 1}`}
+								open
 							>
 								<summary>{section.title}</summary>
 								<div>

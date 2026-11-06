@@ -1,6 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { support } from "../features/content/config";
 import Link from "./SmartLink";
 export function Unsubscribe() {
 	const params = useSearchParams();
@@ -30,7 +31,9 @@ export function Unsubscribe() {
 						? "ELIMAZ sẽ không gửi email tin tức tới địa chỉ này nữa."
 						: "Bạn sẽ không nhận email về bộ sưu tập và ưu đãi. Email về đơn hàng (nếu có) không bị ảnh hưởng."}
 			</p>
-			{state !== "done" && (
+			{/* 07/11 audit G4-08: without a token there is nothing to confirm — no dead grey button, and the help is a
+			    real Zalo link. */}
+			{state !== "done" && token && (
 				<button
 					type="button"
 					className="btn btn-dark wide"
@@ -64,7 +67,11 @@ export function Unsubscribe() {
 			)}
 			{(state === "error" || !token) && (
 				<p className="ferr field-error" role="alert">
-					Liên kết không hợp lệ. Liên hệ ELIMAZ để được hỗ trợ.
+					Liên kết không hợp lệ hoặc đã hết hạn.{" "}
+					<a href={support.zalo} target="_blank" rel="noopener noreferrer">
+						Nhắn Zalo ELIMAZ
+					</a>{" "}
+					để được hỗ trợ.
 				</p>
 			)}
 			<Link className="lnk" href="/">

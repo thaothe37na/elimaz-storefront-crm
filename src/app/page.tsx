@@ -1,4 +1,3 @@
-import { categoryScope, categoryTree } from "../features/catalog/category-tree";
 import { HomeFlashStrip } from "../components/HomeFlash";
 import { HomeLooks } from "../components/HomeLooks";
 import {
@@ -9,11 +8,12 @@ import {
 import { HomeProducts } from "../components/HomeShowcase";
 import { Icon } from "../components/lab/Icon";
 import Image from "../components/Photo";
-import { money } from "../features/format/money";
 import Link from "../components/SmartLink";
-import { delivery, support } from "../features/content/config";
+import { categoryScope, categoryTree } from "../features/catalog/category-tree";
 import { departmentOf } from "../features/catalog/departments";
-import { readCommerce } from "../server/commerce/read";
+import { delivery, support } from "../features/content/config";
+import { money } from "../features/format/money";
+import { catalogAll, readCommerce } from "../server/commerce/read";
 import { siteConfig } from "../server/site/config";
 export const dynamic = "force-dynamic";
 /** Home page: the banners and looks come from the admin, the rest from the catalogue (see the render below). */
@@ -126,7 +126,13 @@ export default function Page() {
 				<nav className="cats cats-deal" aria-label="Danh mục">
 					{categoryTree(categories).map((c) => {
 						const scope = categoryScope(categories, c.id);
-						const inCat = available.filter((p) => scope.has(p.categoryId));
+						// Count, lowest price and best discount over the category's whole list — the number its own page shows
+						// (07/11 audit: "Quần nữ 1 mẫu" opened 9; the home page only looked at its first 100 products).
+						const all = catalogAll(api, { categoryId: c.id });
+						const count = all.length;
+						const inCat = all.filter(
+							(p) => p.mediaStatus === "AVAILABLE" && scope.has(p.categoryId),
+						);
 						const photo = c.image ? { url: c.image } : photoOf(inCat[0]);
 						const prices = inCat.flatMap((p) =>
 							p.variants.flatMap((v) =>
@@ -161,7 +167,7 @@ export default function Page() {
 								<span className="cd-tx">
 									<b>{c.name}</b>
 									<small>
-										{inCat.length} mẫu{from ? ` · từ ${money(from)}` : ""}
+										{count} mẫu{from ? ` · từ ${money(from)}` : ""}
 									</small>
 									{off > 0 && <em className="cd-deal">Giảm đến {off}%</em>}
 								</span>

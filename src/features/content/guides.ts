@@ -13,25 +13,31 @@ export const guides: Guide[] = [
 	{
 		slug: "cach-chon-size",
 		title: "Cách chọn size theo từng mẫu",
+		// 07/11 audit G4-11: the article said ELIMAZ charts give garment measurements laid flat, but the shop's charts
+		// (features/catalog/size-charts.ts, owner 24/10) describe the body. Rewritten to match them; no new numbers.
 		summary:
-			"Đo trang phục trải phẳng và đối chiếu bảng thông số của đúng mẫu trước khi đặt.",
+			"Bảng size ELIMAZ theo số đo cơ thể: vòng eo cho quần và chân váy, cân nặng cho áo sơ mi, chiều cao và cân nặng cho set bộ.",
 		sections: [
 			{
-				title: "Đo trang phục, không phải số đo cơ thể",
+				title: "Bảng size theo số đo cơ thể",
 				paragraphs: [
-					"Bảng thông số ELIMAZ ghi số đo của trang phục khi trải phẳng. Số đo cơ thể và số đo trang phục là hai thông tin khác nhau; không quy đổi nếu chưa rõ.",
-				],
-			},
-			{
-				title: "Áo",
-				paragraphs: [
-					"Dài áo: trải phẳng áo, đo từ điểm vai đến gấu. Ngang vai: đo giữa hai đường nối vai. Vòng ngực: đo ngang phần ngực dưới nách rồi nhân hai nếu bảng ghi số đo vòng. Dài tay: đo từ đường nối vai đến hết cổ tay.",
+					"Bảng size mở từ nút “Hướng dẫn chọn size” ở mỗi trang sản phẩm ghi số đo cơ thể, không phải số đo của trang phục trải phẳng. Mẫu nào có bảng thông số riêng thì dùng bảng của mẫu đó.",
 				],
 			},
 			{
 				title: "Quần và chân váy",
 				paragraphs: [
-					"Vòng eo: đo ngang phần cạp rồi nhân hai. Vòng hông: đo ngang phần hông rộng nhất rồi nhân hai. Dài quần/váy: đo từ mép trên cạp đến gấu.",
+					"Đo vòng eo ở vị trí trên rốn 5 cm, thước vừa sát người, không siết. Đối chiếu với cột “Vòng eo” trong bảng.",
+				],
+			},
+			{
+				title: "Áo sơ mi",
+				paragraphs: ["Chọn theo cân nặng trong bảng size áo sơ mi."],
+			},
+			{
+				title: "Set bộ",
+				paragraphs: [
+					"Chọn theo chiều cao và cân nặng trong bảng của từng mẫu set.",
 				],
 			},
 			{

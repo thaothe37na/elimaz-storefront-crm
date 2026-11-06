@@ -257,8 +257,8 @@ export function HomeFlashStrip() {
 	const left = countdown?.left ?? 0;
 	const pad = (n: number) => String(n).padStart(2, "0");
 	const days = Math.floor(left / 86_400_000);
+	// 07/11 audit G1-12: days are written out ("4 ngày") — a fourth box read like hours.
 	const cells = [
-		...(days ? [String(days)] : []),
 		pad(Math.floor((left % 86_400_000) / 3_600_000)),
 		pad(Math.floor((left % 3_600_000) / 60_000)),
 		pad(Math.floor((left % 60_000) / 1000)),
@@ -298,6 +298,11 @@ export function HomeFlashStrip() {
 					aria-label={"Kết thúc sau " + (countdown?.label ?? "")}
 				>
 					<span className="hfs-cl">Kết thúc sau</span>
+					{days > 0 && (
+						<span className="hfs-days" aria-hidden="true">
+							{days} ngày
+						</span>
+					)}
 					<span className="hfs-cells" aria-hidden="true">
 						{cells.map((n, i) => (
 							<span key={i}>

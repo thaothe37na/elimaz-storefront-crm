@@ -4,6 +4,7 @@ import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
 import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
 import { commerceRequest } from "../features/commerce/client";
+import { support } from "../features/content/config";
 import {
 	type ExchangeEligibility,
 	exchangeEligibilitySchema,
@@ -52,17 +53,27 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 	if (error)
 		return (
 			<div className="narrow2">
+				{/* 07/11 audit G3-09: the way forward first — look the order up by code and phone — then Zalo; "Thử lại" is a
+				    small link and the wording has no "phiên". */}
 				<StateBlock
 					icon="lock"
 					level={1}
 					title="Liên kết này chưa thể mở"
-					text="Liên kết có thể đã hết hiệu lực hoặc không thuộc phiên của bạn."
+					text="Liên kết có thể đã hết hạn hoặc được mở trên trình duyệt khác. Tra cứu bằng mã đơn và số điện thoại để xem đơn."
 				>
-					<Link className="btn btn-line" href="/thong-tin/lien-he">
-						Liên hệ hỗ trợ
+					<Link className="btn btn-dark" href="/tra-cuu">
+						Tra cứu đơn hàng
 					</Link>
-					<Link
+					<a
 						className="btn btn-line"
+						href={support.zalo}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						Nhắn Zalo ELIMAZ
+					</a>
+					<Link
+						className="lnk"
 						href={
 							"/tai-khoan/dang-nhap?next=" +
 							encodeURIComponent("/don-hang/" + publicRef)
@@ -72,7 +83,7 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 					</Link>
 					<button
 						type="button"
-						className="btn btn-dark"
+						className="lnk"
 						onClick={() => setRetry((x) => x + 1)}
 					>
 						Thử lại

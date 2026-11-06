@@ -121,7 +121,10 @@ export function CartItemEditor({
 			)}
 			{variant && combined > available && (
 				<p className="msg warn field-error">
-					Lựa chọn này chỉ còn {available} sản phẩm. Chọn màu hoặc kích cỡ khác.
+					{/* 07/11 audit G3-06: "chỉ còn 0 sản phẩm" for a sold-out pick. */}
+					{available > 0
+						? `Lựa chọn này chỉ còn ${available} sản phẩm. Chọn màu hoặc kích cỡ khác.`
+						: "Màu và size này đã hết. Chọn size hoặc màu khác."}
 				</p>
 			)}
 			{variant && combined > 20 && (

@@ -4,7 +4,7 @@ import { CampaignHero } from "../../../components/CampaignHero";
 import { Crumbs } from "../../../components/lab/Crumbs";
 import { StateBlock } from "../../../components/lab/StateBlock";
 import Link from "../../../components/SmartLink";
-import { catalogFiltersFromSearch } from "../../../features/catalog/filters";
+import { pageFiltersFromSearch } from "../../../features/catalog/filters";
 import {
 	campaignKey,
 	campaignKeyOf,
@@ -76,7 +76,7 @@ export default async function Page({
 		);
 	let filters;
 	try {
-		filters = catalogFiltersFromSearch(query);
+		filters = pageFiltersFromSearch(query);
 	} catch {
 		redirect(campaignPath(campaign));
 	}

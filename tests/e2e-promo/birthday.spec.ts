@@ -7,7 +7,10 @@ import Database from "better-sqlite3";
 // used. Vouchers are on in this suite; the scheduler is off, so the test runs the gift itself as staff. The gift waits
 // for a delivered order (owner 02/11/2026).
 const PHONE = "0900000007";
-const ORIGIN = "http://127.0.0.1:4177";
+// The suite's own server (4177 in playwright.promo.config.ts); read from the config so a copy on another port works.
+const origin = () =>
+	new URL(String(test.info().project.use.baseURL ?? "http://127.0.0.1:4177"))
+		.origin;
 // Tomorrow in Vietnam, so the gift is due today with "send 30 days before".
 const tomorrow = new Date(Date.now() + 7 * 3600000 + 86400000);
 const DAY = tomorrow.getUTCDate(),
@@ -48,7 +51,7 @@ async function order(page: Page, mobile: string, expectGift?: string) {
 }
 async function staff(page: Page) {
 	const login = await page.request.post("/api/admin/login", {
-		headers: { Origin: ORIGIN },
+		headers: { Origin: origin() },
 		data: { email: "e2e-admin@elimaz.test", password: "e2e-admin-password-1" },
 	});
 	expect(login.ok()).toBe(true);
@@ -57,7 +60,7 @@ async function staff(page: Page) {
 			(await (await page.request.get(`/api/admin/${path}`)).json()).data,
 		post: async (path: string, data: unknown) => {
 			const r = await page.request.post(`/api/admin/${path}`, {
-				headers: { Origin: ORIGIN },
+				headers: { Origin: origin() },
 				data,
 			});
 			expect(r.ok()).toBe(true);

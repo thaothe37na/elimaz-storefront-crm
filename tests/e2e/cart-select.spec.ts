@@ -20,6 +20,10 @@ async function cart(
 const tick = (page: Page, name: string) =>
 	page.getByRole("checkbox", { name: "Chọn mua " + name, exact: true });
 const summary = (page: Page) => page.locator(".cart-summary");
+// The visible order controls: the summary card on laptops, the bottom bar on phones (07/11: the phone summary has no
+// button of its own). Hidden copies are not matched by role queries.
+const orderArea = (page: Page) =>
+	page.locator(".cart-summary, .cart-total-bar");
 
 test("only the ticked lines go to checkout and into the order; the rest stays in the cart", async ({
 	page,
@@ -29,7 +33,7 @@ test("only the ticked lines go to checkout and into the order; the rest stays in
 		{ variantId: "test-shirt-pink-m", quantity: 1 },
 	]);
 	await expect(
-		summary(page).getByRole("link", { name: /^Đặt hàng \(2\)/ }),
+		orderArea(page).getByRole("link", { name: /^Đặt hàng \(2\)/ }),
 	).toBeVisible();
 	await expect(summary(page).locator(".cart-subtotal")).toContainText(
 		"898.000",
@@ -49,7 +53,7 @@ test("only the ticked lines go to checkout and into the order; the rest stays in
 	await page.reload();
 	await expect(tick(page, "Sơ mi cổ đức dài tay")).not.toBeChecked();
 	await expect(tick(page, "Chân váy chữ A xòe")).toBeChecked();
-	await summary(page)
+	await orderArea(page)
 		.getByRole("link", { name: /^Đặt hàng \(1\)/ })
 		.click();
 
@@ -105,7 +109,7 @@ test("nothing ticked: checkout says so instead of an empty order", async ({
 	await cart(page, [{ variantId: "test-shirt-pink-m", quantity: 1 }]);
 	await page.locator(".cart-select-row").getByText("Chọn tất cả (1)").click();
 	await expect(
-		summary(page).getByRole("button", { name: "Chọn món để đặt hàng" }),
+		orderArea(page).getByRole("button", { name: /^Chọn món/ }),
 	).toBeDisabled();
 	await page.goto("/dat-hang");
 	await expect(
@@ -178,7 +182,7 @@ for (const [width, height] of [
 		]);
 		// navy L has none left: it waits under "Tạm hết hàng" and offers another colour/size.
 		await expect(page.getByText("Tạm hết hàng (1)")).toBeVisible();
-		await expect(page.getByText("Hết Xanh than / size L.")).toBeVisible();
+		await expect(page.getByText("Hết màu Xanh than · size L.")).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: "Chọn màu hoặc size khác" }),
 		).toBeVisible();
@@ -196,7 +200,7 @@ for (const [width, height] of [
 			).toBeInViewport();
 		} else {
 			await expect(
-				summary(page).getByRole("link", { name: /^Đặt hàng \(3\)/ }),
+				orderArea(page).getByRole("link", { name: /^Đặt hàng \(3\)/ }),
 			).toBeInViewport();
 		}
 		await page.screenshot({

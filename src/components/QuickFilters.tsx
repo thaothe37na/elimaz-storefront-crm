@@ -128,7 +128,12 @@ export function QuickFilters({
 								else onApply(sizes, draft);
 							}}
 						>
-							{total === 0 ? "Không có mẫu phù hợp" : `Xem ${total} sản phẩm`}
+							{/* 07/11 audit G2-09: with nothing chosen the count of in-stock models (69) disagreed with the list (76). */}
+							{nextSizes.length + nextColors.length === 0
+								? "Xem tất cả"
+								: total === 0
+									? "Không có mẫu phù hợp"
+									: `Xem ${total} sản phẩm`}
 						</button>
 					</>
 				}

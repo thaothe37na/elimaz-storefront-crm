@@ -70,6 +70,9 @@ body.lab-full .controls { position: static; }
 .shop.v-full .warnbox { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--s-rule); border-left: 3px solid var(--s-sale); background: var(--s-soft); border-radius: var(--s-r); font-size: 13px; }
 .shop.v-full .warnbox b { width: 100%; }
 .shop.v-full .warnbox .ico { width: 18px; height: 18px; }
+/* 07/11 audit G3-14: the message sits beside its icon (the icon stood alone on a line on phones); a button wraps under. */
+.shop.v-full .warnbox .ico { flex: none; }
+.shop.v-full .warnbox > span { flex: 1 1 0; min-width: 12em; }
 .shop.v-full .badge2 { justify-self: start; display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 5px 10px; border-radius: var(--s-r); background: var(--s-surface); color: var(--s-ink); }
 
 /* Header */
@@ -295,11 +298,22 @@ body.lab-full .controls { position: static; }
 .shop.v-full .lsum small { color: var(--s-muted); font-size: 12px; }
 .shop.v-full .soldh { padding: 18px 16px 4px; font-size: 13px; font-weight: 700; color: var(--s-muted); }
 .shop.v-full .back2 { margin: 10px 16px; }
-.shop.v-full .addon { margin: 24px 0 0; padding: 20px 16px; background: var(--s-surface); }
-.shop.v-full .addon .sec-h h3 { font-size: 20px; }
-.shop.v-full .addon .rail { grid-auto-columns: 42%; }
-.shop.v-full .ao { display: grid; gap: 8px; align-content: start; }
-.shop.v-full .ao .btn { background: var(--s-bg); }
+/* "Mua thêm" in the cart, option A (owner 06/11): white, a hairline above, compact row cards (photo 72px, name, price,
+   one "Thêm"); phones swipe (one card and the next one's edge), laptops 3 columns. */
+.shop.v-full .addon { margin: 24px 0 0; padding: 20px 16px 0; border-top: 1px solid var(--s-rule); background: none; }
+.shop.v-full .addon .sec-h h3.h-disp { margin: 0; font-size: 18px; }
+.shop.v-full .addon .ao-gap { margin: 4px 0 0; color: var(--s-muted); font-size: 13px; }
+.shop.v-full .addon .ao-gap .money { color: var(--s-sale); font-weight: 600; }
+.shop.v-full .addon .rail { grid-auto-columns: 78%; gap: 10px; }
+.shop.v-full .ao { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--s-rule); border-radius: 8px; background: var(--s-bg); }
+.shop.v-full .ao .th { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 2px; background: var(--s-surface); }
+.shop.v-full .ao .th img { width: 100%; height: 100%; object-fit: cover; }
+.shop.v-full .ao-i { display: grid; gap: 2px; min-width: 0; justify-items: start; }
+.shop.v-full .ao .nm { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #4a423e; font-size: 13px; text-decoration: none; }
+.shop.v-full .ao .pr { display: block; }
+.shop.v-full .ao .pr .money { font-size: 14px; }
+.shop.v-full .ao .pr .was { font-size: 12px; }
+.shop.v-full .ao .btn { min-height: 44px; height: 44px; margin-top: 4px; padding: 0 16px; background: var(--s-bg); }
 .shop.v-full .sum h2 { font-size: 15px; margin: 0; }
 .shop.v-full .sum .lnk.center { justify-self: center; font-weight: 500; font-size: 12.5px; }
 .shop.v-full .tbar, .shop.v-full .odock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 12; display: grid; align-items: center; gap: 10px; padding: 10px 12px; background: var(--s-bg); border-top: 1px solid var(--s-rule); box-shadow: 0 -8px 20px -16px rgba(0,0,0,.3); font-family: var(--body); color: var(--s-ink); }
@@ -705,8 +719,8 @@ body.lab-full .controls { position: static; }
   .shop.v-full .buyrow2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 52px; }
   .shop.v-full .rev-sum { grid-template-columns: 200px minmax(0, 420px); gap: 40px; padding: 24px 28px; }
   .shop.v-full .rev-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
-  .shop.v-full .addon .rail { grid-auto-columns: calc((100% - 30px) / 4); }
-  .shop.v-full .addon { padding: 24px; }
+  .shop.v-full .addon { padding: 20px 0 0; }
+  .shop.v-full .addon .rail { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; overflow: visible; margin: 0; padding: 0; }
   .shop.v-full .undo { margin: 0; }
   .shop.v-full .ctool, .shop.v-full .soldh { padding-inline: 0; }
   .shop.v-full .back2 { margin: 12px 0; }
@@ -1029,7 +1043,7 @@ body.lab-full .controls { position: static; }
   .shop.v-full .resume .chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); overflow: visible; }
   .shop.v-full .resume .rchip { width: auto; }
   .shop.v-full .rail { grid-auto-columns: calc((100% - 45px) / 4); }
-  .shop.v-full .addon .rail { grid-auto-columns: calc((100% - 30px) / 4); }
+  .shop.v-full .addon .rail { grid-auto-columns: auto; }
   .shop.v-full .polwrap { grid-template-columns: 240px minmax(0, 760px); gap: 56px; justify-content: start; max-width: 1280px; margin: 0 auto; padding: 16px 48px 0; }
   .shop.v-full .rev-sum { grid-template-columns: 200px minmax(0, 1fr); }
   .shop.v-full .l3-photo { aspect-ratio: auto; }
@@ -1170,3 +1184,14 @@ body.lab-full .controls { position: static; }
   /* b and c: the photo grows with the panel (never below 4:5), so neither side is left empty. */
   .shop.v-full .l3v-c .l3-photo { aspect-ratio: auto; align-self: stretch; height: auto; min-height: clamp(400px, 33.75cqi, 540px); }
 }
+/* Phones, bottom bars (owner 06/11 "A, cả giỏ", mockup "nút Đặt hàng"): "Đặt hàng" takes the right half of the
+   checkout bar (and of the cart bar beside "Tất cả" and the total), 50px tall, 15px bold — it was ~99px wide. */
+@container shop (max-width: 759px) {
+  .shop.v-full .odock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .shop.v-full .tbar { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); }
+  .shop.v-full .odock .btn, .shop.v-full .tbar .btn { width: 100%; height: 50px; min-height: 50px; padding: 0 12px; font-size: 15px; font-weight: 700; }
+}
+/* 07/11 audit (owner: "tự chốt"): a red button that cannot be pressed yet ("Chọn size để thêm", "Chọn món") stays
+   light red, but readable: pale red fill with red text (about 4.6:1) instead of the whole button at 45% opacity, whose
+   white text was about 2:1. */
+.shop.v-full .btn.btn-buy[disabled], .sheet .btn.btn-buy[disabled] { opacity: 1; border-color: var(--s-soft); background: var(--s-soft); color: var(--s-sale); }

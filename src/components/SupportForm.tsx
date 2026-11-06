@@ -17,6 +17,7 @@ import {
 	serviceRequestSchema,
 	serviceRequestsSchema,
 } from "../features/support/contracts";
+import { StateBlock } from "./lab/StateBlock";
 import Link from "./SmartLink";
 export function SupportForm({
 	orderRef,
@@ -107,26 +108,34 @@ export function SupportForm({
 	}, [orderRef, revision]);
 	if (loadError)
 		return (
-			<div className="narrow2 fstate empty-state">
-				<h1 className="h-disp">Yêu cầu hỗ trợ</h1>
-				<p role="alert">
-					Chưa mở được hồ sơ đơn hàng. Vui lòng dùng phiên đã có quyền hoặc đăng
-					nhập đúng tài khoản.
-				</p>
-				<button
-					className="btn btn-line"
-					onClick={() => setRevision((x) => x + 1)}
+			<div className="narrow2">
+				{/* 07/11 audit G3-10: the shared state block, a way to the order lookup and Zalo, no "phiên". */}
+				<StateBlock
+					icon="lock"
+					level={1}
+					title="Chưa mở được yêu cầu hỗ trợ"
+					text="Liên kết có thể đã hết hạn hoặc được mở trên trình duyệt khác."
+					role="alert"
 				>
-					Thử lại
-				</button>
-				<a
-					className="lnk"
-					href={support.zalo}
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					Liên hệ ELIMAZ
-				</a>
+					<Link className="btn btn-dark" href="/tra-cuu">
+						Tra cứu đơn hàng
+					</Link>
+					<a
+						className="btn btn-line"
+						href={support.zalo}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						Nhắn Zalo ELIMAZ
+					</a>
+					<button
+						type="button"
+						className="lnk"
+						onClick={() => setRevision((x) => x + 1)}
+					>
+						Thử lại
+					</button>
+				</StateBlock>
 			</div>
 		);
 	if (!order)

@@ -4718,39 +4718,6 @@ body:has(.search-scrim) .contact-actions {
 	font-weight: 700;
 	line-height: 1.2;
 }
-.shop .pinfo .pdp-sale-band {
-	gap: 6px 16px;
-	margin-top: 10px;
-	padding: 10px 14px;
-	border-left: 3px solid var(--s-sale);
-	border-radius: 0 6px 6px 0;
-	background: var(--s-soft);
-	font-size: 13.5px;
-	color: var(--s-ink);
-}
-.shop .pinfo .pdp-sale-band > b:first-child {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	font-size: 12.5px;
-}
-.shop .pinfo .pdp-sale-band .ico {
-	width: 16px;
-	height: 16px;
-	flex: none;
-}
-.shop .pinfo .pdp-sale-band .save strong {
-	color: var(--s-sale);
-	font-weight: 700;
-	font-variant-numeric: tabular-nums;
-}
-.shop .pinfo .pdp-sale-band .left {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	margin-left: auto;
-	color: var(--s-muted);
-}
 /* Buying help: three numbered steps, title over a muted line, roomy spacing. */
 .shop .help-steps {
 	display: grid;
@@ -4898,12 +4865,6 @@ body:has(.search-scrim) .contact-actions {
 .ftoast.added-toast .tt-i small {
 	margin: 2px 0 4px;
 }
-/* Sale band on phones: the countdown keeps to the left under the saving instead of hanging right. */
-@media (max-width: 599px) {
-	.shop .pinfo .pdp-sale-band .left {
-		margin-left: 0;
-	}
-}
 /* Quantity badge, take 2 (owner 04/11 "badge xấu"): sits on the photo's corner, outside the picture, as a small round
    counter with a white ring (Shopify-style), so it no longer covers the garment. */
 .shop .co-sum .oi .th {
@@ -4934,25 +4895,11 @@ body:has(.search-scrim) .contact-actions {
 	right: -8px;
 }
 /*
- * Buy column rhythm (owner 04/11 "rời rạc"): price and offer join into one soft card (price on top, the offer under a
- * dashed line), option headings sit tight on their choices, and every block is 20px apart.
+ * Buy column rhythm (owner 04/11 "rời rạc"): option headings sit tight on their choices, and every block is 20px apart.
+ * (The 04/11 soft price card was replaced on 06/11 by option B, see "Sale price, option B" at the end.)
  */
 .shop .pinfo.product-panel {
 	row-gap: 20px;
-}
-.shop .pinfo .product-price:has(+ .pdp-sale-band) {
-	margin-top: 4px;
-	padding: 16px 18px 14px;
-	border-radius: 10px 10px 0 0;
-	background: var(--s-soft);
-}
-.shop .pinfo .product-price:has(+ .pdp-sale-band) + .pdp-sale-band {
-	margin-top: -20px;
-	padding: 10px 18px 12px;
-	border: 0;
-	border-top: 1px dashed rgb(192 57 43 / 0.25);
-	border-radius: 0 0 10px 10px;
-	font-size: 13px;
 }
 .shop .pinfo .variant-section {
 	gap: 10px;
@@ -5113,15 +5060,47 @@ body:has(.search-scrim) .contact-actions {
 	width: 18px;
 	height: 18px;
 }
-/* Phones: the bar is narrow, so the bag icon stays out and the text is 14px, keeping room for the price. */
+/* Phones (owner 07/11 "Chọn A", mockup "thanh mua sản phẩm"): the price and the size (or "Chưa chọn size") on one thin
+   line on top; below, the chat square and two equal buttons, 50px, bold 15px, as in the order bar. It was one row with
+   14px buttons of different widths, and at 360px the price was cut. The bag icon stays out. */
 @media (max-width: 759px) {
+	.shop .dock2 {
+		grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr);
+		row-gap: 6px;
+		padding-top: 8px;
+	}
+	.shop .dock2 .dk-i {
+		grid-column: 1 / -1;
+		grid-row: 1;
+		display: block;
+		width: auto;
+	}
+	.shop .dock2 .dk-meta {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+		white-space: nowrap;
+	}
+	.shop .dock2 .dk-meta small {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.shop .dock2 :is(.chat, .btn) {
+		grid-row: 2;
+	}
 	.shop .dock2 .btn-line-buy .ico {
 		display: none;
 	}
 	.shop .dock2 .btn-line-buy,
 	.shop .dock2 .btn-buy {
-		padding-inline: 12px;
-		font-size: 14px;
+		width: 100%;
+		min-width: 0;
+		height: 50px;
+		min-height: 50px;
+		padding: 0 8px;
+		font-size: 15px;
+		font-weight: 700;
+		white-space: nowrap;
 	}
 }
 /* Card colour dots: keyboard focus draws an ink ring round the dot, not the page's red outline (which showed as a red
@@ -9203,6 +9182,112 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 .shop .hfs-t > :not(.hfs-pn) { flex: none }
 @media (max-width:759px){ .shop .hfs-pn, .shop .hfs-dot { display: none } }
 @media (max-width:389px){ .shop .hfs-chip { display: none } }
+/*
+ * Sale price, option B (owner 06/11 "Chọn B", review https://claude.ai/artifact/3ZwQrGEA8EUxhDzAUHBBPZ): no pink card.
+ * The sale price stands on the white page (26px red), the struck price drops to 15px grey, and one small line under
+ * them carries the offer and its time left in red with the saving in grey. Only the price and the % tag stay loud.
+ */
+.shop .pinfo > .product-price.sale-price {
+	margin-top: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	row-gap: 8px;
+}
+.shop .pinfo > .product-price .money.sale {
+	font-size: 26px;
+}
+.shop .pinfo > .product-price s.was {
+	font-size: 15px;
+}
+.shop .pinfo > .product-price .discount-pill {
+	padding: 2px 7px;
+	font-size: 12.5px;
+}
+.shop .pinfo .product-price .sale-line {
+	display: flex;
+	flex-basis: 100%;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 12px;
+	margin: 0;
+	font-size: 13px;
+	font-weight: 400;
+	color: var(--s-muted);
+}
+/* The last day ticks every second ("kết thúc sau 03 : 12 : 05"): fixed-width digits keep the line from jiggling. */
+.shop .pinfo .product-price .sale-line .t {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 600;
+	color: var(--s-sale);
+	font-variant-numeric: tabular-nums;
+}
+.shop .pinfo .product-price .sale-line .ico {
+	flex: none;
+	width: 15px;
+	height: 15px;
+}
+/* Size heading before a pick: "chưa chọn" in plain grey, so it does not read like a chosen size (owner 06/11). */
+.shop .pinfo .opt-h .pick-none {
+	font-weight: 400;
+	color: var(--s-muted);
+}
+/*
+ * Product page fixes (owner 06/11, review https://claude.ai/artifact/56aXBfQVfY2jZL5vYRpYYg, items 2–4; the Zalo
+ * button, item 1, stays as on the live site).
+ * 2. "Dự kiến nhận hàng": the date range never breaks inside, and each tick keeps to its own words (no hanging "·").
+ */
+.shop .delivery-estimate b strong {
+	white-space: nowrap;
+}
+.shop .delivery-estimate small {
+	gap: 2px 12px;
+}
+.shop .delivery-estimate small .de-chk {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
+}
+/* 3. Phones: "Đánh giá sản phẩm" stays on one line; "Đăng nhập để đánh giá" / "Viết đánh giá" goes under it, left. */
+@media (max-width: 599px) {
+	.shop .rev .sec-h {
+		flex-wrap: wrap;
+		row-gap: 6px;
+	}
+	.shop .rev .sec-h > div:first-child {
+		flex: 1 1 100%;
+	}
+	.shop .rev .sec-h > .btn {
+		justify-content: flex-start;
+		margin-top: -6px;
+		padding-inline: 0;
+	}
+}
+/* 4. "Hướng dẫn chọn size": a 44px tap area that takes no extra room (it was 20px). */
+.shop .pinfo .variant-section .opt-h .lnk {
+	min-height: 44px;
+	margin-block: -12px;
+}
+
+/*
+ * Sale price fix A (owner 06/11 "Chọn A", review https://claude.ai/artifact/V4AQRZrggbW3ftYGQoPhDk): the struck price
+ * and the % tag are one piece, so when a long price does not fit they drop to the next line together. The tag sits
+ * where it did beside the price (top of the piece, 2px up = centred on the 26px price line).
+ */
+.shop .pinfo .product-price .pd-was {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 12px;
+	white-space: nowrap;
+}
+.shop .pinfo .product-price .pd-was .discount-pill {
+	align-self: flex-start;
+	margin-top: -2px;
+}
 /* Audit fixes (owner 06/11, mockup "sửa lỗi rà soát"). Info-page notes ("Lưu ý" on the size page and the other info
    pages) take the taupe band colour for their side bar: red reads as an error there. Cart and checkout warnings keep
    the red bar. */
@@ -9222,4 +9307,488 @@ input[name="maxPrice"]::-webkit-outer-spin-button {
 .shop .sum .lp span.fee-free {
 	color: var(--s-ok);
 	font-weight: 600;
+}
+/*
+ * "Hôm nay mặc gì?" on phones, option B (owner 06/11, mockup "bộ phối + mua thêm"): the photo was 4:5 at full width
+ * (≈ a whole screen before the name and price). Now a 132px photo on the left with the occasion, title, price and
+ * saving beside it; pieces, sizes and both buttons below, so the whole look fits the first screen. The price dot on the
+ * photo is dropped at this size (the price sits right beside it). Laptops unchanged.
+ */
+@media (max-width: 759px) {
+	.shop .look3 .la-main {
+		grid-template-columns: 132px minmax(0, 1fr);
+		column-gap: 14px;
+		row-gap: 12px;
+		padding: 12px 12px 16px;
+		align-items: start;
+	}
+	.shop .look3 .la-main .la-panel {
+		display: contents;
+	}
+	.shop .look3 .la-main .la-photo {
+		grid-column: 1;
+		grid-row: 1 / span 3;
+		width: 132px;
+		aspect-ratio: 4 / 5;
+	}
+	.shop .look3 .la-photo .spot {
+		display: none;
+	}
+	.shop .look3 .la-photo .lchip {
+		top: 6px;
+		left: 6px;
+		padding: 3px 6px;
+		font-size: 12px;
+	}
+	.shop .look3 .la-panel > .eyebrow {
+		grid-column: 2;
+		grid-row: 1;
+		align-self: end;
+		margin: 0;
+	}
+	.shop .look3 .la-panel > .la-title {
+		grid-column: 2;
+		grid-row: 2;
+		margin: 0;
+		font-size: 18px;
+	}
+	.shop .look3 .la-panel > .la-total {
+		grid-column: 2;
+		grid-row: 3;
+		align-self: start;
+		flex-wrap: wrap;
+		justify-content: flex-start;
+		align-items: center;
+		column-gap: 8px;
+		row-gap: 2px;
+		padding-top: 0;
+		border-top: 0;
+	}
+	.shop .look3 .la-total .la-save {
+		margin-left: 0;
+	}
+	/* Everything else in the panel (story line, pieces, messages, buttons, trust line) runs full width below. */
+	.shop .look3 .la-panel > * {
+		grid-column: 1 / -1;
+	}
+	.shop .look3 .la-panel > .la-pieces {
+		padding-top: 12px;
+		border-top: 1px solid var(--s-rule);
+	}
+}
+/*
+ * Card colours, 07/11 (owner chose A — "hơi to" — then left the size to us; mockup "ô màu trên thẻ", vòng 2, 16px):
+ * the crops sit together in one frosted white pill on the photo, 16px each without their own white edge and shadow;
+ * the chosen one has a thin ink ring behind a 1px white gap (no moss-green ring). "+N" sits in the same pill. Each
+ * crop keeps a ~28px tap area through an invisible margin.
+ */
+.shop .pc .sw.sw-float {
+	gap: 3px;
+	padding: 2px;
+	border-radius: 999px;
+	background: rgb(255 255 255 / 0.92);
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+.shop .pc .sw-float .swb {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+}
+.shop .pc .sw-float .swb::after {
+	content: "";
+	position: absolute;
+	inset: -6px -2px;
+}
+.shop .pc .sw-float .swb .cthumb,
+.shop .pc .sw-float .swb .cthumb:not(.is-dot),
+.shop .pc .sw-float .swb:not([aria-pressed="true"]) .cthumb,
+.shop .pc .sw-float .swb:hover .cthumb {
+	width: 16px;
+	height: 16px;
+	border: 0;
+	box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+.shop .pc .sw-float .swb[aria-pressed="true"] .cthumb,
+.shop .pc .sw-float .swb[aria-pressed="true"] .cthumb:not(.is-dot),
+.shop .pc .sw-float .swb[aria-pressed="true"] i {
+	width: 14px;
+	height: 14px;
+	border: 0;
+	outline: none;
+	box-shadow:
+		0 0 0 1px #fff,
+		0 0 0 2.5px var(--s-ink);
+}
+.shop .pc .sw-float .swb:focus-visible :is(i, .cthumb) {
+	outline-color: var(--s-ink);
+}
+.shop .pc .sw-float .swb.sw-more {
+	width: auto;
+}
+.shop .pc .sw-float .swb.sw-more .cthumb:not(.is-dot) {
+	width: auto;
+	padding: 0 3px;
+	background: none;
+	box-shadow: none;
+	font: 600 12px/1 var(--font-body);
+	color: var(--s-ink);
+}
+/* ============================================================================================================
+ * Audit 07/11 (owner: "rà soát toàn bộ … tự chốt"; report "ra-soat-toan-bo-0711"). Ids refer to that report.
+ * ============================================================================================================ */
+/* G1-01: the floating Zalo button sat on top of the open phone search panel (it is not a dialog). */
+body:has(.psrch.search-layer) .contact-actions {
+	display: none;
+}
+/* G2-02: on phones, while the product buy bar shows (it has its own chat square) the floating button is hidden; it
+   covered the size table, the fit share and card hearts above the bar. */
+@media (max-width: 759px) {
+	body:has(.product-sticky-buy.show) .contact-actions {
+		display: none;
+	}
+}
+/* G1-05 / G4-06: the floating button covered "Sơ đồ trang" and the legal links at the end of every page on phones and
+   tablets: more room under the footer and none of its links under the button's column. */
+@media (max-width: 999px) {
+	.shop .ffoot {
+		padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+	}
+	.shop .ff-legal {
+		padding-right: 56px;
+	}
+}
+/* G1-02 / G4-22: tablets (760–999px): the running text showed through on the right of "Tra cứu đơn hàng". */
+@media (min-width: 760px) and (max-width: 999px) {
+	.shop .topwrap:has(.ann-run) .top-link {
+		right: 0;
+		padding: 0 var(--gut, 24px) 0 40px;
+		background: linear-gradient(90deg, rgb(88 80 77 / 0), var(--band) 36px);
+	}
+}
+/* G1-04: tablet 768: the five category tiles wrapped 4 + 1; they now share one row. */
+@media (min-width: 760px) and (max-width: 1279px) {
+	.shop .cats.cats-deal {
+		grid-template-columns: none;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+	}
+}
+/* G1-06: phones: the promise cells start on the 16px page gutter like everything else. */
+@media (max-width: 759px) {
+	.shop .trust div {
+		padding-inline: 16px;
+	}
+}
+/* G2-03: 404 and error pages: the block's rows stretched to its minimum height (80px buttons on laptops, 85px gaps on
+   phones). The content now sits together in the middle. */
+.shop .state-page {
+	align-content: center;
+}
+/* G4-02: "Về ELIMAZ" without its photo kept an empty right column (5-line title at 768). */
+.shop .about-hero:not(:has(img)) {
+	grid-template-columns: minmax(0, 1fr);
+}
+/* G4-03: the help box mixed a centred column with left text; it now reads as one left-aligned box. */
+.shop .helpbox.help-panel {
+	align-items: stretch;
+	gap: 8px;
+	text-align: left;
+}
+.shop .helpbox.help-panel > h3 {
+	margin: 0 0 2px;
+	color: #1a1614;
+	font-size: 17px;
+	font-weight: 600;
+}
+.shop .helpbox.help-panel > p {
+	margin: 0;
+	color: var(--s-ink);
+	font-size: 14px;
+}
+/* G1-11: flash-sale quick add (26–30px) and "Xem tất cả" (25px tall) get a 44px tap area; their look is unchanged. */
+.shop .hfs-w .hfs-qa::before {
+	content: "";
+	position: absolute;
+	inset: -9px;
+}
+@media (max-width: 759px) {
+	.shop .hfs-all {
+		min-height: 44px;
+	}
+}
+/* G4-07: feedback form on phones: Name and SĐT stacked (the SĐT label wrapped and its field sat 10px lower), and the
+   topic chips get a 44px height. */
+@media (max-width: 599px) {
+	.shop .fbk-form .two {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.shop .fbk-chips .chip {
+		height: 44px;
+	}
+}
+/* G2-06: the chosen colour on the product page: the same thin ink ring as the cards (07/11), not the non-token green. */
+.shop .colors.pcolors button[aria-pressed="true"] .ph {
+	box-shadow:
+		0 0 0 2px #fff,
+		0 0 0 3.5px var(--s-ink);
+}
+/* G2-05 / G1-22: phone tap targets of 36–42px raised to 44px — product and quick-add sizes, the menu's sub-category
+   chips, the quick-add close and "Xem chi tiết". Shapes unchanged. */
+@media (max-width: 759px) {
+	.shop .pinfo .sizes.size-choices button,
+	.shop .quick-sizes button,
+	.shop .msubs .chip {
+		min-height: 44px;
+		height: 44px;
+	}
+	.shop [role="dialog"] .sh-h .tap {
+		min-width: 44px;
+		min-height: 44px;
+	}
+	.shop [role="dialog"] .lnk {
+		min-height: 44px;
+	}
+}
+/* G4-04: pages still being finished: the two ways on sit side by side at their own width (they were two 712px-wide
+   outline buttons on laptops). */
+.shop .pending-page .pending-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 8px;
+}
+.shop .pending-page .pending-actions .btn {
+	flex: 1 1 200px;
+}
+@media (min-width: 760px) {
+	.shop .pending-page .pending-actions .btn {
+		flex: 0 0 auto;
+		min-width: 200px;
+	}
+}
+.shop .pending-page > .muted {
+	margin: 4px 0 0;
+}
+/* G4-10: the help box's Zalo action sits at its own width, left. */
+.shop .helpbox.help-panel > .btn {
+	justify-self: start;
+	align-self: flex-start;
+}
+/* G1-12: days before the hour boxes, as words. */
+.shop .hfs-days {
+	margin-right: 6px;
+	color: var(--s-ink);
+	font: 800 14px/1 var(--body);
+	white-space: nowrap;
+}
+/* G3-13: when the line total wraps under the quantity box (360px, tablets) it stays at the right edge like on wider
+   phones, so "Thành tiền" lines up with its amount instead of hanging indented on the left. */
+.shop .cart-item-actions .lsum {
+	margin-left: auto;
+}
+/* G3-01: the laptop address list clears the fixed order bar when it is scrolled into view, and sits above it. */
+.shop .address-popover {
+	z-index: 13;
+	scroll-margin-bottom: 140px;
+}
+/* G3-07: order lookup on phones: the floating Zalo button sat over the "Không còn mã đơn?" card, the shopper's way out
+   after a failed lookup; its text keeps clear of the button's column. */
+@media (max-width: 759px) {
+	.shop .lookup-help {
+		padding-right: 60px;
+	}
+}
+/* G2-02: product page on phones: the quantity box ends left of the floating Zalo button's column (it sat over "+"). */
+@media (max-width: 759px) {
+	.shop .pinfo .buybox.product-quantity {
+		padding-right: 52px;
+	}
+}
+/* G4-06: feedback page on phones: the floating Zalo button sat over the form and "Gửi góp ý"; the page already names
+   Zalo in its text, so the button stays out while the form is on the page. */
+@media (max-width: 759px) {
+	body:has(.fbk-form) .contact-actions {
+		display: none;
+	}
+}
+/* G4-08: a link inside a red error line reads as a link. */
+.shop .ferr a {
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+/* ---- Audit 07/11, second pass (product list and page, wishlist) ---- */
+/* G2-13: description ticks in ink: red is kept for buy, sale and error. */
+.shop .product-information .pdesc-list li::before {
+	border-color: var(--s-ink);
+}
+/* G2-16: a product with one photo has no thumbnail column (an empty 84px column pushed the photo out of line). */
+.shop .product-gallery:not(:has(.gal-thumbs > :nth-child(2))) .gal-thumbs {
+	display: none;
+}
+/* G2-15: laptops: "Sản phẩm gợi ý" shows all eight as two rows of four (cards 6–8 of the rail could not be reached
+   without a swipe). */
+@media (min-width: 1000px) {
+	.shop .related-products .rail {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-auto-columns: auto;
+		overflow: visible;
+	}
+}
+/* G2-18: the wishlist's inline "Đăng nhập" no longer stretches its line to 66px; the "Khám phá thêm" tile has the
+   cards' 14px corners. */
+.shop .list-grid > .muted .lnk {
+	min-height: 0;
+}
+.shop .product-grid .filltile {
+	border-radius: 14px;
+}
+/* G2-17: 360px: "Thêm vào giỏ" touched its border in the page's buy row. */
+@media (max-width: 379px) {
+	.shop .pinfo .buyrow2 .btn {
+		padding-inline: 8px;
+		font-size: 14px;
+	}
+}
+/* G2-10: phone colour sheet: two even columns, names left-aligned on one line (two-word names wrapped and centred,
+   rows were 56 or 71px tall). */
+@media (max-width: 999px) {
+	.sheet.dialog-filter .opts:has(.optb.col) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.sheet.dialog-filter .optb.col {
+		grid-template-columns: auto minmax(0, 1fr);
+		min-height: 52px;
+		text-align: left;
+	}
+	.sheet.dialog-filter .optb.col b {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+}
+/* G3-04: phones: the bottom bar always carries "Đặt hàng (n)"; the summary's own red button is left out there, so the
+   screen never shows two "Đặt hàng" with the total twice and the saving three times. Laptops keep the summary button
+   (their bar hides while it is in view). */
+@media (max-width: 759px) {
+	.shop .cart-page .cart-summary > .btn-buy,
+	.shop .cart-page .cart-summary > .buy {
+		display: none;
+	}
+}
+/* G1-16: /danh-muc jump row: the categories as chips with their model counts; phones swipe the row. The shelves stop
+   below the sticky header when jumped to. */
+.shop .cat-jump {
+	display: flex;
+	gap: 8px;
+	margin: 0 0 8px;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.shop .cat-jump .chip {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	padding: 0 16px;
+	border: 1px solid var(--s-rule);
+	border-radius: 999px;
+	background: var(--s-bg);
+	color: var(--s-ink);
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
+}
+.shop .cat-jump .chip small {
+	color: var(--s-muted);
+	font-size: 12px;
+	font-weight: 400;
+}
+.shop .cat-shelf {
+	scroll-margin-top: 120px;
+}
+/* G4-09: the contact page's Zalo box ends in a real button. */
+.shop .contact-options .contact-zalo-btn {
+	justify-self: start;
+	align-self: flex-start;
+	margin-top: 10px;
+}
+/* G1-14: tablets (760–999px): the four promises sit 2 × 2 (in four 180px columns their titles broke, 127px tall). */
+@media (min-width: 760px) and (max-width: 999px) {
+	.shop .trust {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.shop .trust div:nth-child(3) {
+		border-left: 0;
+	}
+	.shop .trust div:nth-child(n + 3) {
+		border-top: 1px solid var(--s-rule);
+	}
+}
+/* G3-21: laptop sign-in: the form sat in the left of two columns with the right one empty; with only the form, it is
+   one centred column. */
+.shop .auth-layout:not(:has(> :nth-child(2))) {
+	grid-template-columns: minmax(0, 420px);
+	justify-content: center;
+}
+/* G1-15: 1920px: about 320px of empty space between the look panel and "Phối thêm"; from 1760px the panel is capped and
+   the three columns sit together in the middle. */
+@media (min-width: 1760px) {
+	.shop .look3 .la-main {
+		grid-template-columns: auto minmax(0, 640px) minmax(0, 400px);
+		justify-content: center;
+	}
+}
+/* G4-19: the sitemap title starts left like every other info page (it was centred). */
+.shop .sitemap-page .page-h,
+.shop .sitemap-page .page-h > * {
+	justify-items: start;
+	justify-self: start;
+	text-align: left;
+}
+.shop .sitemap-page > .page-h {
+	width: 100%;
+	margin-inline: 0;
+	padding-inline: 0;
+}
+.shop .sitemap-page > .page-h > h1 {
+	margin-inline: 0;
+}
+/* G1-14: tablets (760–999px): the look block stacked a 717 × 476 photo over the panel (819px). It now uses the
+   laptop's two columns: a 300px photo on the left, the buying panel beside it. */
+@media (min-width: 760px) and (max-width: 999px) {
+	.shop .look3 .la-main {
+		grid-template-columns: 300px minmax(0, 1fr);
+		align-items: start;
+	}
+	.shop .look3 .la-main .la-photo {
+		grid-column: 1;
+		grid-row: 1;
+		width: 300px;
+		height: auto;
+		aspect-ratio: 4 / 5;
+	}
+	.shop .look3 .la-main .la-panel {
+		grid-column: 2;
+		grid-row: 1;
+		padding: 20px 24px;
+	}
+}
+/* 07/11 sweep: with its photo back, "Về ELIMAZ" overflowed 131–276px: the 4:3 photo box was stretched to the text
+   column's height and grew wider than its column. It now keeps its column's width. */
+.shop .about-hero > .about-hero-image {
+	width: 100%;
+	min-width: 0;
+	height: auto;
+	align-self: center;
+}
+/* G2-02: the floating Zalo button meets the 44px tap size (it was 42 × 42); its place stays as it is — it now steps
+   aside where it used to cover things (search, buy bar, feedback form, footer column). */
+.contact-actions .contact-zalo {
+	width: 44px;
+	height: 44px;
 }

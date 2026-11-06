@@ -23,10 +23,12 @@ export default function Page() {
 				["Trang chủ", "/"],
 				["Tất cả sản phẩm", "/san-pham"],
 				["Danh mục", "/danh-muc"],
+				["Ưu đãi", "/uu-dai"],
 				...COLLECTIONS.map((c) => [c.name, collectionHref(c.key)] as const),
-				...categories.map(
-					(c) => [c.name, "/san-pham?categoryId=" + c.id] as const,
-				),
+				// 07/11 audit G4-19: top-level categories only (parents and children were mixed in one flat list).
+				...categories
+					.filter((c) => !c.parentId)
+					.map((c) => [c.name, "/san-pham?categoryId=" + c.id] as const),
 				["Tìm kiếm", "/tim-kiem"],
 			],
 		},
@@ -44,6 +46,7 @@ export default function Page() {
 				["Câu hỏi thường gặp", "/thong-tin/cau-hoi"],
 				["Liên hệ ELIMAZ", "/thong-tin/lien-he"],
 				["Hướng dẫn chọn size", "/thong-tin/chon-kich-co"],
+				["Góp ý cho ELIMAZ", "/gop-y"],
 				info("giao-hang"),
 				info("doi-san-pham"),
 				info("thanh-toan"),

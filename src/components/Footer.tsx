@@ -1,12 +1,12 @@
 "use client";
-import { usePathname } from "next/navigation";
 import { Banknote } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { acceptedPayments, support } from "../features/content/config";
 import type { SiteConfig } from "../server/site/config";
-import { Icon } from "./lab/Icon";
 import { CookieSettingsLink } from "./CookieConsent";
 import { FocusedFooter, focusedPath } from "./FocusedChrome";
+import { Icon } from "./lab/Icon";
 import { NewsletterForm } from "./NewsletterForm";
 import Link from "./SmartLink";
 
@@ -39,13 +39,13 @@ const groups = [
 			["Thanh toán", "/thong-tin/thanh-toan"],
 			["Kiểm hàng khi nhận", "/thong-tin/kiem-hang"],
 			["Giải quyết khiếu nại", "/thong-tin/khieu-nai"],
-			["Bảo mật thông tin", "/thong-tin/bao-mat"],
 		],
 	},
 ];
 const legal = [
 	["Chính sách bảo mật & Cookie", "/thong-tin/bao-mat"],
-	["Điều khoản và Điều kiện", "/thong-tin/dieu-khoan"],
+	// 07/11 audit G4-13: the page's own name (as in checkout); the privacy page is linked once, here.
+	["Điều khoản mua hàng", "/thong-tin/dieu-khoan"],
 	["Bảo vệ dữ liệu cá nhân", "/thong-tin/du-lieu-ca-nhan"],
 	["Quyền sở hữu trí tuệ", "/thong-tin/so-huu-tri-tue"],
 	["Sơ đồ trang", "/so-do-trang"],

@@ -1,9 +1,9 @@
 "use client";
 import { useProducts } from "../features/catalog/use-products";
 import { useWishlist } from "../features/wishlist/store";
-import { ProductCard } from "./ProductCard";
 import { Icon } from "./lab/Icon";
 import { StateBlock } from "./lab/StateBlock";
+import { ProductCard } from "./ProductCard";
 import Link from "./SmartLink";
 export function WishlistPage() {
 	const list = useWishlist();
@@ -25,7 +25,7 @@ export function WishlistPage() {
 				<StateBlock
 					icon="heart"
 					title="Chưa có sản phẩm yêu thích"
-					text="Chạm biểu tượng trái tim trên ảnh sản phẩm để lưu mẫu bạn thích."
+					text="Bấm biểu tượng trái tim trên ảnh sản phẩm để lưu mẫu bạn thích."
 				>
 					<Link className="btn btn-dark" href="/san-pham">
 						Khám phá sản phẩm

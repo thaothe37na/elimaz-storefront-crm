@@ -10,11 +10,11 @@ import {
 } from "react";
 import { track } from "../features/analytics/track";
 import { addToCart, buyNow, cartWriteMessage } from "../features/cart/store";
-import type { DeliveryEstimate as DeliveryEstimateValue } from "../features/catalog/delivery";
 import { brandName } from "../features/catalog/brand";
+import type { DeliveryEstimate as DeliveryEstimateValue } from "../features/catalog/delivery";
 import { sizeChartFor, sizeHint } from "../features/catalog/size-charts";
-import { soldLabel } from "../features/catalog/sold";
 import { sortSizes } from "../features/catalog/sizes";
+import { soldLabel } from "../features/catalog/sold";
 import { colorLabel, swatchStyle } from "../features/catalog/swatch";
 import {
 	chooseColor,
@@ -31,13 +31,13 @@ import {
 } from "../features/promotions/client";
 import { trueFitShare, useReviewSummary } from "../features/reviews/summary";
 import { AddedToast } from "./AddedToast";
-import { ProductTitle } from "./lab/ProductTitle";
 import { CopyCode } from "./CopyCode";
 import { DeliveryEstimate } from "./DeliveryEstimate";
 import { Dialog } from "./Dialog";
 import { Crumbs } from "./lab/Crumbs";
 import { Icon } from "./lab/Icon";
 import { Price } from "./lab/Price";
+import { ProductTitle } from "./lab/ProductTitle";
 import Image from "./Photo";
 import { money } from "./ProductCard";
 import { ProductGallery } from "./ProductGallery";
@@ -331,8 +331,9 @@ export function ProductDetails({
 							<ProductTitle name={product.name} />
 							{/* SHEIN-style meta line under the title: product code (tap to copy) · rating · sold. */}
 							<div className="pmeta product-meta">
-								{(variant?.sku ?? product.code) && (
-									<CopyCode code={(variant?.sku ?? product.code) as string} />
+								{/* 07/11 audit G2-07: the model's code, not the raw size code ("EB27.260710_XANH LAVY-M"). */}
+								{(product.code ?? variant?.sku) && (
+									<CopyCode code={(product.code ?? variant?.sku) as string} />
 								)}
 								{reviews.summary && reviews.summary.count > 0 && (
 									<a className="product-rating" href="#danh-gia">
@@ -356,7 +357,9 @@ export function ProductDetails({
 												maximumFractionDigits: 1,
 											})}
 										</b>
-										<span className="cnt">{reviews.summary.count} đánh giá</span>
+										<span className="cnt">
+											{reviews.summary.count} đánh giá
+										</span>
 									</a>
 								)}
 								{/* "Đã bán …" lives here, not on product cards (owner 28/10: the home looked crowded). */}
@@ -376,24 +379,42 @@ export function ProductDetails({
 							<div
 								className={"price product-price" + (sale ? " sale-price" : "")}
 							>
-								<Price price={price} sale={sale?.price} />
-								{off > 0 && <span className="pct discount-pill">−{off}%</span>}
-							</div>
-						)}
-						{sale && price !== undefined && !unpriced && (
-							<div className="band-sale pdp-sale-band">
-								<b>
-									<Icon name="gift" />
-									{sale.kind === "campaign" ? "Ưu đãi" : "Flash sale"}
-								</b>
-								<span className="save">
-									Tiết kiệm <strong>{money(price - sale.price)}</strong>
-								</span>
-								{countdown && (
-									<span className="left">
-										<Icon name="clock" />
-										{countdown.label}
-									</span>
+								{/* Owner 06/11 fix A: the struck price and the % tag travel together, so a long price never leaves
+								    the tag alone on a line; on one line the order stays sale price · struck price · tag. */}
+								{sale && sale.price < price ? (
+									<>
+										<span className="money sale">{money(sale.price)}</span>{" "}
+										<span className="pd-was">
+											<s className="was">{money(price)}</s>
+											{off > 0 && (
+												<span className="pct discount-pill">−{off}%</span>
+											)}
+										</span>
+									</>
+								) : (
+									<>
+										<Price price={price} sale={sale?.price} />
+										{off > 0 && (
+											<span className="pct discount-pill">−{off}%</span>
+										)}
+									</>
+								)}
+								{/* Owner 06/11 chose option B: no pink card; one small line under the price with the offer and
+								    its time left in red, the saving in grey (no "·": it hung at a line end when the line wrapped). */}
+								{sale && (
+									<p className="pdp-sale-band sale-line">
+										<span className="t">
+											{countdown && <Icon name="clock" />}
+											{sale.kind === "campaign" ? "Ưu đãi" : "Flash sale"}
+											{countdown &&
+												" " +
+													countdown.label.charAt(0).toLowerCase() +
+													countdown.label.slice(1)}
+										</span>
+										<span className="save">
+											Tiết kiệm {money(price - sale.price)}
+										</span>
+									</p>
 								)}
 							</div>
 						)}
@@ -436,21 +457,20 @@ export function ProductDetails({
 							<div className="opt-h">
 								<span>
 									Kích cỡ:{" "}
-									<b>
-										{size ? (
-											<>
-												{size}
-												{sizeHint(chart, size) && (
-													<span className="muted size-hint">
-														{" "}
-														· {sizeHint(chart, size)}
-													</span>
-												)}
-											</>
-										) : (
-											"Chọn kích cỡ"
-										)}
-									</b>
+									{size ? (
+										<b>
+											{size}
+											{sizeHint(chart, size) && (
+												<span className="muted size-hint">
+													{" "}
+													· {sizeHint(chart, size)}
+												</span>
+											)}
+										</b>
+									) : (
+										// Owner 06/11: "Chọn kích cỡ" in bold read like a chosen value.
+										<span className="pick-none">chưa chọn</span>
+									)}
 								</span>
 								<button
 									type="button"
@@ -766,15 +786,15 @@ export function ProductDetails({
 									<li>
 										<b>Đặt hàng và xác nhận</b>
 										<span>
-											Chọn màu, kích cỡ, thêm vào giỏ và gửi thông tin nhận hàng.
-											Kiểm tra phí theo địa chỉ và dịch vụ trước khi đặt.
+											Chọn màu, kích cỡ, thêm vào giỏ và gửi thông tin nhận
+											hàng. Kiểm tra phí theo địa chỉ và dịch vụ trước khi đặt.
 										</span>
 									</li>
 									<li>
 										<b>Theo dõi đơn hàng</b>
 										<span>
-											Dùng liên kết được cấp sau khi tiếp nhận đơn. Nếu cần hỗ trợ,
-											nhắn {support.label}.
+											Dùng liên kết được cấp sau khi tiếp nhận đơn. Nếu cần hỗ
+											trợ, nhắn {support.label}.
 										</span>
 									</li>
 									<li>

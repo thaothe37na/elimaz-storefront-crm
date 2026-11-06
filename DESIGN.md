@@ -81,7 +81,8 @@ palette options.
   - **Round** (999px / 50%): chips, pills, dots, progress bars, round photos and counters.
   Never add another size; `tests/e2e/radius-scale.spec.ts` fails on any other radius on the main pages. Lab rules
   change in `docs/design/lab` first (then `node scripts/gen-lab-css.mjs`), web-only rules in `lab-adapt.css`.
-- Buttons: `.btn` min-height 48px, 600 weight; `.btn-buy` red, `.btn-dark` ink, `.btn-line` outline. Buttons and icon
+- Buttons: `.btn` min-height 48px, 600 weight; `.btn-buy` red, `.btn-dark` ink, `.btn-line` outline. A red button
+  that cannot be pressed yet ("Chọn size để thêm", "Chọn món") is pale red with red text (07/11), not the red at 45%. Buttons and icon
   controls ≥ 44px on phones (`.tap`), ≥ 32px on laptops; a checkbox counts with its label, a text link inside a card
   with the card's photo link.
 - Spacing scale `--space-xs…2xl` (4/8/16/24/40/64). Page side gutter `--gut` (16px phones, fluid on laptops,
@@ -99,11 +100,28 @@ palette options.
   beside the filter column (from 1000px) one fewer.
   Sections tagged `rows-1` / `rows-2` show exact full rows.
 - Product card: name on one line + ellipsis at every width (owner 04/11, SHEIN-style compact cards; the full name is
-  on the product page); colours as round photo crops on the photo, bottom left, no "N màu" count (owner 04/11). Up to
+  on the product page); colours as round photo crops on the photo, bottom left, no "N màu" count (owner 04/11) — since
+  07/11 16px crops together in one frosted white pill, the chosen one with a thin ink ring behind a 1px white gap (was
+  22px crops with a moss-green ring; mockup "ô màu trên thẻ"). Up to
   three colours show them all; 4+ show the first two and a white "+N" crop that opens the product (owner 06/11, mockup
   "sửa lỗi rà soát" cách A: beside the quick bag a phone has room for three cells; `cardSwatches` in
   `features/catalog/swatch.ts`).
   Long Nhanh names on the product page clamp to 2 lines + ▾.
+- "Hôm nay mặc gì?" on phones (owner 06/11, mockup "bộ phối + mua thêm" option B): a 132px look photo on the left with
+  the occasion, title, price and saving beside it; pieces with sizes, both buttons and the trust line full width
+  below, so the whole look fits the first screen. No price dots on the small photo (laptops keep them and the piece
+  popup they open). Laptops unchanged.
+- Cart "Mua thêm để được miễn phí giao" (same mockup, option A): no beige slab; an 18px heading "Món giúp bạn được
+  miễn phí giao" with "Còn thiếu …" in a small line; compact row cards (`.ao`, 8px corners: 72px photo, one-line name,
+  price, one "Thêm" — no heart or quick bag); phones swipe one card and the next one's edge, from 760px 3 columns.
+  Shown only when the catalogue has best sellers (e2e: `tests/e2e/cart-addons.spec.ts` with real data).
+- Cart on phones (07/11 audit): the bottom bar carries "Đặt hàng (n)"; the summary card has no red button of its own.
+- /danh-muc (07/11 audit): title "Danh mục" and a row of category chips with model counts that jump to each shelf.
+- Counts shown to shoppers (home category tiles, /danh-muc chips) are the counts of the category's own list, over
+  the whole catalogue — never the first page of 100.
+- Phone bottom bars (< 760px, owner 06/11 "A, cả giỏ"): "Đặt hàng" takes the right half of the checkout bar and of the
+  cart bar (beside "Tất cả" and the total), 50px tall, 15px bold. Laptop bars unchanged
+  (`tests/e2e/order-bar.spec.ts`).
 - Product page buy row: quantity, "Thêm vào giỏ", "Mua ngay" and the heart. The bottom buy bar appears on laptops
   only while that row is not fully on screen, on phones once the buy buttons have scrolled up out of view — so a
   first screen without the bar is correct when the row is visible. The "khách đánh giá thấy vừa size" line comes from
@@ -118,7 +136,15 @@ palette options.
 - Every `<select>` sits in `.select-wrap` with an inset `ChevronDown`; never the browser's own arrow.
 - Footer: white page background (owner 04/11, the dark band looked heavy), three tiers — news sign-up as a soft beige
   card with Zalo OA, brand + social + link groups + contact/payment, company details and legal links.
-- Contact is one Zalo OA (https://zalo.me/0966866262); no phone line on the site.
+- Contact is one Zalo OA, "Elimaz fashion" (https://zalo.me/266922216953909495 — the link live and in
+  `features/content/config.ts` since the owner gave it on 24/10; an older note here said zalo.me/0966866262); no phone
+  line on the site.
+- The floating Zalo button (07/11 audit) stays out of the way: hidden while a dialog, the search panel (phones and
+  laptops), the phone product buy bar (it has its own chat square) or the feedback form (phones) is on screen; the
+  footer and the order-lookup help card leave its column free on phones.
+- Info pages share one template: breadcrumb, the page's own name as h1, sections open by default (they still fold),
+  a table of contents only from 4 sections, and the help box "Cần hỏi thêm?" with a real "Nhắn Zalo ELIMAZ" button.
+  Pages still being finished keep their own name as the title and say so in one plain line.
 - Dialog types are behaviour: tablets < 1000px use bottom sheets; content dialogs (size guide, policies, review, offer
   terms) keep the live right drawer; the phone menu is a left drawer. Changing any of these needs its own OK.
 
@@ -129,6 +155,8 @@ palette options.
   links offer. List every behaviour difference against `origin/main` before calling a branch final.
 - Shopper labels in Vietnamese; "Feel free to buy" is the only English line. No filler sentences under headlines.
 - One-item buying: no "buy 2 / bundle" blocks; free shipping may be stated as a fact.
+- Shared links never break a page: list, search and campaign pages ignore unknown URL parameters (fbclid, utm_*,
+  gclid) and drop invalid values (`pageFiltersFromSearch`); the JSON API stays strict.
 - Truth only: no invented reviews, stock, delivery promises or policies. Products whose variants are all 0 ₫ show as
   "Chưa mở bán" and can never be bought.
 - Categories, attributes and "on sale" come from Nhanh; the web follows Nhanh, it does not hard-code lists.

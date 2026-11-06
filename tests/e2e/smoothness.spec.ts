@@ -64,7 +64,8 @@ test("checkout keeps what was typed after a trip back to the cart", async ({
 		.click();
 	await page.goto("/gio-hang");
 	await page
-		.locator(".cart-summary")
+		// Laptops: the summary's button; phones: the bottom bar's (07/11).
+		.locator(".cart-summary, .cart-total-bar")
 		.getByRole("link", { name: /^Đặt hàng \(/ })
 		.click();
 	await expect(page.getByLabel("Họ và tên", { exact: true })).toHaveValue(

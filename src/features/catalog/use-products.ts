@@ -3,6 +3,23 @@ import { useEffect, useState } from "react";
 import { commerceRequest } from "../commerce/client";
 import { cartProductsSchema, type PublicProduct } from "../commerce/contracts";
 
+/** Parts of the id list within the cart-products limits: at most 30 ids and 4,000 characters of JSON. */
+export function idChunks(ids: string[], limit = 3800, most = 30) {
+	const parts: string[][] = [];
+	let part: string[] = [];
+	for (const id of ids) {
+		if (
+			part.length &&
+			(part.length >= most || JSON.stringify([...part, id]).length > limit)
+		) {
+			parts.push(part);
+			part = [];
+		}
+		part.push(id);
+	}
+	if (part.length) parts.push(part);
+	return parts;
+}
 const covers = (items: PublicProduct[], ids: string[]) =>
 	ids.every((id) => items.some((p) => p.variants.some((v) => v.id === id)));
 
@@ -23,14 +40,24 @@ export function useProducts(variantIds: string[]) {
 		const ids = JSON.parse(signature) as string[];
 		if (!ids.length) return;
 		const controller = new AbortController();
-		commerceRequest(
-			"cart-products?" + new URLSearchParams({ variantIds: signature }),
-			cartProductsSchema,
-			{ method: "GET", signal: controller.signal },
+		// 07/11 sweep: a programme's variant list (hundreds of ids) made one 16 KB URL that the server refused (431), so
+		// /uu-dai showed no products. The ids go in parts within the API's limits (30 ids, 4,000 characters) and merge.
+		Promise.all(
+			idChunks(ids).map((part) =>
+				commerceRequest(
+					"cart-products?" +
+						new URLSearchParams({ variantIds: JSON.stringify(part) }),
+					cartProductsSchema,
+					{ method: "GET", signal: controller.signal },
+				),
+			),
 		)
-			.then((data) => {
-				if (!controller.signal.aborted)
-					setResult({ signature, items: data.items, status: "ready" });
+			.then((parts) => {
+				if (controller.signal.aborted) return;
+				const byId = new Map<string, PublicProduct>();
+				for (const part of parts)
+					for (const p of part.items) if (!byId.has(p.id)) byId.set(p.id, p);
+				setResult({ signature, items: [...byId.values()], status: "ready" });
 			})
 			.catch(() => {
 				if (controller.signal.aborted) return;

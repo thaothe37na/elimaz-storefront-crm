@@ -46,7 +46,9 @@ test("search clear uses one custom control and keeps focus in the field", async 
 	const clear = page.getByRole("button", { name: "Xóa nội dung tìm kiếm" });
 	await expect(clear).toHaveCount(1);
 	expect(
-		await clear.locator(".ico").evaluate((e) => getComputedStyle(e).borderRadius),
+		await clear
+			.locator(".ico")
+			.evaluate((e) => getComputedStyle(e).borderRadius),
 	).toBe("50%");
 	await clear.click();
 	await expect(input).toHaveValue("");
@@ -153,7 +155,7 @@ test("checkout validates on submit like the approved CheckoutErrors state", asyn
 		.getByRole("button", { name: "Đặt hàng" })
 		.click();
 	await expect(page.getByText("Nhập họ tên người đặt.")).toBeVisible();
-	await expect(page.getByText("Số điện thoại chưa hợp lệ.")).toBeVisible();
+	await expect(page.getByText("Nhập số điện thoại.")).toBeVisible();
 	await expect(page.getByLabel("Họ và tên", { exact: true })).toBeFocused();
 });
 test("footer identifies the business without inventing values and links legal pages", async ({
@@ -186,7 +188,7 @@ test("footer identifies the business without inventing values and links legal pa
 	const legal = footer.getByRole("navigation", { name: "Pháp lý" });
 	for (const name of [
 		"Chính sách bảo mật & Cookie",
-		"Điều khoản và Điều kiện",
+		"Điều khoản mua hàng",
 		"Bảo vệ dữ liệu cá nhân",
 		"Quyền sở hữu trí tuệ",
 		"Sơ đồ trang",
@@ -194,7 +196,11 @@ test("footer identifies the business without inventing values and links legal pa
 		await expect(legal.getByRole("link", { name })).toBeVisible();
 	await footer.getByRole("link", { name: "Giải quyết khiếu nại" }).click();
 	await expect(
-		page.getByRole("heading", { name: "Thông tin đang được cập nhật" }),
+		// 07/11: a page still being finished carries its own name as the title.
+		page.getByRole("heading", {
+			level: 1,
+			name: "Tiếp nhận và giải quyết khiếu nại",
+		}),
 	).toBeVisible();
 	await expect(page.getByText(/Liên hệ về đơn/)).toBeVisible();
 	await page.goto("/thong-tin/kiem-hang");
@@ -264,7 +270,9 @@ test("product page remembers recently viewed models", async ({ page }) => {
 	// No "Phối cùng" since collections were removed (owner 28/10).
 	await expect(page.getByRole("region", { name: "Phối cùng" })).toHaveCount(0);
 	// Owner 05/11: "Bạn vừa xem" shows only once two other models were seen, as small tiles.
-	await expect(page.getByRole("region", { name: "Bạn vừa xem" })).toHaveCount(0);
+	await expect(page.getByRole("region", { name: "Bạn vừa xem" })).toHaveCount(
+		0,
+	);
 	// The visit is stored after hydration; on a slow machine wait for it before leaving the page.
 	await expect
 		.poll(() => page.evaluate(() => localStorage.getItem("elimaz-recent-v1")))
@@ -274,7 +282,9 @@ test("product page remembers recently viewed models", async ({ page }) => {
 		.poll(() => page.evaluate(() => localStorage.getItem("elimaz-recent-v1")))
 		.toContain("quan-suong-khoa-suon");
 	// One other model seen: still nothing.
-	await expect(page.getByRole("region", { name: "Bạn vừa xem" })).toHaveCount(0);
+	await expect(page.getByRole("region", { name: "Bạn vừa xem" })).toHaveCount(
+		0,
+	);
 	await page.goto("/san-pham/so-mi-co-duc-dai-tay");
 	const recent = page.getByRole("region", { name: "Bạn vừa xem" });
 	await expect(recent.locator(".rv")).toHaveCount(2);
@@ -312,7 +322,8 @@ test("cart shows free-shipping progress and checkout applies the same threshold"
 	await expect(bar).toHaveAttribute("aria-valuenow", "500000");
 	await expect(bar).toBeHidden();
 	await page
-		.locator(".cart-summary")
+		// Laptops: the summary's button; phones: the bottom bar's (07/11).
+		.locator(".cart-summary, .cart-total-bar")
 		.getByRole("link", { name: /^Đặt hàng \(/ })
 		.click();
 	await page

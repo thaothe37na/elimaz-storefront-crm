@@ -12,6 +12,7 @@ import {
 import { Dialog } from "./Dialog";
 import { Crumbs } from "./lab/Crumbs";
 import { Icon } from "./lab/Icon";
+import { StateBlock } from "./lab/StateBlock";
 import Link from "./SmartLink";
 import { SupportReplies } from "./SupportReplies";
 export function SupportCase({ requestRef }: { requestRef: string }) {
@@ -67,23 +68,34 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 	}, [requestRef, retry]);
 	if (error)
 		return (
-			<div className="narrow2 fstate empty-state">
-				<h1 className="h-disp">Hồ sơ hỗ trợ</h1>
-				<p role="alert">
-					Chưa mở được hồ sơ. Vui lòng dùng phiên đã có quyền hoặc đăng nhập
-					đúng tài khoản.
-				</p>
-				<button className="btn btn-line" onClick={() => setRetry((x) => x + 1)}>
-					Thử lại
-				</button>
-				<a
-					href={support.zalo}
-					className="lnk"
-					target="_blank"
-					rel="noopener noreferrer"
+			<div className="narrow2">
+				{/* 07/11 audit G3-10: the shared state block, a way to the order lookup and Zalo, no "phiên". */}
+				<StateBlock
+					icon="lock"
+					level={1}
+					title="Chưa mở được yêu cầu hỗ trợ"
+					text="Liên kết có thể đã hết hạn hoặc được mở trên trình duyệt khác."
+					role="alert"
 				>
-					Liên hệ ELIMAZ
-				</a>
+					<Link className="btn btn-dark" href="/tra-cuu">
+						Tra cứu đơn hàng
+					</Link>
+					<a
+						className="btn btn-line"
+						href={support.zalo}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						Nhắn Zalo ELIMAZ
+					</a>
+					<button
+						type="button"
+						className="lnk"
+						onClick={() => setRetry((x) => x + 1)}
+					>
+						Thử lại
+					</button>
+				</StateBlock>
 			</div>
 		);
 	if (!request)

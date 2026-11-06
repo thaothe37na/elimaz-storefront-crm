@@ -7,16 +7,15 @@ import {
 	categoryTree,
 	upcomingTopLevel,
 } from "../../features/catalog/category-tree";
-import { readCommerce } from "../../server/commerce/read";
-export const metadata = { title: "Khám phá theo danh mục" };
+import { catalogAll, readCommerce } from "../../server/commerce/read";
+export const metadata = { title: "Danh mục" };
 export const dynamic = "force-dynamic";
 /** Lab "Thanh lịch tối giản" category overview: every category that has products on sale, four each (a short row
  * ends with a tile to the category), then what is coming ("Sắp ra mắt"). */
 export default function Page() {
 	const api = readCommerce();
-	const items = api
-		.catalog({ size: 100 })
-		.items.filter((p) => p.mediaStatus === "AVAILABLE");
+	// The whole catalogue (07/11 audit: the first 100 products only left categories short).
+	const items = catalogAll(api).filter((p) => p.mediaStatus === "AVAILABLE");
 	const categories = api.categories();
 	const upcoming = api.upcomingCategories();
 	// One section per top-level category; a parent (Áo nữ) shows its sub-categories' models.
@@ -24,7 +23,11 @@ export default function Page() {
 	const sections = tree
 		.map((c) => {
 			const scope = categoryScope(categories, c.id);
-			return { ...c, products: items.filter((p) => scope.has(p.categoryId)) };
+			return {
+				...c,
+				products: items.filter((p) => scope.has(p.categoryId)),
+				count: catalogAll(api, { categoryId: c.id }).length,
+			};
 		})
 		.filter((c) => c.products.length);
 	const soon = [
@@ -38,10 +41,20 @@ export default function Page() {
 	return (
 		<>
 			<Crumbs trail={[["Trang chủ", "/"], ["Danh mục"]]} />
+			{/* 07/11 audit G1-16: a plain title and a row of the categories with their model counts that jumps to each
+			    shelf (reaching "Đẹp ở nhà" took about 3,800px of scrolling on a phone). */}
 			<div className="page-h">
-				<span className="eyebrow">Sản phẩm theo danh mục</span>
-				<h1 className="h-disp">Khám phá ELIMAZ</h1>
+				<h1 className="h-disp">Danh mục</h1>
 			</div>
+			{sections.length > 1 && (
+				<nav className="cat-jump wrapx" aria-label="Đi tới danh mục">
+					{sections.map((c) => (
+						<a key={c.id} className="chip" href={"#sec-" + c.id}>
+							{c.name} <small>{c.count}</small>
+						</a>
+					))}
+				</nav>
+			)}
 			{sections.length ? (
 				sections.map((c, n) => {
 					const href = "/san-pham?categoryId=" + encodeURIComponent(c.id);
@@ -49,14 +62,15 @@ export default function Page() {
 					return (
 						<section
 							key={c.id}
-							className="sec wrapx"
+							id={"sec-" + c.id}
+							className="sec wrapx cat-shelf"
 							aria-labelledby={"cat-" + c.id}
 						>
 							<div className="sec-h">
 								<div>
-									<span className="eyebrow">
-										{kids.length ? kids.join(" · ") : "Danh mục"}
-									</span>
+									{kids.length > 0 && (
+										<span className="eyebrow">{kids.join(" · ")}</span>
+									)}
 									<h2 className="h-disp" id={"cat-" + c.id}>
 										{c.name}
 									</h2>

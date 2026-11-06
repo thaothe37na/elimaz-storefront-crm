@@ -48,7 +48,12 @@ export function OffersPage({ fallback }: { fallback: PublicProduct[] }) {
 			: ended
 				? "ended"
 				: "none";
-	const ids = program && state !== "ended" ? Object.keys(program.prices) : [];
+	// The page shows 12 products: the first 90 of the programme's variant ids (three requests) cover them, rather than
+	// asking for every variant of a large programme (07/11 sweep).
+	const ids =
+		program && state !== "ended"
+			? Object.keys(program.prices).slice(0, 90)
+			: [];
 	const { items, status } = useProducts(ids);
 	const products = state === "ended" || state === "none" ? fallback : items;
 	const countdown = useCountdown(active?.endsAt);
@@ -169,12 +174,20 @@ export function OffersPage({ fallback }: { fallback: PublicProduct[] }) {
 					<p className="muted loading-line" role="status">
 						Đang tải sản phẩm…
 					</p>
-				) : (
+				) : products.length ? (
 					<div className="grid product-grid rows-2">
 						{products.slice(0, 12).map((p) => (
 							<ProductCard key={p.id} product={p} />
 						))}
 					</div>
+				) : (
+					// 07/11 audit G3-11: the heading stood over an empty space.
+					<p className="muted offers-none">
+						Chưa có sản phẩm hiển thị trong chương trình này.{" "}
+						<Link className="lnk" href="/san-pham">
+							Xem tất cả sản phẩm
+						</Link>
+					</p>
 				)}
 			</section>
 			<Dialog

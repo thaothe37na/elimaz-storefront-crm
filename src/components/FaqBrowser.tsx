@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { faq, withFreeShip } from "../features/content/config";
+import { faq, support, withFreeShip } from "../features/content/config";
 import { stripAccents } from "../features/text";
 import { Icon } from "./lab/Icon";
 
@@ -37,7 +37,8 @@ export function FaqBrowser({
 				<input
 					type="search"
 					aria-label="Tìm câu hỏi thường gặp"
-					placeholder="Tìm câu hỏi về đặt hàng, size, đổi sản phẩm…"
+					// 07/11 audit G4-17: short enough for a phone ("…đổi sản ph" was cut).
+					placeholder="Tìm câu hỏi: size, giao, đổi hàng…"
 					value={query}
 					onChange={(e) => setQuery(e.target.value)}
 				/>
@@ -77,7 +78,18 @@ export function FaqBrowser({
 				) : (
 					<div className="fstate inline-state" role="status">
 						<h3>Chưa tìm thấy câu hỏi phù hợp</h3>
-						<p>Thử từ khóa ngắn hơn hoặc liên hệ ELIMAZ.</p>
+						<p>
+							Thử từ khóa ngắn hơn hoặc{" "}
+							<a
+								className="lnk"
+								href={support.zalo}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								nhắn Zalo ELIMAZ
+							</a>
+							.
+						</p>
 					</div>
 				)}
 			</div>

@@ -86,6 +86,37 @@ export function catalogFiltersFromSearch(
 	if (Object.keys(specs).length) raw.specs = specs;
 	return catalogFilterSchema.parse(raw);
 }
+/**
+ * Pages (list, search, campaign): the same filter, but forgiving. Links from ads and posts carry their own parameters
+ * (fbclid, utm_*, gclid) and old or hand-edited links can carry a bad value; those used to show the error page (07/11
+ * audit). Unknown keys are ignored and an invalid value is dropped on its own. The JSON API stays strict.
+ */
+export function pageFiltersFromSearch(search: URLSearchParams): CatalogFilter {
+	const known = new URLSearchParams();
+	for (const [key, value] of search)
+		if (
+			key.startsWith(SPEC_PARAM) ||
+			legacy.includes(key) ||
+			(plainKeys as readonly string[]).includes(key)
+		)
+			known.append(key, value);
+	try {
+		return catalogFiltersFromSearch(known);
+	} catch {
+		const kept = new URLSearchParams();
+		for (const [key, value] of known) {
+			const trial = new URLSearchParams(kept);
+			trial.set(key, value);
+			try {
+				catalogFiltersFromSearch(trial);
+				kept.set(key, value);
+			} catch {
+				/* this value is invalid: leave it out */
+			}
+		}
+		return catalogFiltersFromSearch(kept);
+	}
+}
 /** The URL query of a filter; catalogFiltersFromSearch reads it back unchanged. */
 export function catalogSearch(filter: Partial<CatalogFilter>) {
 	const query = new URLSearchParams();

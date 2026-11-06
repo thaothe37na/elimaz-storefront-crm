@@ -6,6 +6,7 @@ import {
 	catalogFiltersFromSearch,
 	catalogSearch,
 	hasLegacyParams,
+	pageFiltersFromSearch,
 	specFilterOf,
 } from "../src/features/catalog/filters";
 import {
@@ -153,5 +154,32 @@ describe("catalogue query with attribute filters", () => {
 				cursor: first.next ?? undefined,
 			}),
 		).toThrow("INVALID_INPUT");
+	});
+});
+
+describe("forgiving page filters (07/11 audit: ad links crashed the list)", () => {
+	it("ignores tracking parameters and drops invalid values", () => {
+		expect(
+			pageFiltersFromSearch(
+				new URLSearchParams(
+					"categoryId=test-shirts&fbclid=IwAR0x&utm_source=fb&utm_medium=cpc&gclid=abc",
+				),
+			),
+		).toEqual({ categoryId: "test-shirts" });
+		expect(
+			pageFiltersFromSearch(
+				new URLSearchParams("sort=zzz&minPrice=abc&color=Đen&variantColor=x"),
+			),
+		).toEqual({ color: "Đen" });
+		// A minimum above the maximum keeps the first and drops the other.
+		expect(
+			pageFiltersFromSearch(
+				new URLSearchParams("minPrice=500000&maxPrice=100000"),
+			),
+		).toEqual({ minPrice: 500000 });
+		// The API parser stays strict.
+		expect(() =>
+			catalogFiltersFromSearch(new URLSearchParams("fbclid=x")),
+		).toThrow();
 	});
 });

@@ -166,7 +166,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .shop .pc .im { position: relative; aspect-ratio: 3 / 4; overflow: hidden; background: var(--s-surface); border-radius: var(--s-r); }
 .shop .pc .im img { position: absolute; inset: 0; }
 .shop .pc .im .alt { opacity: 0; transition: opacity .35s ease; }
-.shop .pc:hover .im .alt.in { opacity: 1; }
+@media (hover: hover) { .shop .pc:hover .im .alt.in { opacity: 1; } }
 .shop .pc .tagd { position: absolute; left: 8px; top: 8px; z-index: 2; background: var(--s-sale); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: var(--s-r); }
 .shop .pc .tagn { position: absolute; left: 8px; top: 8px; z-index: 2; background: rgba(255,255,255,.92); color: #1d1a19; font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: var(--s-r); }
 .shop .pc .heart { position: absolute; right: 2px; top: 2px; z-index: 2; color: #1d1a19; }

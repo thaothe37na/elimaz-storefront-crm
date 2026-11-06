@@ -33,7 +33,7 @@ for (const width of [390, 1440]) {
 		}
 
 		// Quick add from the list: a round bag on the photo (lab "Thanh lịch tối giản": a 36px circle inside a 44px
-		// tap area), then faded red until a size is chosen, then red.
+		// tap area), then light red until a size is chosen (07/11: pale red fill with red text, readable), then red.
 		await page.goto("/san-pham?categoryId=test-skirts");
 		const bag = page
 			.locator(".product-card")
@@ -56,7 +56,7 @@ for (const width of [390, 1440]) {
 		const sheet = page.locator(".dialog-quick");
 		const add = sheet.locator(".button.buy");
 		await expect(add).toBeDisabled();
-		expect((await colours(add))[0]).toBe(RED);
+		expect(await colours(add)).toEqual(["rgb(252, 242, 239)", RED]);
 		await sheet
 			.getByRole("button", { name: /^Chọn size/ })
 			.filter({ hasNotText: "hết" })

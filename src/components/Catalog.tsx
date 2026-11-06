@@ -287,11 +287,16 @@ export function Catalog({
 										Bỏ lọc màu
 									</Link>
 								)}
+								{/* 07/11 audit G2-08: the button names only the filters that are on. */}
 								<Link
 									className="btn btn-line"
 									href={without("variantSize", "color")}
 								>
-									Bỏ lọc size và màu
+									{chosenColors.length > 0 && chosenSizes.length > 0
+										? "Bỏ lọc size và màu"
+										: chosenSizes.length > 0
+											? "Bỏ lọc size"
+											: "Bỏ lọc màu"}
 								</Link>
 								<a
 									className="btn btn-dark"
@@ -306,7 +311,12 @@ export function Catalog({
 							<StateBlock
 								icon="search"
 								title="Chưa tìm thấy sản phẩm"
-								text="Thử từ khóa ngắn hơn hoặc khám phá theo loại sản phẩm."
+								// 07/11 audit G2-08: no keyword was typed on a filtered list, so no "từ khóa" advice there.
+								text={
+									query
+										? "Thử từ khóa ngắn hơn hoặc khám phá theo loại sản phẩm."
+										: "Bỏ bớt lọc hoặc khám phá theo loại sản phẩm."
+								}
 							>
 								<Link className="btn btn-line" href="/san-pham">
 									Xem tất cả sản phẩm

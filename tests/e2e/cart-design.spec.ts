@@ -137,13 +137,15 @@ test("short stock must be corrected or unticked; a line no longer sold waits apa
 	await expect(
 		page.getByText("Chỉ còn 3 sản phẩm; bạn đang chọn 4."),
 	).toBeVisible();
-	// The missing SKU sits under "Tạm hết hàng", cannot be ticked, and is not counted.
-	await expect(page.getByText("Tạm hết hàng (1)")).toBeVisible();
+	// The missing SKU sits apart under "Không đặt được" (07/11: it is not "tạm" — it is no longer sold), cannot be
+	// ticked, and is not counted.
+	await expect(page.getByText("Không đặt được (1)")).toBeVisible();
 	await expect(
 		page.getByRole("checkbox", { name: "Chọn mua sản phẩm" }),
 	).toBeDisabled();
+	// The visible "Đặt hàng": the summary on laptops, the bottom bar on phones (07/11).
 	const order = page
-		.locator(".cart-summary")
+		.locator(".cart-summary, .cart-total-bar")
 		.getByRole("link", { name: /^Đặt hàng \(/ });
 	await expect(order).toHaveCount(0);
 	await page.getByRole("button", { name: "Cập nhật còn 3" }).click();
@@ -155,8 +157,8 @@ test("short stock must be corrected or unticked; a line no longer sold waits apa
 	await expect(order).toHaveCount(0);
 	await expect(
 		page
-			.locator(".cart-summary")
-			.getByRole("button", { name: "Chọn món để đặt hàng" }),
+			.locator(".cart-summary, .cart-total-bar")
+			.getByRole("button", { name: /^Chọn món/ }),
 	).toBeDisabled();
 	await page.getByRole("button", { name: "Bỏ sản phẩm", exact: true }).click();
 	await page

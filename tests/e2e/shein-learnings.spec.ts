@@ -274,14 +274,20 @@ test("the chosen colour photo has a thin brand-colour frame", async ({
 	// Owner 04/11: the frame sits on the photo, the name under it turns dark and bold.
 	const style = await chosen.evaluate((b) => {
 		const cs = getComputedStyle(b.querySelector(".ph") ?? b);
-		return [cs.borderTopColor, cs.borderTopWidth, getComputedStyle(b).color, cs.boxShadow];
+		return [
+			cs.borderTopColor,
+			cs.borderTopWidth,
+			getComputedStyle(b).color,
+			cs.boxShadow,
+		];
 	});
 	// Owner 04/11 ("sửa viền highlight cho đẹp"), brighter 05/11 (option B): no border on the photo, a 2.5px bright
-	// moss-green ring (#5f9a7b) set 2px off it by a white gap; the name stays dark.
+	// moss-green ring set 2px off it by a white gap; since 07/11 (audit) the ring is the thin ink ring of the card
+	// colour picks. The name stays dark.
 	expect(style).toEqual([
 		"rgb(43, 38, 36)",
 		"0px",
 		"rgb(43, 38, 36)",
-		"rgb(255, 255, 255) 0px 0px 0px 2px, rgb(95, 154, 123) 0px 0px 0px 4.5px",
+		"rgb(255, 255, 255) 0px 0px 0px 2px, rgb(43, 38, 36) 0px 0px 0px 3.5px",
 	]);
 });

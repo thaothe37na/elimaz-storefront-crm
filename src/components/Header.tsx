@@ -1,12 +1,6 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-	Suspense,
-	useEffect,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useCart } from "../features/cart/store";
 import { categoryScope, categoryTree } from "../features/catalog/category-tree";
 import {
@@ -513,6 +507,9 @@ export function Header({
 	// after "Tìm".
 	const hintAfterTim =
 		hintText.charAt(0).toLocaleLowerCase("vi") + hintText.slice(1);
+	const searchHint = hintText
+		? "Tìm " + hintAfterTim + "…"
+		: "Tìm sơ mi, set bộ, váy công sở…";
 	// The lab's top bar: three short promises (topBarLines); payment and the tagline stay in the footer.
 	const top = announcements;
 	const panel = (
@@ -544,13 +541,8 @@ export function Header({
 				type="search"
 				name="q"
 				aria-label="Tìm sản phẩm"
-				placeholder={
-					big
-						? "Bạn tìm gì hôm nay?" + (hintText ? " Ví dụ: " + hintText : "")
-						: hintText
-							? "Tìm " + hintAfterTim + "…"
-							: "Tìm sơ mi, set bộ, đầm…"
-				}
+				// 07/11 audit G1-19: one wording everywhere (there were three).
+				placeholder={searchHint}
 				value={query}
 				maxLength={100}
 				autoComplete="off"
@@ -683,7 +675,7 @@ export function Header({
 							<span>Tìm kiếm</span>
 							{/* Laptops show a hint like a real search field (owner 05/11); screen readers keep "Tìm kiếm". */}
 							<small className="srch-hint" aria-hidden="true">
-								Tìm áo sơ mi, set bộ, váy công sở…
+								{searchHint}
 							</small>
 						</button>
 					</div>

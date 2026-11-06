@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Catalog } from "../../components/Catalog";
 import {
-	catalogFiltersFromSearch,
+	pageFiltersFromSearch,
 	catalogSearch,
 	hasLegacyParams,
 } from "../../features/catalog/filters";
@@ -18,7 +18,7 @@ export default async function Page({
 		query = new URLSearchParams();
 	for (const [k, v] of Object.entries(params))
 		if (typeof v === "string") query.set(k, v);
-	const filters = catalogFiltersFromSearch(query);
+	const filters = pageFiltersFromSearch(query);
 	if (hasLegacyParams(query)) {
 		const search = catalogSearch(filters).toString();
 		redirect("/tim-kiem" + (search ? "?" + search : ""));

@@ -115,7 +115,14 @@ export function AddressPicker({
 		// Desktop dropdown: move focus into its search. Mobile sheet keeps focus on the
 		// sheet so the keyboard does not cover the list until the customer taps search.
 		if (!step || !desktop || loading) return;
-		const timer = setTimeout(() => searchRef.current?.focus(), 0);
+		// 07/11 audit G3-01: on a 767px-high laptop the list opened under the fixed "Đặt hàng" bar, below the screen
+		// edge; it is now scrolled into view (its scroll margin clears the bar) before its search takes the focus.
+		const timer = setTimeout(() => {
+			root.current
+				?.querySelector(".address-popover")
+				?.scrollIntoView({ block: "nearest" });
+			searchRef.current?.focus({ preventScroll: true });
+		}, 0);
 		return () => clearTimeout(timer);
 	}, [step, desktop, loading]);
 	useEffect(() => {

@@ -17,17 +17,17 @@ import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { support } from "../features/content/config";
 import { usePromotions, variantSale } from "../features/promotions/client";
-import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { dropdownBeside } from "../features/ui/anchor";
+import { useBottomBarSpace } from "../features/ui/bottom-bar";
 import { useOutOfSight } from "../features/ui/out-of-sight";
 import { toggleWishlist, useWishlist } from "../features/wishlist/store";
+import { AddonCard } from "./AddonCard";
 import { CartItemEditor } from "./CartItemEditor";
 import { Dialog } from "./Dialog";
 import { Icon } from "./lab/Icon";
 import { StateBlock } from "./lab/StateBlock";
 import Image from "./Photo";
 import { money, ProductCard } from "./ProductCard";
-import { QuickAdd } from "./QuickAdd";
 import Link from "./SmartLink";
 
 type Action = {
@@ -190,8 +190,9 @@ export function CartContents({
 				...p.variants.filter((v) => v.available > 0).map((v) => priceOf(v)),
 			),
 		// Prefer items that close the gap on their own; fill up with the next best sellers.
+		// With nothing ticked there is no order yet: no "mua thêm" offer (07/11 audit G3-03).
 		suggestions =
-			gap > 0 && !drawer
+			gap > 0 && !drawer && picked.length > 0
 				? [
 						...pool.filter((p) => lowest(p) >= gap),
 						...pool.filter((p) => lowest(p) < gap),
@@ -394,43 +395,51 @@ export function CartContents({
 				)}
 			</>
 		);
-	const freeship = freeShipThreshold && (
-		<div
-			className={"ship freeship-progress" + (gap > 0 ? "" : " ok is-free")}
-			role="status"
-		>
-			<span>
-				{gap > 0 ? (
-					<>
-						Mua thêm <b>{money(gap)}</b> để được miễn phí giao hàng.
-					</>
-				) : (
-					<>
-						<Icon name="check" /> Đơn đủ điều kiện miễn phí giao hàng.
-					</>
-				)}
-			</span>
+	// 07/11 audit G3-03: with nothing ticked the bar said "Mua thêm 498.000 ₫" beside a 2,6 million ₫ cart.
+	const freeship =
+		freeShipThreshold &&
+		(picked.length === 0 ? (
+			<p className="ship freeship-progress pick-none" role="status">
+				Chọn món để tính tiền và phí giao.
+			</p>
+		) : (
 			<div
-				className="b"
-				role="progressbar"
-				aria-label="Tiến độ miễn phí giao hàng"
-				aria-valuemin={0}
-				aria-valuemax={freeShipThreshold}
-				aria-valuenow={Math.min(total, freeShipThreshold)}
+				className={"ship freeship-progress" + (gap > 0 ? "" : " ok is-free")}
+				role="status"
 			>
-				<i
-					style={{
-						width: `${Math.min(100, (total / freeShipThreshold) * 100)}%`,
-					}}
-				/>
+				<span>
+					{gap > 0 ? (
+						<>
+							Mua thêm <b>{money(gap)}</b> để được miễn phí giao hàng.
+						</>
+					) : (
+						<>
+							<Icon name="check" /> Đơn đủ điều kiện miễn phí giao hàng.
+						</>
+					)}
+				</span>
+				<div
+					className="b"
+					role="progressbar"
+					aria-label="Tiến độ miễn phí giao hàng"
+					aria-valuemin={0}
+					aria-valuemax={freeShipThreshold}
+					aria-valuenow={Math.min(total, freeShipThreshold)}
+				>
+					<i
+						style={{
+							width: `${Math.min(100, (total / freeShipThreshold) * 100)}%`,
+						}}
+					/>
+				</div>
+				{!drawer && gap > 0 && suggestions.length > 0 && (
+					<a className="lnk freeship-gap-link" href="#mua-them">
+						Xem món giúp bạn được miễn phí giao
+					</a>
+				)}
 			</div>
-			{!drawer && gap > 0 && suggestions.length > 0 && (
-				<a className="lnk freeship-gap-link" href="#mua-them">
-					Xem món giúp bạn được miễn phí giao
-				</a>
-			)}
-		</div>
-	);
+		));
+
 	const orderButton = (dock: boolean) =>
 		busy ? (
 			// Same size as the button it stands in for, so the summary does not shrink.
@@ -529,7 +538,7 @@ export function CartContents({
 										{product.name}
 									</Link>
 								) : (
-									"Sản phẩm không còn khả dụng"
+									"Món này đã ngừng bán"
 								)}
 							</h3>
 							<button
@@ -573,13 +582,13 @@ export function CartContents({
 							)}
 						{!variant ? (
 							<p className="msg cart-alert">
-								Sản phẩm không còn bán. Các món khác vẫn được giữ.
+								Các món khác trong giỏ vẫn được giữ.
 							</p>
 						) : out ? (
 							<p className="msg bad inl cart-alert">
 								{unpriced
 									? "Chưa mở bán."
-									: `Hết ${variant.color} / size ${variant.size}.`}
+									: `Hết màu ${colorLabel(variant.color)} · size ${variant.size}.`}
 								{otherSizes && (
 									<button
 										type="button"
@@ -749,7 +758,9 @@ export function CartContents({
 														(x) => x.variant && x.variant.unitPrice <= 0,
 													)
 												? "Chưa đặt được"
-												: "Tạm hết hàng"}{" "}
+												: soldOut.some((x) => !x.variant)
+													? "Không đặt được"
+													: "Tạm hết hàng"}{" "}
 										({soldOut.length})
 									</p>
 								)}
@@ -772,27 +783,21 @@ export function CartContents({
 									id="mua-them"
 									aria-labelledby="addons-heading"
 								>
+									{/* Option A (owner 06/11, mockup "bộ phối + mua thêm"): a plain heading, the gap in a small line, compact
+									    row cards with one "Thêm" (AddonCard). */}
 									<div className="sec-h">
 										<div>
-											<span className="eyebrow">
-												Mua thêm để được miễn phí giao
-											</span>
 											<h2 className="h-disp" id="addons-heading">
-												Còn thiếu {money(gap)}
+												Món giúp bạn được miễn phí giao
 											</h2>
+											<p className="ao-gap">
+												Còn thiếu <b className="money">{money(gap)}</b>
+											</p>
 										</div>
 									</div>
 									<div className="rail">
 										{suggestions.map((p) => (
-											<div className="ao addon-card" key={p.id}>
-												<ProductCard product={p} />
-												<QuickAdd
-													product={p}
-													toast={false}
-													className="btn btn-line sm addon-add"
-													label="Thêm"
-												/>
-											</div>
+											<AddonCard key={p.id} product={p} />
 										))}
 									</div>
 								</section>

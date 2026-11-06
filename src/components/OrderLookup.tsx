@@ -26,13 +26,25 @@ export function OrderLookup({ accounts = true }: { accounts?: boolean }) {
 			<h1 className="h-disp">Tra cứu đơn hàng</h1>
 			<p className="lead">
 				Nhập mã đơn và số điện thoại đã dùng khi đặt hàng để xem tiến độ, đổi
-				hàng hoặc gửi yêu cầu hỗ trợ trên bất kỳ thiết bị nào.
+				hàng hoặc gửi yêu cầu hỗ trợ.
 			</p>
 			<form
 				className="formcard lookup-form"
+				// 07/11 audit G3-08: our own Vietnamese messages instead of the browser's (English) bubble, and a phone
+				// number that cannot be one is caught here rather than reported as "không tìm thấy".
+				noValidate
 				onSubmit={async (e) => {
 					e.preventDefault();
 					setError("");
+					const digits = mobile.replace(/[\s.()-]/g, "");
+					if (!ref.trim() && !digits)
+						return setError("Nhập mã đơn và số điện thoại đặt hàng.");
+					if (!ref.trim()) return setError("Nhập mã đơn hàng.");
+					if (!digits) return setError("Nhập số điện thoại đặt hàng.");
+					if (!/^(\+?84|0)\d{9}$/.test(digits))
+						return setError(
+							"Số điện thoại gồm 10 số, bắt đầu bằng 0 (ví dụ 0912 345 678).",
+						);
 					setBusy(true);
 					try {
 						const found = await commerceRequest(

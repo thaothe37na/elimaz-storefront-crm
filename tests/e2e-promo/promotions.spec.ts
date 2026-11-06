@@ -154,56 +154,45 @@ for (const width of [800, 1000, 1280, 1512]) {
 	});
 }
 
-// Owner 05/11: on phones the flash sale cards are bigger, show the full old price and keep "Thêm nhanh" at the bottom
-// right of the photo like every other card; laptops stay as they were (quick add at the top right).
+// Home flash sale, style C strip (owner 05/11; the old card grid is no longer on the home page — rewritten 07/11):
+// every piece shows its sale price whole, keeps its quick add on the photo (a 44px tap area) and opens "Thêm nhanh".
 for (const width of [360, 390, 430, 1512])
-	test(`home flash sale cards at ${width}px: full prices, quick add placed like the other cards`, async ({
+	test(`home flash sale strip at ${width}px: whole prices, quick add on the photo`, async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/");
-		const card = page.locator(".home-flash .fb-c").first();
-		await card.scrollIntoViewIfNeeded();
-		await expect(card).toBeVisible();
-		const m = await card.evaluate((c) => {
-			const r = c.getBoundingClientRect();
-			const photo = c.querySelector(".fb-ph")!.getBoundingClientRect();
-			const quick = c.querySelector(".quick")!.getBoundingClientRect();
-			const old = c.querySelector(".fb-p s")!;
-			const o = old.getBoundingClientRect();
+		const strip = page.locator(".home-flash-strip");
+		await strip.scrollIntoViewIfNeeded();
+		await expect(strip).toBeVisible();
+		const card = strip.locator(".hfs-w").first();
+		const m = await card.evaluate((w) => {
+			const photo = w.querySelector(".hfs-ph")!.getBoundingClientRect();
+			const quick = w.querySelector(".hfs-qa")!.getBoundingClientRect();
+			const price = w.querySelector(".hfs-p")! as HTMLElement;
+			const hit = getComputedStyle(w.querySelector(".hfs-qa")!, "::before");
 			return {
-				width: r.width,
-				oldText: old.textContent ?? "",
-				oldInside: o.left >= r.left && o.right <= r.right + 0.5 && o.width > 0,
-				priceClipped: (() => {
-					const p = c.querySelector(".fb-p") as HTMLElement;
-					return p.scrollWidth > p.clientWidth + 1;
-				})(),
-				quickFromPhotoBottom: photo.bottom - quick.bottom,
-				quickFromPhotoTop: quick.top - photo.top,
-				quickRight: photo.right - quick.right,
+				// Its middle is on the photo (on laptops it sits on the photo's edge by design).
+				quickOnPhoto:
+					(quick.left + quick.right) / 2 >= photo.left &&
+					(quick.left + quick.right) / 2 <= photo.right &&
+					(quick.top + quick.bottom) / 2 >= photo.top &&
+					(quick.top + quick.bottom) / 2 <= photo.bottom,
+				priceWhole: price.scrollWidth <= price.clientWidth + 1,
+				hitArea: hit.content !== "none",
 			};
 		});
-		expect(m.oldText).toMatch(/^\d{1,3}(\.\d{3})+\s₫$/);
-		expect(m.oldInside).toBe(true);
-		expect(m.priceClipped).toBe(false);
-		if (width < 760) {
-			// About two cards on the screen.
-			expect(m.width).toBeGreaterThanOrEqual(width * 0.4);
-			expect(m.quickFromPhotoBottom).toBeGreaterThanOrEqual(4);
-			expect(m.quickFromPhotoBottom).toBeLessThanOrEqual(16);
-		} else {
-			expect(m.quickFromPhotoTop).toBeLessThanOrEqual(16);
-		}
-		expect(m.quickRight).toBeGreaterThanOrEqual(4);
+		expect(m).toEqual({ quickOnPhoto: true, priceWhole: true, hitArea: true });
 		expect(
-			await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
 		).toBe(true);
 		await card.getByRole("button", { name: /^Thêm nhanh/ }).click();
 		await expect(page.locator(".dialog-quick")).toBeVisible();
 	});
 
-// Owner 05/11 ("căn lề bằng với bên dưới"): the flash sale title and cards share the page gutter of the sections
+// Owner 05/11 ("căn lề bằng với bên dưới"): the flash sale title and pieces share the page gutter of the sections
 // below, at every width.
 for (const width of [390, 760, 1000, 1512, 1920])
 	test(`home flash sale lines up with the sections below at ${width}px`, async ({
@@ -212,15 +201,153 @@ for (const width of [390, 760, 1000, 1512, 1920])
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/");
 		const edges = (selector: string) =>
-			page.locator(selector).first().evaluate((e) => {
-				const r = e.getBoundingClientRect();
-				return [Math.round(r.left), Math.round(r.right)];
-			});
-		await expect(page.locator(".home-flash .fb-grid")).toBeVisible();
+			page
+				.locator(selector)
+				.first()
+				.evaluate((e) => {
+					const r = e.getBoundingClientRect();
+					return [Math.round(r.left), Math.round(r.right)];
+				});
+		await expect(page.locator(".home-flash-strip .hfs-row")).toBeVisible();
+		// The strip is a framed band (banner and flash sale share one frame, 05–06/11): its frame takes the gutter of
+		// the sections below; its title and pieces sit inside it.
+		// Phones: the band runs edge to edge and its title starts on the page gutter.
 		const below = await edges(".g-top");
-		expect(await edges(".home-flash .fb-grid")).toEqual(below);
-		expect((await edges(".home-flash .fb-t"))[0]).toBe(below[0]);
+		if (width < 760)
+			expect((await edges(".home-flash-strip .hfs-t"))[0]).toBe(below[0]);
+		else expect(await edges(".home-flash-strip")).toEqual(below);
 		expect(
-			await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+	});
+
+// Owner 06/11 chose option B for the product page price: no pink card, the sale price on the white page, and one small
+// line under it with the offer and its time left in red and the saving in grey; "Kích cỡ: chưa chọn" before a pick.
+for (const width of [360, 390, 768, 1024, 1512, 1920])
+	test(`PDP sale price is option B (no card, one offer line) at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		const price = page.locator(".pinfo > .product-price.sale-price");
+		const line = price.locator(".sale-line");
+		await expect(line).toBeVisible();
+		await expect(line.locator(".t")).toHaveText(
+			/^Flash sale( (còn \d+ ngày|kết thúc sau [\d :]+))?$/,
+		);
+		await expect(line).toContainText(/Tiết kiệm \d/);
+		const m = await price.evaluate((el) => {
+			const cs = getComputedStyle(el);
+			const r = el.getBoundingClientRect();
+			const l = el.querySelector(".sale-line")!.getBoundingClientRect();
+			const money = el.querySelector(".money.sale")!;
+			const was = el.querySelector("s.was")!;
+			return {
+				bg: cs.backgroundColor,
+				pad: cs.padding,
+				lineInside: l.left >= r.left - 0.5 && l.right <= r.right + 0.5,
+				lineUnder: l.top >= money.getBoundingClientRect().bottom - 1,
+				money: getComputedStyle(money).fontSize,
+				was: getComputedStyle(was).fontSize,
+				red: getComputedStyle(el.querySelector(".sale-line .t")!).color,
+				grey: getComputedStyle(el.querySelector(".sale-line .save")!).color,
+			};
+		});
+		expect(m).toMatchObject({
+			bg: "rgba(0, 0, 0, 0)",
+			pad: "0px",
+			lineInside: true,
+			lineUnder: true,
+			money: "26px",
+			was: "15px",
+			red: "rgb(192, 57, 43)",
+			grey: "rgb(110, 101, 96)",
+		});
+		// The old card pieces are gone: no gift label, no dashed second half.
+		await expect(page.locator(".pinfo .band-sale")).toHaveCount(0);
+		await expect(page.locator(".pinfo .pdp-sale-band")).toHaveCount(1);
+		const sizeHead = page
+			.locator(".pinfo .variant-section .opt-h")
+			.filter({ hasText: "Kích cỡ:" });
+		await expect(sizeHead.locator(".pick-none")).toHaveText("chưa chọn");
+		await page
+			.locator(".pinfo .size-choices button:not([disabled])")
+			.first()
+			.click();
+		await expect(sizeHead.locator(".pick-none")).toHaveCount(0);
+		await expect(sizeHead.locator("b")).toBeVisible();
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+	});
+
+// Owner 06/11 fix A: on the sale's last day the offer line is long; when it wraps, "Tiết kiệm …" starts its own line
+// (no "·" left hanging), and a long price takes the struck price and the % tag to the next line together.
+for (const width of [360, 390, 430, 768, 1024, 1512])
+	test(`PDP sale price on the last day and with a long price at ${width}px`, async ({
+		page,
+	}) => {
+		// The fixture flash sale ends 48h after the hour; 46h17m later less than a day is left.
+		await page.clock.setFixedTime(Date.now() + 46 * 3600_000 + 17 * 60_000);
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		const price = page.locator(".pinfo > .product-price.sale-price");
+		await expect(price.locator(".sale-line .t")).toHaveText(
+			/^Flash sale kết thúc sau \d\d : \d\d : \d\d$/,
+		);
+		await expect(price.locator(".sale-line")).not.toContainText("·");
+		const layout = () =>
+			price.evaluate((el) => {
+				const box = (s: string) => el.querySelector(s)!.getBoundingClientRect();
+				const r = el.getBoundingClientRect();
+				const t = box(".sale-line .t"),
+					save = box(".sale-line .save");
+				const money = box(".money.sale"),
+					was = box("s.was"),
+					pill = box(".discount-pill");
+				return {
+					saveWrapped: save.top >= t.bottom - 1,
+					saveAtLeft: Math.abs(save.left - r.left) <= 1,
+					saveAfterT: save.left > t.right,
+					wasWrapped: was.top >= money.bottom - 1,
+					// Same line as the struck price, right after it.
+					pillWithWas:
+						pill.top < was.bottom &&
+						pill.bottom > was.top &&
+						pill.left > was.right,
+					inside: [t, save, money, was, pill].every(
+						(b) => b.right <= r.right + 0.5,
+					),
+				};
+			});
+		const check = (m: Awaited<ReturnType<typeof layout>>) => {
+			// Either one line, or "Tiết kiệm" starts the next line at the left edge.
+			expect(m.saveWrapped ? m.saveAtLeft : m.saveAfterT).toBe(true);
+			expect(m.pillWithWas).toBe(true);
+			expect(m.inside).toBe(true);
+		};
+		check(await layout());
+		// The longest real prices are 7 digits: try one in place of the fixture's.
+		await price.evaluate((el) => {
+			const put = (s: string, v: string) => {
+				const n = [...el.querySelector(s)!.childNodes].find(
+					(c) => c.nodeType === 3 && /\d/.test(c.textContent ?? ""),
+				);
+				if (n) n.textContent = v;
+			};
+			put(".money.sale", "1.192.300 ₫");
+			put("s.was", "1.590.000 ₫");
+		});
+		const m = await layout();
+		check(m);
+		if (m.wasWrapped) expect(m.pillWithWas).toBe(true);
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
 		).toBe(true);
 	});
