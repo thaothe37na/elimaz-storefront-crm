@@ -1,0 +1,631 @@
+<title>ELIMAZ phòng thử thiết kế</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
+<style>
+/* Lab for choosing the next look of elimaz.com.vn. The page chrome is quiet so the two device frames carry the eye;
+   the shop inside each frame is one component set driven by palette variables and a few layout switches. */
+:root {
+  --bg: #f4f2ef; --panel: #ffffff; --ink: #2b2624; --muted: #6e6560; --rule: #e6e1dc; --chip: #ece8e3; --focus: #c0392b;
+  --display: "Playfair Display", Georgia, serif;
+  --body: "Montserrat", "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1b1918; --panel: #252120; --ink: #f1ece8; --muted: #b0a7a1; --rule: #393331; --chip: #302b29; --focus: #e0574a; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #1b1918; --panel: #252120; --ink: #f1ece8; --muted: #b0a7a1; --rule: #393331; --chip: #302b29; --focus: #e0574a; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.55 var(--body); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lab { max-width: 1760px; margin: 0 auto; padding-block: 22px 60px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.lab-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; align-items: end; margin-bottom: 14px; }
+.lab-head h1 { font: 500 30px/1.15 var(--display); margin: 0; text-wrap: balance; }
+.lab-head p { margin: 4px 0 0; color: var(--muted); max-width: 78ch; }
+.presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.preset { text-align: left; border: 1px solid var(--rule); background: var(--panel); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; }
+.preset[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.preset .t { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
+.preset .dots { display: inline-flex; gap: 3px; margin-left: auto; }
+.preset .dots i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); }
+.preset small { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+.preset .rec { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--focus); }
+.controls { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 12px; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; margin-bottom: 14px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+.ctl { display: flex; align-items: center; gap: 6px; }
+.ctl > span { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--chip); border-radius: 8px; }
+.seg button { border: 0; background: none; padding: 6px 10px; border-radius: 6px; font-size: 12.5px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.stage { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 20px; align-items: start; }
+.stage.one-phone { grid-template-columns: 390px; justify-content: center; }
+.stage.one-laptop { grid-template-columns: minmax(0, 1fr); }
+.dev { display: grid; gap: 8px; min-width: 0; }
+.dev > .cap { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+.phone { width: 390px; height: 800px; border-radius: 34px; padding: 10px; background: #161413; box-shadow: 0 20px 40px -24px rgba(0,0,0,.45); }
+.laptop-outer { border-radius: 12px; background: #161413; padding: 10px 10px 14px; box-shadow: 0 20px 40px -24px rgba(0,0,0,.45); overflow: hidden; }
+.laptop-fit { overflow: hidden; border-radius: 4px; }
+.laptop { width: 1280px; height: 780px; transform-origin: 0 0; }
+.screen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 26px; background: #fff; }
+.laptop .screen { border-radius: 4px; }
+.scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; overscroll-behavior: contain; scrollbar-width: thin; }
+.score { margin-top: 28px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; }
+.score .card { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 18px 20px; min-width: 0; }
+.score h2 { font: 500 22px/1.2 var(--display); margin: 0 0 4px; }
+.score .sub { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+.score table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.score td { padding: 8px 6px; border-top: 1px solid var(--rule); vertical-align: top; }
+.score td:first-child { width: 34%; font-weight: 600; }
+.score td.n { width: 54px; text-align: right; font: 600 16px var(--display); font-variant-numeric: tabular-nums; }
+.score td.n.lo { color: var(--focus); }
+.score ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; }
+@media (max-width: 1100px) { .stage { grid-template-columns: minmax(0, 1fr); justify-items: center; } .dev { width: 100%; } .score { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 430px) { .phone { width: 100%; max-width: 390px; } }
+
+/* ================= Shop (inside each frame) ================= */
+.shop { container: shop / inline-size; min-height: 100%; background: var(--s-bg); color: var(--s-ink); font: 14px/1.55 var(--body); -webkit-font-smoothing: antialiased; }
+.shop a { color: inherit; text-decoration: none; }
+.shop button { background: none; border: 0; padding: 0; }
+.shop img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s ease; }
+.shop img.in { opacity: 1; }
+.shop .wrapx { padding-inline: 16px; }
+.shop .h-disp { font-family: var(--display); font-weight: 400; letter-spacing: -.01em; text-wrap: balance; }
+.shop .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--s-muted); }
+.shop .money { font-variant-numeric: tabular-nums; font-weight: 600; }
+.shop .was { color: var(--s-muted); text-decoration: line-through; font-weight: 400; font-size: .86em; }
+.shop .sale { color: var(--s-sale); }
+.shop .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: var(--s-r); font-weight: 600; font-size: 14px; letter-spacing: .02em; transition: transform .12s ease, background-color .15s ease, box-shadow .15s ease; }
+.shop .btn:active { transform: scale(.98); }
+.shop .btn-buy { background: var(--s-buy); color: var(--s-on-buy); }
+.shop .btn-buy:hover { filter: brightness(.94); }
+.shop .btn-dark { background: var(--s-ink); color: var(--s-bg); }
+.shop .btn-line { border: 1px solid var(--s-ink); color: var(--s-ink); }
+.shop .btn-light { background: #fff; color: #1d1a19; }
+.shop .ico { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.shop .tap { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; position: relative; }
+
+/* Top bar */
+.shop .top { display: flex; align-items: center; justify-content: center; gap: 10px; height: 32px; font-size: 12px; font-weight: 500; letter-spacing: .04em; background: var(--s-top); color: var(--s-on-top); white-space: nowrap; overflow: hidden; }
+.shop .top b { font-weight: 700; }
+.shop .top .sep { opacity: .5; }
+.shop .top .more { display: none; }
+/* Header */
+.shop .hdr { position: sticky; top: 0; z-index: 10; background: var(--s-bg); border-bottom: 1px solid var(--s-rule); transition: background-color .25s ease, color .25s ease, border-color .25s ease; }
+.shop .hdr-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 56px; padding-inline: 6px; }
+.shop .logo { font: 500 21px/1 var(--display); letter-spacing: .32em; padding-left: .32em; text-align: center; min-height: 44px; display: grid; place-content: center; }
+.shop .logo small { display: none; }
+.shop .hdr .left, .shop .hdr .right { display: flex; align-items: center; }
+.shop .hdr .right { justify-content: flex-end; }
+.shop .badge { position: absolute; top: 7px; right: 5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--s-buy); color: var(--s-on-buy); font-size: 10px; font-weight: 700; display: grid; place-items: center; }
+.shop .badge.bump { animation: bump .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes bump { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.shop .search-m { margin: 0 16px 10px; height: 44px; border-radius: var(--s-r); background: var(--s-surface); display: flex; align-items: center; gap: 10px; padding: 0 14px; color: var(--s-muted); font-size: 14px; }
+.shop .nav { display: none; }
+.shop.hd-dai .hdr { background: var(--s-band); color: var(--s-on-band); border-color: transparent; }
+.shop.hd-dai .search-m { background: rgba(255,255,255,.12); color: inherit; opacity: .9; }
+.shop.hd-mo.on-home .hdr:not(.solid) { background: transparent; color: #fff; border-color: transparent; }
+.shop.hd-mo.on-home .hero { margin-top: -111px; }
+.shop.hd-mo.on-home .hero .ph::before { content: ""; position: absolute; inset: 0 0 auto; height: 190px; z-index: 1; background: linear-gradient(rgba(0,0,0,.5), rgba(0,0,0,0)); pointer-events: none; }
+.shop.hd-mo.on-home .hdr:not(.solid) .search-m { background: rgba(255,255,255,.18); color: #fff; }
+.shop.hd-mo.on-home .hdr:not(.solid) .badge { background: #fff; color: #1d1a19; }
+
+/* Home */
+.shop .hero { position: relative; color: #fff; overflow: hidden; }
+.shop .hero .ph { aspect-ratio: 4 / 5; position: relative; background: var(--s-surface); }
+.shop .hero .ph::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.55)); }
+.shop .hero .txt { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 20px 20px 24px; display: grid; gap: 10px; }
+.shop .hero .txt .eyebrow { color: rgba(255,255,255,.85); }
+.shop .hero h2 { font-size: 34px; line-height: 1.08; margin: 0; }
+.shop .hero h2 em { font-style: italic; }
+.shop .hero p { margin: 0; font-size: 14px; max-width: 34ch; color: rgba(255,255,255,.9); }
+.shop .hero .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.shop .hero .extra { display: none; }
+.shop .offer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--s-soft); color: var(--s-ink); font-size: 13px; }
+.shop .offer b { color: var(--s-sale); }
+.shop .offer .cd { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.shop .sec { padding-block: 32px 8px; }
+.shop .sec-h { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.shop .sec-h h3 { font-size: 26px; line-height: 1.15; margin: 4px 0 0; }
+.shop .sec-h a { font-size: 13px; font-weight: 600; border-bottom: 1px solid currentColor; white-space: nowrap; padding-block: 12px 2px; }
+.shop .cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.shop .cat { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--s-r); background: var(--s-surface); }
+.shop .cat img { transition: opacity .35s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+.shop .cat:hover img { transform: scale(1.04); }
+.shop .cat span { position: absolute; left: 10px; bottom: 10px; background: rgba(255,255,255,.92); color: #1d1a19; padding: 7px 12px; font-size: 13px; font-weight: 600; border-radius: var(--s-r); }
+.shop .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.shop .chip { flex: none; height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--s-rule); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; transition: background-color .15s, border-color .15s, color .15s; }
+.shop .chip[aria-pressed="true"] { background: var(--s-ink); color: var(--s-bg); border-color: var(--s-ink); }
+.shop .rail { display: grid; grid-auto-flow: column; grid-auto-columns: 46%; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-inline: 16px; margin-inline: -16px; scroll-padding-inline: 16px; }
+.shop .rail > * { scroll-snap-align: start; }
+.shop .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 10px; }
+.shop .look { display: grid; gap: 14px; }
+.shop .look .tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.shop .look .main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.shop .look .photo { aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--s-r); background: var(--s-surface); }
+.shop .look .items { display: grid; gap: 10px; }
+.shop .look .it { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--s-rule); }
+.shop .look .it .th { aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--s-r); background: var(--s-surface); }
+.shop .look .it b { font-weight: 500; font-size: 13.5px; display: block; }
+.shop .trust { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--s-rule); border-block: 1px solid var(--s-rule); margin-top: 32px; }
+.shop .trust div { background: var(--s-bg); padding: 16px; display: grid; gap: 4px; font-size: 12.5px; color: var(--s-muted); }
+.shop .trust b { color: var(--s-ink); font-size: 13.5px; font-weight: 600; }
+.shop .split { display: grid; grid-template-columns: minmax(0, 1fr); background: var(--s-surface); }
+.shop .split .copy { padding: 22px 16px; display: grid; gap: 10px; align-content: center; }
+.shop .split .copy h2 { margin: 0; font-size: 30px; line-height: 1.1; }
+.shop .split .pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 0 16px 16px; }
+.shop .split .pics > div { aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--s-r); position: relative; background: var(--s-bg); }
+.shop .split .pics .tagp { position: absolute; left: 8px; bottom: 8px; background: #fff; color: #1d1a19; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: var(--s-r); }
+.shop .news { margin-top: 32px; padding: 28px 16px; background: var(--s-surface); display: grid; gap: 10px; }
+.shop .news h3 { margin: 0; font-size: 22px; }
+.shop .news .f { display: flex; gap: 8px; }
+.shop .news .f span { flex: 1; height: 48px; border: 1px solid var(--s-rule); border-radius: var(--s-r); background: var(--s-bg); display: flex; align-items: center; padding: 0 14px; color: var(--s-muted); font-size: 14px; }
+.shop .foot { padding: 28px 16px 120px; font-size: 12.5px; color: var(--s-muted); display: grid; gap: 6px; border-top: 1px solid var(--s-rule); margin-top: 0; }
+.shop .foot .logo { text-align: left; padding: 0; margin-bottom: 6px; color: var(--s-ink); }
+
+/* Product card */
+.shop .pc { display: grid; gap: 8px; min-width: 0; }
+.shop .pc .im { position: relative; aspect-ratio: 3 / 4; overflow: hidden; background: var(--s-surface); border-radius: var(--s-r); }
+.shop .pc .im img { position: absolute; inset: 0; }
+.shop .pc .im .alt { opacity: 0; transition: opacity .35s ease; }
+.shop .pc:hover .im .alt.in { opacity: 1; }
+.shop .pc .tagd { position: absolute; left: 8px; top: 8px; z-index: 2; background: var(--s-sale); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: var(--s-r); }
+.shop .pc .tagn { position: absolute; left: 8px; top: 8px; z-index: 2; background: rgba(255,255,255,.92); color: #1d1a19; font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: var(--s-r); }
+.shop .pc .heart { position: absolute; right: 2px; top: 2px; z-index: 2; color: #1d1a19; }
+.shop .pc .heart .ico { width: 20px; height: 20px; padding: 0; }
+.shop .pc .heart span { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,.9); display: grid; place-items: center; transition: transform .15s; }
+.shop .pc .heart:active span { transform: scale(.88); }
+.shop .pc .heart.on .ico { fill: var(--s-sale); stroke: var(--s-sale); }
+.shop .pc .quick { position: absolute; right: 2px; bottom: 2px; z-index: 2; color: #1d1a19; }
+.shop .pc .quick span { width: 36px; height: 36px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.shop .pc .nm { font-size: 14px; line-height: 1.4; padding-block: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shop .pc .pr { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+.shop .pc .sw { display: flex; gap: 5px; align-items: center; font-size: 12px; color: var(--s-muted); }
+.shop .pc .sw i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--s-rule); }
+.shop.card-gon .pc .sw, .shop.card-gon .pc .quick { display: none; }
+.shop.card-gon .pc .tagd { background: rgba(255,255,255,.92); color: var(--s-sale); }
+
+/* List */
+.shop .list-h { padding: 16px 16px 6px; display: grid; gap: 2px; }
+.shop .list-h h1 { font-size: 26px; margin: 0; line-height: 1.15; }
+.shop .list-h p { margin: 0; color: var(--s-muted); font-size: 13px; }
+.shop .fbar { position: sticky; top: 56px; z-index: 5; background: var(--s-bg); padding: 8px 16px 10px; display: grid; gap: 8px; border-bottom: 1px solid var(--s-rule); }
+.shop .fbar .tools { display: flex; justify-content: space-between; align-items: center; gap: 24px; font-size: 13px; }
+.shop .fbar .tools button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; }
+.shop .list-grid { padding: 16px 16px 120px; }
+.shop .sk { position: relative; overflow: hidden; background: var(--s-surface); border-radius: var(--s-r); }
+.shop .sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: shimmer 1.1s infinite; }
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+/* Product */
+.shop .gal { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; background: var(--s-surface); }
+.shop .gal > div { aspect-ratio: 3 / 4; scroll-snap-align: start; position: relative; }
+.shop .gal-dots { display: flex; gap: 6px; justify-content: center; padding: 10px 0 0; }
+.shop .gal-dots i { width: 6px; height: 6px; border-radius: 999px; background: var(--s-rule); transition: width .2s, background-color .2s; }
+.shop .gal-dots i.on { width: 18px; background: var(--s-ink); }
+.shop .pinfo { padding: 16px 16px 0; display: grid; gap: 14px; }
+.shop .pinfo h1 { font-size: 24px; line-height: 1.2; margin: 0; }
+.shop .pinfo .price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 20px; }
+.shop .pinfo .pct { font-size: 12px; font-weight: 700; color: var(--s-sale); background: var(--s-soft); padding: 3px 8px; border-radius: var(--s-r); }
+.shop .pinfo .ends { font-size: 12.5px; color: var(--s-muted); }
+.shop .opt-h { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.shop .opt-h b { font-weight: 600; }
+.shop .opt-h a { font-size: 13px; border-bottom: 1px solid currentColor; padding-block: 12px 0; }
+.shop .colors { display: flex; gap: 8px; }
+.shop .colors button { width: 56px; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--s-r); border: 1px solid var(--s-rule); padding: 0; transition: border-color .15s; }
+.shop .colors button[aria-pressed="true"] { border: 2px solid var(--s-ink); }
+.shop .sizes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.shop .sizes button { height: 48px; border: 1px solid var(--s-rule); border-radius: var(--s-r); font-weight: 600; transition: background-color .15s, color .15s, border-color .15s; }
+.shop .sizes button[aria-pressed="true"] { background: var(--s-ink); color: var(--s-bg); border-color: var(--s-ink); }
+.shop .sizes.shake { animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.shop .hint { font-size: 12.5px; color: var(--s-sale); min-height: 18px; }
+.shop .buyrow { display: none; gap: 10px; }
+.shop .perks { display: grid; gap: 10px; padding: 14px 0; border-block: 1px solid var(--s-rule); font-size: 13px; }
+.shop .perks div { display: flex; gap: 10px; align-items: flex-start; }
+.shop .acc { border-bottom: 1px solid var(--s-rule); }
+.shop .acc summary { list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 52px; font-weight: 600; font-size: 14px; cursor: pointer; }
+.shop .acc summary::-webkit-details-marker { display: none; }
+.shop .acc p { margin: 0 0 14px; font-size: 13.5px; color: var(--s-muted); }
+.shop .dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 12; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; padding: 10px 12px calc(10px + var(--home-ind, 0px)); background: var(--s-bg); border-top: 1px solid var(--s-rule); box-shadow: 0 -8px 20px -16px rgba(0,0,0,.3); }
+.shop .dock .chat { min-height: 48px; border: 1px solid var(--s-rule); border-radius: var(--s-r); display: grid; place-items: center; }
+
+/* Cart & checkout */
+.shop .steps { display: flex; gap: 6px; padding: 12px 16px; font-size: 12px; color: var(--s-muted); border-bottom: 1px solid var(--s-rule); }
+.shop .steps b { color: var(--s-ink); }
+.shop .page-h { padding: 18px 16px 4px; }
+.shop .page-h h1 { margin: 0; font-size: 26px; }
+.shop .ship { margin: 12px 16px; padding: 12px 14px; background: var(--s-surface); border-radius: var(--s-r); font-size: 13px; display: grid; gap: 8px; }
+.shop .ship .b { height: 4px; background: var(--s-rule); border-radius: 999px; overflow: hidden; }
+.shop .ship .b i { display: block; height: 100%; background: var(--s-ok); border-radius: 999px; transition: width .5s cubic-bezier(.2,.8,.2,1); }
+.shop .ship.ok { color: var(--s-ok); font-weight: 600; }
+.shop .line { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--s-rule); }
+.shop .line .th { aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--s-r); background: var(--s-surface); }
+.shop .line .nm { font-size: 13.5px; font-weight: 500; }
+.shop .line .meta { font-size: 12.5px; color: var(--s-muted); }
+.shop .line .row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.shop .qty { display: inline-flex; align-items: center; border: 1px solid var(--s-rule); border-radius: var(--s-r); }
+.shop .qty span { min-width: 30px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.shop .sum { margin: 16px; padding: 16px; background: var(--s-surface); border-radius: var(--s-r); display: grid; gap: 10px; font-size: 13.5px; }
+.shop .sum .lp { display: flex; justify-content: space-between; gap: 10px; }
+.shop .sum .lp span:first-child { color: var(--s-muted); }
+.shop .sum .tot { border-top: 1px solid var(--s-rule); padding-top: 10px; font-size: 16px; }
+.shop .sum .tot span:first-child { color: var(--s-ink); font-weight: 600; }
+.shop .sum .save { justify-self: end; font-size: 12.5px; color: var(--s-sale); font-weight: 600; }
+.shop .form { padding: 8px 16px 0; display: grid; gap: 14px; }
+.shop .form h2 { font-size: 16px; margin: 10px 0 0; display: flex; gap: 8px; align-items: center; }
+.shop .form h2 i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; background: var(--s-ink); color: var(--s-bg); font-size: 11px; display: grid; place-items: center; }
+.shop .fld { display: grid; gap: 6px; font-size: 13px; font-weight: 500; }
+.shop .fld span.in { height: 48px; border: 1px solid var(--s-rule); border-radius: var(--s-r); display: flex; align-items: center; padding: 0 14px; color: var(--s-muted); font-size: 16px; font-weight: 400; background: var(--s-bg); }
+.shop .fld span.in.done { color: var(--s-ink); }
+.shop .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.shop .radio { display: flex; justify-content: space-between; align-items: center; min-height: 56px; padding: 0 14px; border: 1px solid var(--s-rule); border-radius: var(--s-r); font-size: 13.5px; }
+.shop .radio.on { border: 2px solid var(--s-ink); }
+.shop .co-foot { padding: 16px 16px 120px; display: grid; gap: 10px; }
+.shop .fine { font-size: 12px; color: var(--s-muted); text-align: center; }
+
+/* Phone chrome: tab bar, chat, toast; they sit in a transparent layer over the scrolling page. */
+.shop.layer { position: absolute; inset: 0; min-height: 0; background: transparent; pointer-events: none; z-index: 5; }
+.shop.layer > * { pointer-events: auto; }
+.shop.layer > .toast:not(.show) { pointer-events: none; }
+.shop-tabs { position: absolute; left: 0; right: 0; bottom: 0; z-index: 11; display: grid; grid-template-columns: repeat(4, 1fr); height: 64px; background: var(--s-bg); border-top: 1px solid var(--s-rule); color: var(--s-muted); font-size: 12px; font-family: var(--body); }
+.shop-tabs button { display: grid; place-items: center; align-content: center; gap: 2px; background: none; border: 0; color: inherit; }
+.shop-tabs button.on { color: var(--s-ink); font-weight: 600; }
+.shop-tabs .ico { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+.chatfab { position: absolute; right: 14px; bottom: 78px; z-index: 11; width: 44px; height: 44px; border-radius: 50%; background: var(--s-bg); color: var(--s-ink); border: 1px solid var(--s-rule); display: grid; place-items: center; box-shadow: 0 6px 16px -8px rgba(0,0,0,.35); }
+.chatfab .ico { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+.toast { position: absolute; left: 12px; right: 12px; top: 66px; z-index: 14; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px; background: var(--s-bg); color: var(--s-ink); border: 1px solid var(--s-rule); border-radius: 8px; box-shadow: 0 16px 32px -20px rgba(0,0,0,.45); font: 13px/1.4 var(--body); transform: translateY(-12px); opacity: 0; transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .2s; pointer-events: none; }
+.toast.show { transform: none; opacity: 1; pointer-events: auto; }
+.toast .th { aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--s-r); }
+.toast .th img { width: 100%; height: 100%; object-fit: cover; }
+.toast a { font-weight: 600; border-bottom: 1px solid currentColor; color: inherit; text-decoration: none; }
+
+/* ---------- Laptop layout (container ≥ 760px) ---------- */
+@container shop (min-width: 760px) {
+  .shop .wrapx { padding-inline: 48px; max-width: 1280px; margin-inline: auto; }
+  .shop .top .more { display: inline; }
+  .shop .hdr-row { grid-template-columns: 1fr auto 1fr; height: 72px; padding-inline: 40px; }
+  .shop .hdr .left .menu-b { display: none; }
+  .shop .hdr .left .search-d { display: flex; }
+  .shop .logo { font-size: 26px; }
+  .shop .logo small { display: block; font: italic 400 9.5px/1 var(--display); letter-spacing: .3em; margin-top: 6px; opacity: .75; }
+  .shop .search-m { display: none; }
+  .shop .nav { display: flex; justify-content: center; gap: 36px; height: 46px; align-items: center; font-size: 12.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; border-top: 1px solid var(--s-rule); }
+  .shop .nav a { padding-block: 13px 11px; border-bottom: 2px solid transparent; transition: border-color .15s, color .15s; }
+  .shop .nav a:hover, .shop .nav a.on { border-bottom-color: var(--s-sale); }
+  .shop .nav a.salelink { color: var(--s-sale); }
+  .shop.hd-dai .nav { background: var(--s-band); color: var(--s-on-band); border-top-color: transparent; }
+  .shop.hd-dai .hdr { background: var(--s-bg); color: var(--s-ink); border-color: var(--s-rule); }
+  .shop.hd-dai .nav a:hover, .shop.hd-dai .nav a.on { border-bottom-color: var(--s-on-band); }
+  .shop.hd-dai .nav a.salelink { color: var(--s-on-band); }
+  .shop.hd-mo.on-home .hdr:not(.solid) .nav { border-top-color: rgba(255,255,255,.25); }
+  .shop.hd-mo.on-home .hero { margin-top: -119px; }
+  .shop .hero .ph { aspect-ratio: auto; height: 600px; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 0; }
+  .shop .hero .ph > div { position: relative; overflow: hidden; }
+  .shop .hero .ph::after { background: linear-gradient(90deg, rgba(0,0,0,.5), rgba(0,0,0,0) 55%); }
+  .shop .hero .txt { top: 0; bottom: 0; right: auto; width: 520px; align-content: center; padding: 0 0 0 64px; gap: 14px; }
+  .shop .hero h2 { font-size: 56px; }
+  .shop .hero p { font-size: 16px; }
+  .shop .hero .extra { display: block; }
+  .shop .offer { justify-content: center; gap: 28px; font-size: 14px; }
+  .shop .sec { padding-block: 64px 8px; }
+  .shop .sec-h h3 { font-size: 34px; }
+  .shop .cats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .shop .rail { grid-auto-columns: calc((100% - 60px) / 5); gap: 15px; margin-inline: 0; padding-inline: 0; }
+  .shop .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px 16px; }
+  .shop .look .main { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+  .shop .look .photo { aspect-ratio: 4 / 5; }
+  .shop .trust { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 64px; }
+  .shop .trust div { padding: 22px 28px; }
+  .shop .split { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); min-height: 520px; }
+  .shop .split .copy { padding: 0 48px 0 64px; gap: 14px; }
+  .shop .split .copy h2 { font-size: 48px; }
+  .shop .split .pics { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 28px 28px 28px 0; align-content: center; }
+  .shop .news { margin-top: 64px; padding: 48px; grid-template-columns: 1fr 1fr; align-items: center; }
+  .shop .foot { padding: 40px 48px 48px; grid-template-columns: 2fr 1fr 1fr 1fr; }
+  .shop .list-h { padding: 32px 48px 8px; max-width: 1280px; margin: 0 auto; }
+  .shop .list-h h1 { font-size: 36px; }
+  .shop .fbar { top: 118px; padding: 10px 48px 12px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .shop .list-grid { padding: 24px 48px 64px; max-width: 1280px; margin: 0 auto; }
+  .shop .pwrap { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 56px; padding: 24px 48px 64px; max-width: 1280px; margin: 0 auto; align-items: start; }
+  .shop .gal { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr 1fr; gap: 8px; overflow: visible; background: none; }
+  .shop .gal > div { border-radius: var(--s-r); overflow: hidden; background: var(--s-surface); }
+  .shop .gal-dots { display: none; }
+  .shop .pinfo { position: sticky; top: 140px; padding: 0; }
+  .shop .pinfo h1 { font-size: 30px; }
+  .shop .buyrow { display: grid; grid-template-columns: minmax(0, 1fr) 52px; }
+  .shop .dock { display: none; }
+  .shop .cwrap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 48px; padding: 0 48px 64px; max-width: 1280px; margin: 0 auto; align-items: start; }
+  .shop .page-h { padding: 32px 48px 4px; max-width: 1280px; margin: 0 auto; }
+  .shop .page-h h1 { font-size: 36px; }
+  .shop .steps { padding: 14px 48px; justify-content: center; gap: 18px; }
+  .shop .ship, .shop .line { margin-inline: 0; padding-inline: 0; }
+  .shop .sum { position: sticky; top: 140px; margin: 12px 0 0; padding: 24px; }
+  .shop .form { padding: 8px 0 0; }
+  .shop .co-foot { padding: 16px 0 0; }
+}
+.shop .hdr .left .search-d { display: none; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: var(--s-r); background: var(--s-surface); color: var(--s-muted); font-size: 13px; width: 260px; }
+.shop.hd-dai .hdr .left .search-d { background: var(--s-surface); }
+@media (prefers-reduced-motion: reduce) { .shop *, .toast { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="lab">
+  <header class="lab-head">
+    <div>
+      <h1>ELIMAZ · phòng thử thiết kế</h1>
+      <p>Sản phẩm, ảnh và giá thật lấy từ elimaz.com.vn ngày 2/11. Chọn một phương án có sẵn hoặc tự phối từng phần, rồi bấm thử ngay trong hai khung: thêm giỏ, chọn size, lọc danh mục, vào giỏ hàng và đặt hàng. Web thật chưa đổi gì.</p>
+    </div>
+  </header>
+  <div class="presets" id="presets" role="group" aria-label="Phương án có sẵn"></div>
+  <div class="controls" id="controls" role="toolbar" aria-label="Tự phối"></div>
+  <div class="stage" id="stage">
+    <div class="dev" id="dev-phone"><div class="cap"><span>Điện thoại · 390 px</span><span id="cap-screen"></span></div><div class="phone"><div class="screen" data-frame="phone"></div></div></div>
+    <div class="dev" id="dev-laptop"><div class="cap"><span>Laptop · 1280 px (thu nhỏ cho vừa)</span></div><div class="laptop-outer"><div class="laptop-fit"><div class="laptop"><div class="screen" data-frame="laptop"></div></div></div></div></div>
+  </div>
+  <section class="score">
+    <div class="card"><h2 id="sc-title">Tự chấm</h2><p class="sub">Điểm là đánh giá của tôi cho hướng thiết kế này theo 8 tiêu chí của anh, so với web hiện tại. Tốc độ thật chỉ đo được sau khi làm vào code.</p><table id="sc-table"></table></div>
+    <div class="card"><h2>Khác gì web hiện tại</h2><p class="sub">Những thay đổi chính trong phương án đang xem.</p><ul id="sc-diff"></ul></div>
+  </section>
+</div>
+
+<script>
+const ICON = {
+  search: '<path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.3-4.3"/>',
+  bag: '<path d="M6 7h12l1 14H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
+  heart: '<path d="M12 20s-7-4.4-9-9a4.6 4.6 0 0 1 8-4l1 1 1-1a4.6 4.6 0 0 1 8 4c-2 4.6-9 9-9 9Z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z"/>',
+  grid: '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>', check: '<path d="m5 12 5 5 9-10"/>', shield: '<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6l-7-3Z"/>', cash: '<rect x="3" y="6" width="18" height="12" rx="1"/><circle cx="12" cy="12" r="3"/>',
+  quickbag: '<path d="M6 7h12l1 14H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0M12 11v6M9 14h6"/>',
+};
+const ico = (n, cls = "ico") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+
+const PALETTES = {
+  "thanh-lich": { name: "Trắng thanh lịch", bg: "#ffffff", surface: "#f5f2ef", rule: "#e8e2dc", ink: "#2b2624", muted: "#6e6560", band: "#2b2624", onBand: "#ffffff", buy: "#c0392b", onBuy: "#ffffff", sale: "#c0392b", soft: "#fcf2ef", top: "#f5f2ef", onTop: "#2b2624", ok: "#3e6252", r: "2px" },
+  "navy": { name: "Navy công sở", bg: "#ffffff", surface: "#f3f4f6", rule: "#e3e6ea", ink: "#1c2333", muted: "#5b6475", band: "#1f2b45", onBand: "#ffffff", buy: "#c0392b", onBuy: "#ffffff", sale: "#c0392b", soft: "#fbefed", top: "#1f2b45", onTop: "#ffffff", ok: "#2f6650", r: "4px" },
+  "boutique": { name: "Boutique ấm", bg: "#fffdfa", surface: "#f3ede6", rule: "#e4d9cd", ink: "#2a231e", muted: "#6d6157", band: "#6b5a4c", onBand: "#ffffff", buy: "#b23a2c", onBuy: "#ffffff", sale: "#b23a2c", soft: "#f8ece6", top: "#6b5a4c", onTop: "#ffffff", ok: "#4a6650", r: "6px" },
+  "hong-phan": { name: "Hồng phấn", bg: "#fffcfb", surface: "#f8f0ee", rule: "#eddfdb", ink: "#2d2427", muted: "#73656a", band: "#6e5a60", onBand: "#ffffff", buy: "#c0392b", onBuy: "#ffffff", sale: "#c0392b", soft: "#fbe6e2", top: "#f8e3df", onTop: "#2d2427", ok: "#3e6252", r: "10px" },
+  "don-sac": { name: "Đơn sắc cao cấp", bg: "#ffffff", surface: "#f4f4f2", rule: "#e6e6e3", ink: "#141414", muted: "#666660", band: "#141414", onBand: "#ffffff", buy: "#141414", onBuy: "#ffffff", sale: "#c0392b", soft: "#f6efee", top: "#141414", onTop: "#ffffff", ok: "#3e6252", r: "0px" },
+  "hien-tai": { name: "Như web hiện tại", bg: "#ffffff", surface: "#f5f2ef", rule: "#e8e2dc", ink: "#2b2624", muted: "#6e6560", band: "#58504d", onBand: "#ffffff", buy: "#c0392b", onBuy: "#ffffff", sale: "#c0392b", soft: "#fcf2ef", top: "#c0392b", onTop: "#ffffff", ok: "#3e6252", r: "3px" },
+};
+const OPTS = {
+  palette: [["thanh-lich", "Trắng thanh lịch"], ["navy", "Navy"], ["boutique", "Boutique ấm"], ["hong-phan", "Hồng phấn"], ["don-sac", "Đơn sắc"], ["hien-tai", "Như hiện tại"]],
+  header: [["trang", "Trắng chữ đậm"], ["dai", "Dải màu"], ["mo", "Trong suốt trên ảnh"]],
+  home: [["bien-tap", "Biên tập"], ["mua-nhanh", "Mua nhanh"], ["bo-phoi", "Bộ phối trước"]],
+  card: [["gon", "Thẻ gọn"], ["day-du", "Thẻ đầy đủ"]],
+  copy: [["thuong-hieu", "Thương hiệu"], ["uu-dai", "Ưu đãi"]],
+  names: [["gon", "Tên gọn"], ["day-du", "Tên đầy đủ"]],
+  screen: [["home", "Trang chủ"], ["list", "Danh sách"], ["product", "Sản phẩm"], ["cart", "Giỏ hàng"], ["checkout", "Đặt hàng"]],
+  device: [["ca-hai", "Cả hai"], ["phone", "Điện thoại"], ["laptop", "Laptop"]],
+};
+const LABEL = { palette: "Màu", header: "Header", home: "Trang chủ", card: "Thẻ", copy: "Nội dung", names: "Tên", screen: "Màn", device: "Xem" };
+const PRESETS = [
+  { id: "p1", name: "Thanh lịch tối giản", rec: true, note: "Header trắng, ảnh người mẫu dẫn dắt, đỏ chỉ cho giá và nút mua.", set: { palette: "thanh-lich", header: "trang", home: "bien-tap", card: "gon", copy: "thuong-hieu", names: "gon" } },
+  { id: "p2", name: "Navy công sở", note: "Dải menu navy nổi bật, trang chủ ưu tiên ưu đãi và mua nhanh.", set: { palette: "navy", header: "dai", home: "mua-nhanh", card: "day-du", copy: "uu-dai", names: "gon" } },
+  { id: "p3", name: "Boutique ấm", note: "Tông be cát, nâu mocha, mở đầu bằng bộ phối theo dịp.", set: { palette: "boutique", header: "trang", home: "bo-phoi", card: "gon", copy: "thuong-hieu", names: "gon" } },
+  { id: "p4", name: "Hồng phấn nữ tính", note: "Bo góc mềm, khối hồng nhạt, thẻ có chấm màu và nút thêm nhanh.", set: { palette: "hong-phan", header: "trang", home: "bien-tap", card: "day-du", copy: "thuong-hieu", names: "gon" } },
+  { id: "p5", name: "Đơn sắc cao cấp", note: "Đen trắng kiểu COS, header nằm trên ảnh, nút mua đen, chỉ giá giảm màu đỏ.", set: { palette: "don-sac", header: "mo", home: "bien-tap", card: "gon", copy: "thuong-hieu", names: "gon" } },
+  { id: "p0", name: "Như web hiện tại", note: "Để so sánh: thanh đỏ, dải nâu xám, banner đỏ, tên dài.", set: { palette: "hien-tai", header: "dai", home: "mua-nhanh", card: "day-du", copy: "uu-dai", names: "day-du" } },
+];
+const SCORES = {
+  p1: [9, 9, 9, 9, 9, 9, 9, 9], p2: [8, 8, 8, 9, 9, 9, 9, 9], p3: [9, 9, 8, 8, 9, 9, 9, 8], p4: [8, 8, 8, 9, 9, 9, 9, 9], p5: [9, 9, 9, 8, 9, 9, 9, 8], p0: [6, 6, 6, 7, 8, 6, 5.5, 6.5],
+};
+const CRIT = ["Ấn tượng 3–5 giây đầu", "Đẹp có chủ đích", "Điểm nhấn đúng chỗ", "Dễ dùng không cần nghĩ", "Nhanh và mượt", "Cảm giác khi thao tác", "Nhất quán", "Điện thoại"];
+const DIFF = {
+  p1: ["Thanh trên cùng nhạt, chỉ còn cam kết; không còn ba mảng đậm chồng nhau.", "Header trắng, menu chữ đậm, mục giảm giá có màu đỏ riêng.", "Banner là ảnh người mẫu thật của shop, chữ đặt lên ảnh, một nút.", "Danh mục bằng ảnh, khối Mới về trượt ngang, khối Bộ phối, dải cam kết, nhận tin.", "Thẻ gọn: ảnh 3:4, tên ngắn, giá; rê chuột đổi ảnh người mẫu; tim 44 px.", "Danh sách: sản phẩm hiện ngay màn đầu, thanh lọc dính khi cuộn.", "Sản phẩm: ảnh vuốt toàn màn, size ô 48 px, 1 thanh mua dính đáy có nút chat.", "Mọi vùng bấm ≥ 44 px, chữ ≥ 12 px, một kiểu bo góc 2 px."],
+  p2: ["Thanh trên và dải menu cùng màu navy, tách rõ khỏi nội dung.", "Trang chủ mở bằng khối ưu đãi có đếm ngược và 2 ảnh sản phẩm.", "Thẻ đầy đủ: chấm màu, nút thêm nhanh.", "Nội dung thiên về khuyến mãi."],
+  p3: ["Nền ngà rất nhạt, khối be cát, nâu mocha cho dải trên.", "Trang chủ mở bằng khối Hôm nay mặc gì? với ảnh người mẫu và món trong bộ.", "Bo góc 6 px mềm hơn, đỏ gạch trầm."],
+  p4: ["Nền và khối hồng phấn, thanh trên hồng nhạt chữ đậm.", "Bo góc 10 px, thẻ có chấm màu và nút thêm nhanh."],
+  p5: ["Header trong suốt nằm trên ảnh ở trang chủ, chuyển trắng khi cuộn.", "Nút mua đen, chỉ giá giảm màu đỏ; góc vuông."],
+  p0: ["Bản dựng lại gần giống web đang chạy để so sánh."],
+};
+
+const state = { palette: "thanh-lich", header: "trang", home: "bien-tap", card: "gon", copy: "thuong-hieu", names: "gon", screen: "home", device: "ca-hai", preset: "p1", cat: "Tất cả", pid: 3, color: 0, size: null, liked: new Set([1]), cart: [{ id: 3, size: "M", q: 1 }, { id: 9, size: "S", q: 1 }], gal: { phone: 0 }, loading: false };
+try { const s = JSON.parse(localStorage.getItem("elimaz-lab") || "{}"); for (const k of ["palette", "header", "home", "card", "copy", "names", "screen", "device", "preset"]) if (s[k]) state[k] = s[k]; } catch {}
+let P = [];
+const $ = (s, el = document) => el.querySelector(s);
+const vnd = n => n.toLocaleString("vi-VN") + " ₫";
+const nameOf = p => state.names === "gon" ? p.short : p.name;
+const img = (src, alt = "", cls = "") => `<img src="img/${src}" alt="${alt.replace(/"/g, "&quot;")}" class="${cls}" loading="lazy" decoding="async" onload="this.classList.add('in')">`;
+const priceOf = p => p.sale ? `<span class="money sale">${vnd(p.sale)}</span> <span class="was">${vnd(p.price)}</span>` : `<span class="money">${vnd(p.price)}</span>`;
+const pct = p => p.sale ? Math.round((1 - p.sale / p.price) * 100) : 0;
+const COLORS = { "XÁM": "#9a9a9a", "HỒNG": "#e8a6b4", "XANH LAVY": "#1f2b45", "XANH NAVY": "#1f2b45", "ĐEN": "#141414", "TRẮNG": "#f7f7f5", "KEM": "#efe6d6", "NÂU": "#7a4b33", "NUDE": "#ead7c6", "VÀNG": "#e8c34a", "CAM": "#e6a26e" };
+const swatch = c => COLORS[c.toUpperCase()] || (/HỒNG/i.test(c) ? "#e8a6b4" : /XANH/i.test(c) ? "#3b5a8a" : /ĐỎ/i.test(c) ? "#b3362b" : /TRẮNG/i.test(c) ? "#f7f7f5" : "#c9c2bb");
+
+function card(p, rail = false) {
+  const alt = p.imgs[p.model] && p.model !== 0 ? img(p.imgs[p.model], nameOf(p) + " người mẫu", "alt") : "";
+  const badge = p.sale ? `<span class="tagd">−${pct(p)}%</span>` : (p.id % 5 === 0 ? `<span class="tagn">Mới</span>` : "");
+  return `<article class="pc">
+    <div class="im"><a href="#" data-go="product:${p.id}" aria-label="${nameOf(p)}">${img(p.imgs[0], nameOf(p))}${alt}</a>${badge}
+      <button class="heart tap ${state.liked.has(p.id) ? "on" : ""}" data-like="${p.id}" aria-label="Yêu thích ${nameOf(p)}" aria-pressed="${state.liked.has(p.id)}"><span>${ico("heart")}</span></button>
+      <button class="quick tap" data-quick="${p.id}" aria-label="Thêm nhanh ${nameOf(p)}"><span>${ico("quickbag")}</span></button></div>
+    <a href="#" data-go="product:${p.id}" class="nm">${nameOf(p)}</a>
+    <div class="pr">${priceOf(p)}</div>
+    <div class="sw">${p.colors.slice(0, 4).map(c => `<i style="background:${swatch(c)}"></i>`).join("")}<span>${p.colors.length > 1 ? p.colors.length + " màu" : ""}</span></div>
+  </article>`;
+}
+function topbar() {
+  const pal = PALETTES[state.palette];
+  const sale = state.copy === "uu-dai";
+  return `<div class="top">${sale ? `<b>Giảm đến 35%</b><span class="sep">·</span><span>Set bộ công sở đến 20/11</span>` : `<span>Miễn phí giao từ 498.000 ₫</span>`}<span class="sep more">·</span><span class="more">Đổi size 7 ngày</span><span class="sep more">·</span><span class="more">Kiểm hàng khi nhận</span></div>`;
+}
+function header(frame) {
+  const n = state.cart.reduce((a, l) => a + l.q, 0);
+  const nav = [["Mới về", "Tất cả"], ["Set bộ", "Set Bộ"], ["Sơ mi", "Sơ mi nữ"], ["Đầm", "Đầm công sở nữ"], ["Quần", "Quần dài nữ"], ["Chân váy", "Chân váy nữ"], ["Đẹp ở nhà", "Đẹp ở nhà"]];
+  return `<header class="hdr" data-hdr>
+    <div class="hdr-row">
+      <div class="left"><button class="tap menu-b" aria-label="Mở danh mục" data-go="list:Tất cả">${ico("menu")}</button><span class="search-d">${ico("search", "ico")}<span>Tìm sơ mi, set bộ, đầm…</span></span></div>
+      <a href="#" class="logo" data-go="home">ELIMAZ<small>Feel free to buy</small></a>
+      <div class="right"><button class="tap" aria-label="Yêu thích">${ico("heart")}</button><button class="tap" aria-label="Giỏ hàng, ${n} món" data-go="cart">${ico("bag")}<span class="badge" data-badge>${n}</span></button></div>
+    </div>
+    ${state.screen === "home" || state.screen === "list" ? `<div class="search-m">${ico("search")}<span>Tìm sơ mi, set bộ, đầm…</span></div>` : ""}
+    <nav class="nav" aria-label="Danh mục">${nav.map(([t, c]) => `<a href="#" data-go="list:${c}" class="${state.screen === "list" && state.cat === c ? "on" : ""}">${t}</a>`).join("")}<a href="#" class="salelink" data-go="list:Tất cả">Ưu đãi</a></nav>
+  </header>`;
+}
+function homeView() {
+  const brand = state.copy === "thuong-hieu";
+  const heroImgs = [[8, 2], [3, 1], [0, 2]];
+  const hero = `<section class="hero"><div class="ph">${heroImgs.map(([i, j], k) => `<div ${k ? 'class="extra"' : ""}>${img(P[i].imgs[j], "Người mẫu mặc " + P[i].short)}</div>`).join("")}</div>
+      <div class="txt"><span class="eyebrow">${brand ? "Bộ sưu tập thu 2026" : "Ưu đãi có hạn · đến 20/11"}</span>
+        <h2 class="h-disp">${brand ? "Chỉn chu cả ngày, <em>thoải mái</em> từng bước" : "Set bộ công sở <em>giảm đến 30%</em>"}</h2>
+        <p>${brand ? "Set bộ, sơ mi và đầm công sở may từ chất liệu Ý, Nhật. Đổi size trong 7 ngày." : "Hơn 30 mẫu set bộ, sơ mi lụa. Miễn phí giao từ 498.000 ₫, kiểm hàng khi nhận."}</p>
+        <div class="row"><a href="#" class="btn btn-light" data-go="list:Set Bộ">${brand ? "Xem bộ sưu tập" : "Mua ngay"}</a>${brand ? `<a href="#" class="btn" style="color:#fff;border:1px solid rgba(255,255,255,.7)" data-go="list:Tất cả">Ưu đãi −30%</a>` : ""}</div></div></section>`;
+  const offer = `<div class="offer"><span>${brand ? "Ưu đãi <b>−30%</b> set bộ công sở" : "Kết thúc sau"}</span><span class="cd" data-cd>18 ngày 07:42:10</span></div>`;
+  const cats = `<section class="sec wrapx"><div class="sec-h"><div><span class="eyebrow">Danh mục</span><h3 class="h-disp">Mua theo nhu cầu</h3></div></div>
+      <div class="cats">${[["Set Bộ", 2, 2], ["Sơ mi nữ", 9, 1], ["Đầm công sở nữ", 13, 2], ["Đẹp ở nhà", 21, 0]].map(([c, i, j]) => `<a href="#" class="cat" data-go="list:${c}">${img(P[i].imgs[j], c)}<span>${{ "Set Bộ": "Set bộ", "Sơ mi nữ": "Sơ mi", "Đầm công sở nữ": "Đầm", "Đẹp ở nhà": "Đẹp ở nhà" }[c]}</span></a>`).join("")}</div></section>`;
+  const newIn = `<section class="sec wrapx"><div class="sec-h"><div><span class="eyebrow">Mới về tuần này</span><h3 class="h-disp">Thiết kế mới</h3></div><a href="#" data-go="list:Tất cả">Xem tất cả</a></div><div class="rail">${[0, 1, 7, 12, 13, 14, 16, 2].map(i => card(P[i], true)).join("")}</div></section>`;
+  const best = `<section class="sec wrapx"><div class="sec-h"><div><span class="eyebrow">Khách chọn nhiều</span><h3 class="h-disp">Bán chạy</h3></div><a href="#" data-go="list:Tất cả">Xem tất cả</a></div><div class="grid">${[9, 10, 22, 26, 18, 28, 25, 29].map(i => card(P[i])).join("")}</div></section>`;
+  const look = (first) => `<section class="sec wrapx look"><div class="sec-h"><div><span class="eyebrow">Hôm nay mặc gì?</span><h3 class="h-disp">Bộ phối cho ${first ? "buổi họp sáng" : "ngày đi làm"}</h3></div></div>
+      <div class="tabs">${["Đi làm", "Đi họp", "Dạo phố", "Ở nhà"].map((t, i) => `<button class="chip" aria-pressed="${i === (first ? 1 : 0)}">${t}</button>`).join("")}</div>
+      <div class="main"><div class="photo">${img(P[first ? 8 : 4].imgs[first ? 2 : 1], "Bộ phối")}</div>
+        <div class="items">${(first ? [8, 22, 27] : [4, 18, 25]).map(i => `<div class="it"><a href="#" class="th" data-go="product:${i}">${img(P[i].imgs[0], P[i].short)}</a><div><b>${nameOf(P[i])}</b>${priceOf(P[i])}</div><button class="tap" data-quick="${i}" aria-label="Thêm ${P[i].short}">${ico("plus")}</button></div>`).join("")}
+          <a href="#" class="btn btn-buy" data-quick="${first ? 8 : 4}">Thêm cả bộ vào giỏ</a></div></div></section>`;
+  const trust = `<div class="trust"><div><b>${ico("truck", "ico")} Giao 3–5 ngày</b>Miễn phí từ 498.000 ₫</div><div><b>${ico("swap", "ico")} Đổi size 7 ngày</b>Đổi tại nhà, nhanh gọn</div><div><b>${ico("shield", "ico")} Kiểm hàng khi nhận</b>Ưng mới trả tiền</div><div><b>${ico("cash", "ico")} Thanh toán COD</b>Không cần thẻ</div></div>`;
+  const news = `<section class="news"><div><span class="eyebrow">Zalo ELIMAZ</span><h3 class="h-disp">Nhận mẫu mới và ưu đãi riêng</h3></div><div class="f"><span>Email của bạn</span><a href="#" class="btn btn-dark">Đăng ký</a></div></section>`;
+  const foot = `<footer class="foot"><div><div class="logo">ELIMAZ</div>Thời trang công sở nữ. Feel free to buy.</div><div>Về ELIMAZ<br>Cẩm nang mặc đẹp</div><div>Đổi trả<br>Hướng dẫn chọn size</div><div>Hotline 8:30–17:30<br>Chat Zalo</div></footer>`;
+  const split = `<section class="split"><div class="copy"><span class="eyebrow">Ưu đãi có hạn · đến 20/11</span><h2 class="h-disp">Set bộ công sở <em>−30%</em></h2><p style="margin:0;color:var(--s-muted)">Áo và chân váy, quần may cùng chất liệu; mặc đẹp ngay không cần phối.</p><span class="cd" data-cd style="font-weight:600">18 ngày 07:42:10</span><div><a href="#" class="btn btn-buy" data-go="list:Set Bộ">Mua set bộ</a></div></div><div class="pics">${[2, 1, 7].map(i => `<div><a href="#" data-go="product:${i}">${img(P[i].imgs[P[i].model], P[i].short)}</a><span class="tagp sale">${vnd(P[i].sale)}</span></div>`).join("")}</div></section>`;
+  const chipsCats = `<div class="wrapx" style="padding-top:16px"><div class="chips">${["Tất cả", "Set Bộ", "Sơ mi nữ", "Đầm công sở nữ", "Quần dài nữ", "Chân váy nữ", "Đẹp ở nhà"].map(c => `<button class="chip" data-go="list:${c}">${c === "Tất cả" ? "Mới về" : c.replace(" công sở nữ", "").replace(" nữ", "")}</button>`).join("")}</div></div>`;
+  if (state.home === "mua-nhanh") return split + chipsCats + `<section class="sec wrapx"><div class="sec-h"><div><span class="eyebrow">Đang giảm giá</span><h3 class="h-disp">Ưu đãi tuần này</h3></div><a href="#" data-go="list:Tất cả">Xem tất cả</a></div><div class="rail">${[0, 1, 2, 3, 4, 5, 6, 7].map(i => card(P[i], true)).join("")}</div></section>` + best + trust + news + foot;
+  if (state.home === "bo-phoi") return look(true) + offer + cats + newIn + trust + news + foot;
+  return hero + offer + cats + newIn + look(false) + best + trust + news + foot;
+}
+function listView() {
+  const cats = ["Tất cả", "Set Bộ", "Sơ mi nữ", "Đầm công sở nữ", "Quần dài nữ", "Chân váy nữ", "Đẹp ở nhà"];
+  const items = P.filter(p => state.cat === "Tất cả" || p.cat === state.cat);
+  const label = c => c === "Tất cả" ? "Tất cả" : c.replace(" công sở nữ", "").replace(" nữ", "");
+  return `<div class="list-h"><h1 class="h-disp">${state.cat === "Tất cả" ? "Mới về" : label(state.cat)}</h1><p>${items.length} sản phẩm</p></div>
+    <div class="fbar"><div class="chips">${cats.map(c => `<button class="chip" data-cat="${c}" aria-pressed="${state.cat === c}">${label(c)}</button>`).join("")}</div>
+      <div class="tools"><button>${ico("filter")}Bộ lọc</button><button>Sắp xếp: Mới nhất ${ico("down")}</button></div></div>
+    <div class="list-grid"><div class="grid">${state.loading ? Array.from({ length: 6 }, () => `<div class="pc"><div class="im sk"></div><div class="sk" style="height:14px;width:80%"></div><div class="sk" style="height:14px;width:40%"></div></div>`).join("") : items.map(p => card(p)).join("")}</div></div>`;
+}
+function productView(frame) {
+  const p = P[state.pid];
+  const sizes = p.sizes.length ? p.sizes : ["S", "M", "L"];
+  const gi = state.gal[frame] || 0;
+  return `<div class="pwrap"><div><div class="gal" data-gal="${frame}">${p.imgs.map((s, i) => `<div>${img(s, nameOf(p) + " ảnh " + (i + 1))}</div>`).join("")}</div><div class="gal-dots">${p.imgs.map((_, i) => `<i class="${i === gi ? "on" : ""}"></i>`).join("")}</div></div>
+    <div class="pinfo"><div><span class="eyebrow">${p.cat} · ${p.code}</span><h1 class="h-disp" style="margin-top:6px">${nameOf(p)}</h1></div>
+      <div class="price">${priceOf(p)}${p.sale ? `<span class="pct">−${pct(p)}%</span>` : ""}</div>${p.sale ? `<div class="ends">Giá ưu đãi đến 23:59 20/11</div>` : ""}
+      <div><div class="opt-h"><span>Màu: <b>${p.colors[state.color] || p.colors[0]}</b></span></div><div class="colors" style="margin-top:8px">${p.colors.map((c, i) => `<button aria-pressed="${i === state.color}" aria-label="Màu ${c}" data-color="${i}">${img(p.imgs[0], c)}</button>`).join("")}</div></div>
+      <div><div class="opt-h"><span>Size: <b>${state.size || "Chọn size"}</b></span><a href="#">Bảng size</a></div><div class="sizes" data-sizes style="margin-top:6px">${sizes.map(s => `<button aria-pressed="${state.size === s}" data-size="${s}">${s}</button>`).join("")}</div><div class="hint" data-hint></div></div>
+      <div class="buyrow"><button class="btn btn-buy" data-add="${p.id}">Thêm vào giỏ · ${vnd(p.sale || p.price)}</button><button class="btn btn-line tap" data-like="${p.id}" aria-label="Yêu thích">${ico("heart")}</button></div>
+      <div class="perks"><div>${ico("truck")}<span><b>Nhận hàng Thứ Năm 5/11 – Thứ Bảy 7/11</b><br><span style="color:var(--s-muted)">Miễn phí giao cho đơn từ 498.000 ₫</span></span></div><div>${ico("swap")}<span>Đổi size trong 7 ngày, kiểm hàng khi nhận</span></div></div>
+      <details class="acc" open><summary>Chất liệu và form dáng ${ico("down")}</summary><p>${(p.desc && p.desc[0]) || "Chất liệu mềm, đứng form, ít nhăn."} Form ôm nhẹ, tôn dáng; người mẫu cao 1m65, mặc size M.</p></details>
+      <details class="acc"><summary>Bảo quản ${ico("down")}</summary><p>Giặt tay nước lạnh, không vắt mạnh, là ở nhiệt độ thấp.</p></details>
+      <div style="height:110px"></div></div></div>`;
+}
+function cartLines() { return state.cart.map(l => ({ ...l, p: P[l.id] })); }
+function totals() {
+  const lines = cartLines();
+  const list = lines.reduce((a, l) => a + l.p.price * l.q, 0), pay = lines.reduce((a, l) => a + (l.p.sale || l.p.price) * l.q, 0);
+  return { list, pay, saved: list - pay, gap: Math.max(0, 498000 - pay) };
+}
+function shipBar(t) {
+  const w = Math.min(100, Math.round(t.pay / 498000 * 100));
+  return `<div class="ship ${t.gap ? "" : "ok"}"><span>${t.gap ? `Mua thêm <b>${vnd(t.gap)}</b> để được miễn phí giao` : `${ico("check", "ico")} Đơn đủ điều kiện miễn phí giao`}</span><div class="b"><i style="width:${w}%"></i></div></div>`;
+}
+function summary(t, cta) {
+  return `<aside class="sum"><div class="lp"><span>Tiền hàng</span><span class="money">${vnd(t.list)}</span></div>${t.saved ? `<div class="lp"><span>Giảm giá</span><span class="money sale">−${vnd(t.saved)}</span></div>` : ""}<div class="lp"><span>Phí giao</span><span>${t.gap ? "Tính ở bước sau" : "Miễn phí"}</span></div><div class="lp tot"><span>Tạm tính</span><span class="money">${vnd(t.pay)}</span></div>${t.saved ? `<span class="save">Bạn tiết kiệm ${vnd(t.saved)}</span>` : ""}${cta}<span class="fine">Thanh toán khi nhận hàng · kiểm hàng trước khi trả tiền</span></aside>`;
+}
+function cartView() {
+  const t = totals();
+  if (!state.cart.length) return `<div class="page-h"><h1 class="h-disp">Giỏ hàng trống</h1></div><div class="wrapx" style="padding-block:20px 140px"><a href="#" class="btn btn-dark" data-go="list:Tất cả">Xem sản phẩm mới</a></div>`;
+  return `<div class="steps"><b>1 Giỏ hàng</b><span>›</span><span>2 Thông tin</span><span>›</span><span>3 Hoàn tất</span></div><div class="page-h"><h1 class="h-disp">Giỏ hàng (${state.cart.reduce((a, l) => a + l.q, 0)})</h1></div>
+    <div class="cwrap"><div>${shipBar(t)}${cartLines().map((l, i) => `<div class="line"><a href="#" class="th" data-go="product:${l.id}">${img(l.p.imgs[0], l.p.short)}</a><div><div class="nm">${nameOf(l.p)}</div><div class="meta">${l.p.colors[0]} · Size ${l.size}</div><div class="row"><div>${priceOf(l.p)}</div><div class="qty"><button class="tap" data-qty="${i}:-1" aria-label="Giảm">${ico("minus")}</button><span>${l.q}</span><button class="tap" data-qty="${i}:1" aria-label="Tăng">${ico("plus")}</button></div></div></div></div>`).join("")}</div>
+    ${summary(t, `<a href="#" class="btn btn-buy" data-go="checkout">Đặt hàng ${ico("arrow")}</a>`)}</div><div style="height:120px"></div>`;
+}
+function checkoutView() {
+  const t = totals();
+  return `<div class="steps"><span>1 Giỏ hàng</span><span>›</span><b>2 Thông tin</b><span>›</span><span>3 Hoàn tất</span></div><div class="page-h"><h1 class="h-disp">Thông tin nhận hàng</h1></div>
+    <div class="cwrap"><div class="form"><h2><i>1</i>Người nhận</h2><div class="two"><label class="fld">Họ và tên<span class="in done">Nguyễn Thị Lan</span></label><label class="fld">Số điện thoại<span class="in done">0912 345 678</span></label></div>
+      <h2><i>2</i>Địa chỉ</h2><label class="fld">Tỉnh, phường<span class="in">Chọn tỉnh/thành, phường/xã</span></label><label class="fld">Số nhà, đường<span class="in">Ví dụ: 12 Nguyễn Trãi</span></label>
+      <h2><i>3</i>Giao hàng</h2><div class="radio on"><span><b>Giao tiêu chuẩn</b><br><span style="color:var(--s-muted);font-size:12.5px">3–5 ngày</span></span><b>${t.gap ? vnd(30000) : "Miễn phí"}</b></div>
+      ${shipBar(t)}</div>
+    <div>${summary(t, `<a href="#" class="btn btn-buy">Đặt hàng · ${vnd(t.pay + (t.gap ? 30000 : 0))}</a>`)}</div></div><div class="co-foot"><span class="fine">Bằng việc đặt hàng, bạn đồng ý Điều khoản mua hàng và Chính sách bảo mật.</span></div>`;
+}
+function shopHTML(frame) {
+  const view = { home: homeView, list: listView, product: () => productView(frame), cart: cartView, checkout: checkoutView }[state.screen]();
+  const tabs = frame === "phone" && state.screen !== "product" && state.screen !== "checkout" ? `<nav class="shop-tabs" aria-label="Điều hướng">${[["home", "Trang chủ", "home"], ["list:Tất cả", "Danh mục", "grid"], ["fav", "Yêu thích", "heart"], ["cart", "Giỏ hàng", "bag"]].map(([g, t, i]) => `<button data-go="${g}" class="${(state.screen === g.split(":")[0]) ? "on" : ""}">${ico(i)}${t}</button>`).join("")}</nav>` : "";
+  const dock = state.screen === "product" ? `<div class="dock"><button class="chat" aria-label="Chat Zalo">${ico("chat")}</button><button class="btn btn-buy" data-add="${P[state.pid].id}">Thêm vào giỏ · ${vnd(P[state.pid].sale || P[state.pid].price)}</button></div>` : "";
+  const chat = frame === "phone" && (state.screen === "home" || state.screen === "list") ? `<button class="chatfab" aria-label="Chat Zalo">${ico("chat")}</button>` : "";
+  return `<div class="scroll" data-scroll><div class="shop ${"hd-" + state.header} ${"card-" + state.card} ${state.screen === "home" ? "on-home" : ""}" style="${vars()}">${state.screen === "checkout" ? "" : topbar()}${header(frame)}<main>${view}</main></div></div><div class="shop layer" style="${vars()}">${tabs}${dock}${chat}<div class="toast" data-toast role="status"></div></div>`;
+}
+function vars() {
+  const p = PALETTES[state.palette];
+  return `--s-bg:${p.bg};--s-surface:${p.surface};--s-rule:${p.rule};--s-ink:${p.ink};--s-muted:${p.muted};--s-band:${p.band};--s-on-band:${p.onBand};--s-buy:${p.buy};--s-on-buy:${p.onBuy};--s-sale:${p.sale};--s-soft:${p.soft};--s-top:${p.top};--s-on-top:${p.onTop};--s-ok:${p.ok};--s-r:${p.r}`;
+}
+function renderShop(keepScroll) {
+  document.querySelectorAll("[data-frame]").forEach(el => {
+    const f = el.dataset.frame, sc = el.querySelector("[data-scroll]"), top = keepScroll && sc ? sc.scrollTop : 0;
+    el.innerHTML = shopHTML(f);
+    const s = el.querySelector("[data-scroll]"); s.scrollTop = top;
+    s.addEventListener("scroll", () => { const h = el.querySelector("[data-hdr]"); if (h) h.classList.toggle("solid", s.scrollTop > 40); }, { passive: true });
+    const g = el.querySelector("[data-gal]");
+    if (g) g.addEventListener("scroll", () => { const i = Math.round(g.scrollLeft / g.clientWidth); if (i !== state.gal[f]) { state.gal[f] = i; el.querySelectorAll(".gal-dots i").forEach((d, k) => d.classList.toggle("on", k === i)); } }, { passive: true });
+  });
+  $("#cap-screen").textContent = OPTS.screen.find(s => s[0] === state.screen)[1];
+}
+function renderControls() {
+  $("#presets").innerHTML = PRESETS.map(p => { const pal = PALETTES[p.set.palette]; return `<button class="preset" data-preset="${p.id}" aria-pressed="${state.preset === p.id}"><span class="t">${p.name}<span class="dots">${[pal.bg, pal.surface, pal.band, pal.buy].map(c => `<i style="background:${c}"></i>`).join("")}</span></span>${p.rec ? '<span class="rec">Khuyên dùng</span>' : ""}<small>${p.note}</small></button>`; }).join("");
+  $("#controls").innerHTML = Object.entries(OPTS).map(([k, list]) => `<div class="ctl"><span>${LABEL[k]}</span><div class="seg" role="group" aria-label="${LABEL[k]}">${list.map(([v, t]) => `<button data-set="${k}:${v}" aria-pressed="${state[k] === v}">${t}</button>`).join("")}</div></div>`).join("");
+  const stage = $("#stage");
+  stage.className = "stage" + (state.device === "phone" ? " one-phone" : state.device === "laptop" ? " one-laptop" : "");
+  $("#dev-phone").hidden = state.device === "laptop"; $("#dev-laptop").hidden = state.device === "phone";
+  fitLaptop();
+  const pr = PRESETS.find(p => p.id === state.preset), sc = pr ? SCORES[pr.id] : null;
+  $("#sc-title").textContent = pr ? `Tự chấm · ${pr.name}` : "Tự chấm · bản tự phối";
+  $("#sc-table").innerHTML = sc ? CRIT.map((c, i) => `<tr><td>${c}</td><td>${critNote(pr.id, i)}</td><td class="n ${sc[i] < 7 ? "lo" : ""}">${String(sc[i]).replace(".", ",")}</td></tr>`).join("") : `<tr><td colspan="3">Bản tự phối chưa có điểm. Chọn một phương án có sẵn để xem điểm, hoặc giữ bản này và gửi tôi ý kiến.</td></tr>`;
+  $("#sc-diff").innerHTML = (pr ? DIFF[pr.id] : ["Bản tự phối từ các lựa chọn phía trên."]).map(d => `<li>${d}</li>`).join("");
+  try { localStorage.setItem("elimaz-lab", JSON.stringify({ palette: state.palette, header: state.header, home: state.home, card: state.card, copy: state.copy, names: state.names, screen: state.screen, device: state.device, preset: state.preset })); } catch {}
+}
+function critNote(id, i) {
+  const N = {
+    p1: ["Ảnh người mẫu lớn, một câu, một nút; thấy ngay bán gì.", "Ít màu, nhiều khoảng trắng, chữ có bậc rõ.", "Đỏ chỉ ở giá giảm, nhãn −% và nút mua.", "Danh mục bằng ảnh, lọc dính, 1 thanh mua.", "Ảnh 3:4 cố định, không nhảy; ảnh hiện dần.", "Nhấn nút thu nhẹ, giỏ nảy, thông báo trượt, khung chờ.", "Một bo góc, một kiểu nút, một kiểu chip.", "Vùng bấm 44 px, size 48 px, thao tác một tay."],
+    p2: ["Ưu đãi rõ ngay, nhưng ít cảm xúc thương hiệu hơn.", "Gọn gàng, navy sang; thiên bán hàng.", "Đỏ và navy cùng mạnh, hơi tranh nhau.", "Mua nhanh từ trang chủ.", "Như phương án 1.", "Như phương án 1.", "Nhất quán.", "Tốt."],
+    p3: ["Bộ phối người mẫu mở đầu rất cảm xúc.", "Ấm và sang, rất hợp đồ công sở.", "Đỏ gạch trầm nên nút mua bớt nổi.", "Khách cần cuộn thêm để thấy danh mục.", "Như phương án 1.", "Như phương án 1.", "Nhất quán.", "Ảnh lớn đẩy sản phẩm xuống."],
+    p4: ["Nữ tính, mềm mại.", "Đẹp, nhưng hồng dễ chìm với áo hoạ tiết hồng.", "Ổn.", "Thẻ có nút thêm nhanh.", "Như phương án 1.", "Như phương án 1.", "Nhất quán.", "Tốt."],
+    p5: ["Sang kiểu COS, cảm giác cao cấp mạnh.", "Đen trắng tối giản rất đắt.", "Nút mua đen bớt nổi so với đỏ.", "Header trên ảnh cần làm khéo để luôn đọc được.", "Như phương án 1.", "Như phương án 1.", "Nhất quán.", "Header trong suốt khó đọc khi ảnh sáng."],
+    p0: ["Ba mảng đậm chồng nhau, banner đỏ đặc.", "Nhiều cỡ chữ, ảnh còn mã và watermark.", "Đỏ ở khắp nơi.", "Danh sách đẩy sản phẩm xuống thấp.", "Đo thật: nhanh.", "Chưa có bộ chuyển động chung.", "7 kiểu bo góc.", "Nhiều vùng bấm nhỏ."],
+  };
+  return (N[id] || [])[i] || "";
+}
+function fitLaptop() {
+  const fit = $(".laptop-fit"), lap = $(".laptop"), outer = $(".laptop-outer");
+  if (!fit || $("#dev-laptop").hidden) return;
+  const w = outer.clientWidth - 20, s = Math.min(1, w / 1280);
+  lap.style.transform = `scale(${s})`; fit.style.width = 1280 * s + "px"; fit.style.height = 780 * s + "px";
+}
+function toast(p) {
+  document.querySelectorAll("[data-toast]").forEach(t => {
+    t.innerHTML = `<div class="th">${`<img src="img/${p.imgs[0]}" alt="">`}</div><div><b>Đã thêm vào giỏ</b><br>${nameOf(p)} · Size ${state.size}</div><a href="#" data-go="cart">Xem giỏ</a>`;
+    t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2400);
+  });
+  document.querySelectorAll("[data-badge]").forEach(b => { b.textContent = state.cart.reduce((a, l) => a + l.q, 0); b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); });
+}
+function addToCart(id, size) {
+  const l = state.cart.find(x => x.id === id && x.size === size);
+  if (l) l.q++; else state.cart.push({ id, size, q: 1 });
+  toast(P[id]);
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-preset],[data-set],[data-go],[data-like],[data-quick],[data-add],[data-size],[data-color],[data-cat],[data-qty]");
+  if (!b) return;
+  if (b.tagName === "A" || b.closest(".shop") || b.closest(".shop-tabs") || b.closest(".dock") || b.closest(".toast")) e.preventDefault();
+  if (b.dataset.preset) { const p = PRESETS.find(x => x.id === b.dataset.preset); Object.assign(state, p.set, { preset: p.id }); renderControls(); renderShop(); return; }
+  if (b.dataset.set) { const [k, v] = b.dataset.set.split(":"); state[k] = v; if (!["screen", "device"].includes(k)) state.preset = (PRESETS.find(p => Object.entries(p.set).every(([a, c]) => state[a] === c)) || {}).id || null; renderControls(); renderShop(k !== "screen"); return; }
+  if (b.dataset.go) { const [g, arg] = b.dataset.go.split(":"); if (g === "fav") return; state.screen = g; if (g === "product") { state.pid = +arg; state.size = null; state.color = 0; state.gal = {}; } if (g === "list") { state.cat = arg || "Tất cả"; } renderControls(); renderShop(); return; }
+  if (b.dataset.like) { const id = +b.dataset.like; state.liked.has(id) ? state.liked.delete(id) : state.liked.add(id); document.querySelectorAll(`[data-like="${id}"]`).forEach(x => { x.classList.toggle("on", state.liked.has(id)); x.setAttribute("aria-pressed", state.liked.has(id)); }); return; }
+  if (b.dataset.quick) { const p = P[+b.dataset.quick]; state.size = (p.sizes[1] || p.sizes[0] || "M"); addToCart(p.id, state.size); return; }
+  if (b.dataset.cat) { state.cat = b.dataset.cat; state.loading = true; renderShop(true); setTimeout(() => { state.loading = false; renderShop(true); }, 380); return; }
+  if (b.dataset.size) { state.size = b.dataset.size; document.querySelectorAll("[data-size]").forEach(x => x.setAttribute("aria-pressed", x.dataset.size === state.size)); document.querySelectorAll("[data-hint]").forEach(h => h.textContent = ""); document.querySelectorAll(".opt-h b").forEach((x, i) => { if (x.parentElement.textContent.startsWith("Size")) x.textContent = state.size; }); return; }
+  if (b.dataset.color) { state.color = +b.dataset.color; renderShop(true); return; }
+  if (b.dataset.add) { if (!state.size) { document.querySelectorAll("[data-sizes]").forEach(s => { s.classList.remove("shake"); void s.offsetWidth; s.classList.add("shake"); }); document.querySelectorAll("[data-hint]").forEach(h => h.textContent = "Chọn size trước khi thêm vào giỏ"); document.querySelectorAll("[data-scroll]").forEach(s => { const z = s.querySelector("[data-sizes]"); if (z) s.scrollTo({ top: z.offsetTop - 200, behavior: "smooth" }); }); return; } addToCart(+b.dataset.add, state.size); return; }
+  if (b.dataset.qty) { const [i, d] = b.dataset.qty.split(":").map(Number); state.cart[i].q += d; if (state.cart[i].q <= 0) state.cart.splice(i, 1); renderShop(true); return; }
+});
+function tick() { const end = Date.parse("2026-11-20T16:59:00Z"), ms = Math.max(0, end - Date.now()); const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60; const txt = `${d} ngày ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`; document.querySelectorAll("[data-cd]").forEach(x => x.textContent = txt); }
+addEventListener("resize", fitLaptop);
+fetch("products.json").then(r => r.json()).then(d => { P = d; renderControls(); renderShop(); tick(); setInterval(tick, 1000); });
+</script>
