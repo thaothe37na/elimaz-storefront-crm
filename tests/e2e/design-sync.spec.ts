@@ -174,8 +174,14 @@ test("footer identifies the business without inventing values and links legal pa
 		business.getByRole("link", { name: "Zalo ELIMAZ" }),
 	).toHaveAttribute("href", "https://zalo.me/266922216953909495");
 	await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
-	// No Bộ Công Thương badge until a verified notification link is configured.
-	await expect(page.getByAltText("Đã thông báo Bộ Công Thương")).toHaveCount(0);
+	// Owner 07/11: the Bộ Công Thương badge shows from our own file (never hotlinked), sharp and fully loaded.
+	const moit = page.getByAltText("Đã thông báo Bộ Công Thương");
+	await expect(moit).toHaveCount(1);
+	await expect(moit).toHaveAttribute("src", "/icons/da-thong-bao-bct.png");
+	await moit.scrollIntoViewIfNeeded();
+	await expect
+		.poll(() => moit.evaluate((img: HTMLImageElement) => img.naturalWidth))
+		.toBe(150);
 	// Approved footer: social pages, Zalo OA, accepted payments, legal row.
 	await expect(
 		footer.getByRole("link", { name: "Facebook ELIMAZ" }),

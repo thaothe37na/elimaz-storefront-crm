@@ -275,24 +275,34 @@ export function Footer({
 							</>
 						)}
 					</span>
-					{site.moitUrl && (
-						<span className="moit">
-							<a href={site.moitUrl} target="_blank" rel="noopener noreferrer">
-								{/* The badge file online.gov.vn issues on registration, served from /public (their old hotlink is 404). */}
-								<img
-									src="/icons/da-thong-bao-bct.png"
-									alt="Đã thông báo Bộ Công Thương"
-									width={130}
-									height={49}
-								/>
-							</a>
-						</span>
-					)}
 				</address>
 			</div>
 			<div className="ff-bot">
-				<span>
-					© 2017–{new Date().getFullYear()} ELIMAZ. Bảo lưu mọi quyền.
+				<span className="ff-copy">
+					<span>
+						© 2017–{new Date().getFullYear()} ELIMAZ. Bảo lưu mọi quyền.
+					</span>
+					{/* Owner 07/11 (option B): the Bộ Công Thương badge beside the copyright, from our own file in /public.
+					    It links to the online.gov.vn record once SITE_MOIT_URL is set. */}
+					<span className="moit">
+						{site.moitUrl ? (
+							<a href={site.moitUrl} target="_blank" rel="noopener noreferrer">
+								<img
+									src="/icons/da-thong-bao-bct.png"
+									alt="Đã thông báo Bộ Công Thương"
+									width={100}
+									height={37}
+								/>
+							</a>
+						) : (
+							<img
+								src="/icons/da-thong-bao-bct.png"
+								alt="Đã thông báo Bộ Công Thương"
+								width={100}
+								height={37}
+							/>
+						)}
+					</span>
 				</span>
 				<nav className="ff-legal" aria-label="Pháp lý">
 					{legal.map(([name, url]) => (

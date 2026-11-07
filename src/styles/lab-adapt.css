@@ -128,7 +128,14 @@ body.shop {
 .shop address.ff-co {
 	font-style: normal;
 }
-.shop .ff-co .moit img {
+/* Owner 07/11 (option B): the Bộ Công Thương badge beside the copyright line, 100px wide. */
+.shop .ff-copy {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 16px;
+}
+.shop .ff-copy .moit img {
 	display: block;
 	width: 100px;
 	height: auto;
@@ -8280,6 +8287,24 @@ body:has(.search-scrim) .contact-actions {
 }
 .shop .res-fbk {
 	margin-top: 14px;
+}
+/* Owner 07/11: on phones every block of the result page sits 16px in from the edge (lab: .row2, .disc.box); the
+   feedback line and the error box lay flush with the screen edge. From 760px the column has its own padding. */
+.shop .res .res-fbk,
+.shop .res > div > .warnbox {
+	margin-inline: 16px;
+}
+@media (min-width: 760px) {
+	.shop .res .res-fbk,
+	.shop .res > div > .warnbox {
+		margin-inline: 0;
+	}
+}
+/* Owner 07/11: iPhone Safari shrank "Gửi mã qua" to one word per line, because a legend in a grid fieldset gets
+   no width of its own there. Give it the full row. */
+.shop .bday legend {
+	width: 100%;
+	white-space: nowrap;
 }
 .shop .fstate-a .state-fbk {
 	flex-basis: 100%;
