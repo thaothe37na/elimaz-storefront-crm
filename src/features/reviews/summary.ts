@@ -38,6 +38,22 @@ function load(slug: string) {
 	return request;
 }
 
+/**
+ * Client demo view (owner 07/11): opening any page with ?demo=1 hides the "sample" labels on this browser only, so the
+ * person showing the site to a client sees the reviews block as it will look; ?demo=0 brings the labels back. Every
+ * other visitor keeps the labels.
+ */
+function demoView() {
+	try {
+		const flag = new URLSearchParams(window.location.search).get("demo");
+		if (flag === "1") localStorage.setItem("elimaz-demo-view", "1");
+		if (flag === "0") localStorage.removeItem("elimaz-demo-view");
+		return localStorage.getItem("elimaz-demo-view") === "1";
+	} catch {
+		return false;
+	}
+}
+
 export function useReviewSummary(slug: string) {
 	const [state, setState] = useState<{
 		summary: ReviewSummary | null;
@@ -46,7 +62,17 @@ export function useReviewSummary(slug: string) {
 	useEffect(() => {
 		let live = true;
 		load(slug)
-			.then((summary) => live && setState({ summary, failed: false }))
+			.then(
+				(summary) =>
+					live &&
+					setState({
+						summary:
+							summary.demo && demoView()
+								? { ...summary, demo: false }
+								: summary,
+						failed: false,
+					}),
+			)
 			.catch(() => live && setState({ summary: null, failed: true }));
 		return () => {
 			live = false;
