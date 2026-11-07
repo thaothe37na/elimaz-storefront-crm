@@ -30,6 +30,10 @@ const schema = z.object({
 		.pipe(z.email().optional())
 		.optional(),
 	SITE_LEGAL_REPRESENTATIVE: optional,
+	// "ho-kinh-doanh" (owner 07/11/2026: the website is run by a household business): the footer then reads like the
+	// household licence, "Giấy phép ĐKHKD số … do … · Cấp ngày … · Website chịu trách nhiệm bởi … · Chủ hộ kinh doanh …".
+	SITE_BUSINESS_TYPE: optional,
+	SITE_HOTLINE: optional,
 	// Badge links only to the official notification record (online.gov.vn/Home/WebDetails/<id>).
 	SITE_MOIT_URL: url.refine(
 		(v) => !v || /^https:\/\/(www\.)?online\.gov\.vn\//.test(v),
@@ -51,6 +55,8 @@ export type SiteConfig = {
 		address?: string;
 		email?: string;
 		legalRepresentative?: string;
+		household: boolean;
+		hotline?: string;
 	};
 	moitUrl?: string;
 	social: { label: string; href: string }[];
@@ -77,6 +83,8 @@ export function siteConfig(
 			address: v.SITE_ADDRESS,
 			email: v.SITE_EMAIL,
 			legalRepresentative: v.SITE_LEGAL_REPRESENTATIVE,
+			household: v.SITE_BUSINESS_TYPE === "ho-kinh-doanh",
+			hotline: v.SITE_HOTLINE,
 		},
 		moitUrl: v.SITE_MOIT_URL,
 		social: [

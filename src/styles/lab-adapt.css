@@ -9817,3 +9817,32 @@ body:has(.psrch.search-layer) .contact-actions {
 	width: 44px;
 	height: 44px;
 }
+
+/* Owner 07/11/2026: the household licence in the footer, one fact per line (owner's sample). */
+.shop address.ff-hkd {
+	flex-direction: column;
+	flex-wrap: nowrap;
+	gap: 4px;
+	line-height: 1.55;
+}
+.shop .ff-nowrap {
+	white-space: nowrap;
+}
+/* Owner's policy text: a bulleted list inside a folded box keeps the box's paragraph spacing. */
+.shop .policy-layout .disc.box :is(ul, ol) {
+	margin: 0 0 12px;
+	font-size: 13.5px;
+}
+/* Design check 07/11: a policy page without a table of contents (under 4 sections) keeps one reading column, not
+   the 230px contents column; a boxed section whose title runs to two lines keeps the same space above and below. */
+@media (min-width: 1000px) {
+	.shop .policy-layout:not(:has(> nav)) {
+		grid-template-columns: minmax(0, 760px);
+	}
+}
+.shop .policy-layout .disc.box summary {
+	padding-block: 10px;
+}
+.shop .ff-g a {
+	text-wrap: balance;
+}

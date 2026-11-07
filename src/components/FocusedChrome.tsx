@@ -76,7 +76,7 @@ export function FocusedFooter() {
 				<Icon name="swap" /> Đổi size trong 7 ngày
 			</span>
 			<Link href="/thong-tin/bao-mat">Chính sách bảo mật</Link>
-			<Link href="/thong-tin/dieu-khoan">Điều khoản mua hàng</Link>
+			<Link href="/thong-tin/dieu-khoan">Điều khoản sử dụng</Link>
 			<a href={support.zalo} target="_blank" rel="noopener noreferrer">
 				Cần hỗ trợ? Chat Zalo ELIMAZ
 			</a>

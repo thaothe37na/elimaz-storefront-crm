@@ -27,25 +27,27 @@ const groups = [
 			["Câu hỏi thường gặp", "/thong-tin/cau-hoi"],
 			["Tra cứu đơn hàng", "/tra-cuu"],
 			["Hướng dẫn chọn size", "/thong-tin/chon-kich-co"],
+			["Kiểm hàng khi nhận", "/thong-tin/kiem-hang"],
 			["Liên hệ", "/thong-tin/lien-he"],
 			["Góp ý cho ELIMAZ", "/gop-y"],
 		],
 	},
 	{
-		title: "Chăm sóc khách hàng",
+		// Owner 07/11/2026: the shopping policies under one heading, in the order of the owner's sample.
+		title: "Hỗ trợ mua hàng",
 		links: [
-			["Chính sách giao hàng", "/thong-tin/giao-hang"],
-			["Đổi sản phẩm", "/thong-tin/doi-san-pham"],
-			["Thanh toán", "/thong-tin/thanh-toan"],
-			["Kiểm hàng khi nhận", "/thong-tin/kiem-hang"],
-			["Giải quyết khiếu nại", "/thong-tin/khieu-nai"],
+			["Chính sách bảo mật", "/thong-tin/bao-mat"],
+			["Quy trình tiếp nhận & giải quyết khiếu nại", "/thong-tin/khieu-nai"],
+			["Chính sách giá", "/thong-tin/chinh-sach-gia"],
+			["Chính sách thanh toán", "/thong-tin/thanh-toan"],
+			["Điều khoản sử dụng", "/thong-tin/dieu-khoan"],
+			["Chính sách vận chuyển", "/thong-tin/giao-hang"],
+			["Chính sách đổi trả & hoàn tiền", "/thong-tin/doi-san-pham"],
 		],
 	},
 ];
+// Privacy and terms are in "Hỗ trợ mua hàng"; the bottom row keeps the remaining legal pages.
 const legal = [
-	["Chính sách bảo mật & Cookie", "/thong-tin/bao-mat"],
-	// 07/11 audit G4-13: the page's own name (as in checkout); the privacy page is linked once, here.
-	["Điều khoản mua hàng", "/thong-tin/dieu-khoan"],
 	["Bảo vệ dữ liệu cá nhân", "/thong-tin/du-lieu-ca-nhan"],
 	["Quyền sở hữu trí tuệ", "/thong-tin/so-huu-tri-tue"],
 	["Sơ đồ trang", "/so-do-trang"],
@@ -251,31 +253,80 @@ export function Footer({
 						</div>
 					</div>
 				</aside>
-				<address className="ff-co footer-business">
-					<span>
-						<strong>{b.name ?? "Tên doanh nghiệp " + pending}</strong> · Mã số
-						doanh nghiệp: {b.taxCode ?? pending}
-						{b.registrationDate || b.registrationPlace
-							? ` · Cấp ngày ${b.registrationDate ?? pending}${b.registrationPlace ? ` tại ${b.registrationPlace}` : ""}`
-							: ""}
-					</span>
-					{b.legalRepresentative && (
-						<span>Người đại diện: {b.legalRepresentative}</span>
-					)}
-					<span>Địa chỉ: {b.address ?? pending}</span>
-					<span>
-						<a href={support.zalo} target="_blank" rel="noopener noreferrer">
-							{support.label}
-						</a>{" "}
-						{support.hours}
-						{b.email && (
-							<>
-								{" · "}
-								<a href={"mailto:" + b.email}>{b.email}</a>
-							</>
+				{b.household ? (
+					// Owner 07/11/2026: the household licence, one fact per line as in the owner's sample.
+					<address className="ff-co footer-business ff-hkd">
+						<span>
+							Giấy phép ĐKHKD số {b.taxCode ?? pending}
+							{b.registrationPlace ? ` do ${b.registrationPlace}` : ""}
+						</span>
+						<span>Cấp ngày {b.registrationDate ?? pending}</span>
+						<span>
+							Website chịu trách nhiệm bởi: <strong>{b.name ?? pending}</strong>
+						</span>
+						{b.legalRepresentative && (
+							<span>Chủ hộ kinh doanh: {b.legalRepresentative}</span>
 						)}
-					</span>
-				</address>
+						<span>Địa chỉ: {b.address ?? pending}</span>
+						<span>
+							<a href={support.zalo} target="_blank" rel="noopener noreferrer">
+								{support.label}
+							</a>{" "}
+							{support.hours}
+						</span>
+						{(b.hotline || b.email) && (
+							<span>
+								{b.hotline && (
+									<span className="ff-nowrap">
+										Hotline{" "}
+										<a href={"tel:" + b.hotline.replace(/\D/g, "")}>
+											{b.hotline}
+										</a>
+									</span>
+								)}
+								{b.hotline && b.email && " · "}
+								{b.email && <a href={"mailto:" + b.email}>{b.email}</a>}
+							</span>
+						)}
+					</address>
+				) : (
+					<address className="ff-co footer-business">
+						<span>
+							<strong>{b.name ?? "Tên doanh nghiệp " + pending}</strong> · Mã số
+							doanh nghiệp: {b.taxCode ?? pending}
+							{b.registrationDate || b.registrationPlace
+								? ` · Cấp ngày ${b.registrationDate ?? pending}${b.registrationPlace ? ` tại ${b.registrationPlace}` : ""}`
+								: ""}
+						</span>
+						{b.legalRepresentative && (
+							<span>Người đại diện: {b.legalRepresentative}</span>
+						)}
+						<span>Địa chỉ: {b.address ?? pending}</span>
+						<span>
+							<a href={support.zalo} target="_blank" rel="noopener noreferrer">
+								{support.label}
+							</a>{" "}
+							{support.hours}
+							{b.hotline && (
+								<>
+									{" · "}
+									<span className="ff-nowrap">
+										Hotline{" "}
+										<a href={"tel:" + b.hotline.replace(/\D/g, "")}>
+											{b.hotline}
+										</a>
+									</span>
+								</>
+							)}
+							{b.email && (
+								<>
+									{" · "}
+									<a href={"mailto:" + b.email}>{b.email}</a>
+								</>
+							)}
+						</span>
+					</address>
+				)}
 			</div>
 			<div className="ff-bot">
 				<span className="ff-copy">

@@ -135,15 +135,20 @@ palette options.
   top bar, "Đơn hàng" with a truck icon in the phone tab bar.
 - Every `<select>` sits in `.select-wrap` with an inset `ChevronDown`; never the browser's own arrow.
 - Footer: white page background (owner 04/11, the dark band looked heavy), three tiers — news sign-up as a soft beige
-  card with Zalo OA, brand + social + link groups + contact/payment, company details and legal links.
+  card with Zalo OA, brand + social + link groups + contact/payment, company details and legal links. Owner 07/11:
+  the third link group is "Hỗ trợ mua hàng" with the seven shopping policies in the owner's order (bảo mật, khiếu
+  nại, giá, thanh toán, điều khoản sử dụng, vận chuyển, đổi trả & hoàn tiền); the business block is the household
+  licence (SITE_BUSINESS_TYPE=ho-kinh-doanh), one fact per line; the bottom row keeps the other legal pages.
 - Contact is one Zalo OA, "Elimaz fashion" (https://zalo.me/266922216953909495 — the link live and in
-  `features/content/config.ts` since the owner gave it on 24/10; an older note here said zalo.me/0966866262); no phone
-  line on the site.
+  `features/content/config.ts` since the owner gave it on 24/10; an older note here said zalo.me/0966866262). Since
+  07/11 (owner chốt) the footer and the policy pages also give the hotline and email from the owner's documents;
+  Zalo stays the main contact everywhere else.
 - The floating Zalo button (07/11 audit) stays out of the way: hidden while a dialog, the search panel (phones and
   laptops), the phone product buy bar (it has its own chat square) or the feedback form (phones) is on screen; the
   footer and the order-lookup help card leave its column free on phones.
 - Info pages share one template: breadcrumb, the page's own name as h1, sections open by default (they still fold),
   a table of contents only from 4 sections, and the help box "Cần hỏi thêm?" with a real "Nhắn Zalo ELIMAZ" button.
+  Policy pages carry the owner's legal documents (07/11) word for word; a list in the document stays a bulleted list.
   Pages still being finished keep their own name as the title and say so in one plain line.
 - Dialog types are behaviour: tablets < 1000px use bottom sheets; content dialogs (size guide, policies, review, offer
   terms) keep the live right drawer; the phone menu is a left drawer. Changing any of these needs its own OK.

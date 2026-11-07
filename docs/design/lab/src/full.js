@@ -166,13 +166,13 @@ function ffooter(frame) {
         <div class="zoa"><b>Quan tâm Zalo OA ELIMAZ</b><span>Nhận mẫu mới, mã ưu đãi và hỗ trợ đơn ngay trên Zalo.</span><a href="#" class="btn btn-line sm">Quan tâm</a></div></div>
       ${g("Về ELIMAZ", [["Về ELIMAZ", "policy"], ["Cẩm nang mặc đẹp", "guide"], ["Cơ hội nghề nghiệp"], ["Ưu đãi", "offers"]])}
       ${g("Trợ giúp & hỗ trợ", [["Câu hỏi thường gặp", "faq"], ["Tra cứu đơn hàng", "lookup"], ["Hướng dẫn chọn size", "policy"], ["Liên hệ", "faq"], ["Sơ đồ trang"]])}
-      ${g("Chăm sóc khách hàng", [["Chính sách giao hàng", "policy"], ["Đổi sản phẩm", "policy"], ["Thanh toán", "policy"], ["Bảo mật thông tin", "policy"]])}
+      ${g("Hỗ trợ mua hàng", [["Chính sách bảo mật", "policy"], ["Quy trình tiếp nhận & giải quyết khiếu nại", "policy"], ["Chính sách giá", "policy"], ["Chính sách thanh toán", "policy"], ["Điều khoản sử dụng", "policy"], ["Chính sách vận chuyển", "policy"], ["Chính sách đổi trả & hoàn tiền", "policy"]])}
       <div class="ff-news"><b>Nhận tin hàng mới</b><div class="f"><input class="inp" type="email" placeholder="Email của bạn" aria-label="Email nhận tin"><button class="btn btn-dark">Đăng ký</button></div><label class="chk"><input type="checkbox"> <span>Tôi đồng ý nhận email từ ELIMAZ và có thể hủy bất cứ lúc nào.</span></label></div>
     </div>
-    <div class="ff-co"><span>Thông tin doanh nghiệp, mã số, địa chỉ: như web hiện tại</span><span>Zalo 8:30–17:30 · thứ Hai – Chủ nhật</span><span class="moit">Đã thông báo Bộ Công Thương</span></div>
+    <div class="ff-co"><span>Giấy phép ĐKHKD, ngày cấp, chủ hộ kinh doanh, địa chỉ: mỗi ý một dòng (chủ shop 07/11)</span><span>Zalo 8:30–17:30 · thứ Hai – Chủ nhật</span><span class="moit">Đã thông báo Bộ Công Thương</span></div>
     <div class="ff-bot"><span>© 2017–2026 ELIMAZ. Bảo lưu mọi quyền.</span><span class="soc">Facebook · TikTok · Instagram · Zalo</span><span>Chấp nhận: Thanh toán khi nhận hàng (COD)</span></div></footer>`;
 }
-const ffootFocused = () => `<footer class="ffoot-f"><span>${ico("shield")} Kiểm tra hàng khi nhận</span><span>${ico("swap")} Đổi size trong 7 ngày</span><a href="#" data-go="policy">Chính sách bảo mật</a><a href="#" data-go="policy">Điều khoản mua hàng</a><a href="#">Cần hỗ trợ? Chat Zalo ELIMAZ</a></footer>`;
+const ffootFocused = () => `<footer class="ffoot-f"><span>${ico("shield")} Kiểm tra hàng khi nhận</span><span>${ico("swap")} Đổi size trong 7 ngày</span><a href="#" data-go="policy">Chính sách bảo mật</a><a href="#" data-go="policy">Điều khoản sử dụng</a><a href="#">Cần hỗ trợ? Chat Zalo ELIMAZ</a></footer>`;
 
 /* ---------- home ---------- */
 /* Banner lists the web can show (lab control "Banner"): the built-in category slides, banners set in the admin (new,
@@ -405,7 +405,7 @@ function checkoutFull(frame) {
         <details class="disc" ${fm.note ? "open" : ""}><summary>${ico("plus")} Thêm ghi chú cho đơn hàng</summary><textarea class="inp ta" data-in="note" aria-label="Ghi chú" placeholder="Ví dụ: giao giờ hành chính">${esc(fm.note)}</textarea></details>
         <details class="disc" open><summary>${ico("gift")} Nhập mã ưu đãi</summary>${coupon}</details></section>
       <section class="fsec"><h2><i>03</i>Phương thức giao hàng</h2>${shipSec}</section>
-      <p class="fine legal">Bằng việc đặt hàng, bạn đồng ý <a href="#" data-go="policy">Điều khoản mua hàng</a> và <a href="#" data-go="policy">Chính sách bảo mật</a>.</p></div>
+      <p class="fine legal">Bằng việc đặt hàng, bạn đồng ý <a href="#" data-go="policy">Điều khoản sử dụng</a> và <a href="#" data-go="policy">Chính sách bảo mật</a>.</p></div>
     <aside class="sum sum-d"><h2>Đơn hàng (${t.n} món)</h2>${summaryInner}<button class="btn btn-buy" data-f="place">Đặt hàng · ${vnd(total)}</button></aside></div>`;
 }
 

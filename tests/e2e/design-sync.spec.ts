@@ -165,15 +165,34 @@ test("footer identifies the business without inventing values and links legal pa
 	await page.goto("/");
 	const footer = page.locator("footer");
 	const business = page.locator(".footer-business");
-	// Real value from SITE_TAX_CODE when configured, otherwise the explicit pending wording.
-	await expect(business).toContainText(
-		/Mã số doanh nghiệp: (0107813664|đang cập nhật)/,
-	);
-	// One contact point (owner brief): the Zalo OA, no phone line.
+	// Owner 07/11/2026: the website is run by a household business; its licence reads one fact per line from
+	// SITE_* (the run sets them), otherwise the explicit pending wording.
+	const household = (await business.textContent())?.includes("Giấy phép ĐKHKD");
+	if (household) {
+		for (const line of [
+			"Giấy phép ĐKHKD số 024192004430 do Phòng Kinh tế, Hạ tầng và Đô thị UBND Phường Hoàng Liệt",
+			"Cấp ngày 13/04/2026",
+			"Website chịu trách nhiệm bởi: HỘ KINH DOANH HOÀNG THỊ LAN PHƯƠNG",
+			"Chủ hộ kinh doanh: Hoàng Thị Lan Phương",
+			"Địa chỉ: Số 10 Bùi Quốc Khái, Phường Hoàng Liệt, Thành phố Hà Nội",
+		])
+			await expect(business.getByText(line, { exact: true })).toBeVisible();
+		await expect(business).not.toContainText("Mã số doanh nghiệp");
+		await expect(business).not.toContainText("Công ty Cổ phần");
+		// Hotline and email beside Zalo (owner 07/11 chốt).
+		await expect(
+			business.getByRole("link", { name: "0982 498 650" }),
+		).toHaveAttribute("href", "tel:0982498650");
+		await expect(
+			business.getByRole("link", { name: "Elimazfashion@gmail.com" }),
+		).toHaveAttribute("href", "mailto:Elimazfashion@gmail.com");
+	} else {
+		await expect(business).toContainText(/Mã số doanh nghiệp: đang cập nhật/);
+		await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
+	}
 	await expect(
 		business.getByRole("link", { name: "Zalo ELIMAZ" }),
 	).toHaveAttribute("href", "https://zalo.me/266922216953909495");
-	await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
 	// Owner 07/11: the Bộ Công Thương badge shows from our own file (never hotlinked), sharp and fully loaded.
 	const moit = page.getByAltText("Đã thông báo Bộ Công Thương");
 	await expect(moit).toHaveCount(1);
@@ -191,24 +210,57 @@ test("footer identifies the business without inventing values and links legal pa
 	).toHaveAttribute("href", "https://www.tiktok.com/@elimaz.vn");
 	await expect(footer.getByText("Quan tâm Zalo OA ELIMAZ")).toBeVisible();
 	await expect(footer.getByText("Chúng tôi chấp nhận")).toBeVisible();
+	// Owner 07/11/2026: the seven shopping policies under "Hỗ trợ mua hàng", in the owner's order.
+	const policies = footer
+		.locator("details")
+		.filter({ hasText: "Hỗ trợ mua hàng" })
+		.locator("a");
+	await expect(policies).toHaveText([
+		"Chính sách bảo mật",
+		"Quy trình tiếp nhận & giải quyết khiếu nại",
+		"Chính sách giá",
+		"Chính sách thanh toán",
+		"Điều khoản sử dụng",
+		"Chính sách vận chuyển",
+		"Chính sách đổi trả & hoàn tiền",
+	]);
 	const legal = footer.getByRole("navigation", { name: "Pháp lý" });
 	for (const name of [
-		"Chính sách bảo mật & Cookie",
-		"Điều khoản mua hàng",
 		"Bảo vệ dữ liệu cá nhân",
 		"Quyền sở hữu trí tuệ",
 		"Sơ đồ trang",
 	])
 		await expect(legal.getByRole("link", { name })).toBeVisible();
-	await footer.getByRole("link", { name: "Giải quyết khiếu nại" }).click();
 	await expect(
-		// 07/11: a page still being finished carries its own name as the title.
-		page.getByRole("heading", {
-			level: 1,
-			name: "Tiếp nhận và giải quyết khiếu nại",
-		}),
+		legal.getByRole("link", { name: /Chính sách bảo mật|Điều khoản/ }),
+	).toHaveCount(0);
+	for (const [name, heading] of [
+		[
+			"Quy trình tiếp nhận & giải quyết khiếu nại",
+			"Quy trình tiếp nhận & giải quyết khiếu nại",
+		],
+		["Chính sách giá", "Chính sách giá"],
+		["Chính sách thanh toán", "Chính sách thanh toán"],
+		["Điều khoản sử dụng", "Điều khoản sử dụng"],
+		["Chính sách vận chuyển", "Chính sách vận chuyển"],
+		["Chính sách đổi trả & hoàn tiền", "Chính sách đổi trả & hoàn tiền"],
+	]) {
+		await page.goto("/");
+		await page
+			.locator("footer")
+			.getByRole("link", { name, exact: true })
+			.click();
+		await expect(
+			page.getByRole("heading", { level: 1, name: heading }),
+		).toBeVisible();
+	}
+	await expect(
+		page.locator("main li", { hasText: "Áp dụng 1 lần đổi / 1 đơn hàng." }),
 	).toBeVisible();
-	await expect(page.getByText(/Liên hệ về đơn/)).toBeVisible();
+	await page.goto("/thong-tin/khieu-nai");
+	await expect(
+		page.getByText("Hotline chăm sóc khách hàng: 0982498650."),
+	).toBeVisible();
 	await page.goto("/thong-tin/kiem-hang");
 	await expect(page.getByText("Chính sách kiểm hàng")).toBeVisible();
 	await page.goto("/thong-tin/du-lieu-ca-nhan");
@@ -217,9 +269,17 @@ test("footer identifies the business without inventing values and links legal pa
 	).toBeVisible();
 	await page.goto("/thong-tin/bao-mat");
 	await expect(
-		page.getByRole("heading", { name: "Bảo mật và bảo vệ dữ liệu cá nhân" }),
+		page.getByRole("heading", { level: 1, name: "Chính sách bảo mật" }),
 	).toBeVisible();
-	await expect(page.getByRole("link", { name: "Quyền của bạn" })).toBeVisible();
+	// The owner's seven sections, then the site's cookie and birthday-gift sections.
+	await expect(
+		page.getByRole("link", { name: "8. Cookie và lưu trữ trên trình duyệt" }),
+	).toBeVisible();
+	await expect(
+		page.getByRole("link", { name: "9. Quà sinh nhật (không bắt buộc)" }),
+	).toBeVisible();
+	await page.goto("/thong-tin/so-huu-tri-tue");
+	await expect(page.locator("main")).not.toContainText("Công ty Cổ phần");
 	await page.goto("/so-do-trang");
 	await expect(
 		page.getByRole("heading", { level: 1, name: "Sơ đồ trang" }),
@@ -249,6 +309,48 @@ test("phone footer folds its link groups and keeps the address clear of the Zalo
 				address.x + address.width <= zalo.x,
 		).toBe(true);
 });
+// Owner 07/11/2026: household licence lines and the long policy names stay readable on small phones.
+for (const width of [360, 390])
+	test(`footer licence and policy links fit a ${width}px phone`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto("/");
+		const footer = page.locator("footer");
+		await footer
+			.locator("details")
+			.filter({ hasText: "Hỗ trợ mua hàng" })
+			.locator("summary")
+			.click();
+		const long = footer.getByRole("link", {
+			name: "Quy trình tiếp nhận & giải quyết khiếu nại",
+		});
+		await expect(long).toBeVisible();
+		const fits = (sel: string) =>
+			page.evaluate(
+				(s) =>
+					[...document.querySelectorAll(s)].every(
+						(el) => el.getBoundingClientRect().right <= innerWidth,
+					),
+				sel,
+			);
+		expect(await fits("footer a, .footer-business span")).toBe(true);
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+		// The hotline never breaks inside the number.
+		const hotline = footer.locator(".ff-nowrap");
+		if (await hotline.count())
+			expect(
+				await hotline.evaluate(
+					(el) =>
+						new Set([...el.getClientRects()].map((r) => Math.round(r.top)))
+							.size,
+				),
+			).toBe(1);
+	});
 test("careers page shows values, the open roles and how to apply", async ({
 	page,
 }) => {

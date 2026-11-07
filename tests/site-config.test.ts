@@ -13,6 +13,8 @@ describe("site config (footer, legal, freeship)", () => {
 			address: undefined,
 			email: undefined,
 			legalRepresentative: undefined,
+			household: false,
+			hotline: undefined,
 		});
 		expect(site.moitUrl).toBeUndefined();
 		// The only built-in values: the social pages the owner gave (2026-10-23).
@@ -64,4 +66,18 @@ it("shows the BCT badge only for an online.gov.vn record link", () => {
 	expect(
 		siteConfig({ SITE_MOIT_URL: "https://example.com/fake-badge" }).moitUrl,
 	).toBeUndefined();
+});
+
+// Owner 07/11/2026: the website is run by a household business; the footer reads like its licence.
+it("marks a household business only for SITE_BUSINESS_TYPE=ho-kinh-doanh", () => {
+	const site = siteConfig({
+		SITE_BUSINESS_TYPE: "ho-kinh-doanh",
+		SITE_TAX_CODE: "024192004430",
+		SITE_HOTLINE: "0982 498 650",
+	});
+	expect(site.business.household).toBe(true);
+	expect(site.business.hotline).toBe("0982 498 650");
+	expect(siteConfig({ SITE_BUSINESS_TYPE: "cong-ty" }).business.household).toBe(
+		false,
+	);
 });

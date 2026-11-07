@@ -3,6 +3,7 @@ import { FaqBrowser } from "../../../components/FaqBrowser";
 import Image from "../../../components/Photo";
 import Link from "../../../components/SmartLink";
 import {
+	type Paragraph,
 	pages,
 	pendingPages,
 	policyPage,
@@ -52,6 +53,20 @@ function HelpPanel() {
 				Câu hỏi thường gặp
 			</Link>
 		</div>
+	);
+}
+/** Policy text: a string is a paragraph, a list of strings a bulleted list (owner's policy documents, 07/11). */
+function Paragraphs({ items }: { items: Paragraph[] }) {
+	return items.map((p) =>
+		Array.isArray(p) ? (
+			<ul key={p[0]} className="policy-list">
+				{p.map((li) => (
+					<li key={li}>{li}</li>
+				))}
+			</ul>
+		) : (
+			<p key={p}>{p}</p>
+		),
 	);
 }
 function photo(code: string) {
@@ -312,9 +327,7 @@ export default async function Page({
 						i < 2 ? (
 							<section key={section.title} id={`muc-${i + 1}`}>
 								<h2>{section.title}</h2>
-								{section.paragraphs.map((p) => (
-									<p key={p}>{p}</p>
-								))}
+								<Paragraphs items={section.paragraphs} />
 							</section>
 						) : (
 							// 07/11 audit G4-01: open by default — the table of contents jumped to folded sections that stayed
@@ -327,9 +340,7 @@ export default async function Page({
 							>
 								<summary>{section.title}</summary>
 								<div>
-									{section.paragraphs.map((p) => (
-										<p key={p}>{p}</p>
-									))}
+									<Paragraphs items={section.paragraphs} />
 								</div>
 							</details>
 						),

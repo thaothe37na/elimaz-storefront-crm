@@ -50,6 +50,7 @@ export default function Page() {
 				info("giao-hang"),
 				info("doi-san-pham"),
 				info("thanh-toan"),
+				info("chinh-sach-gia"),
 				info("kiem-hang"),
 				info("khieu-nai"),
 			],

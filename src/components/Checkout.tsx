@@ -1460,7 +1460,7 @@ export function Checkout({
 						)}
 						<p className="fine legal order-legal">
 							Bằng việc đặt hàng, bạn đồng ý{" "}
-							<Link href="/thong-tin/dieu-khoan">Điều khoản mua hàng</Link> và{" "}
+							<Link href="/thong-tin/dieu-khoan">Điều khoản sử dụng</Link> và{" "}
 							<Link href="/thong-tin/bao-mat">Chính sách bảo mật</Link>.
 						</p>
 					</form>
