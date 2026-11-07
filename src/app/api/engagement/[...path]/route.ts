@@ -1,15 +1,16 @@
-import { stopBirthday } from "../../../../server/birthday/service";
 import { ZodError, z } from "zod";
 import { getVerifiedCustomer } from "../../../../server/auth/access";
+import { stopBirthday } from "../../../../server/birthday/service";
 import { readCommerce } from "../../../../server/commerce/read";
+import {
+	demoReviewSummary,
+	demoReviewsEnabled,
+} from "../../../../server/engagement/demo-reviews";
 import {
 	EngagementError,
 	readEngagement,
 } from "../../../../server/engagement/store";
-import {
-	FeedbackError,
-	readFeedback,
-} from "../../../../server/feedback/store";
+import { FeedbackError, readFeedback } from "../../../../server/feedback/store";
 import { promoFlags } from "../../../../server/promotions/source";
 import { PayloadTooLarge, readCapped } from "../../../../server/security/body";
 import { clientKey } from "../../../../server/security/client-ip";
@@ -177,8 +178,21 @@ async function handle(request: Request, path: string[]) {
 		if (preview.couponError === "NOT_FOUND") limits.couponFailures.take(client);
 		return json({ data: preview });
 	}
-	if (resource === "reviews" && method === "GET" && id)
-		return json({ data: store.reviewSummary(id) });
+	if (resource === "reviews" && method === "GET" && id) {
+		const summary = store.reviewSummary(id);
+		// Demo copies only (DEMO_REVIEWS=1, never Nhanh/live): sample reviews where a product has none yet.
+		if (!summary.count && demoReviewsEnabled()) {
+			let variants: { color: string; size: string }[] = [];
+			try {
+				variants = (await readCommerce().product(id)).variants.map((v) => ({
+					color: v.color,
+					size: v.size,
+				}));
+			} catch {}
+			return json({ data: demoReviewSummary(id, variants) });
+		}
+		return json({ data: summary });
+	}
 	const customer = await getVerifiedCustomer(request.headers);
 	if (resource === "wishlist") {
 		// Every page asks for the list once; a guest is a normal answer, not an error (no 401 in the console,

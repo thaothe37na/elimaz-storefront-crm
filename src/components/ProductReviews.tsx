@@ -91,10 +91,17 @@ export function ProductReviews({
 		>
 			<div className="sec-h">
 				<div>
-					<span className="eyebrow">Khách đã mua nói gì</span>
+					<span className="eyebrow">
+						{summary?.demo ? "Đánh giá minh hoạ" : "Khách đã mua nói gì"}
+					</span>
 					<h2 className="h-disp" id="reviews-heading">
 						Đánh giá sản phẩm
 					</h2>
+					{summary?.demo && (
+						<p className="muted sm reviews-demo-note">
+							Đánh giá mẫu để xem giao diện, không phải của khách thật.
+						</p>
+					)}
 				</div>
 				{signedIn ? (
 					<button
@@ -189,7 +196,7 @@ export function ProductReviews({
 								<div className="ri-h">
 									<Stars value={r.rating} small />
 									<b>{r.authorName}</b>
-									<span className="ok">Đã mua hàng</span>
+									{!summary.demo && <span className="ok">Đã mua hàng</span>}
 								</div>
 								<small>
 									{r.color} / {r.size} · {fitLabel[r.fit]}

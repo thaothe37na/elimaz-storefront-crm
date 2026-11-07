@@ -46,6 +46,8 @@ export type Review = {
 	createdAt: string;
 };
 export type ReviewSummary = {
+	/** Sample reviews for a demo (DEMO_REVIEWS=1): the page labels them as samples. */
+	demo?: boolean;
 	count: number;
 	average: number | null;
 	fit: { SMALL: number; TRUE: number; LARGE: number };
@@ -122,16 +124,20 @@ CREATE TABLE IF NOT EXISTS newsletter(email_hash TEXT PRIMARY KEY,email TEXT NOT
 			return withDb((db) => {
 				const rows = db
 					.prepare(
-						"SELECT id,slug,rating,fit,size,color,height_cm heightCm,weight_kg weightKg,body,author_name authorName,created_at createdAt FROM reviews WHERE slug=? AND status='APPROVED' ORDER BY created_at DESC LIMIT 100",
+						"SELECT id,slug,rating,fit,size,color,height_cm heightCm,weight_kg weightKg,body,author_name authorName,created_at createdAt,order_ref orderRef FROM reviews WHERE slug=? AND status='APPROVED' ORDER BY created_at DESC LIMIT 100",
 					)
 					.all(parsed) as (Omit<Review, "createdAt"> & {
 					createdAt: number;
+					orderRef?: string;
 					heightCm: number | null;
 					weightKg: number | null;
 				})[];
 				const fit = { SMALL: 0, TRUE: 0, LARGE: 0 };
 				for (const r of rows) fit[r.fit]++;
+				// Dev sample rows (order MAU-BAN-THU, 04/11) are samples too: labelled like the demo reviews.
+				const demo = rows.some((r) => r.orderRef === "MAU-BAN-THU");
 				return {
+					...(demo ? { demo } : {}),
 					count: rows.length,
 					average: rows.length
 						? Math.round(
@@ -139,7 +145,7 @@ CREATE TABLE IF NOT EXISTS newsletter(email_hash TEXT PRIMARY KEY,email TEXT NOT
 							) / 10
 						: null,
 					fit,
-					reviews: rows.map((r) => ({
+					reviews: rows.map(({ orderRef: _ref, ...r }) => ({
 						...r,
 						heightCm: r.heightCm ?? undefined,
 						weightKg: r.weightKg ?? undefined,

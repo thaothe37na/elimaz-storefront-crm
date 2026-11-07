@@ -359,6 +359,7 @@ export function ProductDetails({
 										</b>
 										<span className="cnt">
 											{reviews.summary.count} đánh giá
+											{reviews.summary.demo ? " mẫu" : ""}
 										</span>
 									</a>
 								)}

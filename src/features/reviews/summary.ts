@@ -14,6 +14,8 @@ export type Review = {
 	createdAt: string;
 };
 export type ReviewSummary = {
+	/** Sample reviews for a demo: shown as "Đánh giá minh hoạ", never as buyers' reviews. */
+	demo?: boolean;
 	count: number;
 	average: number | null;
 	fit: Record<Review["fit"], number>;
