@@ -7,9 +7,29 @@ import {
 	categoryTree,
 	upcomingTopLevel,
 } from "../../features/catalog/category-tree";
+import { clip } from "../../features/seo/seo";
 import { catalogAll, readCommerce } from "../../server/commerce/read";
-export const metadata = { title: "Danh mục" };
 export const dynamic = "force-dynamic";
+export function generateMetadata() {
+	let names: string[] = [];
+	try {
+		names = readCommerce()
+			.categories()
+			.filter((c) => !c.parentId)
+			.map((c) => c.name);
+	} catch {
+		/* catalogue unavailable: the generic line below */
+	}
+	return {
+		title: "Danh mục thời trang công sở nữ",
+		description: clip(
+			names.length
+				? `Danh mục thời trang công sở nữ ELIMAZ: ${names.join(", ")}. Mẫu mới mỗi tuần, giá dễ chọn, giao toàn quốc.`
+				: "Danh mục thời trang công sở nữ ELIMAZ: sơ mi, quần, chân váy, set bộ. Mẫu mới mỗi tuần, giao toàn quốc.",
+		),
+		alternates: { canonical: "/danh-muc" },
+	};
+}
 /** Lab "Thanh lịch tối giản" category overview: every category that has products on sale, four each (a short row
  * ends with a tile to the category), then what is coming ("Sắp ra mắt"). */
 export default function Page() {

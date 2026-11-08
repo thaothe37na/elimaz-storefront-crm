@@ -1,7 +1,14 @@
 import { ArrowRight } from "lucide-react";
 import Link from "../../components/SmartLink";
 import { guides } from "../../features/content/guides";
-export const metadata = { title: "Cẩm nang" };
+import { clip } from "../../features/seo/seo";
+export const metadata = {
+	title: "Cẩm nang mặc đẹp công sở",
+	description: clip(
+		`Cẩm nang mặc đẹp mỗi ngày từ ELIMAZ: ${guides.map((g) => g.title.toLocaleLowerCase("vi")).join(", ")}.`,
+	),
+	alternates: { canonical: "/cam-nang" },
+};
 export default function Page() {
 	return (
 		<div className="narrow2 reading-page guides-page">

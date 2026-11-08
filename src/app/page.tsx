@@ -16,6 +16,8 @@ import { money } from "../features/format/money";
 import { catalogAll, readCommerce } from "../server/commerce/read";
 import { siteConfig } from "../server/site/config";
 export const dynamic = "force-dynamic";
+// Title, description and share card come from the layout; the canonical drops ad parameters (?fbclid=, ?utm_…).
+export const metadata = { alternates: { canonical: "/" } };
 /** Home page: the banners and looks come from the admin, the rest from the catalogue (see the render below). */
 export default function Page() {
 	// The whole catalogue (not the default first page of 20): banners and category circles must find a photographed

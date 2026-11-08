@@ -1,9 +1,17 @@
 import { notFound } from "next/navigation";
+import { JsonLd } from "../../../components/JsonLd";
 import { ProductCard } from "../../../components/ProductCard";
 import { ProductDetails } from "../../../components/ProductDetails";
 import { ProductReviews } from "../../../components/ProductReviews";
 import { RecentlyViewed } from "../../../components/RecentlyViewed";
 import Link from "../../../components/SmartLink";
+import {
+	breadcrumbJsonLd,
+	categoryTrail,
+	productDescription,
+	productJsonLd,
+	siteOrigin,
+} from "../../../features/seo/seo";
 import { customerAuthAvailable } from "../../../server/auth/config";
 import { readCommerce } from "../../../server/commerce/read";
 import { CommerceError } from "../../../server/commerce/service";
@@ -28,8 +36,19 @@ export default async function Page({
 	}
 	const all = api.catalog({ size: 100 }).items;
 	const firstVariant = product.variants[0]?.id;
+	const origin = siteOrigin();
+	const trail = categoryTrail(product, api.categories());
 	return (
 		<>
+			<JsonLd
+				data={[
+					productJsonLd(product, { origin, categoryName: trail.at(-1)?.name }),
+					breadcrumbJsonLd(origin, [
+						...trail,
+						{ name: product.name, path: `/san-pham/${product.slug}` },
+					]),
+				]}
+			/>
 			<ProductDetails
 				key={product.id}
 				product={product}
@@ -101,12 +120,15 @@ export async function generateMetadata({
 }) {
 	try {
 		const product = readCommerce().product((await params).slug);
-		const description = `Khám phá màu sắc và kích cỡ của ${product.name} tại ELIMAZ.`;
+		// Price, colours, sizes and the first line of the Nhanh description (was one template line for every model).
+		const description = productDescription(product);
 		// Share card for Zalo/Facebook: the product's own first photo instead of the site card.
 		const photo = Object.values(product.galleryByColor)[0]?.[0];
 		return {
 			title: product.name,
 			description,
+			// ?mau=<colour> opens the same model on another colour: one indexed URL per model.
+			alternates: { canonical: `/san-pham/${product.slug}` },
 			openGraph: {
 				type: "website",
 				siteName: "ELIMAZ",

@@ -2,14 +2,62 @@ import { redirect } from "next/navigation";
 import { Catalog } from "../../components/Catalog";
 import { collectionName } from "../../features/catalog/collections";
 import {
-	pageFiltersFromSearch,
 	catalogSearch,
 	hasLegacyParams,
+	pageFiltersFromSearch,
 } from "../../features/catalog/filters";
+import { listingCanonical, listingMeta } from "../../features/seo/seo";
 import { catalogPage } from "../../server/commerce/catalog-page";
-import { readCommerce } from "../../server/commerce/read";
-export const metadata = { title: "Sản phẩm" };
+import { catalogAll, readCommerce } from "../../server/commerce/read";
 export const dynamic = "force-dynamic";
+/**
+ * Every category and list is a landing page for Google (owner 08/11): its own title and description ("Sơ mi nữ –
+ * thời trang công sở", how many models, from what price), one canonical URL per category/list whatever filter, sort
+ * or page is on, and a search (?q=) kept out of the index.
+ */
+export async function generateMetadata({
+	searchParams,
+}: {
+	searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+	const params = await searchParams,
+		query = new URLSearchParams();
+	for (const [k, v] of Object.entries(params))
+		if (typeof v === "string") query.set(k, v);
+	const filters = pageFiltersFromSearch(query);
+	const noindex = filters.q ? { robots: { index: false, follow: true } } : {};
+	try {
+		const api = readCommerce(),
+			categories = api.categories();
+		// A category id that no longer exists (renamed or removed in Nhanh) is not a page of its own.
+		const category = categories.find((c) => c.id === filters.categoryId);
+		const list = { collection: filters.collection, categoryId: category?.id };
+		// The same models the page counts (photographed or not); the lowest list price, never a passing sale price.
+		const scope = catalogAll(api, list);
+		const prices = scope.flatMap((p) =>
+			p.variants.map((v) => v.unitPrice).filter((n) => n > 0),
+		);
+		const meta = listingMeta({
+			// The page heading's order: the list's name first, else the category's.
+			name: collectionName(filters.collection) ?? category?.name,
+			count: scope.length,
+			lowestListPrice: prices.length ? Math.min(...prices) : undefined,
+			kinds: categories.filter((c) => !c.parentId).map((c) => c.name),
+		});
+		return {
+			title: { absolute: meta.title },
+			description: meta.description,
+			alternates: { canonical: listingCanonical(list) },
+			...noindex,
+		};
+	} catch {
+		return {
+			title: "Sản phẩm",
+			alternates: { canonical: listingCanonical(filters) },
+			...noindex,
+		};
+	}
+}
 export default async function Page({
 	searchParams,
 }: {

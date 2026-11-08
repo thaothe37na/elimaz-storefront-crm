@@ -1,6 +1,7 @@
+import { resolve } from "node:path";
 import { notFound, redirect } from "next/navigation";
-import { Catalog } from "../../../components/Catalog";
 import { CampaignHero } from "../../../components/CampaignHero";
+import { Catalog } from "../../../components/Catalog";
 import { Crumbs } from "../../../components/lab/Crumbs";
 import { StateBlock } from "../../../components/lab/StateBlock";
 import Link from "../../../components/SmartLink";
@@ -15,7 +16,6 @@ import { campaignSnapshot } from "../../../server/campaigns/store";
 import { catalogPage } from "../../../server/commerce/catalog-page";
 import { catalogAll, readCommerce } from "../../../server/commerce/read";
 import { promoFlags } from "../../../server/promotions/source";
-import { resolve } from "node:path";
 export const dynamic = "force-dynamic";
 
 /** The campaign a link names (the id part), or undefined. */
@@ -139,6 +139,7 @@ export async function generateMetadata({
 	return {
 		title,
 		description,
+		alternates: { canonical: campaignPath(campaign) },
 		openGraph: {
 			type: "website",
 			siteName: "ELIMAZ",

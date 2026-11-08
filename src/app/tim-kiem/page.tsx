@@ -1,13 +1,17 @@
 import { redirect } from "next/navigation";
 import { Catalog } from "../../components/Catalog";
 import {
-	pageFiltersFromSearch,
 	catalogSearch,
 	hasLegacyParams,
+	pageFiltersFromSearch,
 } from "../../features/catalog/filters";
 import { catalogPage } from "../../server/commerce/catalog-page";
 import { readCommerce } from "../../server/commerce/read";
-export const metadata = { title: "Tìm kiếm" };
+// Search results are not landing pages (Google's guidance): kept out of the index, their product links still followed.
+export const metadata = {
+	title: "Tìm kiếm",
+	robots: { index: false, follow: true },
+};
 export const dynamic = "force-dynamic";
 export default async function Page({
 	searchParams,

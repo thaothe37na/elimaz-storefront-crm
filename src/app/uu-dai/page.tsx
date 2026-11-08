@@ -2,7 +2,12 @@ import { notFound } from "next/navigation";
 import { OffersPage } from "../../components/OffersPage";
 import { readCommerce } from "../../server/commerce/read";
 import { promoFlags } from "../../server/promotions/source";
-export const metadata = { title: "Ưu đãi" };
+export const metadata = {
+	title: "Ưu đãi thời trang công sở nữ",
+	description:
+		"Ưu đãi đang có tại ELIMAZ: flash sale và chương trình giảm giá sơ mi, quần, chân váy, set bộ công sở nữ.",
+	alternates: { canonical: "/uu-dai" },
+};
 export const dynamic = "force-dynamic";
 export default function Page() {
 	// Nhanh flash price lists or admin campaigns (owner 04/11: "Flash sale 11.11" is made in the admin).
@@ -13,7 +18,5 @@ export default function Page() {
 		.catalog({ size: 100 })
 		.items.filter((p) => p.mediaStatus === "AVAILABLE")
 		.slice(0, 4);
-	return (
-		<OffersPage fallback={fallback} />
-	);
+	return <OffersPage fallback={fallback} />;
 }

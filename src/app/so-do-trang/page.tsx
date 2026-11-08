@@ -7,7 +7,12 @@ import { pages, pendingPages } from "../../features/content/config";
 import { guides } from "../../features/content/guides";
 import { readCommerce } from "../../server/commerce/read";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Sơ đồ trang" };
+export const metadata = {
+	title: "Sơ đồ trang",
+	description:
+		"Sơ đồ trang ELIMAZ: mọi danh mục thời trang công sở nữ, bộ sưu tập, chính sách mua hàng và trang hỗ trợ.",
+	alternates: { canonical: "/so-do-trang" },
+};
 /** Every page a shopper can reach, grouped like the footer (approved footer 2026-10-23, legal row). */
 export default function Page() {
 	const categories = readCommerce().categories();

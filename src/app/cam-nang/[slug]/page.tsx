@@ -11,7 +11,11 @@ export async function generateMetadata({
 }) {
 	const { slug } = await params;
 	const guide = guides.find((g) => g.slug === slug);
-	return { title: guide?.title ?? "Cẩm nang", description: guide?.summary };
+	return {
+		title: guide?.title ?? "Cẩm nang",
+		description: guide?.summary,
+		...(guide ? { alternates: { canonical: `/cam-nang/${guide.slug}` } } : {}),
+	};
 }
 export default async function Page({
 	params,

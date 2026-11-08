@@ -9,13 +9,14 @@ import {
 	policyPage,
 	support,
 } from "../../../features/content/config";
+import { clip } from "../../../features/seo/seo";
 import { catalogAll, readCommerce } from "../../../server/commerce/read";
 import { siteConfig } from "../../../server/site/config";
 
 const titles: Record<string, string> = {
 	"cau-hoi": "Câu hỏi thường gặp",
 	"ve-elimaz": "Về ELIMAZ",
-	"lien-he": "Liên hệ ELIMAZ",
+	"lien-he": "Liên hệ", // the title template adds "· ELIMAZ" (was "Liên hệ ELIMAZ · ELIMAZ")
 	"chon-kich-co": "Chọn kích cỡ",
 };
 export async function generateMetadata({
@@ -24,14 +25,36 @@ export async function generateMetadata({
 	params: Promise<{ slug: string }>;
 }) {
 	const { slug } = await params;
+	const policy = policyPage(slug, siteConfig().freeShipThreshold);
+	const first = policy?.sections
+		.flatMap((s) => s.paragraphs.flat())
+		.find((p) => p.length > 40);
+	const description =
+		descriptions[slug] ??
+		(policy && first ? clip(`${policy.title} ELIMAZ: ${first}`) : undefined);
+	const known = Boolean(policy || pendingPages[slug] || titles[slug]);
 	return {
 		title:
 			pages[slug]?.title ??
 			pendingPages[slug]?.title ??
 			titles[slug] ??
 			"Thông tin",
+		...(description ? { description } : {}),
+		...(known ? { alternates: { canonical: `/thong-tin/${slug}` } } : {}),
+		// Pages still being written ("đang được hoàn thiện") stay out of Google until they have their full text.
+		...(pendingPages[slug] ? { robots: { index: false, follow: true } } : {}),
 	};
 }
+/** Search snippets for the info pages whose text is built in this file rather than in the policy documents. */
+const descriptions: Record<string, string> = {
+	"cau-hoi":
+		"Câu hỏi thường gặp khi mua thời trang công sở nữ tại ELIMAZ: đặt hàng, giao hàng, chọn size, đổi sản phẩm, thanh toán khi nhận hàng.",
+	"ve-elimaz":
+		"Feel free to buy. Thoải mái mua sắm. ELIMAZ làm thời trang công sở cho chị em văn phòng và giáo viên: giá dễ chọn, chất liệu dễ mặc, sơ mi mẫu mới mỗi tuần.",
+	"lien-he": `Liên hệ ELIMAZ qua ${support.label} (${support.hours}) để được tư vấn sản phẩm, size và đơn hàng.`,
+	"chon-kich-co":
+		"Cách chọn kích cỡ trang phục công sở nữ ELIMAZ theo số đo cơ thể. Cần tư vấn size theo từng mẫu, nhắn Zalo ELIMAZ.",
+};
 // 07/11 audit G4-10: one plain question for every info page and a real Zalo action (it said "Nhắn Zalo" with no way
 // to do it); the FAQ stays as a link.
 function HelpPanel() {

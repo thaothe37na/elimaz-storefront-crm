@@ -4,7 +4,12 @@ import { openings } from "../../features/content/careers";
 import { support } from "../../features/content/config";
 import { readCommerce } from "../../server/commerce/read";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Cơ hội nghề nghiệp" };
+export const metadata = {
+	title: "Tuyển dụng · Cơ hội nghề nghiệp",
+	description:
+		"Tuyển dụng ELIMAZ: cùng làm thời trang công sở nữ thoải mái hơn mỗi ngày. Xem vị trí đang tuyển và cách ứng tuyển.",
+	alternates: { canonical: "/tuyen-dung" },
+};
 const values = [
 	[
 		"Khách hàng trước tiên",

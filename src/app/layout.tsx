@@ -12,6 +12,7 @@ import { CookieConsent } from "../components/CookieConsent";
 import { Footer } from "../components/Footer";
 import { GiftLink } from "../components/GiftLink";
 import { Header, type MenuProduct } from "../components/Header";
+import { JsonLd } from "../components/JsonLd";
 import { KeyboardInset } from "../components/KeyboardInset";
 import { NetworkStatus } from "../components/NetworkStatus";
 import { PageTransition } from "../components/PageTransition";
@@ -25,6 +26,7 @@ import {
 import { searchKeywords } from "../features/catalog/search-keywords";
 import type { PublicProduct } from "../features/commerce/contracts";
 import { topBarLines } from "../features/content/config";
+import { siteJsonLd, siteOrigin } from "../features/seo/seo";
 import { customerAuthAvailable } from "../server/auth/config";
 import { readCommerce } from "../server/commerce/read";
 import { promoFlags } from "../server/promotions/source";
@@ -77,9 +79,7 @@ export const viewport: Viewport = {
 };
 export function generateMetadata(): Metadata {
 	return {
-		metadataBase: new URL(
-			process.env.SITE_URL || process.env.APP_ORIGIN || "https://elimaz.com",
-		),
+		metadataBase: new URL(siteOrigin()),
 		title: {
 			default: "ELIMAZ · Thoải mái mua sắm · Thời trang công sở nữ",
 			template: "%s · ELIMAZ",
@@ -90,7 +90,7 @@ export function generateMetadata(): Metadata {
 			type: "website",
 			siteName: "ELIMAZ",
 			locale: "vi_VN",
-			url: "/",
+			// No url here: every page without its own share card would otherwise claim to be the home page.
 			title: "ELIMAZ · Thoải mái mua sắm · Thời trang công sở nữ",
 			description,
 		},
@@ -194,6 +194,15 @@ export default async function Layout({ children }: { children: ReactNode }) {
 					nonce={nonce}
 					// Fixed inline guard (no user input): see ReadyFlag.
 					dangerouslySetInnerHTML={{ __html: READY_GUARD }}
+				/>
+				<JsonLd
+					nonce={nonce}
+					data={siteJsonLd({
+						origin: siteOrigin(),
+						sameAs: siteConfig().social.map((s) => s.href),
+						email: siteConfig().business.email,
+						hotline: siteConfig().business.hotline,
+					})}
 				/>
 				<a className="skip-link" href="#main">
 					Đến nội dung chính
