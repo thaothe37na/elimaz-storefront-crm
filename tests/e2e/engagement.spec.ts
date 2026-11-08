@@ -8,12 +8,12 @@ test("guest wishlist: save from product, list on /yeu-thich, remove", async ({
 	await page.goto("/san-pham/chan-vay-chu-a-xoe");
 	const name = (await page.locator("h1").first().textContent())?.trim() ?? "";
 	await page
-		.locator(".buy-row")
+		.locator(".product-quantity")
 		.getByRole("button", { name: "Yêu thích " + name })
 		.click();
 	await expect(
 		page
-			.locator(".buy-row")
+			.locator(".product-quantity")
 			.getByRole("button", { name: "Bỏ yêu thích " + name }),
 	).toBeVisible();
 	await page.goto("/yeu-thich");

@@ -8,7 +8,10 @@ const origin = () =>
 	new URL(String(test.info().project.use.baseURL ?? "http://127.0.0.1:4177"))
 		.origin;
 
-async function placeOrder(page: Page) {
+async function placeOrder(
+	page: Page,
+	lines = [{ variantId: "test-shirt-pink-m", quantity: 1 }],
+) {
 	const login = await page.request.post("/api/admin/login", {
 		headers: { Origin: origin() },
 		data: { email: "e2e-admin@elimaz.test", password: "e2e-admin-password-1" },
@@ -27,14 +30,13 @@ async function placeOrder(page: Page) {
 	});
 	expect(settings.ok()).toBe(true);
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-shirt-pink-m", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(lines) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({ version: 1, lines }),
+			),
+		lines,
 	);
 	await page.goto("/dat-hang");
 	await page
@@ -162,5 +164,106 @@ test("result page with the birthday card: one left edge, labels on one line, at 
 				maxDiffPixelRatio: 0.01,
 			},
 		);
+	}
+});
+
+// Owner 08/11/2026 (screenshot): "Sơ mi dài tay nhún vai · Trắng · Size M × / 1" wrapped anyhow and the price broke
+// as "349.000 / ₫". The lines now follow the checkout's rows (chốt): photo with the quantity, name on at most two
+// lines, colour · size, the price on one line. Checked with a very long live-style name and two items.
+const LONG_NAME =
+	"Set bộ vest nữ công sở xanh navy tay ngắn cổ vest chiết eo phối quần suông ống rộng";
+test("result page items: photo and quantity, long name on two lines at most, price on one line, 320 to 1512", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 900 });
+	await placeOrder(page, [
+		{ variantId: "test-shirt-pink-m", quantity: 1 },
+		{ variantId: "test-skirt-navy-xl", quantity: 2 },
+	]);
+	// The catalogue answers with the first product's name made as long as the longest live names.
+	await page.route(/\/commerce\/v1\/cart-products/, async (route) => {
+		const response = await route.fetch();
+		const body = await response.json();
+		const items = (body.data?.items ?? body.items ?? []) as {
+			name: string;
+			variants: { id: string }[];
+		}[];
+		for (const item of items)
+			if (item.variants.some((v) => v.id === "test-shirt-pink-m"))
+				item.name = LONG_NAME;
+		await route.fulfill({ response, json: body });
+	});
+	await page.reload();
+	// The Zalo chat floats over the box in an element shot; take it out.
+	await page.addStyleTag({
+		content: "iframe, .contact-actions, [class*='zalo'] { display: none !important; }",
+	});
+	await page.getByText("Sản phẩm và chi tiết tiền", { exact: true }).click();
+	const rows = page.locator(".result-detail .res-items .oi");
+	await expect(rows).toHaveCount(2);
+	await expect(rows.first().locator("b")).toHaveText(LONG_NAME);
+	await expect(rows.nth(1).locator(".th i")).toHaveText("2");
+	for (const width of [320, 360, 390, 430, 768, 1512]) {
+		await page.setViewportSize({ width, height: 900 });
+		const m = await page.evaluate(() => {
+			const lines = (el: Element) => {
+				const range = document.createRange();
+				range.selectNodeContents(el);
+				return new Set(
+					[...range.getClientRects()]
+						.filter((r) => r.width > 0)
+						.map((r) => Math.round(r.top)),
+				).size;
+			};
+			const box = document
+				.querySelector(".result-detail")!
+				.getBoundingClientRect();
+			return {
+				rows: [
+					...document.querySelectorAll(".result-detail .res-items .oi"),
+				].map((row) => {
+					const r = row.getBoundingClientRect();
+					const name = row.querySelector("b")!;
+					return {
+						priceLines: lines(row.querySelector(".money")!),
+						nameHeight: name.getBoundingClientRect().height,
+						lineHeight: parseFloat(getComputedStyle(name).lineHeight),
+						inside: r.left >= box.left - 0.5 && r.right <= box.right + 0.5,
+					};
+				}),
+				overflow: document.documentElement.scrollWidth - window.innerWidth,
+			};
+		});
+		expect(
+			m.overflow,
+			`${width}px: page wider than the screen`,
+		).toBeLessThanOrEqual(0);
+		for (const [i, row] of m.rows.entries()) {
+			expect(row.priceLines, `${width}px row ${i}: price broken`).toBe(1);
+			expect(
+				row.nameHeight,
+				`${width}px row ${i}: name over two lines`,
+			).toBeLessThanOrEqual(row.lineHeight * 2 + 1);
+			expect(row.inside, `${width}px row ${i}: outside the box`).toBe(true);
+		}
+		// Photos fully loaded before the shot (a half-loaded photo failed one run).
+		await expect
+			.poll(() =>
+				page.evaluate(() =>
+					[...document.querySelectorAll(".res-items img")].every(
+						(img) =>
+							(img as HTMLImageElement).complete &&
+							(img as HTMLImageElement).naturalWidth > 0,
+					),
+				),
+			)
+			.toBe(true);
+		if ([360, 390, 1512].includes(width))
+			await expect(
+				page.locator("details", { hasText: "Sản phẩm và chi tiết tiền" }),
+			).toHaveScreenshot(`result-items-${width}.png`, {
+				animations: "disabled",
+				maxDiffPixelRatio: 0.01,
+			});
 	}
 });

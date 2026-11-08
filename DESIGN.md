@@ -126,6 +126,12 @@ palette options.
   only while that row is not fully on screen, on phones once the buy buttons have scrolled up out of view — so a
   first screen without the bar is correct when the row is visible. The "khách đánh giá thấy vừa size" line comes from
   real reviews (`trueFitShare`) and shows only when there are any.
+- Buy box rule (owner 08/11, chốt): "Thêm vào giỏ" and "Mua ngay" always share their row with the **same type size**
+  (14px below 380px, 15px from 380px) — never shrink one button. Below 1200px the heart sits beside "Số lượng";
+  from 1200px quantity, buttons and heart are one row. Narrow buttons drop the bag icon (below 408px, and from 1000px
+  when the row is ≤265px), never the type size. Guarded by `tests/e2e/buy-row-sweep.spec.ts` (320–1240px, 130% text).
+- Order result page items use the checkout's `.oi` rows (owner 08/11, chốt): photo with the quantity badge, name on
+  at most two lines, colour · size, the price on one line; guarded by `tests/e2e-promo/result-layout.spec.ts`.
 - Header (measured on dev 05/11): running promise bar on `--band` with white text (owner 05/11; not red). Phones: one
   56px sticky row — menu button, spaced ELIMAZ wordmark, search icon, bag. Laptops (from 1000px): wordmark left, a
   search field in the middle that opens the search panel, Yêu thích and Giỏ hàng on the right, then the menu row

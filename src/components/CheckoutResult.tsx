@@ -156,26 +156,50 @@ export function CheckoutResult() {
 									Sản phẩm và chi tiết tiền <Icon name="down" />
 								</summary>
 								<div className="result-detail">
-									{order.lines.map((line) => {
-										const product = items.find((p) =>
-											p.variants.some((v) => v.id === line.variantId),
-										);
-										const variant = product?.variants.find(
-											(v) => v.id === line.variantId,
-										);
-										return (
-											<div className="lp line-pair" key={line.variantId}>
-												<span>
-													{product?.name ?? "Sản phẩm"}
-													{variant
-														? ` · ${colorLabel(variant.color)} · Size ${variant.size}`
-														: ""}{" "}
-													× {line.quantity}
-												</span>
-												<span className="money">{money(line.lineTotal)}</span>
-											</div>
-										);
-									})}
+									{/* Owner 08/11 (chốt): the lines as on the checkout page (.oi): photo with the quantity on it,
+									    name on up to two lines, colour · size below, the price on one line. */}
+									<div className="res-items">
+										{order.lines.map((line) => {
+											const product = items.find((p) =>
+												p.variants.some((v) => v.id === line.variantId),
+											);
+											const variant = product?.variants.find(
+												(v) => v.id === line.variantId,
+											);
+											const photo = variant
+												? product?.galleryByColor[variant.color]?.[0]
+												: undefined;
+											return (
+												<article className="oi" key={line.variantId}>
+													<span className="th">
+														{photo ? (
+															<Image
+																src={photo.url}
+																alt={product?.name ?? ""}
+																fill
+																sizes="48px"
+															/>
+														) : (
+															<span className="noimg sm">ELIMAZ</span>
+														)}
+														<i aria-label={`Số lượng ${line.quantity}`}>
+															{line.quantity}
+														</i>
+													</span>
+													<span>
+														<b>{product?.name ?? "Sản phẩm"}</b>
+														{variant && (
+															<small>
+																{colorLabel(variant.color)} · Size{" "}
+																{variant.size}
+															</small>
+														)}
+													</span>
+													<span className="money">{money(line.lineTotal)}</span>
+												</article>
+											);
+										})}
+									</div>
 									<div className="lp line-pair">
 										<span>Tiền hàng</span>
 										<span className="money">

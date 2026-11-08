@@ -517,7 +517,7 @@ test("after the cart changes, checking a lost request never orders the old cart"
 	expect(bodies).toHaveLength(3);
 	expect(bodies[2].idempotencyKey).not.toBe(bodies[0].idempotencyKey);
 	await page.getByText("Sản phẩm và chi tiết tiền", { exact: true }).click();
-	await expect(page.locator(".result-detail .line-pair").first()).toContainText(
-		"× 1",
-	);
+	// One line per item with its quantity on the photo (owner 08/11).
+	await expect(page.locator(".result-detail .res-items .oi")).toHaveCount(1);
+	await expect(page.locator(".result-detail .oi .th i")).toHaveText("1");
 });

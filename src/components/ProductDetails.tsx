@@ -610,14 +610,16 @@ export function ProductDetails({
 								>
 									{buying ? "Đang chuyển…" : "Mua ngay"}
 								</button>
-								<WishlistButton
-									slug={product.slug}
-									variantId={product.variants[0]?.id}
-									name={product.name}
-									className="btn btn-line tap heart-b pdp-wishlist"
-									bare
-								/>
 							</div>
+							{/* Owner 08/11 (chốt): the heart is its own grid cell of the buy box: beside "Số lượng" below
+							    1000px, so the two buy buttons share the whole row; after them on laptops, as before. */}
+							<WishlistButton
+								slug={product.slug}
+								variantId={product.variants[0]?.id}
+								name={product.name}
+								className="btn btn-line tap heart-b pdp-wishlist"
+								bare
+							/>
 						</div>
 						<a
 							className="lnk zl size-help"
