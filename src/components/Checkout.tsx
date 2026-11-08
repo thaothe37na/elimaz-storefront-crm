@@ -2,7 +2,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { cartItems, useTrackOnce } from "../features/analytics/track";
+import {
+	type CheckoutStopReason,
+	cartItems,
+	checkoutProgress,
+	track,
+	trackCheckoutStop,
+	useTrackOnce,
+} from "../features/analytics/track";
 import { dropGiftCode, readGiftCode } from "../features/birthday/gift-link";
 import { selectedLines, useCartSkip } from "../features/cart/selection";
 import { useCart } from "../features/cart/store";
@@ -176,6 +183,19 @@ export function Checkout({
 		selectionRun = useRef(0),
 		shippingRun = useRef(0),
 		submitting = useRef(false);
+	// Checkout measuring (owner 08/11): add_shipping_info once per visit; the last stop and how far the form got
+	// are sent as checkout_leave when the shopper leaves without an order.
+	const shippingSent = useRef(false),
+		ordered = useRef(false),
+		lastStop = useRef<CheckoutStopReason | "">(""),
+		progress = useRef<ReturnType<typeof checkoutProgress> | "">("");
+	function stop(
+		reason: CheckoutStopReason,
+		details?: Parameters<typeof trackCheckoutStop>[1],
+	) {
+		lastStop.current = reason;
+		trackCheckoutStop(reason, details);
+	}
 	useEffect(() => {
 		setHydrated(true);
 		setPending(pendingCheckout());
@@ -294,6 +314,7 @@ export function Checkout({
 					if (run !== shippingRun.current) return;
 					setOptions(result.options);
 					setShippingState("ready");
+					if (!result.options.length) stop("no_shipping_options");
 					// Preselect the cheapest service so the total shows right away; the shopper can still change it.
 					const cheapest = [...result.options].sort(
 						(a, b) => a.customerFee - b.customerFee,
@@ -301,7 +322,9 @@ export function Checkout({
 					if (cheapest) setSelected(cheapest.ref);
 				})
 				.catch(() => {
-					if (run === shippingRun.current) setShippingState("error");
+					if (run !== shippingRun.current) return;
+					setShippingState("error");
+					stop("shipping_load_failed");
 				});
 			// Short pause only to merge a quick province → ward change into one request.
 		}, 120);
@@ -374,10 +397,20 @@ export function Checkout({
 			setPriceChanges(changes);
 			setQuote(next);
 			setSourceNotice("");
+			if (!shippingSent.current) {
+				shippingSent.current = true;
+				const list = checkoutItems();
+				track("add_shipping_info", {
+					shipping_tier: option.carrierName,
+					value: list.reduce((n, i) => n + i.price * i.quantity, 0),
+					items: list,
+				});
+			}
 		} catch {
 			if (run === selectionRun.current) {
 				setSelected("");
 				setError("Chưa thể xác nhận phí giao hàng. Vui lòng chọn lại dịch vụ.");
+				stop("quote_failed");
 			}
 		}
 	}
@@ -487,6 +520,7 @@ export function Checkout({
 					...(resumeOnly ? { resumeOnly: true } : {}),
 				},
 			});
+			ordered.current = true;
 			try {
 				sessionStorage.removeItem(DRAFT_KEY);
 			} catch {
@@ -496,6 +530,9 @@ export function Checkout({
 				"/ket-qua-dat-hang?intent=" + encodeURIComponent(result.intentRef),
 			);
 		} catch (e) {
+			stop("submit_failed", {
+				error_code: e instanceof PublicApiError ? e.code : "NETWORK",
+			});
 			if (
 				e instanceof PublicApiError &&
 				[
@@ -534,12 +571,16 @@ export function Checkout({
 			variant = product?.variants.find((v) => v.id === line.variantId);
 		return { line, product, variant };
 	});
-	useTrackOnce("begin_checkout", status === "ready" && cart.length > 0, () => {
-		const list = cartItems(
+	/** GA4 items for the cart, at the price the shopper sees. */
+	function checkoutItems() {
+		return cartItems(
 			cart,
 			items,
 			(v) => variantSale(promos, v, time)?.price ?? v.unitPrice,
 		);
+	}
+	useTrackOnce("begin_checkout", status === "ready" && cart.length > 0, () => {
+		const list = checkoutItems();
 		return {
 			value: list.reduce((n, i) => n + i.price * i.quantity, 0),
 			items: list,
@@ -630,6 +671,45 @@ export function Checkout({
 				: undefined,
 	};
 	const addressReady = recipient.cityId > 0 && recipient.wardId > 0;
+	progress.current =
+		status === "ready" && cart.length
+			? checkoutProgress({
+					contactValid:
+						!fieldErrors.name &&
+						!fieldErrors.mobile &&
+						!fieldErrors.email &&
+						!fieldErrors.receiverName &&
+						!fieldErrors.receiverMobile,
+					addressValid: addressReady && !fieldErrors.address,
+					shippingConfirmed: !!quote && !expired,
+				})
+			: "";
+	// Leaving checkout without an order (closing the tab, switching app, going to another page of the shop): how far
+	// the form got and the last thing that stopped it. Sent once per visit; the first time the page is hidden counts.
+	useEffect(() => {
+		let sent = false;
+		const leave = (e?: Event) => {
+			if (sent || ordered.current || !progress.current) return;
+			if (
+				e?.type === "visibilitychange" &&
+				document.visibilityState !== "hidden"
+			)
+				return;
+			sent = true;
+			track("checkout_leave", {
+				step: progress.current,
+				...(lastStop.current ? { last_stop: lastStop.current } : {}),
+				transport_type: "beacon",
+			});
+		};
+		document.addEventListener("visibilitychange", leave);
+		window.addEventListener("pagehide", leave);
+		return () => {
+			document.removeEventListener("visibilitychange", leave);
+			window.removeEventListener("pagehide", leave);
+			leave(); // A link to another page of the shop unmounts checkout without hiding the page.
+		};
+	}, []);
 	const steps = (
 		<nav className="steps" aria-label="Các bước đặt hàng">
 			<span>01 Giỏ hàng</span>
@@ -1086,8 +1166,12 @@ export function Checkout({
 						onSubmit={async (e) => {
 							e.preventDefault();
 							setError("");
-							const invalidField = Object.values(fieldErrors).some(Boolean);
-							if (invalidField) {
+							track("checkout_submit", { step: progress.current });
+							const invalidFields = Object.entries(fieldErrors)
+								.filter(([, message]) => message)
+								.map(([field]) => field);
+							if (invalidFields.length) {
+								stop("invalid_fields", { fields: invalidFields });
 								setShowErrors(true);
 								requestAnimationFrame(() =>
 									document
@@ -1099,16 +1183,19 @@ export function Checkout({
 								return;
 							}
 							if (priceChanges.length) {
+								stop("price_review");
 								setError(
 									"Vui lòng kiểm tra và xác nhận giá cập nhật trước khi đặt.",
 								);
 								return;
 							}
 							if (!valid) {
+								stop("stock");
 								setError("Vui lòng kiểm tra số lượng trong giỏ hàng.");
 								return;
 							}
 							if (!quote || !selected || expired) {
+								stop("no_shipping");
 								setShippingMissing(true);
 								document
 									.getElementById("shipping-section")
@@ -1127,6 +1214,7 @@ export function Checkout({
 							try {
 								keepPending(saved);
 							} catch {
+								stop("storage");
 								setError(
 									"Trình duyệt chưa cho phép lưu yêu cầu. Vui lòng bật lưu trữ rồi thử lại.",
 								);

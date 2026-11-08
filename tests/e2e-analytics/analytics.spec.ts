@@ -119,6 +119,24 @@ test("after consent: view, add to cart, checkout and purchase are measured witho
 	await expect
 		.poll(async () => (await events(page)).map((e) => e[1]))
 		.toContain("purchase");
+	// The steps on the way (owner 08/11): the confirmed delivery service, the press of "Đặt hàng" with everything
+	// filled in, and no "left checkout" for a shopper who ordered.
+	const names = (await events(page)).map((e) => e[1]);
+	expect(names).toEqual(
+		expect.arrayContaining(["add_shipping_info", "checkout_submit"]),
+	);
+	expect(names).not.toContain("checkout_leave");
+	expect(names).not.toContain("checkout_stop");
+	const shippingInfo = (await events(page)).find(
+		(e) => e[1] === "add_shipping_info",
+	)!;
+	expect(shippingInfo[2]).toMatchObject({
+		shipping_tier: expect.stringContaining("Hãng giao hàng A"),
+		items: [expect.objectContaining({ item_id: "test-skirt-navy-xl" })],
+	});
+	expect(
+		(await events(page)).find((e) => e[1] === "checkout_submit")![2],
+	).toMatchObject({ step: "ready" });
 	const purchase = (await events(page)).find((e) => e[1] === "purchase")!;
 	expect(purchase[2]).toMatchObject({ transaction_id: expect.any(String) });
 	await expect.poll(() => pixelEvents(page)).toContain("Purchase");
@@ -240,3 +258,127 @@ for (const [width, height] of [
 			});
 		}
 	});
+
+// Owner 08/11/2026 (GA review: 72 began checkout, 27 bought): where checkout stops, without anything the shopper typed.
+test("checkout measures why an order stops and how far the form got when the shopper leaves", async ({
+	page,
+}) => {
+	await stubTools(page);
+	await page.goto("/");
+	await bar(page).getByRole("button", { name: "Chấp nhận tất cả" }).click();
+	await page.evaluate(() =>
+		localStorage.setItem(
+			"elimaz-cart-v1",
+			JSON.stringify({
+				version: 1,
+				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+			}),
+		),
+	);
+	// The delivery services fail once: that stop is measured, then "Thử lại" works.
+	let failShipping = true;
+	await page.route("**/commerce/v1/shipping-options", (route) => {
+		if (!failShipping) return route.continue();
+		failShipping = false;
+		return route.fulfill({
+			status: 503,
+			contentType: "application/json",
+			body: JSON.stringify({ error: { code: "CRM_UNAVAILABLE" } }),
+		});
+	});
+	await page.goto("/dat-hang");
+	await expect
+		.poll(async () => (await events(page)).map((e) => e[1]))
+		.toContain("begin_checkout");
+	const stops = async () =>
+		(await events(page))
+			.filter((e) => e[1] === "checkout_stop")
+			.map((e) => e[2] as Record<string, unknown>);
+
+	// "Đặt hàng" on an empty form: which fields stopped it.
+	await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+	await expect.poll(stops).toHaveLength(1);
+	expect((await stops())[0]).toMatchObject({
+		reason: "invalid_fields",
+		fields: "name,mobile,city,address",
+	});
+	expect(
+		(await events(page)).find((e) => e[1] === "checkout_submit")![2],
+	).toMatchObject({ step: "contact" });
+
+	await page.getByLabel("Họ và tên", { exact: true }).fill("Khách Bỏ Dở");
+	await page.getByLabel("Số điện thoại", { exact: true }).fill("0987654321");
+	await page
+		.getByLabel("Số nhà, tên đường", { exact: true })
+		.fill("34 Ngõ Bí Mật");
+	await page
+		.getByRole("button", { name: "Tỉnh / thành phố", exact: true })
+		.click();
+	await page
+		.getByRole("option", { name: "Tỉnh/thành thử nghiệm A", exact: true })
+		.click();
+	await page
+		.getByRole("option", { name: "Phường thử nghiệm A", exact: true })
+		.click();
+	await expect
+		.poll(async () => (await stops()).map((s) => s.reason))
+		.toContain("shipping_load_failed");
+	await page.getByRole("button", { name: /Thử lại/ }).click();
+	await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+	await expect
+		.poll(async () => (await events(page)).map((e) => e[1]))
+		.toContain("add_shipping_info");
+
+	// The shopper switches app with everything filled in: one checkout_leave, at "ready", with the last stop.
+	const hide = () =>
+		page.evaluate(() => {
+			Object.defineProperty(document, "visibilityState", {
+				configurable: true,
+				get: () => "hidden",
+			});
+			document.dispatchEvent(new Event("visibilitychange"));
+		});
+	await hide();
+	await hide();
+	const leaves = (await events(page)).filter((e) => e[1] === "checkout_leave");
+	expect(leaves).toHaveLength(1);
+	expect(leaves[0][2]).toMatchObject({
+		step: "ready",
+		last_stop: "shipping_load_failed",
+	});
+
+	// Codes and field names only: nothing typed reaches the data layer.
+	const layer = JSON.stringify(await page.evaluate(() => window.dataLayer));
+	for (const secret of ["0987654321", "Khách Bỏ Dở", "Ngõ Bí Mật"])
+		expect(layer).not.toContain(secret);
+});
+
+test("a shopper who leaves checkout half-way is counted at the step they reached", async ({
+	page,
+}) => {
+	await stubTools(page);
+	await page.goto("/");
+	await bar(page).getByRole("button", { name: "Chấp nhận tất cả" }).click();
+	await page.evaluate(() =>
+		localStorage.setItem(
+			"elimaz-cart-v1",
+			JSON.stringify({
+				version: 1,
+				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+			}),
+		),
+	);
+	await page.goto("/dat-hang");
+	await expect
+		.poll(async () => (await events(page)).map((e) => e[1]))
+		.toContain("begin_checkout");
+	await page.getByLabel("Họ và tên", { exact: true }).fill("Khách Xem Thử");
+	await page.getByLabel("Số điện thoại", { exact: true }).fill("0911222333");
+	// Back to the home page inside the shop: checkout closes without the page being hidden.
+	await page.locator("header a[href='/']").first().click();
+	await page.waitForURL((url) => url.pathname === "/");
+	const leaves = (await events(page)).filter((e) => e[1] === "checkout_leave");
+	expect(leaves).toHaveLength(1);
+	expect(leaves[0][2]).toMatchObject({ step: "address" });
+	expect(leaves[0][2]).not.toHaveProperty("last_stop");
+});

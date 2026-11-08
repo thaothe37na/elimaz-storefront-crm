@@ -177,6 +177,45 @@ export function track(event: string, params: Record<string, unknown> = {}) {
 	metaEvent(event, params);
 }
 
+/**
+ * Where checkout stops (owner 08/11/2026, after the GA review: 72 shoppers began checkout and 27 bought, with no way to
+ * see where the others stopped). `checkout_stop` says why "Đặt hàng" or a step did not go through; `checkout_leave`
+ * says how far the form got when the shopper left the page. Only short codes and field names (e.g. "mobile"), never
+ * what was typed.
+ */
+export type CheckoutStopReason =
+	| "invalid_fields" // "Đặt hàng" with a field missing or wrong; `fields` lists which
+	| "price_review" // prices changed and the shopper has not confirmed them yet
+	| "stock" // a cart line is no longer available in that quantity
+	| "no_shipping" // "Đặt hàng" before a delivery service was confirmed
+	| "storage" // the browser would not keep the pending request
+	| "shipping_load_failed" // the delivery services did not load
+	| "no_shipping_options" // no carrier delivers to that address
+	| "quote_failed" // the chosen service could not be confirmed
+	| "submit_failed"; // the server refused or did not answer; `error_code` says how
+export function trackCheckoutStop(
+	reason: CheckoutStopReason,
+	details: { fields?: string[]; error_code?: string } = {},
+) {
+	track("checkout_stop", {
+		reason,
+		...(details.fields?.length ? { fields: details.fields.join(",") } : {}),
+		...(details.error_code ? { error_code: details.error_code } : {}),
+	});
+}
+/** How far the checkout form got: contact → address → shipping → ready (all set, "Đặt hàng" not pressed or refused). */
+export type CheckoutProgress = "contact" | "address" | "shipping" | "ready";
+export function checkoutProgress(state: {
+	contactValid: boolean;
+	addressValid: boolean;
+	shippingConfirmed: boolean;
+}): CheckoutProgress {
+	if (!state.contactValid) return "contact";
+	if (!state.addressValid) return "address";
+	if (!state.shippingConfirmed) return "shipping";
+	return "ready";
+}
+
 /** A purchase is reported once per order code, even if the result page is reloaded or reopened. */
 export function trackPurchase(
 	orderRef: string,
