@@ -193,14 +193,24 @@ test("footer identifies the business without inventing values and links legal pa
 	await expect(
 		business.getByRole("link", { name: "Zalo ELIMAZ" }),
 	).toHaveAttribute("href", "https://zalo.me/266922216953909495");
-	// Owner 07/11: the Bộ Công Thương badge shows from our own file (never hotlinked), sharp and fully loaded.
+	// Owner 09/11: the Bộ Công Thương badge stays hidden until SITE_MOIT_URL holds the approved online.gov.vn
+	// record; then it shows from our own file (never hotlinked), sharp, linked to that record.
 	const moit = page.getByAltText("Đã thông báo Bộ Công Thương");
-	await expect(moit).toHaveCount(1);
-	await expect(moit).toHaveAttribute("src", "/icons/da-thong-bao-bct.png");
-	await moit.scrollIntoViewIfNeeded();
-	await expect
-		.poll(() => moit.evaluate((img: HTMLImageElement) => img.naturalWidth))
-		.toBe(150);
+	if (process.env.SITE_MOIT_URL) {
+		await expect(moit).toHaveCount(1);
+		await expect(moit).toHaveAttribute("src", "/icons/da-thong-bao-bct.png");
+		await expect(page.locator(".moit a")).toHaveAttribute(
+			"href",
+			process.env.SITE_MOIT_URL,
+		);
+		await moit.scrollIntoViewIfNeeded();
+		await expect
+			.poll(() => moit.evaluate((img: HTMLImageElement) => img.naturalWidth))
+			.toBe(150);
+	} else {
+		await expect(moit).toHaveCount(0);
+		await expect(footer).toContainText("Bảo lưu mọi quyền.");
+	}
 	// Approved footer: social pages, Zalo OA, accepted payments, legal row.
 	await expect(
 		footer.getByRole("link", { name: "Facebook ELIMAZ" }),
