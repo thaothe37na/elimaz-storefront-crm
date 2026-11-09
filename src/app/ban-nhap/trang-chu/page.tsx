@@ -6,7 +6,7 @@ import Link from "../../../components/SmartLink";
 import { colorLabel, swatchStyle } from "../../../features/catalog/swatch";
 import type { PublicProduct } from "../../../features/commerce/contracts";
 import { delivery, vnd } from "../../../features/content/config";
-import { readCommerce } from "../../../server/commerce/read";
+import { catalogAll, readCommerce } from "../../../server/commerce/read";
 import { siteConfig } from "../../../server/site/config";
 import { DraftRail } from "./DraftRail";
 export const dynamic = "force-dynamic";
@@ -27,9 +27,7 @@ export default function Page() {
 	// Draft layouts are for review on staging only, never on the public live site.
 	if (process.env.DEPLOYMENT_STAGE === "live") notFound();
 	const api = readCommerce();
-	const items = api
-		.catalog({ size: 100 })
-		.items.filter((p) => p.mediaStatus === "AVAILABLE");
+	const items = catalogAll(api).filter((p) => p.mediaStatus === "AVAILABLE");
 	const categories = api
 		.categories()
 		.map((c) => ({

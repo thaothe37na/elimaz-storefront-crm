@@ -13,7 +13,7 @@ export default function Page() {
 	// Nhanh flash price lists or admin campaigns (owner 04/11: "Flash sale 11.11" is made in the admin).
 	const flags = promoFlags();
 	if (!flags.flash && !flags.campaigns) notFound();
-	// Catalog is newest first.
+	// Catalog is newest first. first page on purpose: the 4 newest models are the fallback.
 	const fallback = readCommerce()
 		.catalog({ size: 100 })
 		.items.filter((p) => p.mediaStatus === "AVAILABLE")

@@ -34,6 +34,7 @@ export default async function Page({
 		if (e instanceof CommerceError && e.code === "NOT_FOUND") notFound();
 		throw e;
 	}
+	// first page on purpose: the rail below shows the 8 newest other models.
 	const all = api.catalog({ size: 100 }).items;
 	const firstVariant = product.variants[0]?.id;
 	const origin = siteOrigin();

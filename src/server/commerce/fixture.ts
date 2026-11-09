@@ -32,7 +32,7 @@ export const upcomingCategories = [
 	{ id: "test-vests", name: "Áo vest nữ" },
 ];
 // Fixture-only IDs, prices, stock and address codes. Not live source mappings.
-export const products: Product[] = [
+const baseProducts: Product[] = [
 	{
 		id: "test-skirt",
 		slug: "chan-vay-chu-a-xoe",
@@ -111,6 +111,38 @@ export const products: Product[] = [
 		mediaStatus: "MISSING",
 		variants: [],
 	},
+];
+/**
+ * Owner 09/11/2026: the live shop has 199 models and several pages read only the newest 100, which tests never saw
+ * with this short list. FIXTURE_EXTRA_PRODUCTS=N appends N newer filler models (tests only, see
+ * playwright.scale.config.ts), so the models above sit past the first 100 exactly like older live products.
+ */
+const extraCount = Math.min(
+	Math.max(Number(process.env.FIXTURE_EXTRA_PRODUCTS ?? 0) || 0, 0),
+	400,
+);
+const extraCategories = ["test-shirts", "test-pants", "test-nightwear"];
+export const products: Product[] = [
+	...baseProducts,
+	...Array.from(
+		{ length: extraCount },
+		(_, i): Product => ({
+			id: `test-extra-${i + 1}`,
+			slug: `mau-them-${i + 1}`,
+			name: `Mẫu thêm số ${i + 1}`,
+			categoryId: extraCategories[i % extraCategories.length],
+			mediaStatus: "AVAILABLE",
+			variants: [
+				{
+					id: `test-extra-${i + 1}-m`,
+					color: "Trắng",
+					size: "M",
+					unitPrice: 299000,
+					available: 5,
+				},
+			],
+		}),
+	),
 ];
 // Additional staging models reuse the CRM-observed design catalog and local photos.
 // IDs, quantity and availability below are fixture-only, never source inventory.
@@ -226,7 +258,9 @@ const productSpecs: Record<string, ProductSpec[]> = {
 };
 export function publicProduct(p: Product) {
 	const galleryByColor: Record<string, { url: string; alt: string }[]> = {};
-	for (const [color, photos] of Object.entries(productPhotos[p.id] ?? {}))
+	const own =
+		productPhotos[p.id] ?? (p.id.startsWith("test-extra-") ? { Trắng: 1 } : {});
+	for (const [color, photos] of Object.entries(own))
 		galleryByColor[color] = [photos].flat().map((index) => ({
 			url: `/media/fixture/product-${index}.jpg`,
 			alt: `${p.name} · ${color}`,

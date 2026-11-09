@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { createAdminHandler } from "../../../../server/admin/http";
-import { readCommerce } from "../../../../server/commerce/read";
+import { catalogAll, readCommerce } from "../../../../server/commerce/read";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +20,9 @@ async function handler(
 				: "fixture",
 		campaignCatalog: () => readCommerce().campaignCatalog(),
 		categories: () => readCommerce().categories(),
-		homeProducts: () => readCommerce().catalog({ size: 100 }).items,
+		// Every product, all pages: the looks and banner pickers search the whole catalogue (09/11: EQ27.008, the 158th
+		// model, could not be found while only the newest 100 were read).
+		homeProducts: () => catalogAll(readCommerce()),
 	})(request, path);
 }
 

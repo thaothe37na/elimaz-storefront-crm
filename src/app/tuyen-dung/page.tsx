@@ -35,6 +35,7 @@ const steps = [
 export default function Page() {
 	const photos = (() => {
 		try {
+			// first page on purpose: three photos from the newest models.
 			return readCommerce()
 				.catalog({ size: 100 })
 				.items.filter((p) => p.mediaStatus === "AVAILABLE")

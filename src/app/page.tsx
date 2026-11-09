@@ -20,10 +20,10 @@ export const dynamic = "force-dynamic";
 export const metadata = { alternates: { canonical: "/" } };
 /** Home page: the banners and looks come from the admin, the rest from the catalogue (see the render below). */
 export default function Page() {
-	// The whole catalogue (not the default first page of 20): banners and category circles must find a photographed
-	// product in every category, not only in the newest twenty.
+	// The whole catalogue, every page (09/11: catalog({ size: 100 }) stopped at the newest 100 of 199 models, so looks
+	// and banners with an older product were hidden as if it had stopped selling).
 	const api = readCommerce(),
-		items = api.catalog({ size: 100 }).items,
+		items = catalogAll(api),
 		categories = api.categories();
 	const available = items.filter((p) => p.mediaStatus === "AVAILABLE");
 	const byKey = (key: string) =>

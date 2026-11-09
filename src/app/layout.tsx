@@ -28,7 +28,7 @@ import type { PublicProduct } from "../features/commerce/contracts";
 import { topBarLines } from "../features/content/config";
 import { siteJsonLd, siteOrigin } from "../features/seo/seo";
 import { customerAuthAvailable } from "../server/auth/config";
-import { readCommerce } from "../server/commerce/read";
+import { catalogAll, readCommerce } from "../server/commerce/read";
 import { promoFlags } from "../server/promotions/source";
 import { siteConfig } from "../server/site/config";
 // Footer business/legal details and the free-ship threshold come from runtime env, not the build.
@@ -118,7 +118,8 @@ export default async function Layout({ children }: { children: ReactNode }) {
 		collections = COLLECTIONS.filter(
 			(c) => api.catalog({ collection: c.key, size: 1 }).total > 0,
 		).map(({ key, name }) => ({ key, name }));
-		const items: PublicProduct[] = api.catalog({ size: 100 }).items;
+		// Every product, all pages: a category whose models are all older than the newest 100 still gets its photo.
+		const items: PublicProduct[] = catalogAll(api);
 		categoryImages = Object.fromEntries(
 			categories.flatMap((c) => {
 				const scope = categoryScope(categories, c.id);
@@ -133,6 +134,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
 		);
 		// Search hints and chips from this month's best sellers and the categories (no fixed words).
 		keywords = searchKeywords(
+			// first page on purpose: the 100 best sellers are the source of the search hints.
 			api.catalog({ sort: "best-selling", size: 100 }).items,
 			// Sub-categories first (Quần dài nữ says more than Quần nữ), then the rest.
 			[

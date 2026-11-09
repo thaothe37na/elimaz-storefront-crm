@@ -27,14 +27,15 @@ import { resolveBanners } from "../banners/rules";
 import { bannerSnapshot } from "../banners/store";
 import { giftOwner, markGiftUsed } from "../birthday/service";
 import {
+	campaignCovers,
 	campaignPrograms,
 	campaignWindows,
-	campaignCovers,
 	clearanceProductIds,
 } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
-import { resolveLooks } from "../looks/rules";
+import { explainLooks } from "../looks/rules";
 import { lookSnapshot } from "../looks/store";
+import { watchLooks } from "../looks/watch";
 import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
 import { type NhanhSettings, readNhanhSettings } from "../nhanh/config";
 import { httpsUrl } from "../nhanh/mapping";
@@ -1722,7 +1723,13 @@ export function createCommerce(config: Config) {
 		) {
 			const { looks } = lookSnapshot(config.dataDir);
 			if (!looks) return null;
-			return resolveLooks(looks, { products, categories, now });
+			const explained = explainLooks(looks, { products, categories, now });
+			// A look staff turned on that the page has to hide is told to the Sale group (owner 09/11).
+			watchLooks(looks, explained, (id) => {
+				const p = products.find((x) => x.id === id);
+				return p ? [p.code, p.name].filter(Boolean).join(" · ") : undefined;
+			});
+			return explained.flatMap((e) => e.shown ?? []);
 		},
 		inventory,
 		// Same source as quote/checkout: Nhanh read-only promotions in nhanh mode, fixture otherwise.
