@@ -75,6 +75,6 @@ test("API answers and pictures are not given the page policy", async ({
 }) => {
 	const health = await request.get("/api/health?live");
 	expect(health.headers()["content-security-policy"]).toBe(
-		"object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+		"object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://www.facebook.com",
 	);
 });

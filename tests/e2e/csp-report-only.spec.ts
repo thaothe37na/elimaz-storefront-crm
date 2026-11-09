@@ -16,7 +16,7 @@ test("report-only policy on pages, and no violation on the shopping path", async
 		"upgrade-insecure-requests",
 	);
 	expect(headers["content-security-policy"]).toBe(
-		"object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+		"object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://www.facebook.com",
 	);
 	await page.waitForTimeout(800);
 	await csp.collect();

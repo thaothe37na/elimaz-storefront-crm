@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as clientError } from "../src/app/api/client-error/route";
@@ -12,6 +15,7 @@ import {
 import { BASELINE_CSP, buildCsp, cspMode } from "../src/server/security/csp";
 import {
 	createCspReporter,
+	fileSeenStore,
 	parseCspReports,
 } from "../src/server/security/csp-report";
 import { fromOwnSite, readSmallText } from "../src/server/security/small-body";
@@ -121,9 +125,12 @@ describe("content security policy", () => {
 			"object-src 'none'",
 			"base-uri 'none'",
 			"frame-ancestors 'none'",
-			"form-action 'self'",
+			"form-action 'self' https://www.facebook.com",
 		])
 			expect(p).toContain(d);
+		// The Meta Pixel's large-event fallback: a hidden iframe plus a POST form to www.facebook.com/tr.
+		const frame = p.split("; ").find((d) => d.startsWith("frame-src")) ?? "";
+		expect(frame).toContain("https://www.facebook.com");
 		expect(p).toContain("upgrade-insecure-requests");
 		expect(p).toContain("https://challenges.cloudflare.com");
 		expect(buildCsp("n", { dev: true })).toContain("'unsafe-eval'");
@@ -135,6 +142,9 @@ describe("content security policy", () => {
 		expect(cspMode({ CSP_MODE: "OFF" })).toBe("off");
 		expect(cspMode({ CSP_MODE: "nonsense" })).toBe("report");
 		expect(BASELINE_CSP).toContain("frame-ancestors 'none'");
+		expect(BASELINE_CSP).toContain(
+			"form-action 'self' https://www.facebook.com",
+		);
 	});
 
 	it("gives every page request a fresh nonce in the header Next reads and the one the browser gets", () => {
@@ -200,17 +210,103 @@ describe("content security policy", () => {
 			async (m) => sent.push(m),
 			() => t,
 		);
-		const v = { directive: "img-src", blocked: "https://a.example", page: "/" };
+		const v = {
+			directive: "img-src",
+			blocked: "https://new.clarity.ms",
+			page: "/",
+		};
 		expect(report({ ...v, directive: "script-src", blocked: "eval" })).toBe(
 			false,
 		);
 		expect(report(v)).toBe(true);
 		expect(report(v)).toBe(false);
 		for (let i = 0; i < 20; i++)
-			report({ ...v, blocked: `https://h${i}.example` });
+			report({ ...v, blocked: `https://h${i}.google.com` });
 		expect(sent).toHaveLength(10);
 		t += 25 * 3600_000;
 		expect(report(v)).toBe(true);
+	});
+
+	// Owner 09/11/2026 ("sao nhiều log này thế?"): what extensions and in-app browsers inject stays out of the chat.
+	it("ignores injected code: unknown hosts, null frames, wasm-eval, inline attributes, extension schemes", () => {
+		const sent: string[] = [];
+		const report = createCspReporter(async (m) => sent.push(m));
+		const page = "/san-pham/ea27-007-so-mi-dai-tay-soi-tre-nu-2920";
+		for (const [directive, blocked] of [
+			[
+				"connect-src",
+				"https://c0-6fa785b9720f4f63a070b585fe6b7723.ecs.us-east-2.on.aws",
+			],
+			["connect-src", "https://snofje0za8n8.cloud.run"],
+			["frame-src", "null"],
+			["script-src", "wasm-eval"],
+			["script-src-attr", "inline"],
+			["script-src-elem", "chrome-extension://abc"],
+		])
+			expect(report({ directive, blocked, page }), blocked).toBe(false);
+		expect(sent).toEqual([]);
+		// The shop's own code and its tools are still reported.
+		expect(
+			report({ directive: "script-src-elem", blocked: "inline", page }),
+		).toBe(true);
+		expect(
+			report({
+				directive: "script-src-elem",
+				blocked: "https://elimaz.com.vn",
+				page,
+			}),
+		).toBe(true);
+		expect(
+			report({
+				directive: "connect-src",
+				blocked: "https://new.facebook.com",
+				page,
+			}),
+		).toBe(true);
+		expect(sent).toHaveLength(3);
+	});
+
+	it("remembers what it told across a restart (a deploy), so the chat is not sent everything again", () => {
+		let kept: Record<string, number> = {};
+		const store = {
+			load: () => kept,
+			save: (s: Record<string, number>) => (kept = s),
+		};
+		const sent: string[] = [];
+		const v = {
+			directive: "img-src",
+			blocked: "https://x.clarity.ms",
+			page: "/",
+		};
+		expect(
+			createCspReporter(
+				async (m) => sent.push(m),
+				() => 1000,
+				store,
+			)(v),
+		).toBe(true);
+		// A new process (after a deploy) reads the same list.
+		expect(
+			createCspReporter(
+				async (m) => sent.push(m),
+				() => 2000,
+				store,
+			)(v),
+		).toBe(false);
+		expect(sent).toHaveLength(1);
+		const file = join(mkdtempSync(join(tmpdir(), "csp-")), "csp-seen.json");
+		const a = createCspReporter(
+			async () => 0,
+			() => 5000,
+			fileSeenStore(file),
+		);
+		const b = createCspReporter(
+			async () => 0,
+			() => 6000,
+			fileSeenStore(file),
+		);
+		expect(a(v)).toBe(true);
+		expect(b(v)).toBe(false);
 	});
 });
 

@@ -22,8 +22,12 @@ const ANALYTICS = [
 	"https://c.bing.com",
 	"https://www.facebook.com",
 	"https://connect.facebook.net",
+	// gtag.js also calls www.google.com (consent-mode and ads measurement pings), reported 09/11.
+	"https://www.google.com",
 ];
 const TURNSTILE = "https://challenges.cloudflare.com";
+// fbevents.js falls back to a hidden <form action="https://www.facebook.com/tr"> for events too large for a URL.
+const META_FORM = "https://www.facebook.com";
 
 export function buildCsp(
 	nonce: string,
@@ -49,13 +53,14 @@ export function buildCsp(
 		],
 		"font-src": ["'self'", "data:"],
 		"connect-src": ["'self'", ...ANALYTICS, TURNSTILE, ...(dev ? ["ws:"] : [])],
-		"frame-src": [TURNSTILE, "https://www.googletagmanager.com"],
+		// The Meta Pixel sends large events as a POST form into a hidden iframe on www.facebook.com/tr.
+		"frame-src": [TURNSTILE, "https://www.googletagmanager.com", META_FORM],
 		"media-src": ["'self'"],
 		"worker-src": ["'self'", "blob:"],
 		"manifest-src": ["'self'"],
 		"object-src": ["'none'"],
 		"base-uri": ["'none'"],
-		"form-action": ["'self'"],
+		"form-action": ["'self'", META_FORM],
 		"frame-ancestors": ["'none'"],
 		"report-uri": ["/api/csp-report"],
 		"report-to": ["csp"],
@@ -68,6 +73,5 @@ export function buildCsp(
 	return policy.join("; ");
 }
 
-/** Always enforced on every response (no nonce needed, nothing on the site depends on these being open). */
-export const BASELINE_CSP =
-	"object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+/** Always enforced on every response (no nonce needed). form-action also lets the Meta Pixel's form fallback through. */
+export const BASELINE_CSP = `object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' ${META_FORM}`;
