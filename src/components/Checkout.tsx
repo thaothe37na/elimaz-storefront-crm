@@ -315,11 +315,14 @@ export function Checkout({
 					setOptions(result.options);
 					setShippingState("ready");
 					if (!result.options.length) stop("no_shipping_options");
-					// Preselect the cheapest service so the total shows right away; the shopper can still change it.
-					const cheapest = [...result.options].sort(
-						(a, b) => a.customerFee - b.customerFee,
-					)[0];
-					if (cheapest) setSelected(cheapest.ref);
+					// Preselect the carrier staff chose ("Chọn sẵn", owner 11/11), else the cheapest, so the total shows
+					// right away; the shopper can still change it.
+					const first =
+						result.options.find((o) => o.preferred) ??
+						[...result.options].sort(
+							(a, b) => a.customerFee - b.customerFee,
+						)[0];
+					if (first) setSelected(first.ref);
 				})
 				.catch(() => {
 					if (run !== shippingRun.current) return;

@@ -34,6 +34,7 @@ const catalogCache = new Map<
 // Opens the synced Nhanh snapshot as the website catalogue (projection in catalog/nhanh-projection.ts) and wraps
 // the few live calls checkout needs.
 export { VARIANT_PREFIX };
+
 const int = z.coerce.number().int();
 export function createNhanhSource(
 	settings: NhanhSettings,
@@ -231,10 +232,58 @@ export function createNhanhSource(
 				!accounts[c.carrierId] ||
 				c.carrier.accountId === accounts[c.carrierId],
 		);
-		if (usage.length) return pickByUsage(all, usage);
-		return settings.preferredCarriers?.length
-			? pickCarrier(all, settings.preferredCarriers)
-			: all;
+		const picked = usage.length
+			? pickByUsage(all, usage)
+			: settings.preferredCarriers?.length
+				? pickCarrier(all, settings.preferredCarriers)
+				: all;
+		rememberServices(picked);
+		return picked;
+	}
+
+	// Service names come only with a fee quote; the admin's carrier list shows the last ones seen (owner 11/11).
+	function rememberServices(
+		picked: { carrierId: number; serviceName: string }[],
+	) {
+		if (!picked.length) return;
+		let known: Record<string, string> = {};
+		try {
+			known = JSON.parse(store.getState("carrierServiceNames") ?? "{}");
+		} catch {
+			known = {};
+		}
+		let changed = false;
+		for (const c of picked)
+			if (known[c.carrierId] !== c.serviceName) {
+				known[c.carrierId] = c.serviceName;
+				changed = true;
+			}
+		if (changed) store.setState("carrierServiceNames", JSON.stringify(known));
+	}
+
+	/** The carriers the shop's staff use in Nhanh (last 30 days), for the admin's "Hãng giao hàng trên web". */
+	function carrierCatalog() {
+		let names: Record<string, string> = {};
+		try {
+			names = JSON.parse(store.getState("carrierServiceNames") ?? "{}");
+		} catch {
+			names = {};
+		}
+		const byCarrier = new Map<number, number>();
+		for (const u of shopCarrierUsage())
+			byCarrier.set(u.carrierId, (byCarrier.get(u.carrierId) ?? 0) + u.count);
+		const accounts = settings.carrierAccounts ?? {};
+		return [...byCarrier]
+			.sort((a, b) => b[1] - a[1])
+			.map(([carrierId, orders]) => ({
+				carrierId,
+				name: carrierNames[carrierId] ?? `Hãng ${carrierId}`,
+				serviceName: names[carrierId] ?? null,
+				account: accounts[carrierId]
+					? `Tài khoản ${accounts[carrierId]}`
+					: null,
+				orders,
+			}));
 	}
 
 	function shopCarrierUsage(): CarrierUsage[] {
@@ -334,6 +383,7 @@ export function createNhanhSource(
 		addresses,
 		validLocation,
 		shippingChoices,
+		carrierCatalog,
 		createOrder,
 		findOrder,
 		orderProjection,

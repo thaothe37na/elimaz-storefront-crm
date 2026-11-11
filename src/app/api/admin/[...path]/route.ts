@@ -23,6 +23,7 @@ async function handler(
 		// Every product, all pages: the looks and banner pickers search the whole catalogue (09/11: EQ27.008, the 158th
 		// model, could not be found while only the newest 100 were read).
 		homeProducts: () => catalogAll(readCommerce()),
+		carrierCatalog: () => readCommerce().carrierCatalog(),
 	})(request, path);
 }
 

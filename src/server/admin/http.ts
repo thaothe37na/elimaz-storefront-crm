@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import type { PublicProduct } from "../../features/commerce/contracts";
 import {
 	BANNER_UPLOAD_MAX,
@@ -45,11 +45,25 @@ import {
 	MAX_LOOK_ITEMS,
 	MAX_LOOKS,
 } from "../looks/rules";
+import {
+	CarrierSettingsError,
+	readCarrierSettings,
+	saveCarrierSettings,
+} from "../shipping/carrier-settings";
+
+type CarrierRow = {
+	carrierId: number;
+	name: string;
+	serviceName: string | null;
+	account: string | null;
+	orders: number;
+};
+
+import { FeedbackError, readFeedback } from "../feedback/store";
 import { LookError, lookSnapshot, saveLooks } from "../looks/store";
 import { readNhanhSettings, readStoredToken } from "../nhanh/config";
 import { createNhanhStore } from "../nhanh/store";
 import { promoFlags } from "../promotions/source";
-import { FeedbackError, readFeedback } from "../feedback/store";
 import { listCases, staffAction } from "../support/staff";
 import { accessConfig, type CertsFetcher, verifyAccessToken } from "./access";
 import {
@@ -87,6 +101,8 @@ type Config = {
 	categories?: () => { id: string; name: string }[];
 	/** Products with today's prices (sale prices included), for the home-banner preview. */
 	homeProducts?: () => PublicProduct[];
+	/** Carriers the CRM uses, for "Hãng giao hàng trên web" (owner 11/11). */
+	carrierCatalog?: () => CarrierRow[];
 	/** Cloudflare Access signing keys; tests pass their own. */
 	accessCerts?: CertsFetcher;
 };
@@ -750,6 +766,42 @@ export function createAdminHandler(config: Config) {
 					count: saved.looks.length,
 				});
 				return json({ data: saved });
+			}
+			// "Hãng giao hàng trên web" (owner 11/11/2026): which carriers checkout offers, and the one ticked first.
+			if (route === "carriers" && request.method === "GET") {
+				const settings = readCarrierSettings(config.dataDir);
+				const rows = config.carrierCatalog?.() ?? [];
+				// A carrier turned on that the CRM no longer uses still shows, so staff can turn it off.
+				const extra = (settings.enabled ?? [])
+					.filter((id) => !rows.some((r) => r.carrierId === id))
+					.map((carrierId) => ({
+						carrierId,
+						name: `Hãng ${carrierId}`,
+						serviceName: null,
+						account: null,
+						orders: 0,
+						unused: true,
+					}));
+				return json({ data: { ...settings, carriers: [...rows, ...extra] } });
+			}
+			if (route === "carriers/save" && request.method === "POST") {
+				try {
+					const saved = saveCarrierSettings(
+						config.dataDir,
+						await body(request),
+						staff.email,
+					);
+					recordAudit(config.dataDir, staff.email, "carriers.save", {
+						revision: saved.revision,
+						enabled: saved.enabled,
+						preferred: saved.preferred,
+					});
+					return json({ data: saved });
+				} catch (e) {
+					if (e instanceof CarrierSettingsError) return fail(e.code, e.status);
+					if (e instanceof ZodError) return fail("INVALID_INPUT", 400);
+					throw e;
+				}
 			}
 			// "Sinh nhật khách" (owner 01/11/2026): gift settings, who gets a code when, and the gifts to send by hand.
 			if (route === "birthdays" && request.method === "GET") {

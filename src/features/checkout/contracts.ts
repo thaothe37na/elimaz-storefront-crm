@@ -15,6 +15,8 @@ export const shippingOptionSchema = z.strictObject({
 	customerFee: amount,
 	/** The carrier's fee when free shipping brought customerFee down (shown struck through). */
 	fullFee: amount.optional(),
+	/** The carrier staff chose to tick first ("Chọn sẵn" in the admin, owner 11/11). */
+	preferred: z.literal(true).optional(),
 	expiresAt: z.iso.datetime(),
 });
 export const shippingOptionsSchema = z.strictObject({

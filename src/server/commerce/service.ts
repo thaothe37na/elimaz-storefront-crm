@@ -50,6 +50,11 @@ import {
 	type FlashProgram,
 } from "../promotions/engine";
 import { promoFlags, promotionSource } from "../promotions/source";
+import {
+	applyCarrierSettings,
+	readCarrierSettings,
+} from "../shipping/carrier-settings";
+import { warnCarrierFallback } from "../shipping/carrier-watch";
 import { devSnapshot, snapshotPrice } from "./dev-snapshot";
 import {
 	categories,
@@ -850,6 +855,18 @@ export function createCommerce(config: Config) {
 			unitPrice: config.fixturePrices?.[variantId] ?? v.unitPrice,
 			available: config.fixtureStock?.[variantId] ?? v.available,
 		};
+	}
+	// Owner 11/11: only the carriers staff turned on in the admin, the "Chọn sẵn" one marked for checkout.
+	function offerCarriers(records: ShippingRecord[]): ShippingRecord[] {
+		const result = applyCarrierSettings(
+			records.map((r) => ({ ...r, carrierId: r.carrier.id })),
+			readCarrierSettings(config.dataDir),
+		);
+		if (result.fallback)
+			warnCarrierFallback(result.options[0]?.option.carrierName);
+		return result.options.map(({ carrierId: _id, preferred, ...r }) =>
+			preferred ? { ...r, option: { ...r.option, preferred: true } } : r,
+		);
 	}
 	function readProduct(p: Product) {
 		const result = publicProduct(p);
@@ -1956,6 +1973,26 @@ export function createCommerce(config: Config) {
 				next,
 			};
 		},
+		/** The carriers the admin can turn on or off: those the CRM uses (fixture: the two test carriers). */
+		carrierCatalog() {
+			if (nhanh) return nhanh.carrierCatalog();
+			return [
+				{
+					carrierId: 9001,
+					name: "Hãng giao hàng A",
+					serviceName: "Tiêu chuẩn",
+					account: null,
+					orders: 0,
+				},
+				{
+					carrierId: 9002,
+					name: "Hãng giao hàng B",
+					serviceName: "Nhanh",
+					account: null,
+					orders: 0,
+				},
+			];
+		},
 		async shippingOptions(owner: string, input: unknown) {
 			const body = parse(
 				quoteInput
@@ -2024,11 +2061,12 @@ export function createCommerce(config: Config) {
 						},
 					},
 				}));
+				const offered = offerCarriers(live);
 				store.transaction((repo) => {
 					purgeSometimes(repo);
-					for (const row of live) repo.put("shipping", row.option.ref, row);
+					for (const row of offered) repo.put("shipping", row.option.ref, row);
 				});
-				return { options: live.map((r) => r.option), expiresAt };
+				return { options: offered.map((r) => r.option), expiresAt };
 			}
 			const fixtureFee = (fee: number) => applyFree(fee, shown);
 			// Fixture choices only; names/IDs do not imply merchant connections. Live mode fails closed above.
@@ -2066,11 +2104,12 @@ export function createCommerce(config: Config) {
 					},
 				},
 			}));
+			const offered = offerCarriers(records);
 			store.transaction((repo) => {
 				purgeSometimes(repo);
-				for (const row of records) repo.put("shipping", row.option.ref, row);
+				for (const row of offered) repo.put("shipping", row.option.ref, row);
 			});
-			return { options: records.map((r) => r.option), expiresAt };
+			return { options: offered.map((r) => r.option), expiresAt };
 		},
 		async quote(owner: string, input: unknown) {
 			const body = parse(quoteInput, input);
