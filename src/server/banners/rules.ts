@@ -1,4 +1,5 @@
 import { categoryScope } from "../../features/catalog/category-tree";
+import { campaignPath } from "../../features/promotions/campaign-link";
 import { z } from "zod";
 import type {
 	Category,
@@ -17,6 +18,25 @@ import type { CampaignSnapshot } from "../campaigns/store";
  * - image (owner 29/10): a finished banner a designer made ("Flash sale 11.11"), uploaded as one laptop picture and
  *   optionally one phone picture; a tap goes to a campaign, a category, a product or the offers page.
  */
+/**
+ * Where a campaign banner's button goes (owner 12/11: "-50%" banner opened every product, not the sale). One
+ * category: that category (every model in it is on sale). One product: that product. Anything wider (the whole shop,
+ * several categories or products): the campaign's own page, which lists only what the campaign covers.
+ */
+export function campaignHref(
+	c: CampaignSnapshot["campaigns"][number],
+	products: PublicProduct[],
+): string {
+	const only = c.targetIds.length === 1 ? c.targetIds[0] : undefined;
+	if (c.scope === "categories" && only)
+		return `/san-pham?categoryId=${encodeURIComponent(only)}`;
+	if (c.scope === "products" && only) {
+		const product = products.find((p) => p.id === only);
+		if (product) return `/san-pham/${product.slug}`;
+	}
+	return campaignPath(c);
+}
+
 export const bannerKinds = [
 	"campaign",
 	"trending",
@@ -282,11 +302,7 @@ export function explainBanners(
 				const c = campaigns.campaigns.find((x) => x.id === b.link?.id);
 				if (!c) return hide("campaign-missing");
 				if (!running.has(c.id)) return hide("campaign-not-running");
-				const only = c.targetIds.length === 1 ? c.targetIds[0] : undefined;
-				href =
-					c.scope === "categories" && only
-						? `/san-pham?categoryId=${encodeURIComponent(only)}`
-						: "/uu-dai";
+				href = campaignHref(c, products);
 			} else if (b.link.kind === "category") {
 				const category = categories.find((c) => c.id === b.link?.id);
 				if (!category) return hide("category-missing");
@@ -333,13 +349,7 @@ export function explainBanners(
 						(v) => v.saleKind === "campaign" && v.saleUnitPrice !== undefined,
 					),
 			);
-			const only = c.targetIds.length === 1 ? c.targetIds[0] : undefined;
-			const href =
-				c.scope === "categories" && only
-					? `/san-pham?categoryId=${encodeURIComponent(only)}`
-					: c.scope === "products" && only && covered[0]
-						? `/san-pham/${covered[0].slug}`
-						: "/san-pham";
+			const href = campaignHref(c, products);
 			return build({
 				kicker: "Ưu đãi có hạn",
 				title: c.name,

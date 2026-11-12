@@ -306,3 +306,49 @@ test("a draft or unknown campaign link is not found", async ({ page }) => {
 		await expect(page.locator(".camp-hero")).toHaveCount(0);
 	}
 });
+
+// Owner 12/11: a campaign banner's "Mua ngay" opened every product (/san-pham) when the campaign covered more than one
+// category or product. It must open the campaign's own page, which lists only the models on sale.
+test("home campaign banner button opens the campaign page", async ({
+	page,
+	request,
+}) => {
+	await admin(request);
+	const before = (await (await request.get("/api/admin/banners")).json())
+		.data as { revision: number; banners: unknown[] };
+	const saved = await post<{ revision: number }>(request, "banners/save", {
+		revision: before.revision,
+		banners: [
+			{
+				id: "7b2e3d4c-5f60-4b7c-9d8e-0f1a2b3c4d5e",
+				enabled: true,
+				kind: "campaign",
+				campaignId: running.id,
+				kicker: "",
+				title: "",
+				cta: "",
+			},
+		],
+	});
+	try {
+		for (const width of [390, 1512]) {
+			await page.setViewportSize({ width, height: width < 760 ? 844 : 767 });
+			await page.goto("/");
+			const button = page.locator(".hero2-cta").first();
+			await expect(button).toHaveAttribute(
+				"href",
+				`/uu-dai/sale-cong-so-11-11-${key(running.id)}`,
+			);
+			await button.click();
+			await expect(page).toHaveURL(
+				new RegExp(`/uu-dai/sale-cong-so-11-11-${key(running.id)}$`),
+			);
+			await expect(page.locator(".product-grid .money.sale")).toHaveCount(2);
+		}
+	} finally {
+		await post(request, "banners/save", {
+			revision: saved.revision,
+			banners: before.banners,
+		});
+	}
+});

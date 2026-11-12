@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { PublicProduct } from "../src/features/commerce/contracts";
+import { campaignPath } from "../src/features/promotions/campaign-link";
 import {
 	type Banner,
 	bannerListSchema,
@@ -347,6 +348,55 @@ describe("home banners", () => {
 				cta: "Xem bán chạy",
 			},
 		);
+	});
+});
+
+describe("campaign banners link to the campaign's own page (owner 12/11)", () => {
+	// Owner 12/11: the "Siêu sale 11/11 −50%" banner's "Mua ngay" opened every product (/san-pham), not the sale.
+	const wide: Campaign[] = [
+		{ ...campaign, name: "Siêu sale 11/11", scope: "all", targetIds: [] },
+		{ ...campaign, name: "Sale hai nhóm", targetIds: ["skirts", "shirts"] },
+		{
+			...campaign,
+			name: "Sale hai mẫu",
+			scope: "products",
+			targetIds: ["a", "b"],
+		},
+	];
+	it.each(wide)("$name: the button opens the campaign page", (c) => {
+		const [shown] = resolve(
+			[banner({ kind: "campaign", campaignId: c.id })],
+			[c],
+		);
+		expect(shown.href).toBe(campaignPath(c));
+		expect(shown.href).not.toBe("/san-pham");
+	});
+	it.each(wide)("$name: an image banner linked to it opens the campaign page", (c) => {
+		const [shown] = resolveBanners(
+			[
+				banner({
+					kind: "image",
+					image: { desktop: "a".repeat(32) },
+					alt: "Siêu sale",
+					link: { kind: "campaign", id: c.id },
+				}),
+			],
+			{
+				products,
+				categories,
+				campaigns: { revision: 1, campaigns: [c] },
+				now,
+				hasImage: () => true,
+			},
+		);
+		expect(shown.href).toBe(campaignPath(c));
+	});
+	it("one category or one product still opens that category or product", () => {
+		const [cat] = resolve([banner({ kind: "campaign", campaignId: campaign.id })]);
+		expect(cat.href).toBe("/san-pham?categoryId=skirts");
+		const one = { ...campaign, scope: "products" as const, targetIds: ["a"] };
+		const [prod] = resolve([banner({ kind: "campaign", campaignId: one.id })], [one]);
+		expect(prod.href).toBe("/san-pham/sp-a");
 	});
 });
 
