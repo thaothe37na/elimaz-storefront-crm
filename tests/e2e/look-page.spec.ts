@@ -3,7 +3,7 @@ import { appOrigin } from "./app-origin";
 
 // Owner 13/11 (chốt, mockup "link bộ phối"): every look saved in the admin has its own page, /bo-phoi/<occasion>-<8
 // hex>, for staff to send to customers. It shows the home's look block alone; an old occasion name redirects; a look
-// that is off the home still opens and says so; an unknown link is not found.
+// switched off the home still sells by its link (owner 13/11); one out of its dates says so; an unknown link is not found.
 type AdminProduct = {
 	id: string;
 	inStock: boolean;
@@ -35,7 +35,7 @@ async function admin(page: Page) {
 	};
 }
 
-test("a look's own page: shown, renamed, off the home, unknown", async ({
+test("a look's own page: shown, renamed, off the home, ended, unknown", async ({
 	page,
 }) => {
 	const { data, save } = await admin(page);
@@ -98,8 +98,23 @@ test("a look's own page: shown, renamed, off the home, unknown", async ({
 		// A link sent before staff renamed the occasion still opens, on the new name.
 		await page.goto(`/bo-phoi/ten-cu-${KEY}`);
 		await expect(page).toHaveURL(new RegExp(`${path}$`));
-		// Switched off in the admin: the link opens and says the look is not available.
+		// Owner 13/11: switched off = not on the home, but its link still sells the look.
 		revision = await save(revision, [{ ...look, enabled: false }]);
+		await page.goto(path);
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+			"Mặc gì cho đi làm ngày thường?",
+		);
+		await expect(page.locator(".la-pieces > li")).toHaveCount(2);
+		await page.goto("/");
+		await expect(page.locator("#hom-nay-mac-gi")).toHaveCount(0);
+		// Out of its dates: the link opens and says the look is not available.
+		revision = await save(revision, [
+			{
+				...look,
+				enabled: false,
+				endsAt: new Date(Date.now() - 3600000).toISOString(),
+			},
+		]);
 		await page.goto(path);
 		await expect(page.getByRole("heading", { level: 1 })).toContainText(
 			"tạm hết",
@@ -107,6 +122,25 @@ test("a look's own page: shown, renamed, off the home, unknown", async ({
 		await expect(
 			page.getByRole("link", { name: "Xem bộ phối khác" }),
 		).toHaveAttribute("href", "/#hom-nay-mac-gi");
+		// Owner 13/11: any number of looks, at most six switched on for the home.
+		const extra = Array.from({ length: 9 }, (_, i) => ({
+			...look,
+			id: `6e3d2c1b-9e8f-4a7b-8c6d-${String(i + 1).padStart(12, "0")}`,
+			name: "Đi làm",
+			enabled: i < 6,
+			endsAt: undefined,
+		}));
+		revision = await save(revision, [{ ...look, enabled: false }, ...extra]);
+		const refused = await page.request.post("/api/admin/looks/save", {
+			data: {
+				revision,
+				looks: [{ ...look, enabled: false }, ...extra].map((l, i) =>
+					i === 7 ? { ...l, enabled: true } : l,
+				),
+			},
+			headers: { Origin: appOrigin() },
+		});
+		expect(refused.status()).toBe(400);
 		// A link no look matches is not found (streamed pages answer 200 with the not-found screen).
 		for (const missing of [
 			"/bo-phoi/khong-co-12345678",

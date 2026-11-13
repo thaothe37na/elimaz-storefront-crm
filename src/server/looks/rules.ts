@@ -10,7 +10,13 @@ import type {
  * sizes and stock are never stored here: they come from the live catalogue when the home renders, so a look can never
  * show a price or a size that is not real, and it hides itself when a piece stops selling in Nhanh.
  */
-export const MAX_LOOKS = 6;
+/**
+ * Owner 13/11 ("cho thêm không giới hạn"): staff keep a library of looks, each with its own link to send to customers;
+ * only the ones switched on show on the home, at most MAX_HOME_LOOKS so the occasion row stays one short row. MAX_LOOKS
+ * is only a safety stop against runaway saves.
+ */
+export const MAX_LOOKS = 500;
+export const MAX_HOME_LOOKS = 6;
 export const MAX_LOOK_ITEMS = 3;
 const text = (max: number) => z.string().trim().max(max).default("");
 const percent = z.number().min(0).max(100);
@@ -59,7 +65,10 @@ export const lookListSchema = z.strictObject({
 	looks: z
 		.array(lookSchema)
 		.max(MAX_LOOKS)
-		.refine((list) => new Set(list.map((l) => l.id)).size === list.length),
+		.refine((list) => new Set(list.map((l) => l.id)).size === list.length)
+		.refine((list) => list.filter((l) => l.enabled).length <= MAX_HOME_LOOKS, {
+			message: `At most ${MAX_HOME_LOOKS} looks on the home`,
+		}),
 });
 
 export type ResolvedLookItem = {
@@ -140,7 +149,12 @@ type Context = {
 	now: number;
 };
 /** Every look with what it would show now, or why it is hidden. The home and the admin preview both use it. */
-export function explainLooks(looks: Look[], ctx: Context): LookExplained[] {
+export function explainLooks(
+	looks: Look[],
+	ctx: Context,
+	/** A look's own page (/bo-phoi/…): a look not on the home still shows by its link (owner 13/11). */
+	opts: { ignoreEnabled?: boolean } = {},
+): LookExplained[] {
 	const { products, categories, now } = ctx;
 	return looks.map((l): LookExplained => {
 		const pieces = l.items.map((i) => ({
@@ -155,7 +169,7 @@ export function explainLooks(looks: Look[], ctx: Context): LookExplained[] {
 			...(productId ? { productId } : {}),
 			...(auto ? { autoTitle: auto } : {}),
 		});
-		if (!l.enabled) return hide("disabled");
+		if (!l.enabled && !opts.ignoreEnabled) return hide("disabled");
 		if (l.startsAt && now < Date.parse(l.startsAt)) return hide("scheduled");
 		if (l.endsAt && now >= Date.parse(l.endsAt)) return hide("expired");
 		const missing = pieces.find((x) => !x.product);

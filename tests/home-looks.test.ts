@@ -75,6 +75,33 @@ const look = (patch: Partial<Look> = {}): Look => ({
 });
 const ctx = { products, categories, now };
 
+describe("looks off the home (owner 13/11)", () => {
+	it("a look switched off still shows by its own link, but not on the home", () => {
+		const off = look({ enabled: false });
+		expect(resolveLooks([off], ctx)).toEqual([]);
+		const [byLink] = explainLooks([off], ctx, { ignoreEnabled: true });
+		expect(byLink.shown?.id).toBe(off.id);
+		// Out of its dates or with a sold-out piece it stays hidden even by link.
+		const [ended] = explainLooks(
+			[look({ enabled: false, endsAt: "2026-10-01T00:00:00.000Z" })],
+			ctx,
+			{ ignoreEnabled: true },
+		);
+		expect(ended.hidden).toBe("expired");
+		const [gone] = explainLooks(
+			[
+				look({
+					enabled: false,
+					items: [{ productId: "4", color: "", x: 1, y: 1 }],
+				}),
+			],
+			ctx,
+			{ ignoreEnabled: true },
+		);
+		expect(gone.hidden).toBe("sold-out");
+	});
+});
+
 describe("home looks (Hôm nay mặc gì?)", () => {
 	it("shows the pieces with live products, the colour in the photo and the dots", () => {
 		const [shown] = resolveLooks([look()], ctx);
@@ -154,7 +181,7 @@ describe("home looks (Hôm nay mặc gì?)", () => {
 		expect(modelLine()).toBeUndefined();
 		expect(autoTitle([shirt])).toBe("Sơ mi dài tay nhún vai");
 	});
-	it("validates the list: 1–3 different pieces, at most 6 looks, unique ids, a sane schedule", () => {
+	it("validates the list: 1–3 different pieces, at most 6 looks on the home, unique ids, a sane schedule", () => {
 		const ok = (looks: unknown[]) =>
 			lookListSchema.safeParse({ revision: 0, looks }).success;
 		expect(ok([look()])).toBe(true);
@@ -199,6 +226,17 @@ describe("home looks (Hôm nay mặc gì?)", () => {
 					look({ id: `5f0c2c1e-1111-4222-8333-94445555666${i}` }),
 				),
 			),
+		).toBe(false);
+		// Owner 13/11: a library of looks, any number, as long as at most 6 are switched on for the home.
+		const many = Array.from({ length: 40 }, (_, i) =>
+			look({
+				id: `5f0c2c1e-1111-4222-8333-${String(i).padStart(12, "0")}`,
+				enabled: i < 6,
+			}),
+		);
+		expect(ok(many)).toBe(true);
+		expect(
+			ok(many.map((l, i) => (i === 6 ? { ...l, enabled: true } : l))),
 		).toBe(false);
 	});
 	it("stores one revisioned list and refuses a stale save", () => {

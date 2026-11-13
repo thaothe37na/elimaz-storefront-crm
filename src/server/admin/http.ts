@@ -43,6 +43,7 @@ import {
 	explainLooks,
 	lookSchema,
 	MAX_LOOK_ITEMS,
+	MAX_HOME_LOOKS,
 	MAX_LOOKS,
 } from "../looks/rules";
 import {
@@ -697,6 +698,7 @@ export function createAdminHandler(config: Config) {
 						configured: snapshot.looks !== null,
 						looks: snapshot.looks ?? [],
 						max: MAX_LOOKS,
+						maxOnHome: MAX_HOME_LOOKS,
 						maxItems: MAX_LOOK_ITEMS,
 						categories: config.categories?.() ?? [],
 						// For the product search and the photo picker: every product on sale, with each colour's photos.
@@ -729,11 +731,17 @@ export function createAdminHandler(config: Config) {
 					.strictObject({ looks: z.array(lookSchema).max(MAX_LOOKS) })
 					.safeParse(await body(request));
 				if (!input.success) return fail("INVALID_INPUT", 400);
-				const explained = explainLooks(input.data.looks, {
-					products: config.homeProducts?.() ?? [],
-					categories: config.categories?.() ?? [],
-					now: Date.now(),
-				});
+				// Owner 13/11: every look sells by its own link, switched on or not; "on the home" is the switch, which the
+				// admin shows itself. So the preview says what the link shows, or why it cannot.
+				const explained = explainLooks(
+					input.data.looks,
+					{
+						products: config.homeProducts?.() ?? [],
+						categories: config.categories?.() ?? [],
+						now: Date.now(),
+					},
+					{ ignoreEnabled: true },
+				);
 				// The admin draws its own preview; it needs names, prices and photos, not whole products.
 				return json({
 					data: {

@@ -33,7 +33,7 @@ import {
 	clearanceProductIds,
 } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
-import { explainLooks } from "../looks/rules";
+import { explainLooks, MAX_HOME_LOOKS } from "../looks/rules";
 import { lookSnapshot } from "../looks/store";
 import { watchLooks } from "../looks/watch";
 import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
@@ -1738,15 +1738,32 @@ export function createCommerce(config: Config) {
 			categories: Category[],
 			now = Date.now(),
 		) {
-			const { looks } = lookSnapshot(config.dataDir);
-			if (!looks) return null;
+			const { looks: all } = lookSnapshot(config.dataDir);
+			if (!all) return null;
+			// Only the looks switched on for the home (at most MAX_HOME_LOOKS); the rest live by their link (owner 13/11).
+			const looks = all.filter((l) => l.enabled);
 			const explained = explainLooks(looks, { products, categories, now });
 			// A look staff turned on that the page has to hide is told to the Sale group (owner 09/11).
 			watchLooks(looks, explained, (id) => {
 				const p = products.find((x) => x.id === id);
 				return p ? [p.code, p.name].filter(Boolean).join(" · ") : undefined;
 			});
-			return explained.flatMap((e) => e.shown ?? []);
+			return explained.flatMap((e) => e.shown ?? []).slice(0, MAX_HOME_LOOKS);
+		},
+		/** One saved look as its own page shows it (on the home or not), or why it cannot show now. */
+		lookById(
+			id: string,
+			products: PublicProduct[],
+			categories: Category[],
+			now = Date.now(),
+		) {
+			const look = lookSnapshot(config.dataDir).looks?.find((l) => l.id === id);
+			if (!look) return null;
+			return explainLooks(
+				[look],
+				{ products, categories, now },
+				{ ignoreEnabled: true },
+			)[0];
 		},
 		inventory,
 		// Same source as quote/checkout: Nhanh read-only promotions in nhanh mode, fixture otherwise.

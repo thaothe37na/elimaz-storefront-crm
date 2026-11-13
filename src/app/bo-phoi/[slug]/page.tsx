@@ -47,9 +47,7 @@ export default async function Page({
 	const available = catalogAll(api).filter(
 		(p) => p.mediaStatus === "AVAILABLE",
 	);
-	const look = (api.homeLooks(available, api.categories()) ?? []).find(
-		(l) => l.id === saved.id,
-	);
+	const look = api.lookById(saved.id, available, api.categories())?.shown;
 	const trail: [string, string?][] = [
 		["Trang chủ", "/"],
 		["Bộ phối", "/#hom-nay-mac-gi"],
