@@ -1,0 +1,125 @@
+import { expect, type Page, test } from "@playwright/test";
+import { appOrigin } from "./app-origin";
+
+// Owner 13/11 (chốt, mockup "link bộ phối"): every look saved in the admin has its own page, /bo-phoi/<occasion>-<8
+// hex>, for staff to send to customers. It shows the home's look block alone; an old occasion name redirects; a look
+// that is off the home still opens and says so; an unknown link is not found.
+type AdminProduct = {
+	id: string;
+	inStock: boolean;
+	categoryId: string;
+	colors: { name: string; photos: { url: string }[] }[];
+};
+const ID = "5d2c1b0a-9e8f-4a7b-8c6d-5e4f3a2b1c0d";
+const KEY = "5d2c1b0a";
+async function admin(page: Page) {
+	const post = (url: string, data: unknown) =>
+		page.request.post(url, { data, headers: { Origin: appOrigin() } });
+	expect(
+		(
+			await post("/api/admin/login", {
+				email: "e2e-admin@elimaz.test",
+				password: "e2e-admin-password-1",
+			})
+		).status(),
+	).toBe(200);
+	const data = (await (await page.request.get("/api/admin/looks")).json())
+		.data as { revision: number; looks: unknown[]; products: AdminProduct[] };
+	return {
+		data,
+		save: async (revision: number, looks: unknown[]) => {
+			const res = await post("/api/admin/looks/save", { revision, looks });
+			expect(res.status(), await res.text()).toBe(200);
+			return (await res.json()).data.revision as number;
+		},
+	};
+}
+
+test("a look's own page: shown, renamed, off the home, unknown", async ({
+	page,
+}) => {
+	const { data, save } = await admin(page);
+	const usable = data.products.filter(
+		(p) => p.inStock && p.colors.some((c) => c.photos.length),
+	);
+	const [top, bottom] = [
+		usable[0],
+		usable.find((p) => p.categoryId !== usable[0].categoryId) ?? usable[1],
+	];
+	const color = (p: AdminProduct) =>
+		p.colors.find((c) => c.photos.length) as AdminProduct["colors"][number];
+	const look = {
+		id: ID,
+		enabled: true,
+		name: "Đi làm ngày thường",
+		title: "",
+		items: [
+			{ productId: top.id, color: color(top).name, x: 50, y: 32 },
+			{ productId: bottom.id, color: color(bottom).name, x: 48, y: 66 },
+		],
+		photo: color(bottom).photos[0].url,
+		categoryIds: [],
+	};
+	let revision = await save(data.revision, [look]);
+	try {
+		const path = `/bo-phoi/di-lam-ngay-thuong-${KEY}`;
+		for (const [width, height] of [
+			[360, 780],
+			[390, 844],
+			[1512, 767],
+		]) {
+			await page.setViewportSize({ width, height });
+			await page.goto(path);
+			await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+				"Mặc gì cho đi làm ngày thường?",
+			);
+			await expect(page.locator(".crumbs")).toContainText("Bộ phối");
+			await expect(page.locator(".crumbs")).toContainText("Đi làm ngày thường");
+			await expect(page.locator(".la-pieces > li")).toHaveCount(2);
+			await expect(
+				page.getByRole("button", { name: /Thêm cả bộ/ }),
+			).toBeVisible();
+			await expect(
+				page.getByRole("button", { name: "Mua ngay" }),
+			).toBeVisible();
+			// One look: no row of other occasions.
+			await expect(page.locator(".la-occ")).toHaveCount(0);
+			expect(
+				await page.evaluate(
+					() => document.documentElement.scrollWidth <= innerWidth,
+				),
+			).toBe(true);
+		}
+		// The share card carries the look's photo.
+		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+			"content",
+			/./,
+		);
+		// A link sent before staff renamed the occasion still opens, on the new name.
+		await page.goto(`/bo-phoi/ten-cu-${KEY}`);
+		await expect(page).toHaveURL(new RegExp(`${path}$`));
+		// Switched off in the admin: the link opens and says the look is not available.
+		revision = await save(revision, [{ ...look, enabled: false }]);
+		await page.goto(path);
+		await expect(page.getByRole("heading", { level: 1 })).toContainText(
+			"tạm hết",
+		);
+		await expect(
+			page.getByRole("link", { name: "Xem bộ phối khác" }),
+		).toHaveAttribute("href", "/#hom-nay-mac-gi");
+		// A link no look matches is not found (streamed pages answer 200 with the not-found screen).
+		for (const missing of [
+			"/bo-phoi/khong-co-12345678",
+			"/bo-phoi/khong-co-ma",
+		]) {
+			await page.goto(missing);
+			await expect(
+				page.getByText("Trang này không còn ở đây"),
+				missing,
+			).toBeVisible();
+			await expect(page.locator(".la-pieces")).toHaveCount(0);
+		}
+	} finally {
+		await save(revision, data.looks);
+	}
+});

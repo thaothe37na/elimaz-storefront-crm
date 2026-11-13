@@ -9866,3 +9866,5 @@ body:has(.psrch.search-layer) .contact-actions {
 @media (max-width:407px){ .shop .pinfo .buybox .buyrow2 .btn.add-line :is(.ico, svg) { display:none; } }
 @media (max-width:379px){ .shop .pinfo .buybox .buyrow2 .btn, .shop .pinfo .buybox .buyrow2 .btn.add-line { font-size:14px; } }
 .shop .pinfo .buybox > .heart-b { padding:0; min-width:48px; }
+/* A look's own page (/bo-phoi/…, owner 13/11): the block sits right under the breadcrumb, not a home section's gap. */
+.shop .look-page .home-looks { padding-top: 16px; }

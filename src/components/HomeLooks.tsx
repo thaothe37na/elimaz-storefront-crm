@@ -102,10 +102,13 @@ export function HomeLooks({
 	looks,
 	zalo,
 	freeShipThreshold,
+	asPage = false,
 }: {
 	looks: ResolvedLook[];
 	zalo: string;
 	freeShipThreshold?: number;
+	/** A look's own page (/bo-phoi/…, owner 13/11): the headline is the page's h1 and the section carries the home anchor. */
+	asPage?: boolean;
 }) {
 	const promos = usePromotions();
 	const router = useRouter();
@@ -339,6 +342,7 @@ export function HomeLooks({
 		<section
 			className="sec wrapx look3 l3v-c home-looks"
 			aria-labelledby="home-looks-heading"
+			id={asPage ? undefined : "hom-nay-mac-gi"}
 		>
 			{/* Owner 04/11 "dựa lại thiết kế đang chạy rồi làm đẹp hơn": the live site's big heading and occasions as round
 			    photos with their names; the chosen occasion is underlined. */}
@@ -350,9 +354,15 @@ export function HomeLooks({
 					<span className="eyebrow" id="home-looks-heading">
 						Hôm nay mặc gì?
 					</span>
-					<h2 className="h-disp la-story">
-						{look.headline || `Mặc gì cho ${look.name.toLowerCase()}?`}
-					</h2>
+					{asPage ? (
+						<h1 className="h-disp la-story">
+							{look.headline || `Mặc gì cho ${look.name.toLowerCase()}?`}
+						</h1>
+					) : (
+						<h2 className="h-disp la-story">
+							{look.headline || `Mặc gì cho ${look.name.toLowerCase()}?`}
+						</h2>
+					)}
 					<p className="la-sub">
 						ELIMAZ phối sẵn cả bộ, bạn chỉ cần chọn size.
 					</p>
