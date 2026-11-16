@@ -164,7 +164,7 @@ test("product page says “Đã thêm vào giỏ” for a moment and shows size 
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/san-pham/chan-vay-chu-a-xoe");
 	const xl = page.getByRole("button", { name: "Chọn size XL" });
-	await expect(xl).toHaveAttribute("data-hint", /Size XL: Vòng eo 82 cm/);
+	await expect(xl).toHaveAttribute("data-hint", /Size XL: Vòng eo 78–83 cm/);
 	await xl.click();
 	const buy = page.getByRole("button", { name: "Thêm vào giỏ hàng" }).first();
 	await buy.click();

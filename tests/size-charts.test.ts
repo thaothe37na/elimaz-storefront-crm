@@ -8,18 +8,22 @@ import { trueFitShare } from "../src/features/reviews/summary";
 describe("shop size charts (owner 2026-10-24)", () => {
 	it("picks the chart from the Nhanh category name", () => {
 		expect(sizeChartFor("Chân váy nữ")?.rows).toEqual({
-			S: "66",
-			M: "72",
-			L: "78",
-			XL: "82",
+			S: "66–70",
+			M: "70–74",
+			L: "74–78",
+			XL: "78–83",
 		});
+		// Trousers use the same waist ranges (owner 16/11).
+		expect(sizeChartFor("Quần dài nữ")?.rows).toEqual(
+			sizeChartFor("Chân váy nữ")?.rows,
+		);
 		expect(sizeChartFor("Quần dài nữ")?.measure).toBe("Vòng eo");
 		expect(sizeChartFor("Sơ mi nữ")?.unit).toBe("kg");
 		expect(sizeChartFor("Phụ kiện thời trang")).toBeUndefined();
 	});
 	it("describes one size, and says nothing for a size the chart lacks", () => {
 		const shirt = sizeChartFor("Sơ mi nữ");
-		expect(sizeHint(sizeChartFor("Chân váy nữ"), "m")).toBe("Vòng eo 72 cm");
+		expect(sizeHint(sizeChartFor("Chân váy nữ"), "m")).toBe("Vòng eo 70–74 cm");
 		expect(sizeHint(shirt, "M")).toBe("Cân nặng 50–56 kg");
 		expect(sizeHint(shirt, "XL")).toBeUndefined();
 	});

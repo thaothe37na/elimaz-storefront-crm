@@ -19,12 +19,13 @@ export type SizeChart = {
 	body?: { columns: string[]; rows: Record<string, string[]> };
 };
 
+// Waist ranges for skirts and trousers from the owner, 2026-11-16.
 const waist = (title: string): SizeChart => ({
 	title,
 	measure: "Vòng eo",
 	hint: "đo trên rốn 5 cm",
 	unit: "cm",
-	rows: { S: "66", M: "72", L: "78", XL: "82" },
+	rows: { S: "66–70", M: "70–74", L: "74–78", XL: "78–83" },
 });
 
 const charts: Record<string, SizeChart> = {
