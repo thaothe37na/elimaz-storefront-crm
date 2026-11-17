@@ -74,10 +74,50 @@ function script(src: string) {
 	document.head.append(s);
 }
 
+/** Devices the owner marked as the shop's own (`?noi-bo=1`, undone by `?noi-bo=0`): never measured. */
+export const INTERNAL_KEY = "elimaz-internal-v1";
+const AUTOMATED_UA =
+	/HeadlessChrome|PhantomJS|Puppeteer|Playwright|Lighthouse|Chrome-Lighthouse|PTST|GTmetrix|bot\b|crawler|spider|slurp/i;
+
+/**
+ * GA review 17/11: about 800 "visitors" a week from Singapore data centres (0 s on the page, no clicks) and the shop's
+ * own staff counted as shoppers. Automated browsers say so (`navigator.webdriver`, a headless or bot user agent) and
+ * are not measured; nor is a device the shop marked as its own. Real shoppers are unaffected.
+ */
+export function measuringBlocked(input: {
+	webdriver: boolean;
+	userAgent: string;
+	internal: boolean;
+}) {
+	return (
+		input.webdriver || AUTOMATED_UA.test(input.userAgent) || input.internal
+	);
+}
+
+/** `?noi-bo=1` marks this device as the shop's own, `?noi-bo=0` clears it; returns whether it is marked. */
+export function internalDevice(search: string) {
+	try {
+		const flag = new URLSearchParams(search).get("noi-bo");
+		if (flag === "1") localStorage.setItem(INTERNAL_KEY, "1");
+		else if (flag === "0") localStorage.removeItem(INTERNAL_KEY);
+		return localStorage.getItem(INTERNAL_KEY) === "1";
+	} catch {
+		return false;
+	}
+}
+
 let loaded = false;
 /** Loads the configured tools once, only after consent. Safe to call any number of times. */
 export function startAnalytics() {
 	if (loaded || (consentAsked() && readConsent() !== "granted")) return;
+	if (
+		measuringBlocked({
+			webdriver: globalThis.navigator?.webdriver === true,
+			userAgent: globalThis.navigator?.userAgent ?? "",
+			internal: internalDevice(globalThis.location?.search ?? ""),
+		})
+	)
+		return;
 	const { ga, clarity, meta } = ids();
 	if (!ga && !clarity && !meta) return;
 	loaded = true;
@@ -118,6 +158,81 @@ export function startAnalytics() {
 		window.fbq("track", "PageView");
 		script("https://connect.facebook.net/en_US/fbevents.js");
 	}
+	try {
+		watchLayoutShifts();
+	} catch {
+		// Measuring the page must never break it.
+	}
+}
+
+/** A short, non-personal name for the element that moved: tag and first two classes. */
+function shiftTarget(node: Node | null) {
+	if (!(node instanceof Element)) return "?";
+	const classes =
+		typeof node.className === "string"
+			? node.className.trim().split(/\s+/).slice(0, 2).join(".")
+			: "";
+	return (node.tagName.toLowerCase() + (classes ? "." + classes : "")).slice(
+		0,
+		80,
+	);
+}
+type ShiftEntry = PerformanceEntry & {
+	value: number;
+	hadRecentInput: boolean;
+	sources?: { node: Node | null }[];
+};
+/**
+ * GA review 17/11: Clarity measured the ad landing page's layout shift (CLS) at 0.4 — poor — on Android phones in the
+ * Facebook app, and it could not be reproduced on a desktop or an emulated phone. Every page now notes its own: the
+ * worst shift's element goes to Clarity as the tag "layout_shift" (filterable on recordings) as it happens, and a page
+ * whose CLS reaches 0.1 (Google's "needs improvement") sends one GA event "layout_shift" when it is left.
+ */
+function watchLayoutShifts() {
+	if (!PerformanceObserver.supportedEntryTypes?.includes("layout-shift"))
+		return;
+	let cls = 0,
+		windowValue = 0,
+		windowStart = 0,
+		last = 0,
+		worst = 0,
+		target = "",
+		sent = false;
+	new PerformanceObserver((list) => {
+		for (const entry of list.getEntries() as ShiftEntry[]) {
+			if (entry.hadRecentInput) continue;
+			// CLS = the largest burst of shifts (gaps under 1 s, at most 5 s long), as web-vitals counts it.
+			if (
+				windowValue &&
+				entry.startTime - last < 1000 &&
+				entry.startTime - windowStart < 5000
+			)
+				windowValue += entry.value;
+			else {
+				windowValue = entry.value;
+				windowStart = entry.startTime;
+			}
+			last = entry.startTime;
+			cls = Math.max(cls, windowValue);
+			if (entry.value > worst) {
+				worst = entry.value;
+				target = shiftTarget(entry.sources?.[0]?.node ?? null);
+				if (worst >= 0.05) window.clarity?.("set", "layout_shift", target);
+			}
+		}
+	}).observe({ type: "layout-shift", buffered: true });
+	const report = () => {
+		if (sent || document.visibilityState !== "hidden" || cls < 0.1) return;
+		sent = true;
+		window.gtag?.("event", "layout_shift", {
+			value: Math.round(cls * 1000) / 1000,
+			shift_target: target,
+			page_path: location.pathname,
+			transport_type: "beacon",
+		});
+	};
+	addEventListener("visibilitychange", report);
+	addEventListener("pagehide", report);
 }
 
 /** Meta Pixel names for the GA4 shop events; other events go to GA only. */

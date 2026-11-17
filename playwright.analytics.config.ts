@@ -8,7 +8,19 @@ export default defineConfig({
 	fullyParallel: false,
 	workers: 1,
 	use: { baseURL: "http://127.0.0.1:4178", trace: "retain-on-failure" },
-	projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+	// The site does not measure automated browsers (navigator.webdriver, 17/11); these tests play a real shopper, so
+	// the automation flag is off. tests/e2e-analytics-open/measuring-guard.spec.ts turns it back on where it checks it.
+	projects: [
+		{
+			name: "chromium",
+			use: {
+				...devices["Desktop Chrome"],
+				launchOptions: {
+					args: ["--disable-blink-features=AutomationControlled"],
+				},
+			},
+		},
+	],
 	webServer: {
 		stdout: "pipe",
 		command:

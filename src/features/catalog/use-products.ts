@@ -23,6 +23,27 @@ export function idChunks(ids: string[], limit = 3800, most = 30) {
 const covers = (items: PublicProduct[], ids: string[]) =>
 	ids.every((id) => items.some((p) => p.variants.some((v) => v.id === id)));
 
+/** The products holding these variant ids, fetched in parts within the cart-products limits, each product once. */
+export async function productsForVariants(
+	ids: string[],
+	signal?: AbortSignal,
+): Promise<PublicProduct[]> {
+	const parts = await Promise.all(
+		idChunks(ids).map((part) =>
+			commerceRequest(
+				"cart-products?" +
+					new URLSearchParams({ variantIds: JSON.stringify(part) }),
+				cartProductsSchema,
+				{ method: "GET", signal },
+			),
+		),
+	);
+	const byId = new Map<string, PublicProduct>();
+	for (const part of parts)
+		for (const p of part.items) if (!byId.has(p.id)) byId.set(p.id, p);
+	return [...byId.values()];
+}
+
 /**
  * Products for a set of variant ids (cart, checkout, add-to-cart toast). When the set changes to ids that are already
  * known (an item removed, a colour/size changed within the same model) the last good data stays on screen while the
@@ -42,22 +63,10 @@ export function useProducts(variantIds: string[]) {
 		const controller = new AbortController();
 		// 07/11 sweep: a programme's variant list (hundreds of ids) made one 16 KB URL that the server refused (431), so
 		// /uu-dai showed no products. The ids go in parts within the API's limits (30 ids, 4,000 characters) and merge.
-		Promise.all(
-			idChunks(ids).map((part) =>
-				commerceRequest(
-					"cart-products?" +
-						new URLSearchParams({ variantIds: JSON.stringify(part) }),
-					cartProductsSchema,
-					{ method: "GET", signal: controller.signal },
-				),
-			),
-		)
-			.then((parts) => {
+		productsForVariants(ids, controller.signal)
+			.then((items) => {
 				if (controller.signal.aborted) return;
-				const byId = new Map<string, PublicProduct>();
-				for (const part of parts)
-					for (const p of part.items) if (!byId.has(p.id)) byId.set(p.id, p);
-				setResult({ signature, items: [...byId.values()], status: "ready" });
+				setResult({ signature, items, status: "ready" });
 			})
 			.catch(() => {
 				if (controller.signal.aborted) return;

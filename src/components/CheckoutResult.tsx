@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { trackPurchase } from "../features/analytics/track";
 import { applyPurchaseToCart } from "../features/cart/store";
 import { colorLabel } from "../features/catalog/swatch";
-import { useProducts } from "../features/catalog/use-products";
+import {
+	productsForVariants,
+	useProducts,
+} from "../features/catalog/use-products";
 import {
 	checkoutResultSchema,
 	orderSchema,
@@ -60,17 +63,38 @@ export function CheckoutResult() {
 					if (!live) return;
 					setOrder(order);
 					setChecking(false);
-					trackPurchase(
-						next.orderRef,
-						order.payableTotal ?? order.merchandiseTotal,
-						order.shippingFee.state === "QUOTED" ? order.shippingFee.amount : 0,
-						order.lines.map((l) => ({
-							item_id: l.variantId,
-							item_name: l.variantId,
-							price: l.unitPrice,
-							quantity: l.quantity,
-						})),
-					);
+					// GA review 17/11: the purchase sent the variant id as the item name, so the sales reports read
+					// "nhanh-1728". Names (and colour / size) come from the catalogue, on the side: the cart update below
+					// never waits for it, and if the lookup fails the purchase is still reported, with the id as before.
+					const { orderRef } = next;
+					void productsForVariants(order.lines.map((l) => l.variantId))
+						.catch(() => [])
+						.then((products) =>
+							trackPurchase(
+								orderRef,
+								order.payableTotal ?? order.merchandiseTotal,
+								order.shippingFee.state === "QUOTED"
+									? order.shippingFee.amount
+									: 0,
+								order.lines.map((l) => {
+									const product = products.find((p) =>
+											p.variants.some((v) => v.id === l.variantId),
+										),
+										variant = product?.variants.find(
+											(v) => v.id === l.variantId,
+										);
+									return {
+										item_id: l.variantId,
+										item_name: product?.name ?? l.variantId,
+										...(variant
+											? { item_variant: `${variant.color} / ${variant.size}` }
+											: {}),
+										price: l.unitPrice,
+										quantity: l.quantity,
+									};
+								}),
+							),
+						);
 					try {
 						await applyPurchaseToCart(next.orderRef, order.lines);
 					} catch {

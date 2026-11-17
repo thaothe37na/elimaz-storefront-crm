@@ -138,7 +138,17 @@ test("after consent: view, add to cart, checkout and purchase are measured witho
 		(await events(page)).find((e) => e[1] === "checkout_submit")![2],
 	).toMatchObject({ step: "ready" });
 	const purchase = (await events(page)).find((e) => e[1] === "purchase")!;
-	expect(purchase[2]).toMatchObject({ transaction_id: expect.any(String) });
+	// GA review 17/11: the item carries the product's name and colour / size, not the variant id ("nhanh-1728").
+	expect(purchase[2]).toMatchObject({
+		transaction_id: expect.any(String),
+		items: [
+			expect.objectContaining({
+				item_id: "test-skirt-navy-xl",
+				item_name: expect.not.stringMatching(/^test-skirt/),
+				item_variant: expect.stringContaining("XL"),
+			}),
+		],
+	});
 	await expect.poll(() => pixelEvents(page)).toContain("Purchase");
 	const metaPurchase = (await pixel(page)).find((a) => a[1] === "Purchase")!;
 	expect(metaPurchase[2]).toMatchObject({
