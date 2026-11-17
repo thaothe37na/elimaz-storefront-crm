@@ -9624,12 +9624,8 @@ body:has(.psrch.search-layer) .contact-actions {
 		padding-right: 60px;
 	}
 }
-/* G2-02: product page on phones: the quantity box ends left of the floating Zalo button's column (it sat over "+"). */
-@media (max-width: 759px) {
-	.shop .pinfo .buybox.product-quantity {
-		padding-right: 52px;
-	}
-}
+/* G2-02 lifted (owner 17/11 "giãn đều full ra hết đi, cái nút zalo nó là float đó ko vấn đề gì"): on phones the
+   quantity and buy buttons use the whole width again; the floating Zalo button may sit over their right edge. */
 /* G4-06: feedback page on phones: the floating Zalo button sat over the form and "Gửi góp ý"; the page already names
    Zalo in its text, so the button stays out while the form is on the page. */
 @media (max-width: 759px) {
@@ -9868,3 +9864,11 @@ body:has(.psrch.search-layer) .contact-actions {
 .shop .pinfo .buybox > .heart-b { padding:0; min-width:48px; }
 /* A look's own page (/bo-phoi/…, owner 13/11): the block sits right under the breadcrumb, not a home section's gap. */
 .shop .look-page .home-looks { padding-top: 16px; }
+
+/* Owner 17/11: "Thêm vào giỏ" / "Mua ngay" without a size outlines every size that can be chosen in the sale red, on the
+   soft red ground, until a size is picked (the red line under the sizes says why). */
+.shop .pinfo .sizes.need-size button:not([disabled]):not(.so) {
+	border-color: var(--s-sale);
+	color: var(--s-sale);
+	background: var(--s-soft);
+}

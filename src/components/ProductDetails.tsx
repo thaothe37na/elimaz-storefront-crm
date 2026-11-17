@@ -47,6 +47,8 @@ import { SizeGuide } from "./SizeGuide";
 import Link from "./SmartLink";
 import { WishlistButton } from "./WishlistButton";
 
+const NEED_SIZE = "Chọn kích cỡ trước khi thêm vào giỏ.";
+
 /** Big-site pattern: no exact stock, only a hint when the chosen size is nearly gone. */
 const LOW_STOCK = 3;
 export function ProductDetails({
@@ -210,7 +212,7 @@ export function ProductDetails({
 	/** Size chosen and enough stock; otherwise says what is missing and returns false. */
 	function ready() {
 		if (!size) {
-			setError("Chọn kích cỡ trước khi thêm vào giỏ.");
+			setError(NEED_SIZE);
 			const first = sizeChoices.current?.querySelector<HTMLButtonElement>(
 				"button:not(:disabled)",
 			);
@@ -478,7 +480,11 @@ export function ProductDetails({
 								</button>
 							</div>
 							<div
-								className="sizes size-choices"
+								className={
+									"sizes size-choices" +
+									// Owner 17/11: buying without a size outlines every size in red until one is chosen.
+									(!size && error === NEED_SIZE ? " need-size" : "")
+								}
 								ref={sizeChoices}
 								style={{ marginTop: 6 }}
 							>
