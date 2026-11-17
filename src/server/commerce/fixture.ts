@@ -19,6 +19,8 @@ export type Product = {
 	mediaStatus: "AVAILABLE" | "MISSING";
 	/** Nhanh "Xuất xứ" in live data; set on one fixture model so both product-page cases are tested. */
 	origin?: string;
+	/** Nhanh "Kích thước" (cm), only the figures staff entered. */
+	measureCm?: { length?: number; width?: number; height?: number };
 };
 export const categories = [
 	{ id: "test-shirts", name: "Sơ mi nữ" },
@@ -93,6 +95,8 @@ const baseProducts: Product[] = [
 		name: "Quần suông khóa sườn",
 		categoryId: "test-pants",
 		mediaStatus: "AVAILABLE",
+		// Nhanh "Kích thước" with length and width only, as staff enter trousers (owner 17/11).
+		measureCm: { length: 88, width: 20 },
 		variants: [
 			{
 				id: "test-pants-brown-m",
@@ -108,6 +112,8 @@ const baseProducts: Product[] = [
 		slug: "bo-do-ngu-cao-cap",
 		name: "Bộ đồ ngủ cao cấp",
 		categoryId: "test-nightwear",
+		// All three entered: all three show.
+		measureCm: { length: 30, width: 25, height: 3 },
 		mediaStatus: "MISSING",
 		variants: [],
 	},

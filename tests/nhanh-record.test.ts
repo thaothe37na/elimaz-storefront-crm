@@ -61,7 +61,16 @@ describe("Nhanh product record", () => {
 		expect(JSON.stringify(v)).not.toMatch(/110000|import/);
 		expect(modelFields(listRow, true)).toMatchObject({
 			createdAt: 1793086753,
-		});
+		}); // Trousers (owner 17/11): length and width only are kept; nothing entered stays empty.
+		expect(
+			variantFields(
+				{ ...listRow, shipping: { weight: 100, length: 88, width: 20 } },
+				true,
+			).dimensions,
+		).toEqual({ length: 88, width: 20, height: 0 });
+		expect(
+			variantFields({ ...listRow, shipping: { weight: 100 } }, true).dimensions,
+		).toBeNull();
 	});
 	it("a full row without a field means 'not set'; a webhook without it means 'unknown'", () => {
 		const bare = { id: 7, parentId: -2, name: "Áo", warranty: [] };
@@ -144,7 +153,7 @@ describe("Nhanh product record", () => {
 	});
 	it("ties the snapshot version to the registry, so a new field forces one rescan", () => {
 		expect(CATALOG_SCHEMA).toContain("attributes");
-		expect(CATALOG_SCHEMA.startsWith("8:")).toBe(true);
+		expect(CATALOG_SCHEMA.startsWith("9:")).toBe(true);
 	});
 	it("collects each attribute's 'Thứ tự' from product/detail (product/list sends 0)", async () => {
 		const store = createNhanhStore(

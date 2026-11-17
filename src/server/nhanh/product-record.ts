@@ -126,7 +126,7 @@ const fields = {
 			};
 		},
 	},
-	/** Package size in cm (Chiều dài/rộng/cao); 0 = not entered. Weight stays in mapping.ts (shipping fee). */
+	/** "Kích thước" in cm (Chiều dài/rộng/cao); 0 = not entered, kept when only some are. Weight stays in mapping.ts. */
 	dimensions: {
 		scope: "both",
 		empty: null as null | { length: number; width: number; height: number },
@@ -140,7 +140,7 @@ const fields = {
 					.catch(0)
 					.parse(v ?? 0);
 			const d = { length: n(s.length), width: n(s.width), height: n(s.height) };
-			return d.length && d.width && d.height ? d : null;
+			return d.length || d.width || d.height ? d : null;
 		},
 	},
 } as const;
@@ -243,5 +243,6 @@ export function readCategory(raw: unknown): CategoryRow | null {
  * Snapshot version. It changes whenever the registry does, which forces one full product rescan after an
  * upgrade (a new field is then filled for every product). Bump the number for a change the key list cannot show.
  * 8: SKUs no depot has held are read as sold out instead of review, so the ones skipped before are read again.
+ * 9: "Kích thước" is kept when only some of length/width/height are entered (owner 17/11), so read every product again.
  */
-export const CATALOG_SCHEMA = `8:${keys.join(",")}`;
+export const CATALOG_SCHEMA = `9:${keys.join(",")}`;

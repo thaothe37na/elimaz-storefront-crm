@@ -12,6 +12,7 @@ import { track } from "../features/analytics/track";
 import { addToCart, buyNow, cartWriteMessage } from "../features/cart/store";
 import { brandName } from "../features/catalog/brand";
 import type { DeliveryEstimate as DeliveryEstimateValue } from "../features/catalog/delivery";
+import { measureText } from "../features/catalog/measure";
 import { sizeChartFor, sizeHint } from "../features/catalog/size-charts";
 import { sortSizes } from "../features/catalog/sizes";
 import { soldLabel } from "../features/catalog/sold";
@@ -172,6 +173,7 @@ export function ProductDetails({
 	const sizes = sortSizes(product.variants.map((v) => v.size));
 	const content = contentFor(product.code);
 	const specs = product.specs ?? [];
+	const measure = measureText(product.measureCm);
 	function changeColor(c: string) {
 		const next = chooseColor(product.variants, c, size);
 		setColor(next.color);
@@ -696,7 +698,7 @@ export function ProductDetails({
 										<dt>Danh mục</dt>
 										<dd>{categoryName}</dd>
 									</div>
-									{/* Nhanh "Khối lượng" and package size, when staff entered them (owner 29/10). */}
+									{/* Nhanh "Khối lượng" (owner 29/10) and "Kích thước" as the garment's measurements (owner 17/11). */}
 									{product.weightGrams && (
 										<div>
 											<dt>Khối lượng</dt>
@@ -707,13 +709,10 @@ export function ProductDetails({
 											</dd>
 										</div>
 									)}
-									{product.packageCm && (
+									{measure && (
 										<div>
-											<dt>Kích thước gói hàng</dt>
-											<dd>
-												{product.packageCm.length} × {product.packageCm.width} ×{" "}
-												{product.packageCm.height} cm
-											</dd>
+											<dt>Số đo sản phẩm</dt>
+											<dd>{measure}</dd>
 										</div>
 									)}
 									{/* Specifications from Nhanh attributes (Chất liệu, Kiểu cổ…), in Nhanh's order. */}

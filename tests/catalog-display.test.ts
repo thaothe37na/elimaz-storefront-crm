@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { brandName } from "../src/features/catalog/brand";
 import {
-	packageOf,
+	measureOf,
 	projectCatalog,
 	weightOf,
 } from "../src/server/catalog/nhanh-projection";
@@ -74,14 +74,16 @@ describe("catalogue display rules from Nhanh", () => {
 		});
 		expect(weightOf([v(null)])).toEqual({});
 		const box = { length: 30, width: 25, height: 3 };
-		expect(packageOf(box, [])).toEqual({ packageCm: box });
-		// Not entered on the parent: a SKU's complete size; a partial size is not shown.
+		expect(measureOf(box, [])).toEqual({ measureCm: box });
+		// Not entered on the parent: a SKU's figures.
 		expect(
-			packageOf({ length: 0, width: 0, height: 0 }, [v(300, box)]),
-		).toEqual({ packageCm: box });
-		expect(packageOf({ length: 30, width: 0, height: 3 }, [v(300)])).toEqual(
-			{},
-		);
+			measureOf({ length: 0, width: 0, height: 0 }, [v(300, box)]),
+		).toEqual({ measureCm: box });
+		// Trousers (owner 17/11): length and width without height still show.
+		expect(measureOf({ length: 88, width: 20, height: 0 }, [v(300)])).toEqual({
+			measureCm: { length: 88, width: 20 },
+		});
+		expect(measureOf({ length: 0, width: 0, height: 0 }, [v(300)])).toEqual({});
 	});
 	it("one brand rule everywhere: Nhanh's brand, else the shop's label", () => {
 		expect(brandName({ brand: "Vũ Gia" })).toBe("Vũ Gia");

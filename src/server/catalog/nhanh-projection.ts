@@ -79,20 +79,20 @@ export function weightOf(
 	return { weightGrams: min === max ? [min] : [min, max] };
 }
 type Box = { length: number; width: number; height: number } | null | undefined;
-/** Package size: the parent's when complete, else the first SKU's; shown only with all three set. */
-export function packageOf(
+/** Product measurements: the parent's when staff entered any, else the first SKU's; only the figures entered (0 = empty). */
+export function measureOf(
 	model: Box,
 	variants: { variant: { dimensions?: Box } }[],
 ) {
-	const full = (d: Box) => !!d && d.length > 0 && d.width > 0 && d.height > 0;
-	const box = full(model)
+	const any = (d: Box) => !!d && (d.length > 0 || d.width > 0 || d.height > 0);
+	const box = any(model)
 		? model
-		: variants.find((v) => full(v.variant.dimensions))?.variant.dimensions;
-	return box && full(box)
-		? {
-				packageCm: { length: box.length, width: box.width, height: box.height },
-			}
-		: {};
+		: variants.find((v) => any(v.variant.dimensions))?.variant.dimensions;
+	if (!box || !any(box)) return {};
+	const measureCm: { length?: number; width?: number; height?: number } = {};
+	for (const k of ["length", "width", "height"] as const)
+		if (box[k] > 0) measureCm[k] = box[k];
+	return { measureCm };
 }
 
 function descriptionOf(raw: string | undefined) {
@@ -209,7 +209,7 @@ export function projectCatalog(
 			...brandOf(m.brandId, byModel.get(m.id) ?? [], brandNames),
 			...soldOf(byModel.get(m.id) ?? []),
 			...weightOf(visible.map((variant) => ({ variant }))),
-			...packageOf(m.dimensions, byModel.get(m.id) ?? []),
+			...measureOf(m.dimensions, byModel.get(m.id) ?? []),
 			...specsField(
 				specsOf(
 					m,
