@@ -68,8 +68,7 @@ export function ProductDetails({
 	deliveryEstimate?: DeliveryEstimateValue;
 }) {
 	const returnFocus = useRef<HTMLElement | null>(null);
-	const sizeChoices = useRef<HTMLDivElement>(null),
-		buyButton = useRef<HTMLButtonElement>(null);
+	const sizeChoices = useRef<HTMLDivElement>(null);
 	const [showDock, setShowDock] = useState(false),
 		[adding, setAdding] = useState(false),
 		[added, setAdded] = useState<{
@@ -95,23 +94,18 @@ export function ProductDetails({
 	const quantityLabel = useId();
 	const fitShare = trueFitShare(reviews.summary);
 	useEffect(() => {
-		const button = buyButton.current;
 		const row = buyRow.current;
-		if (!button || !row) return;
-		// Lab: on a phone the bar slides in once the buy buttons have scrolled up out of view (not before reaching them);
-		// on a laptop whenever the buy row is not fully on screen (above, or still below on a low screen), so price and
-		// "Mua ngay" are always in sight. Read on scroll, not by an intersection observer: a quick fling crosses no edge.
-		const laptop = matchMedia("(min-width: 760px)");
+		if (!row) return;
+		// The bar shows whenever the buy row is not fully on screen — above it, or still below it — so price and
+		// "Mua ngay" are always in sight. Phones too since 17/11 (owner, mockup "thanh mua ở màn hình đầu"): in the
+		// Facebook app the first screen held only the photo, the buy buttons sat about two screens down.
+		// Read on scroll, not by an intersection observer: a quick fling crosses no edge.
 		let frame = 0;
 		const check = () => {
 			cancelAnimationFrame(frame);
 			frame = requestAnimationFrame(() => {
 				const r = row.getBoundingClientRect();
-				setShowDock(
-					laptop.matches
-						? r.top < 0 || r.bottom > innerHeight
-						: button.getBoundingClientRect().bottom < 0,
-				);
+				setShowDock(r.top < 0 || r.bottom > innerHeight);
 			});
 		};
 		check();
@@ -589,7 +583,6 @@ export function ProductDetails({
 										"btn btn-line-buy button buy add-line" +
 										(justAdded ? " is-added" : "")
 									}
-									ref={buyButton}
 									aria-label="Thêm vào giỏ hàng"
 									disabled={disabled}
 									onClick={add}

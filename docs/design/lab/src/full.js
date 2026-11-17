@@ -757,7 +757,7 @@ function after(el) {
   const track = el.querySelector("[data-track]");
   if (track) { track.scrollLeft = F.hero * track.clientWidth; track.addEventListener("scroll", () => { const k = Math.round(track.scrollLeft / track.clientWidth); if (k !== F.hero && el.dataset.frame) { F.hero = k; markHero(el.querySelector("[data-hero]"), k); } }, { passive: true }); }
   const row = el.querySelector("[data-buyrow]"), dock = el.querySelector("[data-dock]");
-  if (row && dock) { el._io = new IntersectionObserver(([e]) => dock.classList.toggle("show", el.dataset.frame === "laptop" ? e.intersectionRatio < 0.99 : !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top), { root: sc, threshold: [0, 0.99, 1] }); el._io.observe(row); }
+  if (row && dock) { el._io = new IntersectionObserver(([e]) => dock.classList.toggle("show", e.intersectionRatio < 0.99) /* every frame since 17/11: phones show the bar while the buy row is below too */, { root: sc, threshold: [0, 0.99, 1] }); el._io.observe(row); }
   // Laptop cart and checkout: the bottom bar (total + Đặt hàng) shows whenever the summary's own button is not fully in
   // sight, e.g. a summary taller than a 660–700px screen.
   const bar = el.dataset.frame === "laptop" && el.querySelector(".odock, .tbar"), sumBtn = el.querySelector('.sum-d [data-f="place"], .sum [data-go="checkout"]');

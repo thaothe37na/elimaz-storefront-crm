@@ -122,9 +122,12 @@ palette options.
 - Phone bottom bars (< 760px, owner 06/11 "A, cả giỏ"): "Đặt hàng" takes the right half of the checkout bar and of the
   cart bar (beside "Tất cả" and the total), 50px tall, 15px bold. Laptop bars unchanged
   (`tests/e2e/order-bar.spec.ts`).
-- Product page buy row: quantity, "Thêm vào giỏ", "Mua ngay" and the heart. The bottom buy bar appears on laptops
-  only while that row is not fully on screen, on phones once the buy buttons have scrolled up out of view — so a
-  first screen without the bar is correct when the row is visible. The "khách đánh giá thấy vừa size" line comes from
+- Product page buy row: quantity, "Thêm vào giỏ", "Mua ngay" and the heart. The bottom buy bar appears on every
+  device while that row is not fully on screen — above it or still below it — and hides while the row is in view.
+  Phones too since 17/11 (owner chốt, mockup `reports/mockup-thanh-mua-man-hinh-dau-1711`): in the Facebook app the
+  first screen held only the photo, so the bar now carries price and "Mua ngay" from the first screen; the floating
+  Zalo button gives way to the bar's own chat square, and the bar covers the photo's zoom button until the shopper
+  scrolls (`tests/e2e/product-bar-first-screen.spec.ts`). The "khách đánh giá thấy vừa size" line comes from
   real reviews (`trueFitShare`) and shows only when there are any.
 - Buy box rule (owner 08/11, chốt): "Thêm vào giỏ" and "Mua ngay" always share their row with the **same type size**
   (14px below 380px, 15px from 380px) — never shrink one button. Below 1200px the heart sits beside "Số lượng";

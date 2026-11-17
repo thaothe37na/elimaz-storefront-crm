@@ -9,8 +9,9 @@ test("mobile product dock returns missing-size focus and cannot add an unavailab
 	const dock = page.getByRole("complementary", {
 		name: "Mua sản phẩm đang xem",
 	});
-	// Lab: the bar slides in once the buy buttons have scrolled up out of view.
-	await expect(dock).toBeHidden();
+	// Owner 17/11: on a phone the bar shows from the first screen, while the buy row is still below
+	// (tests/e2e/product-bar-first-screen.spec.ts has every case).
+	await expect(dock).toBeVisible();
 	await page.evaluate(() => scrollBy(0, 1600));
 	await expect(dock).toBeVisible();
 	const galleryBox = await page.locator(".product-gallery-track").boundingBox();
