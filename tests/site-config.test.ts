@@ -16,7 +16,10 @@ describe("site config (footer, legal, freeship)", () => {
 			household: false,
 			hotline: undefined,
 		});
-		expect(site.moitUrl).toBeUndefined();
+		// Approved 19/11/2026: the Bộ Công Thương record is built in.
+		expect(site.moitUrl).toBe(
+			"https://online.gov.vn/nen-tang/8658aa0e-f062-4e26-872b-167e1a07e388",
+		);
 		// The only built-in values: the social pages the owner gave (2026-10-23).
 		expect(site.social).toEqual([
 			{ label: "Facebook", href: "https://www.facebook.com/ElimazFashion/" },
@@ -58,14 +61,15 @@ describe("site config (footer, legal, freeship)", () => {
 		);
 	});
 });
-it("shows the BCT badge only for an online.gov.vn record link", () => {
+it("links the BCT badge only to an online.gov.vn record", () => {
 	expect(
 		siteConfig({ SITE_MOIT_URL: "https://online.gov.vn/Home/WebDetails/12345" })
 			.moitUrl,
 	).toBe("https://online.gov.vn/Home/WebDetails/12345");
+	// A link elsewhere is ignored; the badge keeps our approved record.
 	expect(
 		siteConfig({ SITE_MOIT_URL: "https://example.com/fake-badge" }).moitUrl,
-	).toBeUndefined();
+	).toBe("https://online.gov.vn/nen-tang/8658aa0e-f062-4e26-872b-167e1a07e388");
 });
 
 // Owner 07/11/2026: the website is run by a household business; the footer reads like its licence.

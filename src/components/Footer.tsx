@@ -10,6 +10,10 @@ import { Icon } from "./lab/Icon";
 import { NewsletterForm } from "./NewsletterForm";
 import Link from "./SmartLink";
 
+// The image from the Bộ Công Thương embed code (online.gov.vn, 19/11/2026).
+const MOIT_BADGE_SRC =
+	"https://fileserver.online.gov.vn/uploads/Resources/iconxacnhan/DaThongBao.png";
+
 // Footer "Thanh lịch tối giản" (design lab, owner 03/11/2026): brand, three link groups (folded on phones), news sign-up
 // with the live Zalo OA card, social marks and payment; company details; copyright and the legal pages.
 const groups = [
@@ -333,14 +337,19 @@ export function Footer({
 					<span>
 						© 2017–{new Date().getFullYear()} ELIMAZ. Bảo lưu mọi quyền.
 					</span>
-					{/* Owner 07/11 (option B): the Bộ Công Thương badge beside the copyright, from our own file in /public.
-					    Owner 09/11: hidden until the notification is approved; set SITE_MOIT_URL to the online.gov.vn record
-					    and the badge comes back, linked to that record. */}
+					{/* Owner 07/11 (option B): the Bộ Công Thương badge beside the copyright.
+					    Owner 19/11: notification approved; the badge is the ministry's own embed (their image file, linked
+					    to our record), replacing the copy we kept in /public, which was the wrong logo. */}
 					{site.moitUrl ? (
 						<span className="moit">
-							<a href={site.moitUrl} target="_blank" rel="noopener noreferrer">
+							<a
+								href={site.moitUrl}
+								target="_blank"
+								rel="noopener noreferrer"
+								title="Đã xác nhận với Bộ Công Thương"
+							>
 								<img
-									src="/icons/da-thong-bao-bct.png"
+									src={MOIT_BADGE_SRC}
 									alt="Đã thông báo Bộ Công Thương"
 									width={100}
 									height={37}

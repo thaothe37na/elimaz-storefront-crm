@@ -49,6 +49,8 @@ export function buildCsp(
 			"data:",
 			"blob:",
 			"https://*.nvncdn.com",
+			// The Bộ Công Thương badge in the footer is the ministry's own embed image (19/11/2026).
+			"https://fileserver.online.gov.vn",
 			...ANALYTICS,
 		],
 		"font-src": ["'self'", "data:"],

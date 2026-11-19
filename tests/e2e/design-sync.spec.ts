@@ -193,24 +193,25 @@ test("footer identifies the business without inventing values and links legal pa
 	await expect(
 		business.getByRole("link", { name: "Zalo ELIMAZ" }),
 	).toHaveAttribute("href", "https://zalo.me/266922216953909495");
-	// Owner 09/11: the Bộ Công Thương badge stays hidden until SITE_MOIT_URL holds the approved online.gov.vn
-	// record; then it shows from our own file (never hotlinked), sharp, linked to that record.
+	// Owner 19/11: the notification is approved; the badge is the ministry's embed (their image on
+	// fileserver.online.gov.vn, linked to our record), always shown, at the old place beside the copyright.
 	const moit = page.getByAltText("Đã thông báo Bộ Công Thương");
-	if (process.env.SITE_MOIT_URL) {
-		await expect(moit).toHaveCount(1);
-		await expect(moit).toHaveAttribute("src", "/icons/da-thong-bao-bct.png");
-		await expect(page.locator(".moit a")).toHaveAttribute(
-			"href",
-			process.env.SITE_MOIT_URL,
-		);
-		await moit.scrollIntoViewIfNeeded();
-		await expect
-			.poll(() => moit.evaluate((img: HTMLImageElement) => img.naturalWidth))
-			.toBe(150);
-	} else {
-		await expect(moit).toHaveCount(0);
-		await expect(footer).toContainText("Bảo lưu mọi quyền.");
-	}
+	await expect(moit).toHaveCount(1);
+	await expect(moit).toHaveAttribute(
+		"src",
+		"https://fileserver.online.gov.vn/uploads/Resources/iconxacnhan/DaThongBao.png",
+	);
+	await expect(page.locator(".ff-copy .moit a")).toHaveAttribute(
+		"href",
+		process.env.SITE_MOIT_URL ||
+			"https://online.gov.vn/nen-tang/8658aa0e-f062-4e26-872b-167e1a07e388",
+	);
+	await moit.scrollIntoViewIfNeeded();
+	// Loads past the CSP (img-src allows the ministry's file server).
+	await expect
+		.poll(() => moit.evaluate((img: HTMLImageElement) => img.naturalWidth))
+		.toBeGreaterThan(0);
+	await expect(footer).toContainText("Bảo lưu mọi quyền.");
 	// Approved footer: social pages, Zalo OA, accepted payments, legal row.
 	await expect(
 		footer.getByRole("link", { name: "Facebook ELIMAZ" }),

@@ -17,7 +17,9 @@ const url = z
 	.transform((v) => v || undefined)
 	.pipe(z.url().startsWith("https://").optional())
 	.optional();
-const schema = z.object({
+/** Bộ Công Thương notification record for elimaz.com.vn (HKD Hoàng Thị Lan Phương), approved 19/11/2026. */
+export const MOIT_RECORD_URL =
+	"https://online.gov.vn/nen-tang/8658aa0e-f062-4e26-872b-167e1a07e388";const schema = z.object({
 	SITE_COMPANY_NAME: optional,
 	SITE_TAX_CODE: optional,
 	SITE_REGISTRATION_DATE: optional,
@@ -34,7 +36,8 @@ const schema = z.object({
 	// household licence, "Giấy phép ĐKHKD số … do … · Cấp ngày … · Website chịu trách nhiệm bởi … · Chủ hộ kinh doanh …".
 	SITE_BUSINESS_TYPE: optional,
 	SITE_HOTLINE: optional,
-	// Badge links only to the official notification record (online.gov.vn/Home/WebDetails/<id>).
+	// Badge links only to the official notification record on online.gov.vn. Built in since the approval (19/11/2026);
+	// env still overrides it.
 	SITE_MOIT_URL: url.refine(
 		(v) => !v || /^https:\/\/(www\.)?online\.gov\.vn\//.test(v),
 		"SITE_MOIT_URL must point to online.gov.vn",
@@ -86,7 +89,7 @@ export function siteConfig(
 			household: v.SITE_BUSINESS_TYPE === "ho-kinh-doanh",
 			hotline: v.SITE_HOTLINE,
 		},
-		moitUrl: v.SITE_MOIT_URL,
+		moitUrl: v.SITE_MOIT_URL ?? MOIT_RECORD_URL,
 		social: [
 			[
 				"Facebook",
