@@ -369,6 +369,7 @@ const defaults: Record<string, FakeHandler> = {
 			productIds: crm.state.changedProductIds,
 			until: new Date().toISOString(),
 			hasMore: false,
+			serverTime: new Date().toISOString(),
 		};
 		return { status: 200, body };
 	},
