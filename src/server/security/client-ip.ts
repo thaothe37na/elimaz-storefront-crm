@@ -16,6 +16,16 @@ export function clientIp(headers: Headers): string {
 }
 
 /**
+ * The shopper's IP only when Cloudflare vouches for it (cf-connecting-ip), for services that trust it as the client's
+ * address (the CRM's wrong-coupon limit, Task 482). No fallback to x-forwarded-for: without Cloudflare in front,
+ * nothing is sent and the CRM counts under the website's key.
+ */
+export function trustedClientIp(headers: Headers): string | undefined {
+	const cf = headers.get("cf-connecting-ip")?.trim();
+	return cf && isIP(cf) ? cf : undefined;
+}
+
+/**
  * Rate-limit key for a client. IPv4 is the address itself. One IPv6 subscriber usually holds a whole /64 and can
  * rotate through it freely, so IPv6 is limited per /64 (the first four groups), never per address.
  */

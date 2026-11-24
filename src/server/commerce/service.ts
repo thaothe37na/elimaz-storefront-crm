@@ -34,6 +34,25 @@ import {
 } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
 import { createCrmClient } from "../crm/client";
+import {
+	type CrmOrderCreated,
+	type CrmOrderRequest,
+	type CrmQuoteBasis,
+	CrmQuoteMismatch,
+	cancelOrder as crmCancelOrder,
+	couponErrorOf,
+	createOrder as crmCreateOrder,
+	type CreateOutcome,
+	mapCrmQuote,
+	nextDelay,
+	orderView as crmOrderView,
+	publicStatusOf,
+	QUEUE_ALERT_MS,
+	QUEUE_GIVE_UP_MS,
+	requestQuote,
+	syncOrderChanges,
+} from "../crm/orders";
+import { CRM_VARIANT_PREFIX as CRM_VARIANT } from "../crm/mapping";
 import { crmSettings } from "../crm/settings";
 import { createCrmSource, CrmSourceError } from "../crm/source";
 import { explainLooks, MAX_HOME_LOOKS } from "../looks/rules";
@@ -158,6 +177,10 @@ export type Config = {
 	crm?: { apiUrl: string; serviceKey: string };
 	crmFetch?: typeof fetch;
 	crmBackground?: boolean;
+	/** Shipping choices in crm mode until Task 214 brings them from the CRM (tests only; unset → CRM_NOT_READY). */
+	crmShipping?: CommerceSource["shippingChoices"];
+	/** Staff alerts of the CRM order queue; default the Sale Telegram group (tests count them). */
+	notify?: (text: string) => unknown;
 	// Published freeship threshold (VND, on merchandise after discounts). Defaults to SITE_/NHANH_FREE_SHIP_THRESHOLD.
 	freeShipThreshold?: number | null;
 	// Per-client limits on public endpoints that call Nhanh (commerce/http.ts). Default: on in nhanh mode only.
@@ -291,7 +314,7 @@ export type CheckoutResult = {
 	status: "ACCEPTED" | "PROCESSING";
 	intentRef: string;
 	orderRef?: string;
-	source: "fixture" | "nhanh";
+	source: "fixture" | "nhanh" | "crm";
 };
 export type PublicOrderStatus =
 	| "AwaitingConfirmation"
@@ -342,14 +365,38 @@ type Order = {
 	merchandiseTotal: number;
 	payableTotal: number | null;
 	createdAt: string;
-	source: "fixture" | "nhanh";
+	source: "fixture" | "nhanh" | "crm";
 	// Nhanh mode: row exists before order/add returns; hidden until the source order is confirmed created.
 	pendingSource?: boolean;
 	sourceOrderId?: number;
 };
+/** A quote priced for the CRM (Task 212): what the order must send again, and what the shopper confirmed. */
+type CrmQuoteMeta = {
+	basis: CrmQuoteBasis;
+	/** The CRM's fingerprint; absent when the CRM did not answer and the copy priced it (the order goes queued). */
+	fingerprint?: string;
+	grandTotal: number;
+};
+/** A website order on its way to the CRM: the exact request (resent unchanged) and the queue's bookkeeping. */
+type CrmIntent = {
+	appOrderId: string;
+	createdAt: number;
+	request: CrmOrderRequest;
+	/** Sends made so far (the shopper's own request counts as the first). */
+	attempts: number;
+	/** Next resend not before this (also a lease while a send is in flight, so two rounds never send together). */
+	nextAt: number;
+	/** CRM error code of a final refusal, or "expired" when the queue gave up: no order, never resent. */
+	failed?: string;
+	/** When staff were told this order is not in the CRM yet (once). */
+	alertedAt?: number;
+	orderId?: string;
+	code?: string;
+	priceReview?: boolean;
+};
 type Store = {
 	shipping: Record<string, ShippingRecord>;
-	quotes: Record<string, { owner: string; quote: Quote }>;
+	quotes: Record<string, { owner: string; quote: Quote; crm?: CrmQuoteMeta }>;
 	intents: Record<
 		string,
 		{
@@ -369,10 +416,13 @@ type Store = {
 				/** Dry run: payload saved to nhanh-dry-run/, nothing sent to Nhanh. */
 				dryRun?: boolean;
 			};
+			crm?: CrmIntent;
 		}
 	>;
 	orders: Record<string, { owner: string; customerId?: string; order: Order }>;
 };
+const errorName = (e: unknown) =>
+	e instanceof CommerceError ? e.code : e instanceof Error ? e.name : "error";
 function sha(s: string) {
 	return createHash("sha256").update(s).digest("hex");
 }
@@ -390,6 +440,17 @@ function sqliteStore(directory: string) {
 				owner: string,
 			): Row<K> | undefined;
 			put<K extends Table>(table: K, id: string, row: Row<K>): void;
+			remove(table: Table, id: string): void;
+			/** CRM orders still to send (PROCESSING, not refused) whose next send is due, oldest first. */
+			crmDue(
+				now: number,
+				limit: number,
+			): { key: string; row: Store["intents"][string] }[];
+			/** CRM orders still not in the CRM (PROCESSING, not refused), for the 10-minute staff alert. */
+			crmPending(
+				createdBefore: number,
+				limit: number,
+			): { key: string; row: Store["intents"][string] }[];
 			getOrder(
 				id: string,
 				owner: string,
@@ -489,6 +550,30 @@ function sqliteStore(directory: string) {
 							db.prepare(
 								`INSERT INTO ${table}(id,owner,payload) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET owner=excluded.owner,payload=excluded.payload`,
 							).run(id, row.owner, JSON.stringify(row));
+						},
+						remove(table, id) {
+							db.prepare(`DELETE FROM ${table} WHERE id=?`).run(id);
+						},
+						crmDue(now, limit) {
+							return (
+								db
+									.prepare(
+										"SELECT id, payload FROM intents WHERE json_extract(payload,'$.result.status')='PROCESSING' AND json_extract(payload,'$.crm.appOrderId') IS NOT NULL AND json_extract(payload,'$.crm.failed') IS NULL AND json_extract(payload,'$.crm.nextAt')<=? ORDER BY json_extract(payload,'$.crm.nextAt') LIMIT ?",
+									)
+									.all(now, limit) as { id: string; payload: string }[]
+							).map((r) => ({ key: r.id, row: JSON.parse(r.payload) }));
+						},
+						crmPending(createdBefore, limit) {
+							return (
+								db
+									.prepare(
+										"SELECT id, payload FROM intents WHERE json_extract(payload,'$.result.status')='PROCESSING' AND json_extract(payload,'$.crm.appOrderId') IS NOT NULL AND json_extract(payload,'$.crm.failed') IS NULL AND json_extract(payload,'$.crm.alertedAt') IS NULL AND json_extract(payload,'$.crm.createdAt')<? ORDER BY json_extract(payload,'$.crm.createdAt') LIMIT ?",
+									)
+									.all(createdBefore, limit) as {
+									id: string;
+									payload: string;
+								}[]
+							).map((r) => ({ key: r.id, row: JSON.parse(r.payload) }));
 						},
 						getOrder(id, owner, customerId) {
 							const row = db
@@ -724,8 +809,17 @@ function openNhanh(config: Config) {
 	};
 }
 let crmProblemsLogged = false;
-// COMMERCE_SOURCE=crm (Task 211): catalogue from the local CRM copy. Orders through the CRM arrive in Task 212; until
-// then the source reads as read-only, so checkout answers CHECKOUT_PAUSED and nothing is sent anywhere.
+// COMMERCE_SOURCE=crm: catalogue from the local CRM copy (Task 211); quotes and orders through the CRM web API
+// (Task 212, crm/orders.ts). Shipping comes from the CRM in Task 214 (until then CRM_NOT_READY, so no shopper reaches
+// an order yet). Never Nhanh on this path.
+const lastCrmRound = new Map<string, number>();
+const crmTimers = new Map<string, NodeJS.Timeout>();
+/** Stops the CRM order queue timers (tests). */
+export function stopCrmOrderTimers() {
+	for (const t of crmTimers.values()) clearInterval(t);
+	crmTimers.clear();
+	lastCrmRound.clear();
+}
 function openCrm(config: Config) {
 	const read = config.crm ? { crm: config.crm, problems: [] } : crmSettings();
 	if (!read.crm) {
@@ -750,22 +844,36 @@ function openCrm(config: Config) {
 	);
 	return {
 		...source,
+		shippingChoices: config.crmShipping ?? source.shippingChoices,
 		freeShipThreshold: envFreeShipThreshold(),
 		testOrderNote: null,
-		readOnly: true,
+		readOnly: false,
 		dryRunOrders: false,
 	};
 }
 export function createCommerce(config: Config) {
 	validateConfig(config);
 	// The live source (Nhanh or the CRM); null = fixture. The name stays from the Nhanh-only days.
-	const nhanh =
-		config.mode === "nhanh"
-			? openNhanh(config)
-			: config.mode === "crm"
-				? openCrm(config)
-				: null;
+	const crmLive = config.mode === "crm" ? openCrm(config) : null;
+	const nhanh = config.mode === "nhanh" ? openNhanh(config) : crmLive;
+	// Orders through the CRM (Task 212): client, copy, address codes. Null in every other mode.
+	const crm = crmLive?.crm ?? null;
 	const store = sqliteStore(config.dataDir);
+	const notify = config.notify ?? ((text: string) => notifyStaff(text));
+	// The CRM order queue and status feed run every 30 s even with no shopper on the site (one timer per folder).
+	if (crm && config.crmBackground !== false && !crmTimers.has(config.dataDir)) {
+		const timer = setInterval(() => {
+			try {
+				void createCommerce(config)
+					.recoverStuck()
+					.catch((e) => console.error("[crm] order round", errorName(e)));
+			} catch (e) {
+				console.error("[crm] order round", errorName(e));
+			}
+		}, 30_000);
+		timer.unref();
+		crmTimers.set(config.dataDir, timer);
+	}
 	// Local development with the real shop's catalogue (FIXTURE_CATALOG_FILE, fixture mode on localhost only).
 	const snapshot = nhanh ? null : devSnapshot();
 	// One catalogue source for every read below: Nhanh in production, the fixture locally and in tests.
@@ -931,7 +1039,8 @@ export function createCommerce(config: Config) {
 			variants: result.variants.map((v) => rawInventory(v.id)),
 		};
 	}
-	function priced(lines: z.infer<typeof lineSchema>[]) {
+	// checkStock false: CRM quotes and orders, where the CRM itself decides stock (the copy only says in/low/out).
+	function priced(lines: z.infer<typeof lineSchema>[], checkStock = true) {
 		const merged = new Map<string, number>();
 		for (const l of lines)
 			merged.set(l.variantId, (merged.get(l.variantId) ?? 0) + l.quantity);
@@ -940,7 +1049,7 @@ export function createCommerce(config: Config) {
 			// No price yet in Nhanh (0 ₫): not for sale, whatever the page sent (owner 04/11).
 			if (variant.unitPrice <= 0)
 				throw new CommerceError("VARIANT_UNAVAILABLE", 409);
-			if (quantity > variant.available)
+			if (checkStock && quantity > variant.available)
 				throw new CommerceError("INSUFFICIENT_AVAILABLE", 409);
 			return {
 				variantId,
@@ -1567,7 +1676,11 @@ export function createCommerce(config: Config) {
 		void notifyStaff(
 			[
 				`🛍 Đơn web mới ${order.publicRef}`,
-				row.nhanh?.dryRun ? "(chạy thử, chưa gửi Nhanh)" : "Đã tạo trên Nhanh",
+				row.crm
+					? `Đã vào CRM${row.crm.code ? ` (mã ${row.crm.code})` : ""}${row.crm.priceReview ? " · cần kiểm giá" : ""}`
+					: row.nhanh?.dryRun
+						? "(chạy thử, chưa gửi Nhanh)"
+						: "Đã tạo trên Nhanh",
 				"",
 				`Khách: ${order.recipient?.name ?? ""} · ${order.recipient?.mobile ?? ""}`,
 				...(order.receiver
@@ -1699,6 +1812,647 @@ export function createCommerce(config: Config) {
 			return new CommerceError("REQUOTE_REQUIRED", 409);
 		return new CommerceError("ORDER_NOT_CREATED", 503);
 	}
+	// ---------------------------------------------------------------------------------------------------------------
+	// Orders through the CRM (Task 212). Prices are the CRM's: the quote asks webQuote with the copy's list prices as
+	// quotedUnitPrice (only to spot a change) and shows what the CRM answers. The browser never sends an amount.
+
+	function crmOnly() {
+		if (!crm) throw new CommerceError("CRM_UNAVAILABLE", 503);
+		return crm;
+	}
+	const toWebsiteVariant = (uuid: string) => CRM_VARIANT + uuid;
+	async function quoteCrm(
+		owner: string,
+		body: z.infer<typeof quoteInput>,
+		ctx: { clientIp?: string },
+	): Promise<Quote> {
+		const c = crmOnly();
+		// The CRM decides stock (a line it cannot fill comes back with a problem); prices here are only "what the page
+		// showed", for the CRM to flag a change.
+		const lines = priced(body.lines, false);
+		const shipment = body.shippingOptionRef
+			? store.transaction((repo) =>
+					repo.get("shipping", body.shippingOptionRef as string, owner),
+				)
+			: undefined;
+		if (
+			body.shippingOptionRef &&
+			(!shipment ||
+				shipment.fingerprint !== shippingFingerprint(lines, body.recipient) ||
+				Date.parse(shipment.option.expiresAt) <= Date.now())
+		)
+			throw new CommerceError("SHIPPING_OPTION_INVALID", 409);
+		const fullFee = shipment
+			? (shipment.fullFee ?? shipment.option.customerFee)
+			: null;
+		const code = body.couponCode?.trim().toUpperCase();
+		const basisLines = lines.map((l) => {
+			const uuid = c.variantUuid(l.variantId);
+			if (!uuid) throw new CommerceError("VARIANT_UNAVAILABLE", 409);
+			return {
+				variantId: uuid,
+				qty: l.quantity,
+				quotedUnitPrice: l.unitPrice,
+			};
+		});
+		const who = {
+			customerPhone: body.recipient.mobile,
+			clientIp: ctx.clientIp,
+		};
+		// First guess of the fee: free shipping judged on the copy's prices; corrected below on the CRM's numbers.
+		let basis: CrmQuoteBasis = {
+			lines: basisLines,
+			...(code ? { couponCode: code } : {}),
+			shippingFee:
+				fullFee === null
+					? 0
+					: applyFree(
+							fullFee,
+							lines.reduce((n, l) => n + l.lineTotal, 0),
+						),
+		};
+		let couponError: string | undefined;
+		const ask = async () => {
+			const a = await requestQuote(c.client, basis, who);
+			if (a.kind === "ok") return a.quote;
+			if (a.kind === "rate_limited")
+				throw new CommerceError("RATE_LIMITED", 429);
+			if (a.kind === "refused") {
+				console.error("[crm] quote refused", a.error);
+				throw new CommerceError("INVALID_INPUT");
+			}
+			return null;
+		};
+		try {
+			let answer = await ask();
+			// A code the CRM did not apply is left out of the order, so the order is priced (and fingerprinted) without
+			// it; the shopper still sees why it did not apply.
+			if (answer && code && !answer.coupon?.applied) {
+				couponError = couponErrorOf(answer.coupon?.reason);
+				basis = { lines: basis.lines, shippingFee: basis.shippingFee };
+				answer = await ask();
+			}
+			if (answer && fullFee !== null) {
+				const fee = applyFree(
+					fullFee,
+					mapCrmQuote(answer, basis, toWebsiteVariant).merchandiseTotal,
+				);
+				if (fee !== basis.shippingFee) {
+					basis = { ...basis, shippingFee: fee };
+					answer = await ask();
+				}
+			}
+			if (answer) {
+				const m = mapCrmQuote(answer, basis, toWebsiteVariant);
+				if (m.problem)
+					throw new CommerceError(
+						m.problem.problem === "out_of_stock"
+							? "INSUFFICIENT_AVAILABLE"
+							: "VARIANT_UNAVAILABLE",
+						409,
+					);
+				if (
+					fullFee !== null &&
+					applyFree(fullFee, m.merchandiseTotal) !== m.shippingFee
+				)
+					throw new CrmQuoteMismatch("free shipping");
+				return saveCrmQuote(owner, body, shipment, {
+					lines: m.lines,
+					merchandiseTotal: m.merchandiseTotal,
+					payableTotal: shipment ? m.grandTotal : null,
+					fee: m.shippingFee,
+					promotion:
+						code || m.lines.some((l) => l.listPrice !== undefined)
+							? {
+									...(code ? { couponCode: code } : {}),
+									merchandiseBeforeDiscounts: m.merchandiseBeforeDiscounts,
+									...(basis.couponCode && m.couponDiscount > 0
+										? {
+												coupon: {
+													code: basis.couponCode,
+													amount: m.couponDiscount,
+												},
+											}
+										: {}),
+									...(couponError ? { couponError } : {}),
+								}
+							: undefined,
+					meta: {
+						basis,
+						fingerprint: answer.fingerprint,
+						grandTotal: m.grandTotal,
+					},
+				});
+			}
+		} catch (e) {
+			if (e instanceof CrmQuoteMismatch) {
+				// Never shown, never ordered: a CRM quote that does not add up is a bug to look at, not a price.
+				console.error("[crm] quote mismatch", e.reason);
+				throw new CommerceError("CRM_UNAVAILABLE", 503);
+			}
+			throw e;
+		}
+		// The CRM did not answer: the copy prices it (no coupon: it cannot be checked), the order goes queued and the
+		// CRM re-prices it on arrival (priceReview when it differs, QĐ15) [WB14].
+		const local = priced(body.lines);
+		const promo = await promote(local, {});
+		const fee =
+			fullFee === null ? 0 : applyFree(fullFee, promo.merchandiseTotal);
+		const localBasis: CrmQuoteBasis = {
+			lines: promo.lines.map((l) => ({
+				variantId: c.variantUuid(l.variantId) as string,
+				qty: l.quantity,
+				quotedUnitPrice: l.listPrice ?? l.unitPrice,
+			})),
+			shippingFee: fee,
+		};
+		return saveCrmQuote(owner, body, shipment, {
+			lines: promo.lines,
+			merchandiseTotal: promo.merchandiseTotal,
+			payableTotal: shipment ? promo.merchandiseTotal + fee : null,
+			fee,
+			promotion:
+				code || promo.promotion
+					? {
+							...(promo.promotion ?? {
+								merchandiseBeforeDiscounts: promo.merchandiseTotal,
+							}),
+							...(code ? { couponCode: code, couponError: "UNAVAILABLE" } : {}),
+						}
+					: undefined,
+			meta: {
+				basis: localBasis,
+				grandTotal: promo.merchandiseTotal + fee,
+			},
+		});
+	}
+	function saveCrmQuote(
+		owner: string,
+		body: z.infer<typeof quoteInput>,
+		shipment: ShippingRecord | undefined,
+		priced: {
+			lines: PricedLine[];
+			merchandiseTotal: number;
+			payableTotal: number | null;
+			fee: number;
+			promotion?: QuotePromotion;
+			meta: CrmQuoteMeta;
+		},
+	) {
+		const expiry = Date.parse(
+			shipment?.option.expiresAt ??
+				new Date(Date.now() + 10 * 60000).toISOString(),
+		);
+		const q: Quote = {
+			id: randomUUID(),
+			version: 1,
+			lines: priced.lines,
+			shippingFee: shipment
+				? { state: "QUOTED", amount: priced.fee }
+				: pendingShippingFee,
+			merchandiseTotal: priced.merchandiseTotal,
+			payableTotal: priced.payableTotal,
+			expiresAt: new Date(expiry).toISOString(),
+			currency: "VND",
+			recipient: body.recipient,
+			...(body.receiver ? { receiver: body.receiver } : {}),
+			...(body.note ? { note: body.note } : {}),
+			...(shipment
+				? { shipping: { ...shipment.option, customerFee: priced.fee } }
+				: {}),
+			...(priced.promotion || body.usePoints
+				? {
+						promotion: {
+							...(priced.promotion ?? {
+								merchandiseBeforeDiscounts: priced.merchandiseTotal,
+							}),
+							// Points are not part of CRM orders.
+							...(body.usePoints
+								? { usePoints: body.usePoints, pointsError: "FEATURE_DISABLED" }
+								: {}),
+						},
+					}
+				: {}),
+		};
+		store.transaction((repo) => {
+			purgeSometimes(repo);
+			repo.put("quotes", q.id, { owner, quote: q, crm: priced.meta });
+		});
+		return q;
+	}
+
+	async function checkoutCrm(
+		owner: string,
+		body: z.infer<typeof checkoutInput>,
+		key: string,
+		fingerprint: string,
+		customerId: string | undefined,
+		ctx: { clientIp?: string },
+	) {
+		const c = crmOnly();
+		const prepared = store.transaction((repo) => {
+			const old =
+				repo.get("intents", key, owner) ??
+				repo.findIntent(owner, "fingerprint", fingerprint);
+			if (old) {
+				if (old.fingerprint !== fingerprint)
+					throw new CommerceError("IDEMPOTENCY_CONFLICT", 409);
+				const order = repo.get("orders", old.sourceOrderRef, old.owner);
+				if (!order || (order.customerId && order.customerId !== customerId))
+					throw new CommerceError("NOT_FOUND", 404);
+				return { row: old, existing: true as const };
+			}
+			if (body.resumeOnly) throw new CommerceError("NOT_STARTED", 409);
+			assertCheckoutOpen();
+			const record = repo.get("quotes", body.quoteId, owner);
+			if (!record) throw new CommerceError("NOT_FOUND", 404);
+			const q = record.quote;
+			if (
+				q.version !== body.quoteVersion ||
+				Date.parse(q.expiresAt) <= Date.now()
+			)
+				throw new CommerceError("REQUOTE_REQUIRED", 409);
+			if (
+				!q.shipping ||
+				q.shippingFee.state !== "QUOTED" ||
+				q.payableTotal === null
+			)
+				throw new CommerceError("SHIPPING_REQUIRED", 409);
+			// A quote from before the switch to the CRM, or not priced for it: price again.
+			const meta = record.crm;
+			if (!meta) throw new CommerceError("REQUOTE_REQUIRED", 409);
+			const shipment = repo.get("shipping", q.shipping.ref, owner);
+			const current = priced(
+				q.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
+				false,
+			);
+			if (
+				!shipment ||
+				shipment.fingerprint !== shippingFingerprint(current, q.recipient) ||
+				Date.parse(shipment.option.expiresAt) <= Date.now() ||
+				meta.basis.shippingFee !== q.shippingFee.amount ||
+				meta.grandTotal !== q.payableTotal
+			)
+				throw new CommerceError("REQUOTE_REQUIRED", 409);
+			// The quote checked the address against the same copy; a ward the CRM dropped since is an address error
+			// (asking for a new quote would only loop).
+			const place = c.locationCode(q.recipient.cityId, q.recipient.wardId);
+			if (!place) throw new CommerceError("INVALID_INPUT");
+			const publicRef = "ELIMAZ-" + randomUUID();
+			const to = q.receiver ?? q.recipient;
+			const request: CrmOrderRequest = {
+				externalRef: publicRef,
+				customer: {
+					phone: q.recipient.mobile,
+					name: q.recipient.name,
+					...(customerId && customerId.length <= 64
+						? { webAccountId: customerId }
+						: {}),
+				},
+				// "Giao cho người khác nhận": the CRM keeps the buyer (customer) and the receiver (address) apart.
+				shipAddress: {
+					name: to.name,
+					phone: to.mobile,
+					line: q.recipient.address,
+					provinceCode: place.provinceCode,
+					wardCode: place.wardCode,
+				},
+				lines: meta.basis.lines,
+				...(meta.basis.couponCode
+					? {
+							couponCode: meta.basis.couponCode,
+							// Only with a code: the CRM counts wrong codes per IP (Task 482). Kept in the request so every
+							// resend is byte-identical.
+							...(ctx.clientIp ? { clientIp: ctx.clientIp } : {}),
+						}
+					: {}),
+				shippingFee: meta.basis.shippingFee,
+				quoted: {
+					fingerprint: meta.fingerprint ?? "",
+					grandTotal: meta.grandTotal,
+				},
+				// Priced by the copy (CRM did not answer at quote time): the CRM takes it at its own prices (QĐ15).
+				submittedVia: meta.fingerprint ? "sync" : "queued",
+				...(q.note ? { note: q.note.slice(0, 2000) } : {}),
+			};
+			const now = Date.now();
+			const row: Store["intents"][string] = {
+				owner,
+				fingerprint,
+				sourceOrderRef: publicRef,
+				result: {
+					status: "PROCESSING",
+					intentRef: "INTENT-" + randomUUID(),
+					source: "crm",
+				},
+				crm: {
+					appOrderId: publicRef,
+					createdAt: now,
+					request,
+					attempts: 0,
+					// Lease while the shopper's own send is in flight: the queue leaves it alone.
+					nextAt: now + 120_000,
+				},
+			};
+			repo.put("orders", publicRef, {
+				owner,
+				...(customerId ? { customerId } : {}),
+				order: {
+					recipient: q.recipient,
+					...(q.receiver ? { receiver: q.receiver } : {}),
+					...(q.note ? { note: q.note } : {}),
+					publicRef,
+					status: "AwaitingConfirmation",
+					paymentStatus: "NOT_COLLECTED",
+					shipmentStatus: "NOT_SENT",
+					lines: q.lines,
+					shippingFee: q.shippingFee,
+					shipping: q.shipping,
+					merchandiseTotal: q.merchandiseTotal,
+					payableTotal: q.payableTotal,
+					createdAt: new Date(now).toISOString(),
+					source: "crm",
+					pendingSource: true,
+				},
+			});
+			repo.put("intents", key, row);
+			return { row, existing: false as const };
+		});
+		if (prepared.existing) return settledCrm(prepared.row);
+		return sendCrm(prepared.row, key, { inRequest: true });
+	}
+	/** A retry of an order already started: its answer as it stands, never a second send from the shopper's request. */
+	function settledCrm(row: Store["intents"][string]) {
+		if (row.crm?.failed) throw crmRejected(row.crm.failed);
+		return row.result;
+	}
+	function crmRejected(error: string) {
+		if (error === "quote_changed" || error === "coupon_invalid")
+			return new CommerceError("REQUOTE_REQUIRED", 409);
+		if (error === "out_of_stock")
+			return new CommerceError("INSUFFICIENT_AVAILABLE", 409);
+		if (error === "item_unavailable")
+			return new CommerceError("VARIANT_UNAVAILABLE", 409);
+		return new CommerceError("ORDER_NOT_CREATED", 503);
+	}
+	/**
+	 * Changes a CRM intent from its current stored state (never from an older copy: another round or process may have
+	 * moved it on). `change` returns false to leave it; the stored row after the change is returned, or null.
+	 */
+	function updateCrmIntent(
+		key: string,
+		owner: string,
+		change: (
+			row: Store["intents"][string] & { crm: CrmIntent },
+			repo: Repo,
+		) => boolean,
+	) {
+		return store.transaction((repo) => {
+			const fresh = repo.get("intents", key, owner);
+			if (!fresh?.crm) return null;
+			const row = fresh as Store["intents"][string] & { crm: CrmIntent };
+			if (!change(row, repo)) return null;
+			repo.put("intents", key, row);
+			return row;
+		});
+	}
+	const stillOpen = (row: { result: CheckoutResult; crm: CrmIntent }) =>
+		row.result.status === "PROCESSING" && !row.crm.failed;
+	/**
+	 * One send of a CRM order. inRequest: the shopper is waiting on this answer (their own checkout request); otherwise
+	 * the queue. The request goes unchanged, so a resend under the same key gets the answer the CRM stored for it (an
+	 * order written while the answer was lost, or a refusal). Only when a resend from the queue still gets no answer
+	 * does the order switch to "queued" (QĐ15), under the queue's own key, and stays so.
+	 */
+	async function sendCrm(
+		row: Store["intents"][string],
+		key: string,
+		opts: { inRequest: boolean; now?: number },
+	): Promise<CheckoutResult> {
+		const c = crmOnly();
+		const intent = row.crm as CrmIntent;
+		const request = intent.request;
+		let outcome: CreateOutcome = await crmCreateOrder(
+			c.client,
+			request,
+			intent.attempts + 1,
+		);
+		// Busy for a moment (Retry-After ≤ 2 s) while the shopper waits: one more try with the same key.
+		if (
+			opts.inRequest &&
+			outcome.kind === "later" &&
+			outcome.retryAfterMs > 0 &&
+			outcome.retryAfterMs <= 2000
+		) {
+			const wait = outcome.retryAfterMs;
+			await new Promise((r) => setTimeout(r, wait));
+			outcome = await crmCreateOrder(c.client, request, intent.attempts + 2);
+		}
+		const now = opts.now ?? Date.now();
+		if (outcome.kind === "created") {
+			const accepted = acceptCrm(row, key, outcome.created);
+			if (accepted.changed) notifyNewOrder(accepted.row);
+			return accepted.row.result;
+		}
+		if (outcome.kind === "refused") {
+			const error = outcome.error;
+			const failed = updateCrmIntent(key, row.owner, (fresh) => {
+				if (!stillOpen(fresh)) return false;
+				fresh.crm.failed = error;
+				fresh.crm.attempts += 1;
+				return true;
+			});
+			console.error("[crm] order refused", error);
+			if (opts.inRequest) throw crmRejected(error);
+			// The shopper may have left the page: staff are told once, with the website order code only.
+			if (failed)
+				void notify(
+					`❌ Đơn web ${intent.appOrderId} không vào được CRM: CRM từ chối (${error}). Khách chưa có đơn; liên hệ khách theo mã đơn này (không tạo lại bằng mã cũ).`,
+				);
+			return settledCrmRow(key, row);
+		}
+		if (outcome.kind === "not_taken") {
+			const error = outcome.error;
+			if (opts.inRequest) {
+				// Nothing was stored on the CRM: drop the local order so the shopper can simply try again later.
+				store.transaction((repo) => {
+					repo.remove("intents", key);
+					repo.remove("orders", row.sourceOrderRef);
+				});
+				throw error === "web_orders_paused"
+					? new CommerceError("CHECKOUT_PAUSED", 503)
+					: new CommerceError("RATE_LIMITED", 429);
+			}
+			// The shopper's own send never got an answer and the shop has since paused web orders: the queue does not
+			// slip it in as "queued" (the CRM takes queued orders while paused). No order; staff are told.
+			if (error === "web_orders_paused" && request.submittedVia === "sync") {
+				const failed = updateCrmIntent(key, row.owner, (fresh) => {
+					if (!stillOpen(fresh)) return false;
+					fresh.crm.failed = error;
+					fresh.crm.attempts += 1;
+					return true;
+				});
+				if (failed)
+					void notify(
+						`❌ Đơn web ${intent.appOrderId} chưa vào CRM và shop đang tạm dừng nhận đơn web nên website không gửi lại. Khách chưa có đơn; liên hệ khách theo mã đơn này.`,
+					);
+				return settledCrmRow(key, row);
+			}
+		}
+		// No decision yet: the queue sends it again later, same externalRef. A resend from the queue that still got no
+		// answer turns the order "queued" from now on.
+		const wait = outcome.retryAfterMs;
+		const cause = outcome.kind === "later" ? outcome.cause : outcome.error;
+		const toQueued =
+			!opts.inRequest &&
+			outcome.kind === "later" &&
+			// The original send is still running on the CRM: wait for its answer under the same key.
+			outcome.cause !== "request_in_progress" &&
+			request.submittedVia === "sync";
+		updateCrmIntent(key, row.owner, (fresh) => {
+			if (!stillOpen(fresh)) return false;
+			fresh.crm.attempts += 1;
+			if (toQueued)
+				fresh.crm.request = { ...fresh.crm.request, submittedVia: "queued" };
+			fresh.crm.nextAt = now + nextDelay(fresh.crm.attempts, wait);
+			return true;
+		});
+		console.warn("[crm] order not settled", intent.appOrderId, cause);
+		return settledCrmRow(key, row);
+	}
+	/** The intent's result as stored now (a refusal stored by another round reads as that refusal). */
+	function settledCrmRow(key: string, row: Store["intents"][string]) {
+		const fresh = store.transaction((repo) =>
+			repo.get("intents", key, row.owner),
+		);
+		return (fresh ?? row).result;
+	}
+	function acceptCrm(
+		row: Store["intents"][string],
+		key: string,
+		created: CrmOrderCreated,
+	) {
+		return store.transaction((repo) => {
+			const fresh = repo.get("intents", key, row.owner) ?? row;
+			// Accepted once: a second round that got the same (replayed) answer changes nothing and tells no one again.
+			if (fresh.result.status === "ACCEPTED")
+				return { row: fresh, changed: false };
+			const order = repo.get("orders", fresh.sourceOrderRef, fresh.owner);
+			if (order) {
+				order.order.pendingSource = false;
+				repo.put("orders", fresh.sourceOrderRef, order);
+			}
+			if (fresh.crm) {
+				fresh.crm.orderId = created.orderId;
+				fresh.crm.code = created.code;
+				fresh.crm.priceReview = created.priceReview;
+				// An order the CRM has is never "refused": a refusal stored by a racing round is overruled by the order.
+				delete fresh.crm.failed;
+			}
+			fresh.result = {
+				...fresh.result,
+				status: "ACCEPTED",
+				orderRef: fresh.sourceOrderRef,
+			};
+			repo.put("intents", key, fresh);
+			return { row: fresh, changed: true };
+		});
+	}
+	/** One round of the CRM queue and status feed: at most every 30 s per data folder (timer and requests). */
+	async function crmRound(now: number) {
+		const c = crmOnly();
+		if (now - (lastCrmRound.get(config.dataDir) ?? -Infinity) < 30_000)
+			return 0;
+		lastCrmRound.set(config.dataDir, now);
+		let settled = 0;
+		const due = store.transaction((repo) => repo.crmDue(now, 20));
+		for (const { key, row: listed } of due) {
+			// Claim it (lease) so another process's round does not send the same order at the same time.
+			const row = store.transaction((repo) => {
+				const fresh = repo.get("intents", key, listed.owner);
+				if (
+					!fresh?.crm ||
+					fresh.result.status !== "PROCESSING" ||
+					fresh.crm.failed ||
+					fresh.crm.nextAt > now
+				)
+					return null;
+				if (now - fresh.crm.createdAt > QUEUE_GIVE_UP_MS) {
+					fresh.crm.failed = "expired";
+					repo.put("intents", key, fresh);
+					return { row: fresh, expired: true };
+				}
+				fresh.crm.nextAt = now + 120_000;
+				repo.put("intents", key, fresh);
+				return { row: fresh, expired: false };
+			});
+			if (!row) continue;
+			if (row.expired) {
+				void notify(
+					`❌ Đơn web ${row.row.crm?.appOrderId} vẫn chưa vào được CRM sau một ngày; website ngừng gửi lại. Kiểm tra trong CRM theo mã này; nếu chưa có, liên hệ khách (không tạo lại bằng mã cũ).`,
+				);
+				continue;
+			}
+			const result = await sendCrm(row.row, key, {
+				inRequest: false,
+				now,
+			}).catch((e) => {
+				console.error("[crm] queue send", errorName(e));
+				return row.row.result;
+			});
+			if (result.status === "ACCEPTED") settled++;
+		}
+		// Ten minutes and still not in the CRM: staff hear it once; the queue keeps trying.
+		const late = store.transaction((repo) =>
+			repo.crmPending(now - QUEUE_ALERT_MS, 20),
+		);
+		for (const { key, row } of late) {
+			const marked = updateCrmIntent(key, row.owner, (fresh) => {
+				if (!stillOpen(fresh) || fresh.crm.alertedAt) return false;
+				fresh.crm.alertedAt = now;
+				return true;
+			});
+			if (marked)
+				void notify(
+					`⚠️ Đơn web ${marked.crm.appOrderId} chưa vào được CRM sau 10 phút. Website vẫn tự gửi lại cùng mã (không tạo đơn trùng); kiểm tra kết nối website → CRM.`,
+				);
+		}
+		await syncOrderChanges(c.client, c.store, now).catch(() => null);
+		return settled;
+	}
+	/** The website order with the CRM's word on it: the feed projection, and for the order page the CRM's own view. */
+	function projectCrm(
+		order: Order,
+		view?: Awaited<ReturnType<typeof crmOrderView>>,
+	): Order {
+		if (!crm || order.source !== "crm") return order;
+		const p = crm.store.orderProjection(order.publicRef);
+		const label = view?.displayStatus ?? p?.displayStatus;
+		if (!label) return order;
+		const status = publicStatusOf(label);
+		const iso = (s?: string) => {
+			const t = s ? Date.parse(s) : NaN;
+			return Number.isNaN(t) ? undefined : new Date(t).toISOString();
+		};
+		const deliveredAt = iso(view?.deliveredAt ?? p?.deliveredAt);
+		const changedAt = iso(p?.changedAt);
+		const shipment = view?.shipment;
+		return {
+			...order,
+			status,
+			shipmentStatus: shipmentFor(status),
+			...(shipment
+				? {
+						carrier: {
+							name: shipment.carrierName || null,
+							code: shipment.trackingCode || null,
+						},
+					}
+				: {}),
+			...(deliveredAt ? { deliveredAt } : {}),
+			...(changedAt ? { statusUpdatedAt: changedAt } : {}),
+		};
+	}
 	return {
 		/**
 		 * Settles orders whose order/add answer was lost, even when the shopper closed the page: at most once a
@@ -1706,7 +2460,9 @@ export function createCommerce(config: Config) {
 		 * resend). One staff alert per order still unsettled after 10 minutes.
 		 */
 		async recoverStuck(now = Date.now()) {
-			// Nhanh intents only; CRM orders get their own queue in Task 212.
+			// CRM mode: the CRM order queue and status feed (Task 212). Nhanh intents left from before the switch are
+			// never touched here.
+			if (crm) return crmRound(now);
 			if (!nhanh || config.mode === "crm") return 0;
 			if (now - (lastRecovery.get(config.dataDir) ?? 0) < 60_000) return 0;
 			lastRecovery.set(config.dataDir, now);
@@ -2188,14 +2944,20 @@ export function createCommerce(config: Config) {
 			});
 			return { options: offered.map((r) => r.option), expiresAt };
 		},
-		async quote(owner: string, input: unknown) {
+		/** ctx.clientIp: the shopper's IP as Cloudflare saw it (cf-connecting-ip), only for the CRM's wrong-code limit. */
+		async quote(
+			owner: string,
+			input: unknown,
+			ctx: { clientIp?: string } = {},
+		) {
 			const body = parse(quoteInput, input);
 			if (
 				body.invoice &&
-				!["1", "true"].includes(process.env.INVOICE_ENABLED ?? "")
+				(!["1", "true"].includes(process.env.INVOICE_ENABLED ?? "") || crm)
 			)
 				throw new CommerceError("INVOICE_NOT_READY", 409);
 			validateRecipient(body.recipient);
+			if (crm) return quoteCrm(owner, body, ctx);
 			const lines = priced(body.lines);
 			const promo = await promote(lines, {
 				couponCode: body.couponCode,
@@ -2265,7 +3027,12 @@ export function createCommerce(config: Config) {
 				return q;
 			});
 		},
-		async checkout(owner: string, input: unknown, customerId?: string) {
+		async checkout(
+			owner: string,
+			input: unknown,
+			customerId?: string,
+			ctx: { clientIp?: string } = {},
+		) {
 			const body = parse(checkoutInput, input),
 				key = sha(owner + ":" + body.idempotencyKey),
 				fingerprint = sha(
@@ -2274,6 +3041,8 @@ export function createCommerce(config: Config) {
 						quoteVersion: body.quoteVersion,
 					}),
 				);
+			if (crm)
+				return checkoutCrm(owner, body, key, fingerprint, customerId, ctx);
 			if (nhanh)
 				return checkoutNhanh(nhanh, owner, body, key, fingerprint, customerId);
 			const fresh = await freshFor(owner, body.quoteId);
@@ -2341,6 +3110,18 @@ export function createCommerce(config: Config) {
 			});
 		},
 		async intent(owner: string, ref: string, customerId?: string) {
+			if (crm) {
+				const row = store.transaction((repo) => {
+					const key = repo.intentKey(owner, ref);
+					const found = key ? repo.get("intents", key, owner) : undefined;
+					return found?.crm &&
+						repo.getOrder(found.sourceOrderRef, owner, customerId)
+						? found
+						: null;
+				});
+				if (!row) throw new CommerceError("NOT_FOUND", 404);
+				return settledCrm(row);
+			}
 			if (nhanh) {
 				const found = store.transaction((repo) => {
 					const key = repo.intentKey(owner, ref);
@@ -2391,7 +3172,7 @@ export function createCommerce(config: Config) {
 						? "customer:" + row.customerId
 						: "guest:" + row.owner,
 					// Support decisions (cancel window, exchange after delivery) use the source status when known.
-					order: projectOrder(row.order),
+					order: projectCrm(projectOrder(row.order)),
 				};
 			});
 		},
@@ -2439,14 +3220,63 @@ export function createCommerce(config: Config) {
 		},
 
 		async order(owner: string, ref: string, customerId?: string) {
-			return store.transaction((repo) => {
+			const row = store.transaction((repo) => {
 				const row = repo.getOrder(ref, owner, customerId);
 				if (!row || row.order.pendingSource)
 					throw new CommerceError("NOT_FOUND", 404);
-				const { recovered, pendingSource, sourceOrderId, ...visible } =
-					projectOrder(row.order);
-				return visible;
+				return row;
 			});
+			// CRM order: the CRM's view (carrier, tracking code, delivery), remembered 30 s; no answer → the feed.
+			const view =
+				crm && row.order.source === "crm"
+					? await crmOrderView(crm.client, ref).catch(() => null)
+					: null;
+			const { recovered, pendingSource, sourceOrderId, ...visible } =
+				projectCrm(projectOrder(row.order), view);
+			return visible;
+		},
+		/**
+		 * Shopper cancels a CRM order (Task 212): cancelled at once while it has not gone to a carrier, otherwise a cancel
+		 * request for staff ({cancelled: false, requestRef} → "Đã gửi yêu cầu hủy cho shop"). Same idempotencyKey →
+		 * same answer from the CRM.
+		 */
+		async cancelOrder(
+			owner: string,
+			ref: string,
+			input: unknown,
+			customerId?: string,
+		) {
+			const c = crmOnly();
+			const body = parse(
+				z.strictObject({
+					idempotencyKey: z.string().regex(/^[a-zA-Z0-9_-]{16,100}$/),
+					note: z.string().trim().max(500).optional(),
+				}),
+				input,
+			);
+			const row = store.transaction((repo) =>
+				repo.getOrder(ref, owner, customerId),
+			);
+			if (!row || row.order.pendingSource || row.order.source !== "crm")
+				throw new CommerceError("NOT_FOUND", 404);
+			const r = await crmCancelOrder(
+				c.client,
+				ref,
+				sha(owner + ":cancel:" + body.idempotencyKey),
+				body.note || undefined,
+			);
+			if (r.kind === "done")
+				return r.cancelled
+					? { cancelled: true as const }
+					: { cancelled: false as const, requestRef: r.requestRef };
+			if (r.kind === "refused") {
+				if (r.error === "cannot_cancel")
+					throw new CommerceError("NOT_ELIGIBLE", 409);
+				if (r.status === 404) throw new CommerceError("NOT_FOUND", 404);
+				console.error("[crm] cancel refused", r.error);
+				throw new CommerceError("INVALID_INPUT");
+			}
+			throw new CommerceError("CRM_UNAVAILABLE", 503);
 		},
 	};
 }

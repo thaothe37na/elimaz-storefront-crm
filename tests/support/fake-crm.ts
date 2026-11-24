@@ -76,6 +76,26 @@ export type FakeCrm = {
 			string,
 			CrmSchemas["WebOrderCreated"] & { request: unknown; submittedVia: string }
 		>;
+		/** Task 212: webCreateOrder prices the order like webQuote and refuses as the CRM does (quote_changed,
+		 * item_unavailable, out_of_stock, coupon_invalid); off by default (Task 210 tests send free-form orders). */
+		priceOrders: boolean;
+		/** Running web campaigns by CRM variant id (webQuote applies them). */
+		campaigns: Map<string, { id: string; percent: number; revision: number }>;
+		/** Coupons by upper-case code: an amount off the lines without a campaign, or a refusal reason. */
+		coupons: Map<
+			string,
+			| { amount: number; phone?: string }
+			| { reason: CrmSchemas["CouponRejectReason"] }
+		>;
+		/** webOrderChanges feed (keyset by changedAt, id). */
+		orderChanges: CrmSchemas["WebOrderChange"][];
+		/** webGetOrder answers by externalRef (absent → 404). */
+		orderViews: Map<string, CrmSchemas["WebOrderView"]>;
+		/** webCancelOrder answers by externalRef (absent: 200 cancelled when the order exists, else 404). */
+		cancelOutcomes: Map<
+			string,
+			CrmSchemas["WebCancelOutcome"] | { status: number; error: string }
+		>;
 	};
 	/** Queue steps for an operation; each request consumes one. */
 	script(operation: string, ...steps: FakeStep[]): void;
@@ -166,6 +186,130 @@ const withEtag = (req: FakeRequest, body: unknown): FakeReply => {
 	return { status: 200, body, headers: { ETag: etag } };
 };
 
+/** webQuote as the CRM computes it (Task 192), for the fake: list prices from the product state, campaign per unit
+ * with the website rounding, coupon spread over the lines without a campaign, fingerprint over the CRM numbers. */
+export function fakeQuote(
+	crm: FakeCrm,
+	body: {
+		lines: CrmSchemas["WebQuoteLineInput"][];
+		couponCode?: string;
+		customerPhone?: string;
+		shippingFee: number;
+	},
+): CrmSchemas["WebQuote"] {
+	const variants = new Map(
+		crm.state.products.flatMap((p) =>
+			p.status === "active" ? p.variants.map((v) => [v.id, v] as const) : [],
+		),
+	);
+	let changed = false;
+	const lines: CrmSchemas["WebQuotedLine"][] = body.lines.map((l) => {
+		const v = variants.get(l.variantId);
+		if (!v || v.status !== "active" || !v.sellable)
+			return {
+				variantId: l.variantId,
+				qty: l.qty,
+				unitPrice: 0,
+				campaignDiscount: 0,
+				couponDiscount: 0,
+				net: 0,
+				problem: "unavailable" as const,
+			};
+		const c = crm.state.campaigns.get(l.variantId);
+		const sale = c ? Math.round((v.price * (100 - c.percent)) / 100) : v.price;
+		const perUnit = c && sale > 0 && sale < v.price ? v.price - sale : 0;
+		const problem = !v.available
+			? ("out_of_stock" as const)
+			: l.quotedUnitPrice !== v.price
+				? ("price_changed" as const)
+				: undefined;
+		if (l.quotedUnitPrice !== v.price) changed = true;
+		return {
+			variantId: l.variantId,
+			qty: l.qty,
+			unitPrice: v.price,
+			campaignDiscount: perUnit * l.qty,
+			couponDiscount: 0,
+			net: v.price * l.qty - perUnit * l.qty,
+			...(perUnit
+				? {
+						campaign: {
+							id: c!.id,
+							revision: c!.revision,
+							percent: c!.percent,
+							allowCoupon: false,
+						},
+					}
+				: {}),
+			...(problem ? { problem } : {}),
+		};
+	});
+	let coupon: CrmSchemas["WebQuoteCoupon"] | undefined;
+	const code = body.couponCode?.trim().toUpperCase();
+	if (code) {
+		const found = crm.state.coupons.get(code);
+		const eligible = lines.filter(
+			(l) => l.problem !== "unavailable" && !l.campaign,
+		);
+		if (!found) coupon = { code, applied: false, reason: "not_found" };
+		else if ("reason" in found)
+			coupon = { code, applied: false, reason: found.reason };
+		else if (found.phone && found.phone !== body.customerPhone)
+			coupon = { code, applied: false, reason: "bound_other" };
+		else if (!eligible.length)
+			coupon = { code, applied: false, reason: "min_subtotal" };
+		else {
+			const base = eligible.reduce((n, l) => n + l.net, 0);
+			const amount = Math.min(found.amount, base);
+			let left = amount;
+			eligible.forEach((l, i) => {
+				const share =
+					i === eligible.length - 1
+						? left
+						: Math.floor((amount * l.net) / base);
+				l.couponDiscount = share;
+				l.net -= share;
+				left -= share;
+			});
+			coupon = { code, applied: true };
+		}
+	}
+	const counted = lines.filter((l) => l.problem !== "unavailable");
+	const merchandise = counted.reduce((n, l) => n + l.unitPrice * l.qty, 0);
+	const campaignDiscount = counted.reduce((n, l) => n + l.campaignDiscount, 0);
+	const couponDiscount = counted.reduce((n, l) => n + l.couponDiscount, 0);
+	const grandTotal =
+		merchandise - campaignDiscount - couponDiscount + body.shippingFee;
+	const fingerprint = createHash("sha256")
+		.update(
+			JSON.stringify([
+				lines.map((l) => [
+					l.variantId,
+					l.qty,
+					l.unitPrice,
+					l.campaignDiscount,
+					l.couponDiscount,
+					l.net,
+				]),
+				body.shippingFee,
+				grandTotal,
+				coupon?.applied ? coupon.code : null,
+			]),
+		)
+		.digest("hex");
+	return {
+		lines,
+		merchandise,
+		campaignDiscount,
+		couponDiscount,
+		shippingFee: body.shippingFee,
+		grandTotal,
+		...(coupon ? { coupon } : {}),
+		fingerprint,
+		changed,
+	};
+}
+
 const defaults: Record<string, FakeHandler> = {
 	webCatalogProducts(req, crm) {
 		const all = crm.state.products;
@@ -228,6 +372,12 @@ const defaults: Record<string, FakeHandler> = {
 		};
 		return { status: 200, body };
 	},
+	webQuote(req, crm) {
+		return {
+			status: 200,
+			body: fakeQuote(crm, req.body as CrmSchemas["WebQuoteRequest"]),
+		};
+	},
 	webCreateOrder(req, crm) {
 		const order = req.body as CrmSchemas["WebOrderRequest"];
 		const known = crm.state.orders.get(order.externalRef);
@@ -235,13 +385,40 @@ const defaults: Record<string, FakeHandler> = {
 			const { request: _r, submittedVia: _s, ...created } = known;
 			return { status: 201, body: created };
 		}
-		const grandTotal = order.quoted?.grandTotal ?? 0;
+		let grandTotal = order.quoted?.grandTotal ?? 0;
+		let priceReview = false;
+		if (crm.state.priceOrders) {
+			const q = fakeQuote(crm, {
+				lines: order.lines,
+				couponCode: order.couponCode,
+				customerPhone: order.customer.phone,
+				shippingFee: order.shippingFee,
+			});
+			const unavailable = q.lines.filter((l) => l.problem === "unavailable");
+			if (unavailable.length)
+				return errorReply(422, "item_unavailable", {
+					variantIds: unavailable.map((l) => l.variantId),
+				});
+			const short = q.lines.find((l) => l.problem === "out_of_stock");
+			if (short)
+				return errorReply(409, "out_of_stock", {
+					variantId: short.variantId,
+					available: 0,
+				});
+			const sync = order.submittedVia === "sync";
+			if (sync && order.couponCode && !q.coupon?.applied)
+				return errorReply(422, "coupon_invalid", { reason: q.coupon?.reason });
+			if (sync && q.fingerprint !== order.quoted.fingerprint)
+				return errorReply(422, "quote_changed", { quote: q });
+			priceReview = !sync && q.fingerprint !== order.quoted.fingerprint;
+			grandTotal = q.grandTotal;
+		}
 		const created: CrmSchemas["WebOrderCreated"] = {
 			orderId: randomUUID(),
 			code: `W${String(crm.state.orders.size + 1).padStart(6, "0")}`,
 			status: "new",
 			grandTotal,
-			priceReview: false,
+			priceReview,
 		};
 		crm.state.orders.set(order.externalRef, {
 			...created,
@@ -249,6 +426,47 @@ const defaults: Record<string, FakeHandler> = {
 			submittedVia: order.submittedVia,
 		});
 		return { status: 201, body: created };
+	},
+	webOrderChanges(req, crm) {
+		const since = Date.parse(req.query.since ?? "");
+		if (Number.isNaN(since)) return errorReply(400, "bad_request");
+		const afterId = req.query.afterId;
+		const limit = Number(req.query.limit ?? 100) || 100;
+		const key = (c: CrmSchemas["WebOrderChange"]) =>
+			[Date.parse(c.changedAt), c.id] as const;
+		const rows = [...crm.state.orderChanges]
+			.sort((a, b) => {
+				const [ta, ia] = key(a);
+				const [tb, ib] = key(b);
+				return ta - tb || ia.localeCompare(ib);
+			})
+			.filter((c) => {
+				const [t, id] = key(c);
+				return t > since || (t === since && (!afterId || id > afterId));
+			});
+		const items = rows.slice(0, limit);
+		const last = items.at(-1);
+		const body: CrmSchemas["WebOrderChanges"] = {
+			items,
+			nextSince: last ? last.changedAt : new Date(since).toISOString(),
+			...(last ? { nextAfterId: last.id } : {}),
+			hasMore: rows.length > limit,
+		};
+		return { status: 200, body };
+	},
+	webGetOrder(req, crm) {
+		const view = crm.state.orderViews.get(req.params.externalRef);
+		return view ? { status: 200, body: view } : errorReply(404, "not_found");
+	},
+	webCancelOrder(req, crm) {
+		const ref = req.params.externalRef;
+		const outcome = crm.state.cancelOutcomes.get(ref);
+		if (outcome && "error" in outcome)
+			return errorReply(outcome.status, outcome.error);
+		if (outcome) return { status: 200, body: outcome };
+		return crm.state.orders.has(ref)
+			? { status: 200, body: { cancelled: true } }
+			: errorReply(404, "not_found");
 	},
 };
 
@@ -289,6 +507,12 @@ export async function startFakeCrm(
 			locations: { provinces: [] },
 			lowStock: new Set(),
 			orders: new Map(),
+			priceOrders: false,
+			campaigns: new Map(),
+			coupons: new Map(),
+			orderChanges: [],
+			orderViews: new Map(),
+			cancelOutcomes: new Map(),
 		},
 		script(operation, ...steps) {
 			scripts.set(operation, [...(scripts.get(operation) ?? []), ...steps]);

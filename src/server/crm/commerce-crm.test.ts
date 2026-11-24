@@ -1,5 +1,5 @@
 // The commerce service with COMMERCE_SOURCE=crm (Task 211, M5-28): the catalogue comes from the local CRM copy,
-// nothing calls Nhanh, checkout stays paused until orders go through the CRM (Task 212). [WB02], [WB09], [WB14]
+// nothing calls Nhanh; orders go through the CRM (Task 212, orders.test.ts). [WB02], [WB09], [WB14]
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Database from "better-sqlite3";
@@ -172,7 +172,7 @@ describe("createCommerce in crm mode", () => {
 		);
 	});
 
-	it("checkout stays paused until orders go through the CRM (Task 212)", async () => {
+	it("checkout is open in crm mode (Task 212); an unknown quote sends nothing", async () => {
 		await synced();
 		await expect(
 			api().checkout("owner-1", {
@@ -180,7 +180,7 @@ describe("createCommerce in crm mode", () => {
 				quoteVersion: 1,
 				idempotencyKey: "k".repeat(20),
 			}),
-		).rejects.toMatchObject({ code: "CHECKOUT_PAUSED", status: 503 });
+		).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
 		expect(crm.requests.some((r) => r.operation === "webCreateOrder")).toBe(
 			false,
 		);

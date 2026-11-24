@@ -1,7 +1,8 @@
 // The CRM as the website's shop source (COMMERCE_SOURCE=crm, Task 211, M5-28). This task: the catalogue (local
-// copy kept by catalog-sync.ts), live availability, addresses. Orders, shipping and promotions come in Tasks
-// 212–214 (and 463/217 for campaigns and flash sale): until then they answer CRM_NOT_READY, promotions give nothing,
-// and the commerce service keeps checkout paused. Nothing here calls Nhanh.
+// copy kept by catalog-sync.ts), live availability, addresses. Orders go through crm/orders.ts from the commerce
+// service (Task 212; createOrder/findOrder here stay unused). Shipping and promotions come in Tasks 213–214 (and
+// 463/217 for campaigns and flash sale): until then they answer CRM_NOT_READY and promotions give nothing. Nothing
+// here calls Nhanh.
 import type { CommerceSource } from "../commerce/source";
 import type { LocationRow } from "../nhanh/store";
 import type { PromotionSource } from "../promotions/source";
@@ -111,6 +112,16 @@ export function createCrmSource(
 	/** CRM-built article HTML for a listed product id ("" when none). Shown on the product page once its mockup is approved. */
 	article(productId: string): string;
 	sync: CatalogSync;
+	/** For orders (Task 212): the CRM client and copy of this data folder, address codes, CRM variant ids. */
+	crm: {
+		client: CrmClient;
+		store: CrmStore;
+		locationCode(
+			cityId: number,
+			wardId: number,
+		): { provinceCode: string; wardCode: string } | null;
+		variantUuid(variantId: string): string | null;
+	};
 } {
 	const rt = runtime(settings, client);
 	const { store } = rt;
@@ -261,5 +272,14 @@ export function createCrmSource(
 		depotId: 0,
 		sourceName: "crm",
 		sync: rt.sync,
+		crm: {
+			get client() {
+				return rt.client;
+			},
+			store,
+			locationCode: (cityId, wardId) =>
+				locations()?.code(cityId, wardId) ?? null,
+			variantUuid: crmVariantId,
+		},
 	};
 }

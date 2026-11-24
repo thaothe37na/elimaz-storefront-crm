@@ -9,7 +9,7 @@ import {
 } from "../birthday/service";
 import { notifyStaff } from "../notify/telegram";
 import { PayloadTooLarge, readCapped } from "../security/body";
-import { clientKey } from "../security/client-ip";
+import { clientKey, trustedClientIp } from "../security/client-ip";
 import { verifyHuman } from "../security/human-check";
 import { rateLimits } from "../security/rate-limit";
 import { createSupport } from "../support/service";
@@ -371,10 +371,13 @@ export function createHandler(
 					!["quotes", "checkouts", "shipping-options"].includes(resource)
 				)
 					throw new CommerceError("METHOD_NOT_ALLOWED", 405);
-				// Shipping options and quotes are open to every visitor (no "Tôi là con người" check) and can cost Nhanh
-				// calls (shipping/fee, coupon lookups): limited per client in nhanh mode. Checkouts already need the human
-				// check.
-				const limits = rateLimits(config.rateLimit ?? config.mode === "nhanh"),
+				// Shipping options and quotes are open to every visitor (no "Tôi là con người" check) and can cost Nhanh or
+				// CRM calls (shipping fee, coupon lookups, webQuote): limited per client in nhanh and crm mode. Checkouts
+				// already need the human check.
+				const limits = rateLimits(
+						config.rateLimit ??
+							(config.mode === "nhanh" || config.mode === "crm"),
+					),
 					client = clientKey(request.headers);
 				if (
 					(resource === "shipping-options" &&
@@ -393,12 +396,16 @@ export function createHandler(
 					limits.couponFailures.blocked(client)
 				)
 					throw new CommerceError("RATE_LIMITED", 429);
+				// The CRM counts wrong coupon codes per shopper IP (Task 482): only the address Cloudflare saw, never a
+				// header the browser could choose.
+				const ip = trustedClientIp(request.headers);
+				const ctx = ip ? { clientIp: ip } : {};
 				data =
 					resource === "shipping-options"
 						? await api.shippingOptions(owner, body)
 						: resource === "quotes"
-							? await api.quote(owner, body)
-							: await api.checkout(owner, body, customerId);
+							? await api.quote(owner, body, ctx)
+							: await api.checkout(owner, body, customerId, ctx);
 				if (
 					resource === "quotes" &&
 					(data as Awaited<ReturnType<typeof api.quote>>).promotion

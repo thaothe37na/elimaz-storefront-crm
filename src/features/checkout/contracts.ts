@@ -103,7 +103,7 @@ export const checkoutResultSchema = z.strictObject({
 	status: z.enum(["ACCEPTED", "PROCESSING"]),
 	intentRef: z.string(),
 	orderRef: z.string().optional(),
-	source: z.enum(["fixture", "nhanh"]),
+	source: z.enum(["fixture", "nhanh", "crm"]),
 });
 export type Recipient = z.infer<typeof recipientSchema>;
 export type Receiver = z.infer<typeof receiverSchema>;
@@ -157,7 +157,7 @@ export const orderSchema = z.strictObject({
 	merchandiseTotal: amount,
 	payableTotal: amount.nullable(),
 	createdAt: z.iso.datetime(),
-	source: z.enum(["fixture", "nhanh"]),
+	source: z.enum(["fixture", "nhanh", "crm"]),
 	recipient: recipientSchema.optional(),
 	receiver: receiverSchema.optional(),
 	note: z.string().optional(),

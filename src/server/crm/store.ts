@@ -1,6 +1,8 @@
 // Local copy of the CRM web catalogue (Task 211, M5-28): crm.sqlite in the data folder. Products are kept as the CRM
 // sent them (WebProduct JSON); a variant index lets checkout find one SKU without loading the catalogue. Sync state
-// (change-feed mark, ETags, taxonomy, sold 30 days, locations, last good sync) lives in crm_state. No personal data.
+// (change-feed mark, ETags, taxonomy, sold 30 days, locations, last good sync) lives in crm_state. Task 212 adds
+// crm_orders: the status of each website order as the CRM order feed reports it (externalRef, statuses, dates; no
+// personal data). Writing it never changes the catalogue revision.
 import { chmodSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
@@ -20,6 +22,8 @@ CREATE TABLE IF NOT EXISTS crm_products(id TEXT PRIMARY KEY, payload TEXT NOT NU
 CREATE TABLE IF NOT EXISTS crm_variants(id TEXT PRIMARY KEY, product_id TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS crm_variants_product ON crm_variants(product_id);
 CREATE TABLE IF NOT EXISTS crm_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS crm_orders(external_ref TEXT PRIMARY KEY, status TEXT NOT NULL, display_status TEXT NOT NULL,
+ shipment_status TEXT, delivered_at TEXT, changed_at TEXT NOT NULL);
 `);
 	return db;
 }
@@ -135,6 +139,61 @@ export function createCrmStore(dataDir: string) {
 		setData(k: string, v: string) {
 			setState(db(), k, v);
 			bump();
+		},
+		/** Order feed rows written over by externalRef, with the feed mark, in one transaction. */
+		putOrders(
+			rows: {
+				externalRef: string;
+				status: string;
+				displayStatus: string;
+				shipmentStatus?: string;
+				deliveredAt?: string;
+				changedAt: string;
+			}[],
+			state: Record<string, string> = {},
+		) {
+			const d = db();
+			const put = d.prepare(
+				"INSERT INTO crm_orders(external_ref,status,display_status,shipment_status,delivered_at,changed_at) VALUES(?,?,?,?,?,?) ON CONFLICT(external_ref) DO UPDATE SET status=excluded.status,display_status=excluded.display_status,shipment_status=excluded.shipment_status,delivered_at=excluded.delivered_at,changed_at=excluded.changed_at WHERE excluded.changed_at>=crm_orders.changed_at",
+			);
+			d.transaction(() => {
+				for (const r of rows)
+					put.run(
+						r.externalRef,
+						r.status,
+						r.displayStatus,
+						r.shipmentStatus ?? null,
+						r.deliveredAt ?? null,
+						r.changedAt,
+					);
+				for (const [k, v] of Object.entries(state)) setState(d, k, v);
+			})();
+		},
+		/** The feed's last word on one website order, or null when the feed has not reported it. */
+		orderProjection(externalRef: string) {
+			const row = db()
+				.prepare(
+					"SELECT external_ref, status, display_status, shipment_status, delivered_at, changed_at FROM crm_orders WHERE external_ref=?",
+				)
+				.get(externalRef) as
+				| {
+						external_ref: string;
+						status: string;
+						display_status: string;
+						shipment_status: string | null;
+						delivered_at: string | null;
+						changed_at: string;
+				  }
+				| undefined;
+			if (!row) return null;
+			return {
+				externalRef: row.external_ref,
+				status: row.status,
+				displayStatus: row.display_status,
+				...(row.shipment_status ? { shipmentStatus: row.shipment_status } : {}),
+				...(row.delivered_at ? { deliveredAt: row.delivered_at } : {}),
+				changedAt: row.changed_at,
+			};
 		},
 		/** Changes on every write here and on commits from any other connection. */
 		revision(): string {
