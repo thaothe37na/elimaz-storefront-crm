@@ -1,0 +1,68 @@
+{
+  "id": "crm-model-00000000-0000-4000-8001-000000000007",
+  "slug": "dam-suong-co-vuong-ecv7",
+  "name": "Đầm suông cổ vuông",
+  "code": "ECV7",
+  "categoryId": "crm-cat-00000000-0000-4000-8003-000000000002",
+  "mediaStatus": "AVAILABLE",
+  "description": [
+    "Vải lụa mềm, không nhăn.",
+    "Dáng suông che bụng.",
+    "Giặt tay."
+  ],
+  "origin": "Việt Nam",
+  "brand": "ELIMAZ",
+  "specs": [
+    {
+      "key": "chat-lieu",
+      "name": "Chất liệu",
+      "values": [
+        "Lụa"
+      ]
+    },
+    {
+      "key": "kieu-co",
+      "name": "Kiểu cổ",
+      "values": [
+        "Cổ vuông"
+      ]
+    }
+  ],
+  "soldRecently": 15,
+  "weightGrams": [
+    300,
+    350
+  ],
+  "galleryByColor": {
+    "Đen": [
+      {
+        "url": "https://files.crm.test/img/den-1200.webp",
+        "alt": "Đầm suông cổ vuông · Đen"
+      }
+    ],
+    "Trắng": [
+      {
+        "url": "https://files.crm.test/img/chung-1200.webp",
+        "alt": "Đầm suông cổ vuông · Trắng"
+      }
+    ]
+  },
+  "variants": [
+    {
+      "id": "crm-00000000-0000-4000-8002-000000000046",
+      "color": "Đen",
+      "size": "S",
+      "unitPrice": 450000,
+      "available": 20,
+      "sku": "ECV7-Đen-S"
+    },
+    {
+      "id": "crm-00000000-0000-4000-8002-000000000047",
+      "color": "Trắng",
+      "size": "M",
+      "unitPrice": 450000,
+      "available": 0,
+      "sku": "ECV7-Trắng-M"
+    }
+  ]
+}

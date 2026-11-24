@@ -13,7 +13,8 @@ import {
 	TEST_SERVICE_KEY,
 	times,
 } from "../../../tests/support/fake-crm";
-import { crmSettings, siteConfig } from "../site/config";
+import { siteConfig } from "../site/config";
+import { crmSettings } from "./settings";
 import {
 	type CrmResult,
 	createCrmClient,

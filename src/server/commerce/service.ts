@@ -33,6 +33,9 @@ import {
 	clearanceProductIds,
 } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
+import { createCrmClient } from "../crm/client";
+import { crmSettings } from "../crm/settings";
+import { createCrmSource, CrmSourceError } from "../crm/source";
 import { explainLooks, MAX_HOME_LOOKS } from "../looks/rules";
 import { lookSnapshot } from "../looks/store";
 import { watchLooks } from "../looks/watch";
@@ -139,7 +142,8 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 	return result.data;
 }
 export type Config = {
-	mode: "fixture" | "nhanh";
+	/** "crm": the CRM web API (COMMERCE_SOURCE=crm, M5); never Nhanh on that path. */
+	mode: "fixture" | "nhanh" | "crm";
 	deployment: "staging" | "live";
 	origin: string;
 	dataDir: string;
@@ -150,6 +154,10 @@ export type Config = {
 	// Live source settings; read from env when omitted. nhanhFetch replaces the network in tests.
 	nhanh?: NhanhSettings;
 	nhanhFetch?: typeof fetch;
+	// CRM connection; read from env (crmSettings) when omitted. crmBackground false: no sync timer (tests).
+	crm?: { apiUrl: string; serviceKey: string };
+	crmFetch?: typeof fetch;
+	crmBackground?: boolean;
 	// Published freeship threshold (VND, on merchandise after discounts). Defaults to SITE_/NHANH_FREE_SHIP_THRESHOLD.
 	freeShipThreshold?: number | null;
 	// Per-client limits on public endpoints that call Nhanh (commerce/http.ts). Default: on in nhanh mode only.
@@ -165,7 +173,7 @@ function envFreeShipThreshold() {
 export function validateConfig(value: unknown) {
 	const config = parse(
 		z.object({
-			mode: z.enum(["fixture", "nhanh"]),
+			mode: z.enum(["fixture", "nhanh", "crm"]),
 			deployment: z.enum(["staging", "live"]),
 			origin: z.url(),
 			dataDir: z.string().optional(),
@@ -652,6 +660,14 @@ function recoverIntent(
 	return row.result;
 }
 function toCommerceError(e: unknown): never {
+	if (e instanceof CrmSourceError) {
+		// Code and a short reason only (never a CRM body or the service key).
+		if (e.code === "CRM_NOT_READY") {
+			console.error("[crm] not ready", e.reason ?? "");
+			throw new CommerceError("CRM_NOT_READY", 503);
+		}
+		throw new CommerceError("CRM_UNAVAILABLE", 503);
+	}
 	if (e instanceof NhanhError) {
 		if (e.code === "RATE_LIMITED") throw new CommerceError("RATE_LIMITED", 429);
 		if (e.code === "INTEGRATION_REVIEW" || e.code === "STALE_SOURCE")
@@ -707,9 +723,48 @@ function openNhanh(config: Config) {
 		dryRunOrders: read.settings.dryRunOrders === true,
 	};
 }
+let crmProblemsLogged = false;
+// COMMERCE_SOURCE=crm (Task 211): catalogue from the local CRM copy. Orders through the CRM arrive in Task 212; until
+// then the source reads as read-only, so checkout answers CHECKOUT_PAUSED and nothing is sent anywhere.
+function openCrm(config: Config) {
+	const read = config.crm ? { crm: config.crm, problems: [] } : crmSettings();
+	if (!read.crm) {
+		if (!crmProblemsLogged) {
+			crmProblemsLogged = true;
+			console.error("[crm] settings", read.problems.join("; "));
+		}
+		throw new CommerceError("CRM_UNAVAILABLE", 503);
+	}
+	const client = createCrmClient({
+		baseUrl: read.crm.apiUrl,
+		serviceKey: read.crm.serviceKey,
+		fetchImpl: config.crmFetch,
+	});
+	const source = createCrmSource(
+		{
+			dataDir: config.dataDir,
+			background: config.crmBackground,
+			requireImages: process.env.CRM_REQUIRE_IMAGES !== "0",
+		},
+		client,
+	);
+	return {
+		...source,
+		freeShipThreshold: envFreeShipThreshold(),
+		testOrderNote: null,
+		readOnly: true,
+		dryRunOrders: false,
+	};
+}
 export function createCommerce(config: Config) {
 	validateConfig(config);
-	const nhanh = config.mode === "nhanh" ? openNhanh(config) : null;
+	// The live source (Nhanh or the CRM); null = fixture. The name stays from the Nhanh-only days.
+	const nhanh =
+		config.mode === "nhanh"
+			? openNhanh(config)
+			: config.mode === "crm"
+				? openCrm(config)
+				: null;
 	const store = sqliteStore(config.dataDir);
 	// Local development with the real shop's catalogue (FIXTURE_CATALOG_FILE, fixture mode on localhost only).
 	const snapshot = nhanh ? null : devSnapshot();
@@ -1613,7 +1668,10 @@ export function createCommerce(config: Config) {
 	) {
 		void customerId;
 		if (!row.nhanh) throw new CommerceError("NOT_FOUND", 404);
+		// An order sent to Nhanh before the switch to the CRM stays as it is: no lookup, no resend (it keeps its one
+		// resend for Nhanh), no alert. Staff settle it in Nhanh.
 		if (row.nhanh.failed) throw rejected(row.nhanh.failed);
+		if (config.mode === "crm") return row.result;
 		const found =
 			source.orderProjection(row.nhanh.appOrderId) ??
 			(await sourceAsync(() =>
@@ -1648,7 +1706,8 @@ export function createCommerce(config: Config) {
 		 * resend). One staff alert per order still unsettled after 10 minutes.
 		 */
 		async recoverStuck(now = Date.now()) {
-			if (!nhanh) return 0;
+			// Nhanh intents only; CRM orders get their own queue in Task 212.
+			if (!nhanh || config.mode === "crm") return 0;
 			if (now - (lastRecovery.get(config.dataDir) ?? 0) < 60_000) return 0;
 			lastRecovery.set(config.dataDir, now);
 			const stuck = store.transaction((repo) =>

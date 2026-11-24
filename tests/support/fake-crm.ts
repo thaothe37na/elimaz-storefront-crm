@@ -66,6 +66,11 @@ export type FakeCrm = {
 	state: {
 		products: CrmSchemas["WebProduct"][];
 		changedProductIds: string[];
+		taxonomy: CrmSchemas["WebTaxonomy"];
+		sold: CrmSchemas["WebSoldItem"][];
+		locations: CrmSchemas["WebLocations"];
+		/** Variant ids with 1–3 sellable units (webAvailability `low`); `available` follows the product state. */
+		lowStock: Set<string>;
 		/** Orders by externalRef (one per externalRef, as the CRM does). */
 		orders: Map<
 			string,
@@ -154,6 +159,13 @@ const errorReply = (
 const etagOf = (body: unknown) =>
 	`"${createHash("sha256").update(JSON.stringify(body)).digest("hex")}"`;
 
+const withEtag = (req: FakeRequest, body: unknown): FakeReply => {
+	const etag = etagOf(body);
+	if (req.headers["if-none-match"] === etag)
+		return { status: 304, headers: { ETag: etag } };
+	return { status: 200, body, headers: { ETag: etag } };
+};
+
 const defaults: Record<string, FakeHandler> = {
 	webCatalogProducts(req, crm) {
 		const all = crm.state.products;
@@ -174,6 +186,39 @@ const defaults: Record<string, FakeHandler> = {
 		if (req.headers["if-none-match"] === etag)
 			return { status: 304, headers: { ETag: etag } };
 		return { status: 200, body, headers: { ETag: etag } };
+	},
+	webCatalogTaxonomy(req, crm) {
+		return withEtag(req, crm.state.taxonomy);
+	},
+	webLocations(req, crm) {
+		return withEtag(req, crm.state.locations);
+	},
+	webSold30d(_req, crm) {
+		const body: CrmSchemas["WebSold30"] = {
+			items: crm.state.sold,
+			asOf: new Date().toISOString(),
+		};
+		return { status: 200, body };
+	},
+	webAvailability(req, crm) {
+		const ids = (req.query.variantIds ?? "").split(",").filter(Boolean);
+		if (!ids.length || ids.length > 100)
+			return errorReply(400, "invalid_variant_ids");
+		const variants = new Map(
+			crm.state.products.flatMap((p) => p.variants.map((v) => [v.id, v])),
+		);
+		const body: CrmSchemas["WebAvailability"] = {
+			items: ids
+				.filter((id) => variants.has(id))
+				.sort()
+				.map((id) => ({
+					variantId: id,
+					available: variants.get(id)!.available,
+					low: crm.state.lowStock.has(id),
+				})),
+			ttlS: 5,
+		};
+		return { status: 200, body };
 	},
 	webCatalogChanges(_req, crm) {
 		const body: CrmSchemas["WebCatalogChanges"] = {
@@ -236,7 +281,15 @@ export async function startFakeCrm(
 		url: "",
 		serviceKey,
 		requests: [],
-		state: { products: [], changedProductIds: [], orders: new Map() },
+		state: {
+			products: [],
+			changedProductIds: [],
+			taxonomy: { categories: [], attributes: [], tags: [] },
+			sold: [],
+			locations: { provinces: [] },
+			lowStock: new Set(),
+			orders: new Map(),
+		},
 		script(operation, ...steps) {
 			scripts.set(operation, [...(scripts.get(operation) ?? []), ...steps]);
 		},

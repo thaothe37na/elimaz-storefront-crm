@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { getVerifiedCustomer } from "../../../../server/auth/access";
 import { createHandler } from "../../../../server/commerce/http";
 import type { Config } from "../../../../server/commerce/service";
+import { commerceMode } from "../../../../server/crm/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +10,8 @@ function handler(
 	request: Request,
 	context: { params: Promise<{ path: string[] }> },
 ) {
-	const mode = process.env.COMMERCE_MODE ?? "fixture";
+	// COMMERCE_SOURCE=crm picks the CRM; otherwise COMMERCE_MODE exactly as before.
+	const mode = commerceMode();
 	const deployment = process.env.DEPLOYMENT_STAGE ?? "staging";
 	const config: Config = {
 		mode: mode as Config["mode"],
