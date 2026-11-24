@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+/**
+ * CRM contract for the storefront (Task 210, M5-27).
+ *
+ *   node scripts/crm-contract.mjs           copy the /api/v1/web/* part of ../crm/openapi/openapi.yaml (with every
+ *                                           component it reaches) to contracts/crm-openapi.yaml, then generate
+ *                                           src/server/crm/contracts.gen.ts with the pinned openapi-typescript in
+ *                                           tools/crm-contract (installed on first use with `npm ci`).
+ *   node scripts/crm-contract.mjs --check   fail when contracts.gen.ts was edited by hand, was not generated from
+ *                                           the committed contracts/crm-openapi.yaml, or (when ../crm exists, i.e.
+ *                                           on a dev machine) the committed copy differs from the CRM contract.
+ *                                           Needs no network and no generator, so it runs inside `npm test` on CI.
+ *
+ * The copy is made line by line (no YAML re-serialising): every kept block is byte-identical to the CRM file,
+ * comments included, so a reviewer can diff the two.
+ */
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+export const paths = {
+	upstream: resolve(root, process.env.CRM_OPENAPI_FILE ?? "../crm/openapi/openapi.yaml"),
+	contract: join(root, "contracts/crm-openapi.yaml"),
+	generated: join(root, "src/server/crm/contracts.gen.ts"),
+	tool: join(root, "tools/crm-contract"),
+};
+const WEB_PREFIX = "/api/v1/web/";
+const sha256 = (s) => createHash("sha256").update(s).digest("hex");
+
+/** Split the lines of a mapping section into blocks keyed by the child key at `indent` spaces. Comment lines just
+ * above a key belong to that key. */
+function blocks(lines, indent) {
+	const keyLine = new RegExp(`^ {${indent}}([^ #][^:]*):`);
+	const out = [];
+	let pending = [];
+	for (const line of lines) {
+		const m = keyLine.exec(line);
+		if (m) {
+			out.push({ key: m[1].replace(/^"|"$/g, ""), lines: [...pending, line] });
+			pending = [];
+		} else if (/^\s*#/.test(line) && line.search(/\S/) <= indent) {
+			pending.push(line);
+		} else if (out.length) {
+			out.at(-1).lines.push(...pending, line);
+			pending = [];
+		}
+	}
+	if (out.length) out.at(-1).lines.push(...pending);
+	return out;
+}
+
+/** Top-level sections of the file: { name -> lines (without the section line) }, plus the preamble. */
+function sections(text) {
+	const lines = text.replace(/\r\n/g, "\n").split("\n");
+	const result = new Map();
+	let current = null;
+	for (const line of lines) {
+		const m = /^([A-Za-z][\w-]*):(.*)$/.exec(line);
+		if (m) {
+			current = { head: line, lines: [] };
+			result.set(m[1], current);
+		} else if (current) current.lines.push(line);
+	}
+	return result;
+}
+
+/** The web part of the CRM contract: paths under /api/v1/web/ and the components they reach (transitively). */
+export function extractWebContract(text) {
+	const top = sections(text);
+	for (const name of ["openapi", "info", "paths", "components"])
+		if (!top.has(name)) throw new Error(`CRM contract has no top-level "${name}"`);
+	const webPaths = blocks(top.get("paths").lines, 2).filter((b) =>
+		b.key.startsWith(WEB_PREFIX),
+	);
+	if (!webPaths.length) throw new Error("CRM contract has no /api/v1/web/* path");
+	// Each kind (parameters, responses, schemas…): its header (leading comments + "  kind:") and its items.
+	const kinds = new Map(
+		blocks(top.get("components").lines, 2).map((kind) => {
+			const headAt = kind.lines.findIndex((l) => /^ {2}[^ #]/.test(l));
+			return [
+				kind.key,
+				{
+					head: kind.lines.slice(0, headAt + 1),
+					items: new Map(blocks(kind.lines.slice(headAt + 1), 4).map((b) => [b.key, b])),
+				},
+			];
+		}),
+	);
+	const wanted = new Map(); // kind -> Set(name)
+	const queue = [];
+	const want = (kind, name) => {
+		if (!wanted.has(kind)) wanted.set(kind, new Set());
+		if (wanted.get(kind).has(name)) return;
+		const block = kinds.get(kind)?.items.get(name);
+		if (!block) throw new Error(`Missing component #/components/${kind}/${name}`);
+		wanted.get(kind).add(name);
+		queue.push(block);
+	};
+	const scan = (lines) => {
+		for (const line of lines)
+			for (const m of line.matchAll(/#\/components\/(\w+)\/([A-Za-z0-9_.-]+)/g)) want(m[1], m[2]);
+	};
+	scan(webPaths.flatMap((b) => b.lines));
+	// The service key scheme is how every web path authenticates (x-auth: service_key); keep it.
+	for (const name of kinds.get("securitySchemes")?.items.keys() ?? []) want("securitySchemes", name);
+	while (queue.length) scan(queue.shift().lines);
+
+	const trim = (lines) => {
+		const copy = [...lines];
+		while (copy.length && copy.at(-1).trim() === "") copy.pop();
+		return copy;
+	};
+	const out = [
+		"# GENERATED by scripts/crm-contract.mjs from apps/crm/openapi/openapi.yaml: only /api/v1/web/* and the",
+		"# components those paths reach, copied line for line. Do not edit; run `npm run crm:contract`.",
+		top.get("openapi").head,
+		top.get("info").head,
+		...trim(top.get("info").lines),
+		"paths:",
+		...webPaths.flatMap((b) => trim(b.lines)),
+		"components:",
+	];
+	for (const [kind, entry] of kinds) {
+		const names = wanted.get(kind);
+		if (!names?.size) continue;
+		out.push(...entry.head);
+		for (const [name, block] of entry.items) if (names.has(name)) out.push(...trim(block.lines));
+	}
+	return `${out.join("\n")}\n`;
+}
+
+const STAMP = /^\/\/ crm-contract: source=([0-9a-f]{64}) body=([0-9a-f]{64})\n/m;
+
+/** Header that ties the generated file to its source and to its own body, so a hand edit is detected without
+ * running the generator. */
+export function stamp(contractText, body) {
+	return [
+		"// GENERATED by scripts/crm-contract.mjs (openapi-typescript, pinned in tools/crm-contract) from",
+		"// contracts/crm-openapi.yaml. Do not edit by hand: `npm run crm:contract` regenerates it, `npm test` checks it.",
+		`// crm-contract: source=${sha256(contractText)} body=${sha256(body)}`,
+		"",
+		body,
+	].join("\n");
+}
+
+/**
+ * Problems with the committed files; empty when consistent.
+ * @param {{ contractText?: string, generatedText?: string, upstreamText?: string }} files upstreamText only when ../crm exists
+ * @returns {string[]}
+ */
+export function checkContract({ contractText, generatedText, upstreamText }) {
+	const problems = [];
+	const m = STAMP.exec(generatedText ?? "");
+	if (!m) problems.push("contracts.gen.ts has no crm-contract stamp: regenerate with npm run crm:contract");
+	else {
+		const body = generatedText.slice(generatedText.indexOf(m[0]) + m[0].length + 1);
+		if (sha256(body) !== m[2])
+			problems.push("contracts.gen.ts was edited by hand: regenerate with npm run crm:contract");
+		if (contractText === undefined) problems.push("contracts/crm-openapi.yaml is missing");
+		else if (sha256(contractText) !== m[1])
+			problems.push(
+				"contracts.gen.ts was not generated from contracts/crm-openapi.yaml: run npm run crm:contract",
+			);
+	}
+	if (upstreamText !== undefined && contractText !== undefined) {
+		if (extractWebContract(upstreamText) !== contractText)
+			problems.push(
+				"contracts/crm-openapi.yaml differs from the /api/v1/web/* part of the CRM contract: run npm run crm:contract",
+			);
+	}
+	return problems;
+}
+
+const read = (file) => (existsSync(file) ? readFileSync(file, "utf8") : undefined);
+
+function generate() {
+	const upstream = read(paths.upstream);
+	if (upstream === undefined) throw new Error(`CRM contract not found at ${paths.upstream}`);
+	const contract = extractWebContract(upstream);
+	writeFileSync(paths.contract, contract);
+	const bin = join(paths.tool, "node_modules/.bin/openapi-typescript");
+	if (!existsSync(bin)) execFileSync("npm", ["ci", "--prefix", paths.tool], { stdio: "inherit" });
+	const body = execFileSync(bin, [paths.contract], { encoding: "utf8", cwd: root });
+	writeFileSync(paths.generated, stamp(contract, body));
+	console.log(`crm-contract: wrote ${paths.contract} and ${paths.generated}`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	if (process.argv.includes("--check")) {
+		const problems = checkContract({
+			contractText: read(paths.contract),
+			generatedText: read(paths.generated),
+			upstreamText: read(paths.upstream),
+		});
+		if (problems.length) {
+			for (const p of problems) console.error(`crm-contract --check: ${p}`);
+			process.exit(1);
+		}
+		console.log("crm-contract --check: ok");
+	} else generate();
+}
