@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { CommerceSource } from "../commerce/source";
 import { lowerVi } from "../../features/text";
 import {
 	type BuiltCatalog,
@@ -39,7 +40,7 @@ const int = z.coerce.number().int();
 export function createNhanhSource(
 	settings: NhanhSettings,
 	fetchImpl?: typeof fetch,
-) {
+): CommerceSource {
 	const store = createNhanhStore(settings.dataDir);
 	const token = readStoredToken(settings.dataDir);
 	// Never connected (local, tests) says nothing; a revoked app counts as expired.
@@ -388,6 +389,8 @@ export function createNhanhSource(
 		findOrder,
 		orderProjection,
 		promotions: createNhanhPromotionSource(client, settings, store),
+		depotId: settings.depotId,
+		sourceName: settings.sourceName,
 	};
 }
-export type NhanhSource = ReturnType<typeof createNhanhSource>;
+export type NhanhSource = CommerceSource;

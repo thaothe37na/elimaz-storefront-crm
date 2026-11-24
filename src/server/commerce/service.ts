@@ -65,6 +65,7 @@ import {
 	upcomingCategories,
 } from "./fixture";
 import { searchMatcher } from "./search";
+import type { CommerceSource } from "./source";
 
 export class CommerceError extends Error {
 	constructor(
@@ -693,7 +694,7 @@ function openNhanh(config: Config) {
 		? { ok: true as const, settings: config.nhanh }
 		: readNhanhSettings();
 	if (!read.ok) throw new CommerceError("CRM_UNAVAILABLE", 503);
-	const source = sourceRead(() =>
+	const source: CommerceSource = sourceRead(() =>
 		createNhanhSource(read.settings, config.nhanhFetch),
 	);
 	return {
