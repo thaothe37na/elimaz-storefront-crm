@@ -36,6 +36,8 @@ export type CarrierCatalogEntry = {
 	serviceName: string | null;
 	account: string | null;
 	orders: number;
+	/** CRM only: the carrier the CRM ticks first on the web. */
+	preferred?: true;
 };
 export type CreatedOrder = {
 	sourceOrderId: number;
@@ -53,7 +55,8 @@ export type CommerceSource = {
 	shippingChoices(
 		input: ShippingChoiceInput,
 	): Promise<(CarrierChoice & { carrierName: string })[]>;
-	carrierCatalog(): CarrierCatalogEntry[];
+	/** Nhanh answers from its copy; the CRM asks webShippingCarriers (60 s cache), hence the promise. */
+	carrierCatalog(): CarrierCatalogEntry[] | Promise<CarrierCatalogEntry[]>;
 	createOrder(payload: unknown): Promise<CreatedOrder>;
 	findOrder(
 		appOrderId: string,

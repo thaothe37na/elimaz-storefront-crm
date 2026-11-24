@@ -42,12 +42,13 @@ import {
 import {
 	explainLooks,
 	lookSchema,
-	MAX_LOOK_ITEMS,
 	MAX_HOME_LOOKS,
+	MAX_LOOK_ITEMS,
 	MAX_LOOKS,
 } from "../looks/rules";
 import {
 	CarrierSettingsError,
+	crmCarrierSettings,
 	readCarrierSettings,
 	saveCarrierSettings,
 } from "../shipping/carrier-settings";
@@ -58,6 +59,7 @@ type CarrierRow = {
 	serviceName: string | null;
 	account: string | null;
 	orders: number;
+	preferred?: true;
 };
 
 import { FeedbackError, readFeedback } from "../feedback/store";
@@ -103,7 +105,9 @@ type Config = {
 	/** Products with today's prices (sale prices included), for the home-banner preview. */
 	homeProducts?: () => PublicProduct[];
 	/** Carriers the CRM uses, for "Hãng giao hàng trên web" (owner 11/11). */
-	carrierCatalog?: () => CarrierRow[];
+	carrierCatalog?: () => CarrierRow[] | Promise<CarrierRow[]>;
+	/** COMMERCE_SOURCE (Task 214): "crm" → carriers are read from the CRM and saving them here is refused. */
+	commerceSource?: string;
 	/** Cloudflare Access signing keys; tests pass their own. */
 	accessCerts?: CertsFetcher;
 };
@@ -777,8 +781,20 @@ export function createAdminHandler(config: Config) {
 			}
 			// "Hãng giao hàng trên web" (owner 11/11/2026): which carriers checkout offers, and the one ticked first.
 			if (route === "carriers" && request.method === "GET") {
+				// crm: what the CRM shows on the web, read only (`source: "crm"`); the CRM not answering → 503.
+				if (config.commerceSource === "crm") {
+					let rows: CarrierRow[];
+					try {
+						rows = (await config.carrierCatalog?.()) ?? [];
+					} catch {
+						return fail("CRM_UNAVAILABLE", 503);
+					}
+					return json({
+						data: { ...crmCarrierSettings(rows), carriers: rows },
+					});
+				}
 				const settings = readCarrierSettings(config.dataDir);
-				const rows = config.carrierCatalog?.() ?? [];
+				const rows = (await config.carrierCatalog?.()) ?? [];
 				// A carrier turned on that the CRM no longer uses still shows, so staff can turn it off.
 				const extra = (settings.enabled ?? [])
 					.filter((id) => !rows.some((r) => r.carrierId === id))
@@ -793,11 +809,15 @@ export function createAdminHandler(config: Config) {
 				return json({ data: { ...settings, carriers: [...rows, ...extra] } });
 			}
 			if (route === "carriers/save" && request.method === "POST") {
+				// crm: set in the CRM; refused before the body is read (nothing written either way).
+				if (config.commerceSource === "crm") return fail("managed_in_crm", 409);
 				try {
 					const saved = saveCarrierSettings(
 						config.dataDir,
 						await body(request),
 						staff.email,
+						undefined,
+						config.commerceSource,
 					);
 					recordAudit(config.dataDir, staff.email, "carriers.save", {
 						revision: saved.revision,

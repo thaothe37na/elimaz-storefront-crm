@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { createAdminHandler } from "../../../../server/admin/http";
 import { catalogAll, readCommerce } from "../../../../server/commerce/read";
+import { commerceMode } from "../../../../server/crm/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ async function handler(
 		// model, could not be found while only the newest 100 were read).
 		homeProducts: () => catalogAll(readCommerce()),
 		carrierCatalog: () => readCommerce().carrierCatalog(),
+		commerceSource: commerceMode(),
 	})(request, path);
 }
 

@@ -33,7 +33,9 @@ export class CarrierSettingsError extends Error {
 		readonly code:
 			| "REVISION_CONFLICT"
 			| "NONE_ENABLED"
-			| "PREFERRED_NOT_ENABLED",
+			| "PREFERRED_NOT_ENABLED"
+			/** COMMERCE_SOURCE=crm (Task 214): carriers are set in the CRM ("Hãng trên website"), not here. */
+			| "managed_in_crm",
 		readonly status: number,
 	) {
 		super(code);
@@ -59,7 +61,10 @@ export function saveCarrierSettings(
 	raw: unknown,
 	actor: string,
 	now = new Date(),
+	/** Where the shop data comes from; "crm" refuses every save (409 managed_in_crm), nothing is written. */
+	source?: string,
 ): CarrierSettings {
+	if (source === "crm") throw new CarrierSettingsError("managed_in_crm", 409);
 	const input = carrierSaveSchema.parse(raw);
 	const current = readCarrierSettings(dataDir);
 	if (input.revision !== current.revision)
@@ -80,6 +85,22 @@ export function saveCarrierSettings(
 	writeFileSync(`${file}.tmp`, JSON.stringify(next, null, 2));
 	renameSync(`${file}.tmp`, file);
 	return next;
+}
+
+/**
+ * COMMERCE_SOURCE=crm (Task 214): the CRM decides which carriers the web shows and which one is ticked first; the
+ * website only reads them (webShippingCarriers). Settings as the admin API shows them: every CRM carrier on, its
+ * preferred one ticked, revision 0 (nothing to save here).
+ */
+export function crmCarrierSettings(
+	rows: { carrierId: number; preferred?: true }[],
+): CarrierSettings & { source: "crm" } {
+	return {
+		revision: 0,
+		enabled: rows.map((r) => r.carrierId),
+		preferred: rows.find((r) => r.preferred)?.carrierId ?? null,
+		source: "crm",
+	};
 }
 
 /**

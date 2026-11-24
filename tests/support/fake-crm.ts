@@ -96,6 +96,19 @@ export type FakeCrm = {
 			string,
 			CrmSchemas["WebCancelOutcome"] | { status: number; error: string }
 		>;
+		/** Task 214: carriers shown on the web, in the shop's order (webShippingCarriers), and how webShippingQuote
+		 * answers like the CRM: one option per row (repeat an accountId for each service of a carrier; every service of
+		 * the preferred carrier is `preferred`), preferred first, then cheapest; carriers that fail are left out; none
+		 * → the fallback fee as one `estimated` option, or 503 retry_later when the shop has none (QĐ19). */
+		shipping: {
+			carriers: (CrmSchemas["WebShippingCarrier"] & {
+				service: string;
+				fee: number;
+				fails?: boolean;
+			})[];
+			fallbackFee: number | null;
+			estimates: CrmSchemas["WebDeliveryEstimate"][];
+		};
 	};
 	/** Queue steps for an operation; each request consumes one. */
 	script(operation: string, ...steps: FakeStep[]): void;
@@ -459,6 +472,61 @@ const defaults: Record<string, FakeHandler> = {
 		const view = crm.state.orderViews.get(req.params.externalRef);
 		return view ? { status: 200, body: view } : errorReply(404, "not_found");
 	},
+	webShippingCarriers(_req, crm) {
+		const seen = new Set<string>();
+		const body: CrmSchemas["WebShippingCarriers"] = {
+			carriers: crm.state.shipping.carriers
+				.filter((c) => !seen.has(c.accountId) && !!seen.add(c.accountId))
+				.map(({ accountId, carrierKey, name, preferred }) => ({
+					accountId,
+					carrierKey,
+					name,
+					preferred,
+				})),
+		};
+		return { status: 200, body };
+	},
+	webShippingQuote(req, crm) {
+		const b = req.body as Partial<CrmSchemas["WebShippingQuoteRequest"]>;
+		const within = (n: unknown, min: number, max: number) =>
+			Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
+		// The contract's limits, as the CRM's generated decoder enforces them.
+		if (
+			!b?.provinceCode ||
+			!b.wardCode ||
+			!within(b.weightGrams, 1, 100_000) ||
+			!within(b.value, 0, 1_000_000_000) ||
+			!within(b.cod, 0, 1_000_000_000)
+		)
+			return errorReply(400, "bad_request");
+		const options: CrmSchemas["WebShipOption"][] = crm.state.shipping.carriers
+			.filter((c) => !c.fails)
+			.map((c) => ({
+				accountId: c.accountId,
+				carrierKey: c.carrierKey,
+				carrierName: c.name,
+				service: c.service,
+				fee: c.fee,
+				preferred: c.preferred,
+				estimated: false,
+			}))
+			.sort(
+				(x, y) => Number(y.preferred) - Number(x.preferred) || x.fee - y.fee,
+			);
+		if (!options.length) {
+			const fee = crm.state.shipping.fallbackFee;
+			if (fee === null) return errorReply(503, "retry_later", {}, 1);
+			options.push({ fee, preferred: false, estimated: true });
+		}
+		const body: CrmSchemas["WebShippingQuote"] = { options };
+		return { status: 200, body };
+	},
+	webDeliveryEstimates(_req, crm) {
+		const body: CrmSchemas["WebDeliveryEstimates"] = {
+			provinces: crm.state.shipping.estimates,
+		};
+		return { status: 200, body };
+	},
 	webCancelOrder(req, crm) {
 		const ref = req.params.externalRef;
 		const outcome = crm.state.cancelOutcomes.get(ref);
@@ -514,6 +582,7 @@ export async function startFakeCrm(
 			orderChanges: [],
 			orderViews: new Map(),
 			cancelOutcomes: new Map(),
+			shipping: { carriers: [], fallbackFee: null, estimates: [] },
 		},
 		script(operation, ...steps) {
 			scripts.set(operation, [...(scripts.get(operation) ?? []), ...steps]);

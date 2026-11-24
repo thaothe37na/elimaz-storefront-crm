@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { orderSchema, quoteSchema } from "../../features/checkout/contracts";
 import {
 	crmProduct,
 	crmVariant,
@@ -27,10 +26,11 @@ import {
 	startFakeCrm,
 	times,
 } from "../../../tests/support/fake-crm";
+import { orderSchema, quoteSchema } from "../../features/checkout/contracts";
 import { deliveredPhones } from "../birthday/delivered";
 import {
-	createCommerce,
 	type Config,
+	createCommerce,
 	stopCrmOrderTimers,
 } from "../commerce/service";
 import { campaignPrice } from "../promotions/engine";
@@ -38,9 +38,9 @@ import { createCatalogSync } from "./catalog-sync";
 import { createCrmClient } from "./client";
 import { CRM_VARIANT_PREFIX } from "./mapping";
 import {
+	CrmQuoteMismatch,
 	classifyCreate,
 	couponErrorOf,
-	CrmQuoteMismatch,
 	forgetOrderViews,
 	mapCrmQuote,
 	nextDelay,
@@ -80,6 +80,17 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 		crm.state.locations = sampleLocations;
 		crm.state.products = [crmProduct(1), crmProduct(2)];
 		crm.state.priceOrders = true;
+		// One carrier at 30.000 ₫ on the CRM (Task 214: shipping options come from webShippingQuote).
+		crm.state.shipping.carriers = [
+			{
+				accountId: "7e57ca11-0000-4000-8000-000000000007",
+				carrierKey: "test",
+				name: "Hãng thử",
+				preferred: false,
+				service: "Tiêu chuẩn",
+				fee: 30_000,
+			},
+		];
 		await createCatalogSync({
 			client: client(),
 			store: createCrmStore(dir),
@@ -108,16 +119,6 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 			crmBackground: false,
 			freeShipThreshold: null,
 			notify: (text) => alerts.push(text),
-			// Until Task 214: one carrier at 30.000 ₫.
-			crmShipping: async () => [
-				{
-					carrierId: 7,
-					carrierName: "Hãng thử",
-					serviceName: "Tiêu chuẩn",
-					customerFee: 30_000,
-					carrier: { sendCarrierType: 1, id: 7, serviceId: 70 },
-				},
-			],
 			...extra,
 		});
 	const requests = (operation: string) =>
@@ -136,10 +137,13 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 			couponCode?: string;
 			receiver?: { name: string; mobile: string };
 			clientIp?: string;
+			/** The CRM stops between the fee (Task 214: from the CRM) and the quote. */
+			downAfterShipping?: boolean;
 		} = {},
 	) {
 		const lines = o.lines ?? [{ variantId: W1, quantity: 2 }];
 		const ship = await api().shippingOptions(OWNER, { lines, recipient });
+		if (o.downAfterShipping) crm.down();
 		return api().quote(
 			OWNER,
 			{
@@ -684,8 +688,7 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 		});
 
 		it("CRM down at quote time: the copy prices it, the order goes queued; CRM marks it for a price check", async () => {
-			crm.down();
-			const q = await quote({ couponCode: "GIAM50" });
+			const q = await quote({ couponCode: "GIAM50", downAfterShipping: true });
 			expect(q.payableTotal).toBe(930_000);
 			expect(q.promotion?.couponError).toBe("UNAVAILABLE");
 			crm.up();

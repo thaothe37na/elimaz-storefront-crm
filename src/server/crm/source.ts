@@ -1,8 +1,9 @@
-// The CRM as the website's shop source (COMMERCE_SOURCE=crm, Task 211, M5-28). This task: the catalogue (local
-// copy kept by catalog-sync.ts), live availability, addresses. Orders go through crm/orders.ts from the commerce
-// service (Task 212; createOrder/findOrder here stay unused). Shipping and promotions come in Tasks 213–214 (and
-// 463/217 for campaigns and flash sale): until then they answer CRM_NOT_READY and promotions give nothing. Nothing
-// here calls Nhanh.
+// The CRM as the website's shop source (COMMERCE_SOURCE=crm, Task 211, M5-28): the catalogue (local copy kept by
+// catalog-sync.ts), live availability, addresses. Orders go through crm/orders.ts from the commerce service (Task 212;
+// createOrder/findOrder here stay unused). Shipping (Task 214) goes through crm/shipping.ts: the service asks
+// `crm.shipping` for fees (the Nhanh-shaped shippingChoices is not used in crm mode); carriers and delivery days come
+// from the CRM. Promotions come in Task 213 (and 463/217 for campaigns and flash sale): until then they give nothing.
+// Nothing here calls Nhanh.
 import type { CommerceSource } from "../commerce/source";
 import type { LocationRow } from "../nhanh/store";
 import type { PromotionSource } from "../promotions/source";
@@ -17,7 +18,8 @@ import {
 	mapCrmCatalog,
 	mapCrmLocations,
 } from "./mapping";
-import { closeCrmStores, type CrmStore, createCrmStore } from "./store";
+import { type CrmShipping, createCrmShipping } from "./shipping";
+import { type CrmStore, closeCrmStores, createCrmStore } from "./store";
 
 export class CrmSourceError extends Error {
 	constructor(
@@ -56,6 +58,7 @@ type Runtime = {
 	locations?: { raw: string; value: ReturnType<typeof mapCrmLocations> };
 	availability: Map<string, { at: number; units: number }>;
 	locationsTriedAt?: number;
+	shipping: CrmShipping;
 };
 const runtimes = new Map<string, Runtime>();
 
@@ -84,6 +87,7 @@ function runtime(settings: CrmSourceSettings, client: CrmClient): Runtime {
 				notify: settings.notify,
 			}),
 			availability: new Map(),
+			shipping: createCrmShipping(() => holder.client, settings.now),
 		};
 		r = holder;
 		runtimes.set(settings.dataDir, r);
@@ -112,10 +116,12 @@ export function createCrmSource(
 	/** CRM-built article HTML for a listed product id ("" when none). Shown on the product page once its mockup is approved. */
 	article(productId: string): string;
 	sync: CatalogSync;
-	/** For orders (Task 212): the CRM client and copy of this data folder, address codes, CRM variant ids. */
+	/** For orders (Task 212) and shipping (Task 214): the CRM client and copy of this data folder, address codes,
+	 * CRM variant ids, CRM shipping (fees, carriers). */
 	crm: {
 		client: CrmClient;
 		store: CrmStore;
+		shipping: CrmShipping;
 		locationCode(
 			cityId: number,
 			wardId: number,
@@ -254,11 +260,16 @@ export function createCrmSource(
 		},
 		addresses,
 		validLocation: (cityId, wardId) => !!locations()?.code(cityId, wardId),
+		// crm mode: the service asks crm.shipping (CRM options are not Nhanh carrier choices).
 		shippingChoices: async () => {
-			throw notReady("shipping");
+			throw notReady("shipping via crm.shipping");
 		},
-		carrierCatalog: () => {
-			throw notReady("carriers");
+		carrierCatalog: async () => {
+			try {
+				return await rt.shipping.carriers();
+			} catch {
+				throw new CrmSourceError("CRM_UNAVAILABLE", "carriers");
+			}
 		},
 		createOrder: async () => {
 			throw notReady("orders");
@@ -268,7 +279,11 @@ export function createCrmSource(
 		},
 		orderProjection: () => null,
 		promotions: noPromotions,
-		deliveryEstimate: () => undefined,
+		deliveryEstimate: (cityId) => {
+			if (cityId === undefined) return undefined;
+			const code = locations()?.provinceCode(cityId);
+			return code ? rt.shipping.estimate(code) : undefined;
+		},
 		depotId: 0,
 		sourceName: "crm",
 		sync: rt.sync,
@@ -277,6 +292,7 @@ export function createCrmSource(
 				return rt.client;
 			},
 			store,
+			shipping: rt.shipping,
 			locationCode: (cityId, wardId) =>
 				locations()?.code(cityId, wardId) ?? null,
 			variantUuid: crmVariantId,

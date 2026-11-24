@@ -34,27 +34,33 @@ import {
 } from "../campaigns/rules";
 import { campaignRevision, campaignSnapshot } from "../campaigns/store";
 import { createCrmClient } from "../crm/client";
+import { CRM_VARIANT_PREFIX as CRM_VARIANT } from "../crm/mapping";
 import {
+	type CreateOutcome,
 	type CrmOrderCreated,
 	type CrmOrderRequest,
 	type CrmQuoteBasis,
 	CrmQuoteMismatch,
-	cancelOrder as crmCancelOrder,
 	couponErrorOf,
+	cancelOrder as crmCancelOrder,
 	createOrder as crmCreateOrder,
-	type CreateOutcome,
+	orderView as crmOrderView,
 	mapCrmQuote,
 	nextDelay,
-	orderView as crmOrderView,
 	publicStatusOf,
 	QUEUE_ALERT_MS,
 	QUEUE_GIVE_UP_MS,
 	requestQuote,
 	syncOrderChanges,
 } from "../crm/orders";
-import { CRM_VARIANT_PREFIX as CRM_VARIANT } from "../crm/mapping";
 import { crmSettings } from "../crm/settings";
-import { createCrmSource, CrmSourceError } from "../crm/source";
+import {
+	type CrmShipChoice,
+	CrmShippingError,
+	MAX_VALUE,
+	MAX_WEIGHT_GRAMS,
+} from "../crm/shipping";
+import { CrmSourceError, createCrmSource } from "../crm/source";
 import { explainLooks, MAX_HOME_LOOKS } from "../looks/rules";
 import { lookSnapshot } from "../looks/store";
 import { watchLooks } from "../looks/watch";
@@ -177,8 +183,6 @@ export type Config = {
 	crm?: { apiUrl: string; serviceKey: string };
 	crmFetch?: typeof fetch;
 	crmBackground?: boolean;
-	/** Shipping choices in crm mode until Task 214 brings them from the CRM (tests only; unset → CRM_NOT_READY). */
-	crmShipping?: CommerceSource["shippingChoices"];
 	/** Staff alerts of the CRM order queue; default the Sale Telegram group (tests count them). */
 	notify?: (text: string) => unknown;
 	// Published freeship threshold (VND, on merchandise after discounts). Defaults to SITE_/NHANH_FREE_SHIP_THRESHOLD.
@@ -266,7 +270,10 @@ type ShippingRecord = {
 	owner: string;
 	fingerprint: string;
 	option: ShippingOption;
-	carrier: z.infer<typeof carrierSchema>;
+	/** Nhanh and fixture: the carrier sent with the order. Absent in crm mode (the CRM picks the carrier). */
+	carrier?: z.infer<typeof carrierSchema>;
+	/** crm mode (Task 214): which CRM option this was; never in a response, never sent with the order. */
+	crm?: CrmShipChoice["crm"];
 	// Customer fee before freeship; freeship is applied on merchandise after discounts at quote time.
 	fullFee?: number;
 };
@@ -810,8 +817,8 @@ function openNhanh(config: Config) {
 }
 let crmProblemsLogged = false;
 // COMMERCE_SOURCE=crm: catalogue from the local CRM copy (Task 211); quotes and orders through the CRM web API
-// (Task 212, crm/orders.ts). Shipping comes from the CRM in Task 214 (until then CRM_NOT_READY, so no shopper reaches
-// an order yet). Never Nhanh on this path.
+// (Task 212, crm/orders.ts); shipping fees and carriers from the CRM (Task 214, crm/shipping.ts). Never Nhanh on
+// this path.
 const lastCrmRound = new Map<string, number>();
 const crmTimers = new Map<string, NodeJS.Timeout>();
 /** Stops the CRM order queue timers (tests). */
@@ -844,7 +851,7 @@ function openCrm(config: Config) {
 	);
 	return {
 		...source,
-		shippingChoices: config.crmShipping ?? source.shippingChoices,
+		// Task 214: the free-shipping threshold stays the website's env setting in crm mode (renamed in M5-39).
 		freeShipThreshold: envFreeShipThreshold(),
 		testOrderNote: null,
 		readOnly: false,
@@ -1023,7 +1030,7 @@ export function createCommerce(config: Config) {
 	// Owner 11/11: only the carriers staff turned on in the admin, the "Chọn sẵn" one marked for checkout.
 	function offerCarriers(records: ShippingRecord[]): ShippingRecord[] {
 		const result = applyCarrierSettings(
-			records.map((r) => ({ ...r, carrierId: r.carrier.id })),
+			records.map((r) => ({ ...r, carrierId: r.carrier?.id ?? 0 })),
 			readCarrierSettings(config.dataDir),
 		);
 		if (result.fallback)
@@ -1374,7 +1381,7 @@ export function createCommerce(config: Config) {
 		const shipment = repo.get("shipping", q.shipping.ref, owner);
 		if (
 			config.fixtureShippingUnavailable ||
-			!shipment ||
+			!shipment?.carrier ||
 			shipment.fingerprint !== shippingFingerprint(current, q.recipient) ||
 			Date.parse(shipment.option.expiresAt) <= Date.now() ||
 			applyFree(
@@ -1591,7 +1598,7 @@ export function createCommerce(config: Config) {
 						? { priceNote: campaignNote(q.lines) }
 						: {}),
 					carrier: {
-						...shipment.carrier,
+						...(shipment.carrier as NonNullable<ShippingRecord["carrier"]>),
 						customerShipFee:
 							q.shippingFee.state === "QUOTED" ? q.shippingFee.amount : 0,
 					},
@@ -1821,6 +1828,82 @@ export function createCommerce(config: Config) {
 		return crm;
 	}
 	const toWebsiteVariant = (uuid: string) => CRM_VARIANT + uuid;
+	/**
+	 * Shipping option in crm mode (Task 214): the CRM's first option for this parcel — its preferred carrier, else the
+	 * cheapest that answered, else the shop's fallback fee [WB01]. Only one is offered: the CRM order carries the fee
+	 * but not the carrier (webCreateOrder has no carrier field), so a carrier the shopper picked could not reach the
+	 * shop; staff send with the carrier they choose. The website's own carrier settings do not apply (the CRM keeps
+	 * them). Free shipping stays the website's threshold, as with Nhanh. No answer from the CRM (503 retry_later when
+	 * every carrier failed and the shop has no fallback fee, or the CRM down) → 503, which checkout already shows as
+	 * "Chưa tải được dịch vụ và phí giao… Thử lại" (QĐ19); an empty list → "Chưa có dịch vụ giao phù hợp".
+	 */
+	async function shippingOptionsCrm(
+		owner: string,
+		recipient: z.infer<typeof destinationSchema>,
+		lines: PricedLine[],
+		shown: number,
+	) {
+		const c = crmOnly();
+		const place = c.locationCode(recipient.cityId, recipient.wardId);
+		if (!place) throw new CommerceError("INVALID_INPUT");
+		const weight = lines.reduce(
+			(n, l) =>
+				n +
+				(sourceRead(() => crmLive?.sourceVariant(l.variantId))?.weightGrams ||
+					500) *
+					l.quantity,
+			0,
+		);
+		// Past what the CRM quotes (contract limits): no option, the shopper is pointed to ELIMAZ (a fee is never guessed).
+		if (weight > MAX_WEIGHT_GRAMS || shown > MAX_VALUE) {
+			console.error("[crm] shipping parcel over the quote limits");
+			return {
+				options: [],
+				expiresAt: new Date(Date.now() + 10 * 60000).toISOString(),
+			};
+		}
+		let choices: CrmShipChoice[];
+		try {
+			choices = await c.shipping.quote({
+				provinceCode: place.provinceCode,
+				wardCode: place.wardCode,
+				weightGrams: weight,
+				value: shown,
+				cod: shown,
+			});
+		} catch (e) {
+			if (e instanceof CrmShippingError) {
+				console.error("[crm] shipping quote", e.reason);
+				throw new CommerceError("CRM_UNAVAILABLE", 503);
+			}
+			throw e;
+		}
+		const fingerprint = shippingFingerprint(lines, recipient);
+		const expiresAt = new Date(Date.now() + 10 * 60000).toISOString();
+		const records: ShippingRecord[] = choices.slice(0, 1).map((choice) => {
+			const fee = applyFree(choice.customerFee, shown);
+			return {
+				owner,
+				fingerprint,
+				option: {
+					ref: randomUUID(),
+					carrierName: choice.carrierName,
+					serviceName: choice.serviceName,
+					customerFee: fee,
+					...(fee < choice.customerFee ? { fullFee: choice.customerFee } : {}),
+					...(choice.preferred ? { preferred: true as const } : {}),
+					expiresAt,
+				},
+				fullFee: choice.customerFee,
+				crm: choice.crm,
+			};
+		});
+		store.transaction((repo) => {
+			purgeSometimes(repo);
+			for (const row of records) repo.put("shipping", row.option.ref, row);
+		});
+		return { options: records.map((r) => r.option), expiresAt };
+	}
 	async function quoteCrm(
 		owner: string,
 		body: z.infer<typeof quoteInput>,
@@ -2807,8 +2890,8 @@ export function createCommerce(config: Config) {
 			};
 		},
 		/** The carriers the admin can turn on or off: those the CRM uses (fixture: the two test carriers). */
-		carrierCatalog() {
-			if (nhanh) return nhanh.carrierCatalog();
+		async carrierCatalog() {
+			if (nhanh) return sourceAsync(async () => nhanh.carrierCatalog());
 			return [
 				{
 					carrierId: 9001,
@@ -2851,6 +2934,7 @@ export function createCommerce(config: Config) {
 			const expiresAt = new Date(Date.now() + 10 * 60000).toISOString();
 			// Fee shown before a voucher is entered uses flash prices; the quote re-applies freeship after discounts.
 			const shown = (await promote(lines, {})).merchandiseTotal;
+			if (crm) return shippingOptionsCrm(owner, body.recipient, lines, shown);
 			if (nhanh) {
 				const weight = lines.reduce(
 					(n, l) =>

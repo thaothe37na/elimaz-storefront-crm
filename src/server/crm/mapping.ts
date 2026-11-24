@@ -2,11 +2,12 @@
 // Display rules follow the Nhanh projection (catalog/nhanh-projection.ts) so shoppers see the same kind of page:
 // only active products with at least one sellable colour/size and (by default) a photo; sold-out sizes stay listed.
 // Prices are the CRM's own (website campaigns are applied later by the commerce service, never by the CRM copy).
+
+import { type ProductSpec, specKey } from "../../features/catalog/specs";
 import type {
 	Category,
 	PublicProduct,
 } from "../../features/commerce/contracts";
-import { type ProductSpec, specKey } from "../../features/catalog/specs";
 import { lowerVi, slugify } from "../../features/text";
 import type { SourceCatalog, SourceVariantView } from "../commerce/source";
 import { variantAxes } from "../nhanh/mapping";
@@ -325,10 +326,12 @@ export function mapCrmLocations(locations: CrmSchemas["WebLocations"]) {
 	const provinces: LocationRow[] = [];
 	const wards = new Map<number, LocationRow[]>();
 	const codes = new Map<string, { provinceCode: string; wardCode: string }>();
+	const provinceCodes = new Map<number, string>();
 	for (const p of locations.provinces) {
 		const id = numeric(p.code);
 		if (id === null || wards.has(id)) continue;
 		provinces.push({ id, parentId: null, name: p.name });
+		provinceCodes.set(id, p.code);
 		const list: LocationRow[] = [];
 		for (const w of p.wards) {
 			const wardId = numeric(w.code);
@@ -343,5 +346,6 @@ export function mapCrmLocations(locations: CrmSchemas["WebLocations"]) {
 		wards,
 		code: (cityId: number, wardId: number) =>
 			codes.get(`${cityId}:${wardId}`) ?? null,
+		provinceCode: (cityId: number) => provinceCodes.get(cityId) ?? null,
 	};
 }

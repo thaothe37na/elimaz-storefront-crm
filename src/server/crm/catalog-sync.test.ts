@@ -465,7 +465,7 @@ describe("createCrmSource: what checkout reads", () => {
 		expect(s.article(p.id)).toBe("<p>Bài viết</p>");
 	});
 
-	it("order, shipping and promotion parts are not ready yet (Tasks 212–214)", async () => {
+	it("Nhanh-shaped order and shipping calls are not used in crm mode; promotions give nothing yet (Task 213)", async () => {
 		const s = source();
 		await expect(s.createOrder({})).rejects.toMatchObject({
 			code: "CRM_NOT_READY",
@@ -477,7 +477,8 @@ describe("createCrmSource: what checkout reads", () => {
 				recipient: { cityId: 1, wardId: 4, address: "x" },
 			}),
 		).rejects.toMatchObject({ code: "CRM_NOT_READY" });
-		expect(() => s.carrierCatalog()).toThrow(CrmSourceError);
+		// Task 214: carriers come from the CRM (webShippingCarriers; none set in this fake → empty list).
+		expect(await s.carrierCatalog()).toEqual([]);
 		expect(await s.promotions.flashPrograms(clock)).toEqual([]);
 		expect(await s.promotions.coupon("ABC")).toBeUndefined();
 		expect(s.sourceName).toBe("crm");
