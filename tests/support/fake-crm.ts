@@ -81,6 +81,10 @@ export type FakeCrm = {
 		priceOrders: boolean;
 		/** Running web campaigns by CRM variant id (webQuote applies them). */
 		campaigns: Map<string, { id: string; percent: number; revision: number }>;
+		/** Task 463: the shop's web campaigns as the CRM keeps them (any status). webCampaigns lists scheduled/active
+		 * (ETag), webCampaign finds one by link key (draft → 404), webQuote applies the running ones like the CRM
+		 * (scope, lowest price, tie → smaller id, allowCoupon). `status` is what the CRM computed; tests set it. */
+		webCampaigns: CrmSchemas["WebCampaignPublic"][];
 		/** Coupons by upper-case code: an amount off the lines without a campaign, or a refusal reason. */
 		coupons: Map<
 			string,
@@ -229,6 +233,45 @@ const withEtag = (req: FakeRequest, body: unknown): FakeReply => {
 	return { status: 200, body, headers: { ETag: etag } };
 };
 
+/** The running campaign the CRM applies to one variant (promotion.ActiveForVariants): scope covers the product or
+ * its category, 0 < round(list × (100 − %) / 100) < list, lowest price, tie → smaller id. */
+function bestWebCampaign(crm: FakeCrm, variantId: string, list: number) {
+	const product = crm.state.products.find((p) =>
+		p.variants.some((v) => v.id === variantId),
+	);
+	if (!product) return undefined;
+	let best:
+		| {
+				id: string;
+				percent: number;
+				revision: number;
+				allowCoupon: boolean;
+				price: number;
+		  }
+		| undefined;
+	for (const c of crm.state.webCampaigns) {
+		if (c.status !== "active") continue;
+		const covers =
+			c.scope === "all" ||
+			(c.scope === "products" && c.targetIds.includes(product.id)) ||
+			(c.scope === "categories" &&
+				!!product.categoryIds[0] &&
+				c.targetIds.includes(product.categoryIds[0]));
+		if (!covers) continue;
+		const price = Math.round((list * (100 - c.percent)) / 100);
+		if (!(price > 0 && price < list)) continue;
+		if (!best || price < best.price || (price === best.price && c.id < best.id))
+			best = {
+				id: c.id,
+				percent: c.percent,
+				revision: c.revision,
+				allowCoupon: c.allowCoupon,
+				price,
+			};
+	}
+	return best;
+}
+
 /** webQuote as the CRM computes it (Task 192), for the fake: list prices from the product state, campaign per unit
  * with the website rounding, coupon spread over the lines without a campaign, fingerprint over the CRM numbers. */
 export function fakeQuote(
@@ -258,7 +301,11 @@ export function fakeQuote(
 				net: 0,
 				problem: "unavailable" as const,
 			};
-		const c = crm.state.campaigns.get(l.variantId);
+		const c:
+			| { id: string; percent: number; revision: number; allowCoupon?: boolean }
+			| undefined =
+			crm.state.campaigns.get(l.variantId) ??
+			bestWebCampaign(crm, v.id, v.price);
 		const sale = c ? Math.round((v.price * (100 - c.percent)) / 100) : v.price;
 		const perUnit = c && sale > 0 && sale < v.price ? v.price - sale : 0;
 		const problem = !v.available
@@ -280,7 +327,7 @@ export function fakeQuote(
 							id: c!.id,
 							revision: c!.revision,
 							percent: c!.percent,
-							allowCoupon: false,
+							allowCoupon: c!.allowCoupon === true,
 						},
 					}
 				: {}),
@@ -292,7 +339,8 @@ export function fakeQuote(
 	if (code) {
 		const found = crm.state.coupons.get(code);
 		const eligible = lines.filter(
-			(l) => l.problem !== "unavailable" && !l.campaign,
+			(l) =>
+				l.problem !== "unavailable" && (!l.campaign || l.campaign.allowCoupon),
 		);
 		if (!found) coupon = { code, applied: false, reason: "not_found" };
 		else if ("reason" in found)
@@ -373,6 +421,20 @@ const defaults: Record<string, FakeHandler> = {
 		if (req.headers["if-none-match"] === etag)
 			return { status: 304, headers: { ETag: etag } };
 		return { status: 200, body, headers: { ETag: etag } };
+	},
+	webCampaigns(req, crm) {
+		const body: CrmSchemas["WebCampaignList"] = {
+			items: crm.state.webCampaigns.filter(
+				(c) => c.status === "scheduled" || c.status === "active",
+			),
+		};
+		return withEtag(req, body);
+	},
+	webCampaign(req, crm) {
+		const c = crm.state.webCampaigns.find(
+			(x) => x.linkKey === req.params.linkKey && x.status !== "draft",
+		);
+		return c ? { status: 200, body: c } : errorReply(404, "not_found");
 	},
 	webCatalogTaxonomy(req, crm) {
 		return withEtag(req, crm.state.taxonomy);
@@ -845,6 +907,7 @@ export async function startFakeCrm(
 			orders: new Map(),
 			priceOrders: false,
 			campaigns: new Map(),
+			webCampaigns: [],
 			coupons: new Map(),
 			orderChanges: [],
 			orderViews: new Map(),

@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { notFound, redirect } from "next/navigation";
 import { CampaignHero } from "../../../components/CampaignHero";
 import { Catalog } from "../../../components/Catalog";
@@ -6,26 +5,18 @@ import { Crumbs } from "../../../components/lab/Crumbs";
 import { StateBlock } from "../../../components/lab/StateBlock";
 import Link from "../../../components/SmartLink";
 import { pageFiltersFromSearch } from "../../../features/catalog/filters";
-import {
-	campaignKey,
-	campaignKeyOf,
-	campaignPath,
-	campaignSlug,
-} from "../../../features/promotions/campaign-link";
-import { campaignSnapshot } from "../../../server/campaigns/store";
+import { campaignKeyOf } from "../../../features/promotions/campaign-link";
 import { catalogPage } from "../../../server/commerce/catalog-page";
 import { catalogAll, readCommerce } from "../../../server/commerce/read";
-import { promoFlags } from "../../../server/promotions/source";
 export const dynamic = "force-dynamic";
 
-/** The campaign a link names (the id part), or undefined. */
-function findCampaign(slug: string) {
+/**
+ * The campaign a link names (the id part) and its current link, or undefined (draft included). COMMERCE_SOURCE=crm:
+ * the CRM's webCampaign (Task 463); otherwise the website's own campaigns.
+ */
+async function findCampaign(slug: string) {
 	const key = campaignKeyOf(slug);
-	if (!key || !promoFlags().campaigns) return undefined;
-	const dataDir = resolve(process.env.FIXTURE_DATA_DIR ?? ".fixture-data");
-	return campaignSnapshot(dataDir).campaigns.find(
-		(c) => campaignKey(c.id) === key,
-	);
+	return key ? readCommerce().campaignByKey(key) : undefined;
 }
 const running = (c: { state: string; startsAt: string; endsAt: string }) =>
 	c.state === "enabled" && Date.now() < Date.parse(c.endsAt);
@@ -43,14 +34,15 @@ export default async function Page({
 	searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
 	const { slug } = await params;
-	const campaign = findCampaign(slug);
-	if (!campaign || campaign.state === "draft") notFound();
+	const found = await findCampaign(slug);
+	if (!found || found.campaign.state === "draft") notFound();
+	const { campaign, path } = found;
 	const query = new URLSearchParams();
 	for (const [k, v] of Object.entries(await searchParams))
 		if (typeof v === "string") query.set(k, v);
-	if (decodeURIComponent(slug) !== campaignSlug(campaign)) {
+	if (`/uu-dai/${decodeURIComponent(slug)}` !== path) {
 		const search = query.toString();
-		redirect(campaignPath(campaign) + (search ? "?" + search : ""));
+		redirect(path + (search ? "?" + search : ""));
 	}
 	const api = readCommerce();
 	if (!running(campaign))
@@ -78,7 +70,7 @@ export default async function Page({
 	try {
 		filters = pageFiltersFromSearch(query);
 	} catch {
-		redirect(campaignPath(campaign));
+		redirect(path);
 	}
 	filters = { ...filters, campaign: campaign.id, size: filters.size ?? 20 };
 	const page = catalogPage(api, filters);
@@ -104,7 +96,7 @@ export default async function Page({
 			facets={page.facets}
 			colorImages={page.colorImages}
 			specOptions={page.specOptions}
-			basePath={campaignPath(campaign)}
+			basePath={path}
 			head={
 				<CampaignHero
 					campaign={{
@@ -127,8 +119,9 @@ export async function generateMetadata({
 }: {
 	params: Promise<{ slug: string }>;
 }) {
-	const campaign = findCampaign((await params).slug);
-	if (!campaign || campaign.state === "draft") return { title: "Ưu đãi" };
+	const found = await findCampaign((await params).slug).catch(() => undefined);
+	if (!found || found.campaign.state === "draft") return { title: "Ưu đãi" };
+	const { campaign, path } = found;
 	const first = readCommerce().catalog({ campaign: campaign.id, size: 1 })
 		.items[0];
 	const photo = first && Object.values(first.galleryByColor)[0]?.[0];
@@ -139,14 +132,14 @@ export async function generateMetadata({
 	return {
 		title,
 		description,
-		alternates: { canonical: campaignPath(campaign) },
+		alternates: { canonical: path },
 		openGraph: {
 			type: "website",
 			siteName: "ELIMAZ",
 			locale: "vi_VN",
 			title: `${title} · ELIMAZ`,
 			description,
-			url: campaignPath(campaign),
+			url: path,
 			...(photo ? { images: [{ url: photo.url, alt: photo.alt }] } : {}),
 		},
 	};

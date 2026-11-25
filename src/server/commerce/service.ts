@@ -20,6 +20,10 @@ import type {
 	PublicProduct,
 } from "../../features/commerce/contracts";
 import { delivery } from "../../features/content/config";
+import {
+	campaignKey,
+	campaignPath,
+} from "../../features/promotions/campaign-link";
 import { stripAccents } from "../../features/text";
 import { checkoutPause } from "../admin/store";
 import { bannerImageExists } from "../banners/images";
@@ -32,7 +36,12 @@ import {
 	campaignWindows,
 	clearanceProductIds,
 } from "../campaigns/rules";
-import { campaignRevision, campaignSnapshot } from "../campaigns/store";
+import {
+	type Campaign,
+	type CampaignSnapshot,
+	campaignSnapshot,
+} from "../campaigns/store";
+import { CrmCampaignError } from "../crm/campaigns";
 import { createCrmClient } from "../crm/client";
 import { CRM_VARIANT_PREFIX as CRM_VARIANT } from "../crm/mapping";
 import {
@@ -76,6 +85,7 @@ import {
 	couponRemaining,
 	enabledPrograms,
 	type FlashProgram,
+	type PromoFlags,
 } from "../promotions/engine";
 import { promoFlags, promotionSource } from "../promotions/source";
 import {
@@ -865,6 +875,17 @@ export function createCommerce(config: Config) {
 	const nhanh = config.mode === "nhanh" ? openNhanh(config) : crmLive;
 	// Orders through the CRM (Task 212): client, copy, address codes. Null in every other mode.
 	const crm = crmLive?.crm ?? null;
+	// Discount campaigns (Task 463): in crm mode the local copy of the CRM's webCampaigns (crm/campaigns.ts), else the
+	// website's own (admin). The CRM applies running campaigns in every quote whatever PROMO_CAMPAIGNS_ENABLED says, so
+	// in crm mode the website prices with them too: card, cart and quote show the same price.
+	const crmCampaigns = crmLive?.campaigns ?? null;
+	function campaignsNow(): CampaignSnapshot {
+		if (!crmCampaigns) return campaignSnapshot(config.dataDir);
+		if (config.crmBackground !== false) void crmCampaigns.tick();
+		return crmCampaigns.snapshot();
+	}
+	const flagsNow = (): PromoFlags =>
+		crmCampaigns ? { ...promoFlags(), campaigns: true } : promoFlags();
 	const store = sqliteStore(config.dataDir);
 	const notify = config.notify ?? ((text: string) => notifyStaff(text));
 	// The CRM order queue and status feed run every 30 s even with no shopper on the site (one timer per folder).
@@ -933,7 +954,7 @@ export function createCommerce(config: Config) {
 	function withSalePrices<
 		T extends { variants: { id: string; unitPrice: number }[] },
 	>(items: T[]) {
-		const flags = promoFlags();
+		const flags = flagsNow();
 		if (!flags.flash && !flags.campaigns) return items;
 		const key = config.mode + ":" + config.dataDir;
 		if (
@@ -956,11 +977,7 @@ export function createCommerce(config: Config) {
 			[
 				...(flashSnapshot?.key === key ? flashSnapshot.programs : []),
 				...(flags.campaigns
-					? campaignPrograms(
-							campaignSnapshot(config.dataDir),
-							campaignCatalog(),
-							Date.now(),
-						)
+					? campaignPrograms(campaignsNow(), campaignCatalog(), Date.now())
 					: []),
 			],
 			flags,
@@ -1119,14 +1136,12 @@ export function createCommerce(config: Config) {
 		// Checkout re-reads the coupon past the short lookup cache.
 		options: { freshCoupon?: boolean } = {},
 	) {
-		const flags = promoFlags();
+		const flags = flagsNow();
 		const now = Date.now();
 		const source = promoSource();
 		const code = input.couponCode?.trim().toUpperCase();
 		let lookupFailed = false;
-		const snapshot = flags.campaigns
-			? campaignSnapshot(config.dataDir)
-			: undefined;
+		const snapshot = flags.campaigns ? campaignsNow() : undefined;
 		const [crmFlash, coupon] = await Promise.all([
 			flags.flash
 				? sourceAsync(() => source.flashPrograms(now))
@@ -1278,11 +1293,9 @@ export function createCommerce(config: Config) {
 			// Called inside the order's SQLite transaction: campaigns are re-read there, so a campaign paused or
 			// edited after the quote was priced is caught before the order is accepted.
 			validAtCommit: () =>
-				JSON.stringify(promoFlags()) === JSON.stringify(flags) &&
-				fingerprint(
-					snapshot && campaignSnapshot(config.dataDir),
-					Date.now(),
-				) === pricingFingerprint &&
+				JSON.stringify(flagsNow()) === JSON.stringify(flags) &&
+				fingerprint(snapshot && campaignsNow(), Date.now()) ===
+					pricingFingerprint &&
 				Date.now() < boundary,
 		};
 	}
@@ -2710,6 +2723,7 @@ export function createCommerce(config: Config) {
 				categories,
 				avoid,
 				hasImage: (id) => bannerImageExists(config.dataDir, id),
+				// Banners stay the website's own until Task 464 (banners from the CRM), with the campaigns they name.
 				campaigns: promoFlags().campaigns
 					? campaignSnapshot(config.dataDir)
 					: { revision: 0, campaigns: [] },
@@ -2756,9 +2770,34 @@ export function createCommerce(config: Config) {
 		 * Website campaigns running now that are not clearance ("Flash sale 11.11" made in the admin), as display
 		 * programs for the home offer strip and the offers page (owner 04/11). Clearance runs under "Siêu ưu đãi".
 		 */
+		/**
+		 * One campaign's page (/uu-dai/<slug>-<key>) by the id part of its link: in crm mode the CRM's webCampaign
+		 * (paused and ended included, draft → none; `path` is the link with the CRM's current slug), else the
+		 * website's own. Undefined when campaigns are off or none matches.
+		 */
+		async campaignByKey(
+			key: string,
+		): Promise<{ campaign: Campaign; path: string } | undefined> {
+			if (crmCampaigns) {
+				try {
+					return (await crmCampaigns.byKey(key)) ?? undefined;
+				} catch (e) {
+					if (e instanceof CrmCampaignError)
+						throw new CommerceError("CRM_UNAVAILABLE", 503);
+					throw e;
+				}
+			}
+			if (!promoFlags().campaigns) return undefined;
+			const campaign = campaignSnapshot(config.dataDir).campaigns.find(
+				(c) => campaignKey(c.id) === key,
+			);
+			return campaign && campaign.state !== "draft"
+				? { campaign, path: campaignPath(campaign) }
+				: undefined;
+		},
 		campaignOffers(now = Date.now()) {
-			if (!promoFlags().campaigns) return [];
-			const snapshot = campaignSnapshot(config.dataDir);
+			if (!flagsNow().campaigns) return [];
+			const snapshot = campaignsNow();
 			return campaignPrograms(
 				{
 					...snapshot,
@@ -2829,9 +2868,9 @@ export function createCommerce(config: Config) {
 					filter.maxPrice ?? null,
 					filter.sort ?? "default",
 					Object.entries(filter.specs ?? {}).sort(),
-					...(promoFlags().campaigns
+					...(flagsNow().campaigns
 						? [
-								campaignRevision(config.dataDir),
+								campaignsNow().revision,
 								catalogRows.map((p) =>
 									p.variants.map((v) => [
 										v.id,
@@ -2904,9 +2943,9 @@ export function createCommerce(config: Config) {
 			// A campaign's own page lists the models its scope covers, whatever its state or time (the page says
 			// whether it is running); an unknown id lists nothing.
 			const campaign = filter.campaign
-				? campaignSnapshot(config.dataDir).campaigns.find(
-						(c) => c.id === filter.campaign,
-					)
+				? crmCampaigns
+					? (campaignsNow(), crmCampaigns.byId(filter.campaign))
+					: campaignsNow().campaigns.find((c) => c.id === filter.campaign)
 				: undefined;
 			const scoped = filter.campaign
 				? campaign
@@ -2920,9 +2959,9 @@ export function createCommerce(config: Config) {
 						clearanceIds:
 							(filter.collection === "sieu-uu-dai" ||
 								filter.collection === "flash-sale") &&
-							promoFlags().campaigns
+							flagsNow().campaigns
 								? clearanceProductIds(
-										campaignSnapshot(config.dataDir),
+										campaignsNow(),
 										campaignCatalog(),
 										Date.now(),
 									)

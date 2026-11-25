@@ -106,7 +106,8 @@ type Config = {
 	homeProducts?: () => PublicProduct[];
 	/** Carriers the CRM uses, for "Hãng giao hàng trên web" (owner 11/11). */
 	carrierCatalog?: () => CarrierRow[] | Promise<CarrierRow[]>;
-	/** COMMERCE_SOURCE (Task 214): "crm" → carriers are read from the CRM and saving them here is refused. */
+	/** COMMERCE_SOURCE (Task 214): "crm" → carriers are read from the CRM and saving them here is refused; campaign
+	 * writes answer 410 moved_to_crm (Task 463, QĐ41). */
 	commerceSource?: string;
 	/** Cloudflare Access signing keys; tests pass their own. */
 	accessCerts?: CertsFetcher;
@@ -380,6 +381,10 @@ export function createAdminHandler(config: Config) {
 				route.startsWith("campaigns/") ||
 				route === "campaign-targets"
 			) {
+				// QĐ41 (Task 463): with COMMERCE_SOURCE=crm campaigns are made in the CRM; a save here would never reach a
+				// shopper, so every write is refused before its body is read (reads stay as before).
+				if (config.commerceSource === "crm" && request.method !== "GET")
+					return fail("moved_to_crm", 410);
 				if (!promoFlags().campaigns) return fail("FEATURE_DISABLED", 404);
 				if (route === "campaigns/detail" && request.method === "GET") {
 					const id = campaignDetailId(request);

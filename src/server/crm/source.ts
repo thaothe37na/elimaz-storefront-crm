@@ -2,11 +2,13 @@
 // catalog-sync.ts), live availability, addresses. Orders go through crm/orders.ts from the commerce service (Task 212;
 // createOrder/findOrder here stay unused). Shipping (Task 214) goes through crm/shipping.ts: the service asks
 // `crm.shipping` for fees (the Nhanh-shaped shippingChoices is not used in crm mode); carriers and delivery days come
-// from the CRM. Promotions come in Task 213 (and 463/217 for campaigns and flash sale): until then they give nothing.
+// from the CRM. Coupons go through the CRM quote (Task 213); discount campaigns are a local copy of webCampaigns
+// (Task 463, crm/campaigns.ts) priced by the commerce service; flash sale comes in Task 217.
 // Nothing here calls Nhanh.
 import type { CommerceSource } from "../commerce/source";
 import type { LocationRow } from "../nhanh/store";
 import type { PromotionSource } from "../promotions/source";
+import { type CrmCampaigns, createCrmCampaigns } from "./campaigns";
 import { type CatalogSync, createCatalogSync, STATE } from "./catalog-sync";
 import type { CrmClient, CrmSchemas } from "./client";
 import {
@@ -49,6 +51,7 @@ type Runtime = {
 	store: CrmStore;
 	client: CrmClient;
 	sync: CatalogSync;
+	campaigns: CrmCampaigns;
 	timer?: NodeJS.Timeout;
 	catalog?: {
 		revision: string;
@@ -87,6 +90,11 @@ function runtime(settings: CrmSourceSettings, client: CrmClient): Runtime {
 				now: settings.now,
 				notify: settings.notify,
 			}),
+			campaigns: createCrmCampaigns({
+				client: { get: (...a) => holder.client.get(...a) },
+				store,
+				now: settings.now,
+			}),
 			availability: new Map(),
 			shipping: createCrmShipping(() => holder.client, settings.now),
 		};
@@ -95,16 +103,20 @@ function runtime(settings: CrmSourceSettings, client: CrmClient): Runtime {
 	}
 	r.client = client;
 	if (settings.background !== false && !r.timer) {
-		const sync = r.sync;
-		r.timer = setInterval(() => void sync.tick(), 15_000);
+		const { sync, campaigns } = r;
+		r.timer = setInterval(() => {
+			void sync.tick();
+			void campaigns.tick();
+		}, 15_000);
 		r.timer.unref();
 		void sync.tick();
+		void campaigns.tick();
 	}
 	return r;
 }
 
 const notReady = (what: string) => new CrmSourceError("CRM_NOT_READY", what);
-// Campaign prices come from the CRM in Task 463, flash sale in Task 217: nothing applies until then (fail-closed).
+// Flash sale comes from the CRM in Task 217: nothing applies until then (fail-closed). Campaigns: `campaigns` below.
 const noPromotions: PromotionSource = {
 	flashPrograms: async () => [],
 	coupon: async () => undefined,
@@ -117,6 +129,8 @@ export function createCrmSource(
 	/** CRM-built article HTML for a listed product id ("" when none). Shown on the product page once its mockup is approved. */
 	article(productId: string): string;
 	sync: CatalogSync;
+	/** Discount campaigns: local copy of webCampaigns (Task 463). */
+	campaigns: CrmCampaigns;
 	/** For orders (Task 212) and shipping (Task 214): the CRM client and copy of this data folder, address codes,
 	 * CRM variant ids, CRM shipping (fees, carriers). */
 	crm: {
@@ -288,6 +302,7 @@ export function createCrmSource(
 		depotId: 0,
 		sourceName: "crm",
 		sync: rt.sync,
+		campaigns: rt.campaigns,
 		crm: {
 			get client() {
 				return rt.client;
