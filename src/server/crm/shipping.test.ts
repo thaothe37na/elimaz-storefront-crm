@@ -145,10 +145,9 @@ describe("shipping through the CRM (createCommerce, crm mode) [WB01]", () => {
 		return e && { code: e.code, status: e.status };
 	};
 
-	it("offers one option: the CRM's first, its preferred carrier (not the cheapest), ticked", async () => {
+	it("offers every CRM option in its order: the preferred carrier first and ticked, then the cheapest (Task 492)", async () => {
 		const r = await options();
-		// The CRM order carries the fee, not the carrier: offering SPX at 25.000 would let the shopper pay for a
-		// carrier the shop never hears about.
+		// Since CRM Task 490 the order carries the shopper's pick (shippingChoice), so every carrier is offered again.
 		expect(
 			r.options.map((o) => [
 				o.carrierName,
@@ -156,7 +155,11 @@ describe("shipping through the CRM (createCommerce, crm mode) [WB01]", () => {
 				o.customerFee,
 				o.preferred ?? false,
 			]),
-		).toEqual([["Viettel Post", "Chuyển phát nhanh", 32_000, true]]);
+		).toEqual([
+			["Viettel Post", "Chuyển phát nhanh", 32_000, true],
+			["SPX Express", "Tiêu chuẩn", 25_000, false],
+			["Best Express", "Tiết kiệm", 28_000, false],
+		]);
 		// CRM account ids and carrier keys stay on the server.
 		const text = JSON.stringify(r);
 		expect(text).not.toContain(acct(1));
@@ -183,13 +186,14 @@ describe("shipping through the CRM (createCommerce, crm mode) [WB01]", () => {
 		expect(asked()[0].body).toMatchObject({ weightGrams: 500 + 2 * 900 });
 	});
 
-	it("the preferred carrier failing: the cheapest carrier that answered is offered", async () => {
+	it("the preferred carrier failing: the carriers that answered, cheapest first, none ticked by the CRM", async () => {
 		crm.state.shipping.carriers = [SPX, BEST, { ...VTP, fails: true }];
 		const r = await options();
 		expect(r.options.map((o) => [o.carrierName, o.customerFee])).toEqual([
 			["SPX Express", 25_000],
+			["Best Express", 28_000],
 		]);
-		expect(r.options[0].preferred).toBeUndefined();
+		expect(r.options.some((o) => o.preferred)).toBe(false);
 		crm.state.shipping.carriers = [
 			{ ...SPX, fails: true },
 			BEST,
@@ -200,7 +204,7 @@ describe("shipping through the CRM (createCommerce, crm mode) [WB01]", () => {
 		]);
 	});
 
-	it("several services of the preferred carrier: its cheapest service, ticked", async () => {
+	it("several services of the preferred carrier: each offered, only the first ticked", async () => {
 		crm.state.shipping.carriers = [
 			SPX,
 			{ ...VTP, service: "Hỏa tốc", fee: 55_000 },
@@ -209,7 +213,11 @@ describe("shipping through the CRM (createCommerce, crm mode) [WB01]", () => {
 		const r = await options();
 		expect(
 			r.options.map((o) => [o.serviceName, o.customerFee, o.preferred]),
-		).toEqual([["Chuyển phát nhanh", 32_000, true]]);
+		).toEqual([
+			["Chuyển phát nhanh", 32_000, true],
+			["Hỏa tốc", 55_000, undefined],
+			["Tiêu chuẩn", 25_000, undefined],
+		]);
 	});
 
 	it("a parcel past the CRM's quote limits (100 kg): no option, the CRM is not asked, no fee guessed", async () => {
@@ -219,7 +227,7 @@ describe("shipping through the CRM (createCommerce, crm mode) [WB01]", () => {
 		// 16 × 6 kg = 96 kg: asked as usual.
 		expect(
 			(await options([{ variantId: HEAVY, quantity: 16 }])).options,
-		).toHaveLength(1);
+		).toHaveLength(3);
 		expect(asked()[0].body).toMatchObject({ weightGrams: 96_000 });
 	});
 
@@ -281,7 +289,7 @@ describe("shipping through the CRM (createCommerce, crm mode) [WB01]", () => {
 		expect((await options()).options).toEqual([]);
 	});
 
-	it("rows that make no sense are not offered; the first usable one is", async () => {
+	it("rows that make no sense are not offered; the usable ones are, one ticked at most", async () => {
 		crm.handle("webShippingQuote", () => ({
 			status: 200,
 			body: {
@@ -297,7 +305,10 @@ describe("shipping through the CRM (createCommerce, crm mode) [WB01]", () => {
 		}));
 		const r = await options();
 		expect(r.options.map((o) => [o.carrierName, o.preferred ?? false])).toEqual(
-			[["A", true]],
+			[
+				["A", true],
+				["B", false],
+			],
 		);
 	});
 
@@ -327,6 +338,226 @@ describe("shipping through the CRM (createCommerce, crm mode) [WB01]", () => {
 		});
 		expect(q.shippingFee).toEqual({ state: "QUOTED", amount: 0 });
 		expect(q.payableTotal).toBe(900_000);
+	});
+
+	describe("the shopper's pick goes to the CRM (shippingChoice, Task 492 / CRM Task 490)", () => {
+		const SHIP_BODY = {
+			provinceCode: "01",
+			wardCode: "00004",
+			weightGrams: 1000,
+			value: 900_000,
+			cod: 900_000,
+		};
+		const pick = async (name: string) => {
+			const r = await options();
+			const o = r.options.find((x) => x.carrierName === name);
+			if (!o) throw new Error(`no option ${name}`);
+			return o;
+		};
+		const quoteWith = (ref: string, couponCode?: string) =>
+			api().quote(OWNER, {
+				lines,
+				recipient,
+				shippingOptionRef: ref,
+				...(couponCode ? { couponCode } : {}),
+			});
+		const order = (
+			q: { id: string; version: number },
+			key = "pick-key-0000001",
+		) =>
+			api().checkout(OWNER, {
+				quoteId: q.id,
+				quoteVersion: q.version,
+				idempotencyKey: key,
+			});
+		const sentQuotes = () =>
+			crm.requests
+				.filter((x) => x.operation === "webQuote")
+				.map((x) => x.body as CrmSchemas["WebQuoteRequest"]);
+		const sentOrders = () =>
+			crm.requests
+				.filter((x) => x.operation === "webCreateOrder")
+				.map((x) => x.body as CrmSchemas["WebOrderRequest"]);
+
+		it("a carrier other than the preferred one: the quote and the order carry its account, service, fee and the quote body; one order at its fee", async () => {
+			const spx = await pick("SPX Express");
+			const q = await quoteWith(spx.ref);
+			expect(q.shippingFee).toEqual({ state: "QUOTED", amount: 25_000 });
+			expect(q.payableTotal).toBe(925_000);
+			const choice = {
+				accountId: acct(1),
+				service: "Tiêu chuẩn",
+				fee: 25_000,
+				quote: SHIP_BODY,
+			};
+			expect(sentQuotes().every((b) => b.shippingChoice)).toBe(true);
+			expect(sentQuotes().at(-1)?.shippingChoice).toEqual(choice);
+			// The account id stays between the website server and the CRM.
+			expect(JSON.stringify(q)).not.toContain(acct(1));
+			const result = await order(q);
+			expect(result).toMatchObject({ status: "ACCEPTED", source: "crm" });
+			const sent = sentOrders();
+			expect(sent).toHaveLength(1);
+			expect(sent[0]).toMatchObject({
+				submittedVia: "sync",
+				shippingFee: 25_000,
+				shippingChoice: choice,
+				shipAddress: { provinceCode: "01", wardCode: "00004" },
+				quoted: { grandTotal: 925_000 },
+			});
+			expect([...crm.state.orders.values()]).toMatchObject([
+				{ grandTotal: 925_000, priceReview: false },
+			]);
+		});
+
+		it("free shipping: the order pays 0, the pick carries the carrier's own fee", async () => {
+			extra = { freeShipThreshold: 500_000 };
+			const best = await pick("Best Express");
+			const q = await quoteWith(best.ref);
+			expect(q.shippingFee).toEqual({ state: "QUOTED", amount: 0 });
+			expect(await order(q)).toMatchObject({ status: "ACCEPTED" });
+			expect(sentOrders()[0]).toMatchObject({
+				shippingFee: 0,
+				shippingChoice: { accountId: acct(2), fee: 28_000 },
+				quoted: { grandTotal: 900_000 },
+			});
+		});
+
+		it("the shop's fallback fee: the pick has no account or service, only the fee", async () => {
+			crm.state.shipping.carriers = [{ ...VTP, fails: true }];
+			crm.state.shipping.fallbackFee = 35_000;
+			const r = await options();
+			const q = await quoteWith(r.options[0].ref);
+			expect(await order(q)).toMatchObject({ status: "ACCEPTED" });
+			expect(sentOrders()[0].shippingChoice).toEqual({
+				fee: 35_000,
+				quote: SHIP_BODY,
+			});
+		});
+
+		it("a coupon the CRM did not apply is dropped, the pick is kept (the fingerprint covers it)", async () => {
+			const spx = await pick("SPX Express");
+			const q = await quoteWith(spx.ref, "SAIMA");
+			expect(q.promotion?.couponError).toBe("NOT_FOUND");
+			expect(sentQuotes()).toHaveLength(2);
+			expect(sentQuotes()[1].couponCode).toBeUndefined();
+			expect(sentQuotes()[1].shippingChoice?.accountId).toBe(acct(1));
+			expect(await order(q)).toMatchObject({ status: "ACCEPTED" });
+			expect(sentOrders()[0].shippingChoice?.accountId).toBe(acct(1));
+		});
+
+		it("a coupon applied with a pick: one order at the CRM's total", async () => {
+			crm.state.coupons.set("GIAM50", { amount: 50_000 });
+			const spx = await pick("SPX Express");
+			const q = await quoteWith(spx.ref, "GIAM50");
+			expect(q.payableTotal).toBe(875_000);
+			expect(await order(q)).toMatchObject({ status: "ACCEPTED" });
+			expect(sentOrders()[0]).toMatchObject({
+				couponCode: "GIAM50",
+				shippingChoice: { accountId: acct(1), fee: 25_000 },
+				quoted: { grandTotal: 875_000 },
+			});
+		});
+
+		it("the carrier hidden from the web after the list loaded: quote refused (SHIPPING_CHANGED), the option forgotten, no order", async () => {
+			const spx = await pick("SPX Express");
+			crm.state.shipping.carriers = [BEST, VTP];
+			expect(await errorOf(quoteWith(spx.ref))).toEqual({
+				code: "SHIPPING_CHANGED",
+				status: 409,
+			});
+			// The refused option cannot be quoted again: the shopper picks from a fresh list.
+			expect(await errorOf(quoteWith(spx.ref))).toEqual({
+				code: "SHIPPING_OPTION_INVALID",
+				status: 409,
+			});
+			expect(sentOrders()).toHaveLength(0);
+			const fresh = await options();
+			expect(fresh.options.map((o) => o.carrierName)).toEqual([
+				"Viettel Post",
+				"Best Express",
+			]);
+		});
+
+		it("the carrier's fee moved after the list loaded: quote refused (SHIPPING_CHANGED); the new list has the new fee", async () => {
+			const spx = await pick("SPX Express");
+			crm.state.shipping.carriers = [{ ...SPX, fee: 27_000 }, BEST, VTP];
+			expect(await errorOf(quoteWith(spx.ref))).toEqual({
+				code: "SHIPPING_CHANGED",
+				status: 409,
+			});
+			const again = await pick("SPX Express");
+			expect(again.customerFee).toBe(27_000);
+			const q = await quoteWith(again.ref);
+			expect(q.payableTotal).toBe(927_000);
+		});
+
+		it("the fee moved between the quote and the order: 422 shipping_fee_mismatch → REQUOTE_REQUIRED, no order, a retry does not send again", async () => {
+			const spx = await pick("SPX Express");
+			const q = await quoteWith(spx.ref);
+			crm.state.shipping.carriers = [{ ...SPX, fee: 27_000 }, BEST, VTP];
+			expect(await errorOf(order(q))).toEqual({
+				code: "REQUOTE_REQUIRED",
+				status: 409,
+			});
+			expect(crm.state.orders.size).toBe(0);
+			expect(await errorOf(order(q))).toEqual({
+				code: "REQUOTE_REQUIRED",
+				status: 409,
+			});
+			expect(sentOrders()).toHaveLength(1);
+		});
+
+		it("the carrier hidden between the quote and the order: 422 shipping_carrier_unavailable → REQUOTE_REQUIRED, no order", async () => {
+			const spx = await pick("SPX Express");
+			const q = await quoteWith(spx.ref);
+			crm.state.shipping.carriers = [BEST, VTP];
+			expect(await errorOf(order(q))).toEqual({
+				code: "REQUOTE_REQUIRED",
+				status: 409,
+			});
+			expect(crm.state.orders.size).toBe(0);
+			// A new pick from a fresh list orders normally (new quote, new key).
+			const best = await pick("Best Express");
+			const q2 = await quoteWith(best.ref);
+			expect(await order(q2, "pick-key-0000002")).toMatchObject({
+				status: "ACCEPTED",
+			});
+			expect(sentOrders().at(-1)).toMatchObject({
+				shippingFee: 28_000,
+				shippingChoice: { accountId: acct(2) },
+			});
+		});
+
+		it("the picked carrier no longer quoting (others still do): the CRM refuses the pick → SHIPPING_CHANGED, no order", async () => {
+			const spx = await pick("SPX Express");
+			crm.state.shipping.carriers = [{ ...SPX, fails: true }, BEST, VTP];
+			expect(await errorOf(quoteWith(spx.ref))).toEqual({
+				code: "SHIPPING_CHANGED",
+				status: 409,
+			});
+			expect(sentOrders()).toHaveLength(0);
+		});
+
+		it("the pick cannot be checked at quote time (nothing quotable, CRM 503): priced from the copy, the order goes queued with the pick and the CRM flags it for staff", async () => {
+			const spx = await pick("SPX Express");
+			crm.state.shipping.carriers = [
+				{ ...SPX, fails: true },
+				{ ...BEST, fails: true },
+				{ ...VTP, fails: true },
+			];
+			const q = await quoteWith(spx.ref);
+			expect(q.payableTotal).toBe(925_000);
+			await order(q);
+			expect(sentOrders()[0]).toMatchObject({
+				submittedVia: "queued",
+				shippingFee: 25_000,
+				shippingChoice: { accountId: acct(1), fee: 25_000 },
+			});
+			expect([...crm.state.orders.values()]).toMatchObject([
+				{ priceReview: true },
+			]);
+		});
 	});
 
 	it("an option changed under the quote (other destination) is refused as before", async () => {

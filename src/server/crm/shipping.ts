@@ -124,6 +124,39 @@ export async function requestShippingQuote(
 }
 
 /**
+ * The shopper's pick as the CRM checks it (Task 490, webQuote and webCreateOrder): the account and service of the
+ * option, its fee before the website's free shipping, and exactly the body sent to webShippingQuote (the CRM reads
+ * the same quote again). The shop's fallback fee goes without account or service. The order's shippingFee may be
+ * lower (free shipping), never higher.
+ */
+export function shippingChoiceOf(
+	crm: CrmShipChoice["crm"],
+	fee: number,
+	quote: CrmSchemas["WebShippingQuoteRequest"],
+): CrmSchemas["WebShippingChoice"] {
+	return {
+		...(!crm.estimated && crm.accountId ? { accountId: crm.accountId } : {}),
+		...(!crm.estimated && crm.service ? { service: crm.service } : {}),
+		fee,
+		quote: {
+			provinceCode: quote.provinceCode,
+			wardCode: quote.wardCode,
+			weightGrams: quote.weightGrams,
+			value: quote.value,
+			cod: quote.cod,
+		},
+	};
+}
+
+/** The CRM's refusals of a shipping pick (Task 490): the carrier is no longer shown on the web (or the fallback fee
+ * was removed), or the fee, service or address no longer matches its quote. The shopper picks again from a fresh
+ * list; no order is made. */
+export const SHIPPING_CHOICE_REFUSALS = new Set([
+	"shipping_carrier_unavailable",
+	"shipping_fee_mismatch",
+]);
+
+/**
  * A stable small number for a CRM carrier account, for the website's admin API (its rows are keyed by a number, as
  * Nhanh's carrier ids were). Display only: the website never sends it anywhere.
  */

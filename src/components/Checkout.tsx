@@ -357,6 +357,11 @@ export function Checkout({
 					: value,
 		}));
 	}
+	// SHIPPING_CHANGED reloads the services once per address (and again after a quote succeeds).
+	const shippingReloaded = useRef(false);
+	useEffect(() => {
+		shippingReloaded.current = false;
+	}, [shippingKey]);
 	async function choose(option: ShippingOption, coupon = couponCode) {
 		const run = ++selectionRun.current;
 		const before = resolved.flatMap(({ line, variant }) =>
@@ -400,6 +405,7 @@ export function Checkout({
 			setPriceChanges(changes);
 			setQuote(next);
 			setSourceNotice("");
+			shippingReloaded.current = false;
 			if (!shippingSent.current) {
 				shippingSent.current = true;
 				const list = checkoutItems();
@@ -409,11 +415,26 @@ export function Checkout({
 					items: list,
 				});
 			}
-		} catch {
+		} catch (e) {
 			if (run === selectionRun.current) {
 				setSelected("");
-				setError("Chưa thể xác nhận phí giao hàng. Vui lòng chọn lại dịch vụ.");
 				stop("quote_failed");
+				// The carrier or its fee changed since the list was loaded (CRM, Task 492): load the services again and
+				// say so, as after an order refused for a changed price.
+				// Only once: a CRM that keeps refusing must not reload and re-quote in a loop.
+				if (
+					e instanceof PublicApiError &&
+					e.code === "SHIPPING_CHANGED" &&
+					!shippingReloaded.current
+				) {
+					shippingReloaded.current = true;
+					setSourceNotice(message(e));
+					setError("");
+					setRetryShipping((x) => x + 1);
+				} else
+					setError(
+						"Chưa thể xác nhận phí giao hàng. Vui lòng chọn lại dịch vụ.",
+					);
 			}
 		}
 	}
@@ -504,7 +525,11 @@ export function Checkout({
 			return "Chưa xác minh được bạn là người thật nên yêu cầu chưa đi tiếp. Vui lòng bấm Kiểm tra lại đơn; ELIMAZ không tạo đơn trùng.";
 		if (code === "NOT_FOUND")
 			return "Chưa thể xác minh yêu cầu này. Vui lòng đăng nhập đúng tài khoản hoặc liên hệ ELIMAZ; không cần đặt thêm đơn.";
-		if (code === "REQUOTE_REQUIRED" || code === "SHIPPING_OPTION_INVALID")
+		if (
+			code === "REQUOTE_REQUIRED" ||
+			code === "SHIPPING_OPTION_INVALID" ||
+			code === "SHIPPING_CHANGED"
+		)
 			return "Giá hoặc dịch vụ đã thay đổi. Vui lòng kiểm tra và chọn lại dịch vụ trước khi đặt hàng.";
 		if (code === "STOCK_CHECK_UNAVAILABLE" || code === "CHECKOUT_BUSY")
 			return "Chưa xác nhận được tồn kho với kho hàng ELIMAZ, đơn chưa được tạo. Vui lòng bấm Đặt hàng lại sau ít giây.";

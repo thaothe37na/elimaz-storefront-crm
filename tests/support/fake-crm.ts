@@ -307,6 +307,49 @@ function bestWebCampaign(crm: FakeCrm, variantId: string, list: number) {
 	return best;
 }
 
+/** Task 490 (CRM): the shopper's shipping pick against the CRM's own quote for the same body. The carrier must still
+ * be shown on the web (else shipping_carrier_unavailable; no fallback fee set when the pick is the fallback, too);
+ * one of its quoted services must have this fee (and this service, when given), the fallback fee must be the one
+ * set, the order's shippingFee may not exceed the pick's fee, and on an order the quote's province and ward must be
+ * the ship address (else shipping_fee_mismatch). Nothing quotable at all (every carrier failing, no fallback fee) →
+ * retry_later (not checked); only the picked carrier failing → shipping_fee_mismatch (it is not in the quote). */
+export function fakeCheckShipChoice(
+	crm: FakeCrm,
+	choice: CrmSchemas["WebShippingChoice"],
+	shippingFee: number,
+	shipAddress?: { provinceCode?: string; wardCode?: string },
+): "shipping_carrier_unavailable" | "shipping_fee_mismatch" | "retry" | null {
+	const ship = crm.state.shipping;
+	if (choice.accountId) {
+		const rows = ship.carriers.filter((c) => c.accountId === choice.accountId);
+		if (!rows.length) return "shipping_carrier_unavailable";
+		// As CheckChoice reads the CRM's own quote: unverifiable only when nothing can be quoted at all (every carrier
+		// failing, no fallback fee); a picked carrier that fails is simply not in the quote → fee mismatch.
+		if (ship.carriers.every((c) => c.fails) && ship.fallbackFee === null)
+			return "retry";
+		const live = rows.filter((c) => !c.fails);
+		if (
+			!live.some(
+				(c) =>
+					c.fee === choice.fee &&
+					(!choice.service || c.service === choice.service),
+			)
+		)
+			return "shipping_fee_mismatch";
+	} else {
+		if (ship.fallbackFee === null) return "shipping_carrier_unavailable";
+		if (ship.fallbackFee !== choice.fee) return "shipping_fee_mismatch";
+	}
+	if (shippingFee > choice.fee) return "shipping_fee_mismatch";
+	if (
+		shipAddress &&
+		(shipAddress.provinceCode !== choice.quote.provinceCode ||
+			shipAddress.wardCode !== choice.quote.wardCode)
+	)
+		return "shipping_fee_mismatch";
+	return null;
+}
+
 /** webQuote as the CRM computes it (Task 192), for the fake: list prices from the product state, campaign per unit
  * with the website rounding, coupon spread over the lines without a campaign, fingerprint over the CRM numbers. */
 export function fakeQuote(
@@ -316,6 +359,7 @@ export function fakeQuote(
 		couponCode?: string;
 		customerPhone?: string;
 		shippingFee: number;
+		shippingChoice?: CrmSchemas["WebShippingChoice"];
 	},
 ): CrmSchemas["WebQuote"] {
 	const variants = new Map(
@@ -420,6 +464,8 @@ export function fakeQuote(
 				body.shippingFee,
 				grandTotal,
 				coupon?.applied ? coupon.code : null,
+				// Task 490: with a pick the fingerprint covers it (without one it stays as before).
+				...(body.shippingChoice ? [body.shippingChoice] : []),
 			]),
 		)
 		.digest("hex");
@@ -536,10 +582,17 @@ const defaults: Record<string, FakeHandler> = {
 		return { status: 200, body };
 	},
 	webQuote(req, crm) {
-		return {
-			status: 200,
-			body: fakeQuote(crm, req.body as CrmSchemas["WebQuoteRequest"]),
-		};
+		const body = req.body as CrmSchemas["WebQuoteRequest"];
+		if (body.shippingChoice) {
+			const bad = fakeCheckShipChoice(
+				crm,
+				body.shippingChoice,
+				body.shippingFee,
+			);
+			if (bad === "retry") return errorReply(503, "retry_later", {}, 1);
+			if (bad) return errorReply(422, bad);
+		}
+		return { status: 200, body: fakeQuote(crm, body) };
 	},
 	webCreateOrder(req, crm) {
 		const order = req.body as CrmSchemas["WebOrderRequest"];
@@ -550,12 +603,27 @@ const defaults: Record<string, FakeHandler> = {
 		}
 		let grandTotal = order.quoted?.grandTotal ?? 0;
 		let priceReview = false;
+		// Task 490: checked before the order is written; a direct order is refused (stored under the key), a queued one
+		// is created for staff to look at (priceReview).
+		if (order.shippingChoice) {
+			const bad = fakeCheckShipChoice(
+				crm,
+				order.shippingChoice,
+				order.shippingFee,
+				order.shipAddress,
+			);
+			const sync = order.submittedVia === "sync";
+			if (bad === "retry" && sync) return errorReply(503, "retry_later", {}, 1);
+			if (bad && sync) return errorReply(422, bad);
+			if (bad) priceReview = true;
+		}
 		if (crm.state.priceOrders) {
 			const q = fakeQuote(crm, {
 				lines: order.lines,
 				couponCode: order.couponCode,
 				customerPhone: order.customer.phone,
 				shippingFee: order.shippingFee,
+				shippingChoice: order.shippingChoice,
 			});
 			const unavailable = q.lines.filter((l) => l.problem === "unavailable");
 			if (unavailable.length)
@@ -573,7 +641,7 @@ const defaults: Record<string, FakeHandler> = {
 				return errorReply(422, "coupon_invalid", { reason: q.coupon?.reason });
 			if (sync && q.fingerprint !== order.quoted.fingerprint)
 				return errorReply(422, "quote_changed", { quote: q });
-			priceReview = !sync && q.fingerprint !== order.quoted.fingerprint;
+			priceReview ||= !sync && q.fingerprint !== order.quoted.fingerprint;
 			grandTotal = q.grandTotal;
 		}
 		const created: CrmSchemas["WebOrderCreated"] = {

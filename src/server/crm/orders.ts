@@ -23,6 +23,8 @@ export type CrmQuoteBasis = {
 	lines: CrmQuoteLineInput[];
 	couponCode?: string;
 	shippingFee: number;
+	/** Task 490: the shopper's shipping pick; the CRM's fingerprint covers it, so the order sends it again. */
+	shippingChoice?: CrmSchemas["WebShippingChoice"];
 };
 
 export type QuoteAnswer =
@@ -47,6 +49,7 @@ export async function requestQuote(
 			? { customerPhone: who.customerPhone }
 			: {}),
 		...(who.clientIp ? { clientIp: who.clientIp } : {}),
+		...(basis.shippingChoice ? { shippingChoice: basis.shippingChoice } : {}),
 	};
 	const r = await client.post<CrmSchemas["WebQuote"]>(
 		"/api/v1/web/quote",
@@ -223,6 +226,8 @@ export type CreateOutcome =
 				| "out_of_stock"
 				| "item_unavailable"
 				| "coupon_invalid"
+				| "shipping_carrier_unavailable"
+				| "shipping_fee_mismatch"
 				| string;
 	  }
 	/** Refused without storing anything (paused intake, too many orders from one phone, too many wrong codes). */
@@ -248,6 +253,9 @@ export const FINAL_REFUSALS = new Set([
 	"address_incomplete",
 	"unknown_admin_unit",
 	"ward_not_in_province",
+	// Task 490: stored under the key like quote_changed (sync only; a queued order is created with priceReview).
+	"shipping_carrier_unavailable",
+	"shipping_fee_mismatch",
 ]);
 const NOT_TAKEN = new Set([
 	"web_orders_paused",

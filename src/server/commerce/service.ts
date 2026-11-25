@@ -68,6 +68,8 @@ import {
 	CrmShippingError,
 	MAX_VALUE,
 	MAX_WEIGHT_GRAMS,
+	SHIPPING_CHOICE_REFUSALS,
+	shippingChoiceOf,
 } from "../crm/shipping";
 import { CrmSourceError, createCrmSource } from "../crm/source";
 import { explainLooks, type Look, MAX_HOME_LOOKS } from "../looks/rules";
@@ -292,10 +294,20 @@ type ShippingRecord = {
 	option: ShippingOption;
 	/** Nhanh and fixture: the carrier sent with the order. Absent in crm mode (the CRM picks the carrier). */
 	carrier?: z.infer<typeof carrierSchema>;
-	/** crm mode (Task 214): which CRM option this was; never in a response, never sent with the order. */
+	/** crm mode (Task 214): which CRM option this was; never in a response. Sent back to the CRM as the shopper's
+	 * pick (shippingChoice, Task 490) with the quote and the order. */
 	crm?: CrmShipChoice["crm"];
+	/** crm mode (Task 492): the exact body sent to webShippingQuote for this option (province, ward, weight, money). */
+	crmQuote?: CrmShipQuoteBody;
 	// Customer fee before freeship; freeship is applied on merchandise after discounts at quote time.
 	fullFee?: number;
+};
+type CrmShipQuoteBody = {
+	provinceCode: string;
+	wardCode: string;
+	weightGrams: number;
+	value: number;
+	cod: number;
 };
 type Recipient = z.infer<typeof recipientSchema>;
 type Receiver = z.infer<typeof receiverSchema>;
@@ -1860,11 +1872,11 @@ export function createCommerce(config: Config) {
 	}
 	const toWebsiteVariant = (uuid: string) => CRM_VARIANT + uuid;
 	/**
-	 * Shipping option in crm mode (Task 214): the CRM's first option for this parcel — its preferred carrier, else the
-	 * cheapest that answered, else the shop's fallback fee [WB01]. Only one is offered: the CRM order carries the fee
-	 * but not the carrier (webCreateOrder has no carrier field), so a carrier the shopper picked could not reach the
-	 * shop; staff send with the carrier they choose. The website's own carrier settings do not apply (the CRM keeps
-	 * them). Free shipping stays the website's threshold, as with Nhanh. No answer from the CRM (503 retry_later when
+	 * Shipping options in crm mode (Task 214, Task 492): every option the CRM gives for this parcel, in its order — its
+	 * preferred carrier first (ticked), then the cheapest; the shop's fallback fee when no carrier answered [WB01].
+	 * The shopper's pick goes back to the CRM with the quote and the order (shippingChoice, CRM Task 490), so the
+	 * order carries the carrier and fee the shopper chose and the CRM checks them. The website's own carrier settings
+	 * do not apply (the CRM keeps them). Free shipping stays the website's threshold, as with Nhanh. No answer from the CRM (503 retry_later when
 	 * every carrier failed and the shop has no fallback fee, or the CRM down) → 503, which checkout already shows as
 	 * "Chưa tải được dịch vụ và phí giao… Thử lại" (QĐ19); an empty list → "Chưa có dịch vụ giao phù hợp".
 	 */
@@ -1894,14 +1906,15 @@ export function createCommerce(config: Config) {
 			};
 		}
 		let choices: CrmShipChoice[];
+		const quoteBody: CrmShipQuoteBody = {
+			provinceCode: place.provinceCode,
+			wardCode: place.wardCode,
+			weightGrams: weight,
+			value: shown,
+			cod: shown,
+		};
 		try {
-			choices = await c.shipping.quote({
-				provinceCode: place.provinceCode,
-				wardCode: place.wardCode,
-				weightGrams: weight,
-				value: shown,
-				cod: shown,
-			});
+			choices = await c.shipping.quote(quoteBody);
 		} catch (e) {
 			if (e instanceof CrmShippingError) {
 				console.error("[crm] shipping quote", e.reason);
@@ -1911,7 +1924,7 @@ export function createCommerce(config: Config) {
 		}
 		const fingerprint = shippingFingerprint(lines, recipient);
 		const expiresAt = new Date(Date.now() + 10 * 60000).toISOString();
-		const records: ShippingRecord[] = choices.slice(0, 1).map((choice) => {
+		const records: ShippingRecord[] = choices.map((choice) => {
 			const fee = applyFree(choice.customerFee, shown);
 			return {
 				owner,
@@ -1927,6 +1940,7 @@ export function createCommerce(config: Config) {
 				},
 				fullFee: choice.customerFee,
 				crm: choice.crm,
+				crmQuote: quoteBody,
 			};
 		});
 		store.transaction((repo) => {
@@ -2044,6 +2058,11 @@ export function createCommerce(config: Config) {
 		const fullFee = shipment
 			? (shipment.fullFee ?? shipment.option.customerFee)
 			: null;
+		// Task 492: the shopper's pick, checked by the CRM against its own quote (absent on a record from before).
+		const shippingChoice =
+			shipment?.crm && shipment.crmQuote && fullFee !== null
+				? shippingChoiceOf(shipment.crm, fullFee, shipment.crmQuote)
+				: undefined;
 		const code = body.couponCode?.trim().toUpperCase();
 		const basisLines = lines.map((l) => {
 			const uuid = c.variantUuid(l.variantId);
@@ -2062,6 +2081,7 @@ export function createCommerce(config: Config) {
 		let basis: CrmQuoteBasis = {
 			lines: basisLines,
 			...(code ? { couponCode: code } : {}),
+			...(shippingChoice ? { shippingChoice } : {}),
 			shippingFee:
 				fullFee === null
 					? 0
@@ -2078,6 +2098,11 @@ export function createCommerce(config: Config) {
 				throw new CommerceError("RATE_LIMITED", 429);
 			if (a.kind === "refused") {
 				console.error("[crm] quote refused", a.error);
+				// Task 492: the carrier is gone from the web or its fee moved: the shopper picks again from a fresh list.
+				if (SHIPPING_CHOICE_REFUSALS.has(a.error)) {
+					dropShipment(owner, body.shippingOptionRef);
+					throw new CommerceError("SHIPPING_CHANGED", 409);
+				}
 				throw new CommerceError("INVALID_INPUT");
 			}
 			return null;
@@ -2088,7 +2113,11 @@ export function createCommerce(config: Config) {
 			// it; the shopper still sees why it did not apply.
 			if (answer && code && !answer.coupon?.applied) {
 				couponError = couponErrorOf(answer.coupon?.reason);
-				basis = { lines: basis.lines, shippingFee: basis.shippingFee };
+				basis = {
+					lines: basis.lines,
+					shippingFee: basis.shippingFee,
+					...(shippingChoice ? { shippingChoice } : {}),
+				};
 				answer = await ask();
 			}
 			if (answer && fullFee !== null) {
@@ -2164,6 +2193,8 @@ export function createCommerce(config: Config) {
 				quotedUnitPrice: l.listPrice ?? l.unitPrice,
 			})),
 			shippingFee: fee,
+			// The queued order still carries the pick: the CRM checks it on arrival (priceReview when it is off).
+			...(shippingChoice ? { shippingChoice } : {}),
 		};
 		return saveCrmQuote(owner, body, shipment, {
 			lines: promo.lines,
@@ -2183,6 +2214,13 @@ export function createCommerce(config: Config) {
 				basis: localBasis,
 				grandTotal: promo.merchandiseTotal + fee,
 			},
+		});
+	}
+	/** Forgets a shipping option the CRM refused, so it cannot be quoted again (the shopper gets a fresh list). */
+	function dropShipment(owner: string, ref: string | undefined) {
+		if (!ref) return;
+		store.transaction((repo) => {
+			if (repo.get("shipping", ref, owner)) repo.remove("shipping", ref);
 		});
 	}
 	function saveCrmQuote(
@@ -2326,6 +2364,9 @@ export function createCommerce(config: Config) {
 						}
 					: {}),
 				shippingFee: meta.basis.shippingFee,
+				...(meta.basis.shippingChoice
+					? { shippingChoice: meta.basis.shippingChoice }
+					: {}),
 				quoted: {
 					fingerprint: meta.fingerprint ?? "",
 					grandTotal: meta.grandTotal,
@@ -2386,7 +2427,12 @@ export function createCommerce(config: Config) {
 		return row.result;
 	}
 	function crmRejected(error: string) {
-		if (error === "quote_changed" || error === "coupon_invalid")
+		// Task 492: a carrier or fee the CRM no longer stands behind also means "check and pick the service again".
+		if (
+			error === "quote_changed" ||
+			error === "coupon_invalid" ||
+			SHIPPING_CHOICE_REFUSALS.has(error)
+		)
 			return new CommerceError("REQUOTE_REQUIRED", 409);
 		if (error === "out_of_stock")
 			return new CommerceError("INSUFFICIENT_AVAILABLE", 409);
