@@ -1,4 +1,13 @@
 import { stripAccents } from "../../features/text";
+import {
+	giftHint,
+	pushBirthdays,
+	queueRegistration,
+	sendCrmGifts,
+	stopWithCrm,
+} from "../crm/birthdays";
+import { type CrmClient, createCrmClient } from "../crm/client";
+import { commerceMode, crmSettings } from "../crm/settings";
 import { readNhanhSettings } from "../nhanh/config";
 import type { Coupon } from "../promotions/engine";
 import { deliveredPhones } from "./delivered";
@@ -26,6 +35,15 @@ export function birthdays(dataDir: string = birthdayDataDir()) {
 	let s = open.get(dataDir);
 	if (!s) open.set(dataDir, (s = openBirthdays(dataDir)));
 	return s;
+}
+
+/** COMMERCE_SOURCE=crm: the CRM client for birthdays (Task 213); null in every other mode or when unset. */
+function crmBirthdayClient(): CrmClient | null {
+	if (commerceMode() !== "crm") return null;
+	const s = crmSettings();
+	return s.crm
+		? createCrmClient({ baseUrl: s.crm.apiUrl, serviceKey: s.crm.serviceKey })
+		: null;
 }
 
 export class BirthdayError extends Error {
@@ -101,7 +119,7 @@ export function saveBirthday(
 	const email = recipient.email ?? parsed.data.email ?? null;
 	const mail = parsed.data.mail && !!email;
 	if (!parsed.data.zalo && !mail) throw new BirthdayError("CHANNEL_REQUIRED");
-	store.save({
+	const saved = store.save({
 		phone: recipient.mobile,
 		name: recipient.name,
 		email: mail ? email : (recipient.email ?? null),
@@ -112,6 +130,21 @@ export function saveBirthday(
 		orderRef,
 		now,
 	});
+	// crm mode: a new birthday goes to the CRM (queued; sent now and again on each gift run until answered). One saved
+	// before the switch is moved by the data import (Task 466/467), not here (its first-gift wait would restart).
+	if (saved.created && commerceMode() === "crm") {
+		queueRegistration(store, {
+			phone: recipient.mobile,
+			name: recipient.name,
+			day: parsed.data.day,
+			month: parsed.data.month,
+			zalo: parsed.data.zalo,
+			mail,
+			email: mail ? email : null,
+		});
+		const client = crmBirthdayClient();
+		if (client) void pushBirthdays(client, store).catch(() => undefined);
+	}
 	return birthdayView(recipient, dataDir);
 }
 export function declineBirthday(
@@ -127,6 +160,17 @@ export function declineBirthday(
 export const stopBirthday = (token: string, dataDir?: string) =>
 	/^[A-Za-z0-9_-]{20,40}$/.test(token) &&
 	birthdays(dataDir).stop(token, Date.now());
+
+/** The stop link: the CRM's stop code in crm mode (Task 213), else the website's own. */
+export async function stopBirthdayAny(token: string, dataDir?: string) {
+	const client = crmBirthdayClient();
+	return client
+		? stopWithCrm(client, birthdays(dataDir), token, Date.now())
+		: stopBirthday(token, dataDir);
+}
+/** crm mode: amount and minimum order of a birthday code this website sent (voucher box before the phone is known). */
+export const crmGiftHint = (code: string, dataDir?: string, now = Date.now()) =>
+	giftHint(birthdays(dataDir), code, now);
 
 /** Phone a gift code belongs to (checkout only accepts it for an order sent to that phone). */
 export const giftOwner = (code: string, dataDir?: string) =>
@@ -178,21 +222,59 @@ function issuerFor(store: BirthdayStore): Issuer {
 const origin = () => process.env.APP_ORIGIN ?? "http://127.0.0.1:4175";
 export function runGiftsNow(dataDir?: string, now?: number) {
 	const store = birthdays(dataDir);
-	return runBirthdayGifts({
-		store,
-		issuer: () => issuerFor(store),
-		senders: createSenders(store),
-		origin: origin(),
-		delivered: (phones) =>
-			deliveredPhones(phones, dataDir ?? birthdayDataDir()),
-		now,
-	}).then((run) => {
+	const client = crmBirthdayClient();
+	// crm mode: the CRM picks customers and makes codes; the website only sends them (never Nhanh, never its own).
+	// Settings missing in crm mode: nothing is given (fail closed), the run says why.
+	const run = client
+		? runCrmGifts(client, store, now ?? Date.now())
+		: commerceMode() === "crm"
+			? Promise.resolve({
+					due: 0,
+					given: 0,
+					sent: { zalo: 0, mail: 0 },
+					failed: ["CRM_SETTINGS_MISSING"],
+				})
+			: runBirthdayGifts({
+					store,
+					issuer: () => issuerFor(store),
+					senders: createSenders(store),
+					origin: origin(),
+					delivered: (phones) =>
+						deliveredPhones(phones, dataDir ?? birthdayDataDir()),
+					now,
+				});
+	return run.then((run) => {
 		store.setKv(
 			"lastRun",
 			JSON.stringify({ at: new Date(now ?? Date.now()).toISOString(), ...run }),
 		);
 		return run;
 	});
+}
+
+async function runCrmGifts(
+	client: CrmClient,
+	store: BirthdayStore,
+	now: number,
+): Promise<Awaited<ReturnType<typeof runBirthdayGifts>>> {
+	if (!store.lock("gifts", now, 10 * 60000))
+		return {
+			due: 0,
+			given: 0,
+			sent: { zalo: 0, mail: 0 },
+			failed: ["ANOTHER_RUN_IN_PROGRESS"],
+		};
+	try {
+		return await sendCrmGifts({
+			client,
+			store,
+			senders: createSenders(store),
+			origin: origin(),
+			now,
+		});
+	} finally {
+		store.unlock("gifts");
+	}
 }
 
 export type CustomerState =

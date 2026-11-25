@@ -109,6 +109,36 @@ export type FakeCrm = {
 			fallbackFee: number | null;
 			estimates: CrmSchemas["WebDeliveryEstimate"][];
 		};
+		/** Task 213: customer photos (webUploadRequestFile); `rejected` as the imager would mark a non-image. */
+		files: Map<
+			string,
+			{
+				bytes: number;
+				contentType: string;
+				rejected?: boolean;
+				requestRef?: string;
+			}
+		>;
+		/** Task 213: order requests by externalRef, newest first (webCreateRequest/webListRequests); staff messages and
+		 * status changes are made by tests on these objects. */
+		requests: Map<
+			string,
+			(CrmSchemas["WebCustomerRequest"] & { fileIds: string[] })[]
+		>;
+		/** Task 213: birthday profiles by phone (webRegisterBirthday; first registration wins) and stop codes. */
+		birthdays: Map<
+			string,
+			CrmSchemas["WebBirthdayRequest"] & {
+				stopToken: string;
+				stoppedAt?: string;
+			}
+		>;
+		/** Task 213: gifts the website must send (webBirthdayOutbox); given ones leave the list. */
+		outbox: CrmSchemas["WebBirthdayOutboxItem"][];
+		/** Task 213: code → first givenAt (webMarkCouponGiven). */
+		given: Map<string, string>;
+		/** Task 213: imported codes (webImportCoupons) by upper-case code. */
+		imported: Map<string, CrmSchemas["WebCouponImportItem"]>;
 	};
 	/** Queue steps for an operation; each request consumes one. */
 	script(operation: string, ...steps: FakeStep[]): void;
@@ -537,11 +567,248 @@ const defaults: Record<string, FakeHandler> = {
 			? { status: 200, body: { cancelled: true } }
 			: errorReply(404, "not_found");
 	},
+	...requestHandlers(),
+	...birthdayHandlers(),
 };
+
+// Task 213: order requests as the CRM answers them (Task 195/486 rules the website relies on).
+function requestHandlers(): Record<string, FakeHandler> {
+	const known = (crm: FakeCrm, ref: string) =>
+		crm.state.orders.has(ref) || crm.state.orderViews.has(ref);
+	const view = (
+		r: CrmSchemas["WebCustomerRequest"] & { fileIds: string[] },
+	) => {
+		const { fileIds: _f, ...out } = r;
+		return out;
+	};
+	return {
+		webUploadRequestFile(req, crm) {
+			const type = req.headers["content-type"] ?? "";
+			if (!/^image\//.test(type))
+				return errorReply(415, "unsupported_media_type");
+			if (!/^image\/(jpeg|png|webp)$/.test(type))
+				return errorReply(422, "file_type_not_allowed");
+			const bytes = Buffer.isBuffer(req.body) ? req.body.length : 0;
+			if (bytes > 6291456) return errorReply(413, "body_too_large");
+			const fileId = randomUUID();
+			crm.state.files.set(fileId, { bytes, contentType: type });
+			return { status: 201, body: { fileId } };
+		},
+		webListRequests(req, crm) {
+			const ref = req.params.externalRef;
+			if (!known(crm, ref)) return errorReply(404, "not_found");
+			const body: CrmSchemas["WebCustomerRequestList"] = {
+				items: (crm.state.requests.get(ref) ?? []).map(view),
+				exchangeWindowDays: 7,
+			};
+			return { status: 200, body };
+		},
+		webCreateRequest(req, crm) {
+			const ref = req.params.externalRef;
+			if (!known(crm, ref)) return errorReply(404, "not_found");
+			const b = req.body as CrmSchemas["WebCreateRequestBody"];
+			const message = (b?.message ?? "").trim();
+			if (message.length < 5 || message.length > 1000)
+				return errorReply(400, "invalid_input");
+			const list = crm.state.requests.get(ref) ?? [];
+			const files = b.fileIds ?? [];
+			if (files.length > 5) return errorReply(422, "too_many_files");
+			for (const id of files) {
+				const f = crm.state.files.get(id);
+				if (!f || f.requestRef) return errorReply(422, "file_not_found");
+				if (f.rejected) return errorReply(422, "file_rejected");
+			}
+			if (b.kind === "exchange" || b.kind === "return") {
+				const order = crm.state.orderViews.get(ref);
+				if (!order?.deliveredAt) return errorReply(422, "request_not_allowed");
+				if (
+					!order.exchangeUntil ||
+					Date.parse(order.exchangeUntil) < Date.now()
+				)
+					return errorReply(422, "window_closed");
+				for (const l of b.lines ?? []) {
+					const line = order.lines.find((x) => x.variantId === l.variantId);
+					if (!line || l.qty > line.exchangeableQty)
+						return errorReply(422, "qty_exceeded");
+				}
+				if (
+					(b.lines ?? []).some((l) =>
+						["DEFECT", "WRONG_ITEM"].includes(l.reason),
+					) &&
+					!files.length
+				)
+					return errorReply(422, "photo_required");
+			}
+			if (
+				b.kind === "cancel" &&
+				list.some((r) => r.kind === "cancel" && r.status === "received")
+			)
+				return errorReply(422, "duplicate_open");
+			if (
+				list.filter((r) => Date.parse(r.createdAt) > Date.now() - 86_400_000)
+					.length >= 5
+			)
+				return errorReply(429, "too_fast");
+			const now = new Date().toISOString();
+			const created = {
+				ref: `YC-${String([...crm.state.requests.values()].flat().length + 1).padStart(4, "0")}`,
+				kind: b.kind,
+				reason: b.reason,
+				message,
+				status: "received" as const,
+				lines: (b.lines ?? []).map((l) => ({
+					variantId: l.variantId,
+					qty: l.qty,
+					reason: l.reason,
+					...(l.wantVariantId ? { wantVariantId: l.wantVariantId } : {}),
+					...(l.note ? { note: l.note } : {}),
+				})),
+				fileCount: files.length,
+				messages: [],
+				createdAt: now,
+				updatedAt: now,
+				fileIds: files,
+			};
+			for (const id of files) {
+				const f = crm.state.files.get(id);
+				if (f) f.requestRef = created.ref;
+			}
+			crm.state.requests.set(ref, [created, ...list]);
+			return {
+				status: 201,
+				body: { ref: created.ref, status: created.status },
+			};
+		},
+		webReplyRequest(req, crm) {
+			const r = crm.state.requests
+				.get(req.params.externalRef)
+				?.find((x) => x.ref === req.params.ref);
+			if (!r) return errorReply(404, "not_found");
+			if (r.status !== "needs_info")
+				return errorReply(422, "request_not_allowed");
+			const body = String(
+				(req.body as { message?: unknown })?.message ?? "",
+			).trim();
+			if (body.length < 5) return errorReply(400, "invalid_input");
+			r.messages.push({
+				id: randomUUID(),
+				from: "customer",
+				body,
+				createdAt: new Date().toISOString(),
+			});
+			r.status = "in_review";
+			r.updatedAt = new Date().toISOString();
+			return { status: 200, body: { ref: r.ref, status: r.status } };
+		},
+		webCancelRequest(req, crm) {
+			const r = crm.state.requests
+				.get(req.params.externalRef)
+				?.find((x) => x.ref === req.params.ref);
+			if (!r) return errorReply(404, "not_found");
+			if (r.status !== "received" && r.status !== "cancelled")
+				return errorReply(422, "request_not_allowed");
+			r.status = "cancelled";
+			r.updatedAt = new Date().toISOString();
+			return { status: 200, body: { ref: r.ref, status: r.status } };
+		},
+	};
+}
+
+// Task 213: birthdays (Task 468) and website coupons (Task 197) as the CRM answers them.
+function birthdayHandlers(): Record<string, FakeHandler> {
+	return {
+		webRegisterBirthday(req, crm) {
+			const b = req.body as CrmSchemas["WebBirthdayRequest"];
+			if (
+				!/^(0|\+?84)\d{9}$/.test(String(b?.phone ?? "").replace(/[\s.-]/g, ""))
+			)
+				return errorReply(422, "invalid_phone");
+			if (b.mail && !b.email) return errorReply(400, "invalid_input");
+			const had = crm.state.birthdays.get(b.phone);
+			if (had)
+				return {
+					status: 200,
+					body: { created: false, day: had.day, month: had.month },
+				};
+			crm.state.birthdays.set(b.phone, {
+				...b,
+				stopToken: randomUUID().replace(/-/g, ""),
+			});
+			return {
+				status: 200,
+				body: { created: true, day: b.day, month: b.month },
+			};
+		},
+		webBirthdayStop(req, crm) {
+			const token = (req.body as { token?: string })?.token;
+			const p = [...crm.state.birthdays.values()].find(
+				(x) => x.stopToken === token,
+			);
+			if (!p) return errorReply(404, "not_found");
+			p.stoppedAt ??= new Date().toISOString();
+			return { status: 200, body: { stoppedAt: p.stoppedAt } };
+		},
+		webBirthdayOutbox(req, crm) {
+			const limit = Number(req.query.limit ?? 100);
+			const body: CrmSchemas["WebBirthdayOutbox"] = {
+				items: crm.state.outbox
+					.filter((g) => !crm.state.given.has(g.code))
+					.slice(0, limit),
+			};
+			return { status: 200, body };
+		},
+		webMarkCouponGiven(req, crm) {
+			const code = req.params.code.toUpperCase();
+			const known =
+				crm.state.outbox.some((g) => g.code === code) ||
+				crm.state.imported.has(code);
+			if (!known) return errorReply(404, "not_found");
+			if (!crm.state.given.has(code))
+				crm.state.given.set(code, new Date().toISOString());
+			return {
+				status: 200,
+				body: { code, givenAt: crm.state.given.get(code) as string },
+			};
+		},
+		webImportCoupons(req, crm) {
+			const items = (req.body as CrmSchemas["WebCouponImportRequest"])?.items;
+			if (!Array.isArray(items) || !items.length || items.length > 500)
+				return errorReply(400, "invalid_input");
+			const codes = new Set(items.map((i) => i.code.toUpperCase()));
+			if (codes.size !== items.length) return errorReply(400, "invalid_input");
+			const report: CrmSchemas["WebCouponImportReport"] = {
+				inserted: 0,
+				skipped: 0,
+				conflicts: [],
+			};
+			const terms = (i: CrmSchemas["WebCouponImportItem"]) =>
+				JSON.stringify([
+					i.discountKind,
+					i.value,
+					i.minSubtotal ?? 0,
+					i.validFrom,
+					i.validTo,
+				]);
+			for (const item of items) {
+				const code = item.code.toUpperCase();
+				const had = crm.state.imported.get(code);
+				if (!had) {
+					crm.state.imported.set(code, item);
+					report.inserted++;
+				} else if (terms(had) === terms(item)) report.skipped++;
+				else report.conflicts.push(code);
+			}
+			return { status: 200, body: report };
+		},
+	};
+}
 
 async function readBody(req: IncomingMessage): Promise<unknown> {
 	const chunks: Buffer[] = [];
 	for await (const c of req) chunks.push(c as Buffer);
+	// Task 213: a photo upload stays bytes.
+	if (/^image\//.test(req.headers["content-type"] ?? ""))
+		return Buffer.concat(chunks);
 	const text = Buffer.concat(chunks).toString("utf8");
 	if (!text) return undefined;
 	try {
@@ -583,6 +850,12 @@ export async function startFakeCrm(
 			orderViews: new Map(),
 			cancelOutcomes: new Map(),
 			shipping: { carriers: [], fallbackFee: null, estimates: [] },
+			files: new Map(),
+			requests: new Map(),
+			birthdays: new Map(),
+			outbox: [],
+			given: new Map(),
+			imported: new Map(),
 		},
 		script(operation, ...steps) {
 			scripts.set(operation, [...(scripts.get(operation) ?? []), ...steps]);

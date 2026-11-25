@@ -168,9 +168,11 @@ export function createHandler(
 					)) ||
 				["service-requests", "attachments"].includes(resource);
 			if (supportRoute) {
+				const crmClient = api.crmClient();
 				const support = createSupport({
 					dataDir: config.dataDir,
 					authorizeOrder: (ref) => api.authorizedOrder(owner, ref, customerId),
+					...(crmClient ? { crm: { client: crmClient } } : {}),
 				});
 				if (
 					resource === "orders" &&
@@ -226,7 +228,12 @@ export function createHandler(
 									? [`Số dòng sản phẩm: ${created.items.length}`]
 									: []),
 								...(created.message ? [`Nội dung: ${created.message}`] : []),
-								`Xử lý tại ${config.origin}/quan-tri`,
+								// CRM orders: staff answer in the CRM (Yêu cầu về đơn hàng), not the website admin.
+								created.ref.startsWith("HUY-")
+									? "CRM đã hủy đơn ngay (chưa gửi hãng)."
+									: crmClient && !created.ref.startsWith("REQ-")
+										? "Xử lý trong CRM: Yêu cầu về đơn hàng"
+										: `Xử lý tại ${config.origin}/quan-tri`,
 							].join("\n"),
 						);
 					} else throw new CommerceError("METHOD_NOT_ALLOWED", 405);

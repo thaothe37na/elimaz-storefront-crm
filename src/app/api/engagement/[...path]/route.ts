@@ -1,7 +1,8 @@
 import { ZodError, z } from "zod";
 import { getVerifiedCustomer } from "../../../../server/auth/access";
-import { stopBirthday } from "../../../../server/birthday/service";
+import { stopBirthdayAny } from "../../../../server/birthday/service";
 import { readCommerce } from "../../../../server/commerce/read";
+import { commerceMode } from "../../../../server/crm/settings";
 import {
 	demoReviewSummary,
 	demoReviewsEnabled,
@@ -13,7 +14,10 @@ import {
 import { FeedbackError, readFeedback } from "../../../../server/feedback/store";
 import { promoFlags } from "../../../../server/promotions/source";
 import { PayloadTooLarge, readCapped } from "../../../../server/security/body";
-import { clientKey } from "../../../../server/security/client-ip";
+import {
+	clientKey,
+	trustedClientIp,
+} from "../../../../server/security/client-ip";
 import { verifyHuman } from "../../../../server/security/human-check";
 import { rateLimits } from "../../../../server/security/rate-limit";
 export const runtime = "nodejs";
@@ -114,7 +118,7 @@ async function handle(request: Request, path: string[]) {
 	if (resource === "birthday" && method === "POST" && id === "stop") {
 		const body = (await readBody(request)) as { token?: unknown };
 		return json({
-			data: { stopped: stopBirthday(String(body?.token ?? "")) },
+			data: { stopped: await stopBirthdayAny(String(body?.token ?? "")) },
 		});
 	}
 	if (resource === "promotions" && method === "GET" && !id) {
@@ -151,9 +155,8 @@ async function handle(request: Request, path: string[]) {
 		if (!flags.voucher) throw new EngagementError("FEATURE_DISABLED", 409);
 		// Each new code costs up to three Nhanh calls and anyone can call this: limited per client, and much more
 		// strictly once the client has tried several codes that do not exist (guessing codes).
-		const limits = rateLimits(
-				(process.env.COMMERCE_MODE ?? "fixture") === "nhanh",
-			),
+		// Live sources only (Nhanh, or the CRM's webQuote in crm mode); the fixture stays unlimited for tests.
+		const limits = rateLimits(commerceMode() !== "fixture"),
 			client = clientKey(request.headers);
 		if (
 			limits.couponFailures.blocked(client) ||
@@ -172,9 +175,21 @@ async function handle(request: Request, path: string[]) {
 					)
 					.min(1)
 					.max(30),
+				// The buyer's phone once typed (crm mode: birthday codes are tied to it).
+				mobile: z
+					.string()
+					.regex(/^0\d{9}$/)
+					.optional(),
 			})
 			.parse(await readBody(request));
-		const preview = await readCommerce().previewPromotion(body);
+		const preview = await readCommerce()
+			.previewPromotion(body, { clientIp: trustedClientIp(request.headers) })
+			.catch((e: unknown) => {
+				// crm mode: the CRM's wrong-code limit (Task 482) is the shopper's "too many tries", not an outage.
+				if ((e as { code?: string })?.code === "RATE_LIMITED")
+					throw new EngagementError("RATE_LIMITED", 429);
+				throw e;
+			});
 		if (preview.couponError === "NOT_FOUND") limits.couponFailures.take(client);
 		return json({ data: preview });
 	}

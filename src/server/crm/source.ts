@@ -81,6 +81,7 @@ function runtime(settings: CrmSourceSettings, client: CrmClient): Runtime {
 				client: {
 					get: (...a) => holder.client.get(...a),
 					post: (...a) => holder.client.post(...a),
+					postBytes: (...a) => holder.client.postBytes(...a),
 				},
 				store,
 				now: settings.now,

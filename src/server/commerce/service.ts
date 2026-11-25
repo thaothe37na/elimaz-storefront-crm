@@ -25,7 +25,7 @@ import { checkoutPause } from "../admin/store";
 import { bannerImageExists } from "../banners/images";
 import { resolveBanners } from "../banners/rules";
 import { bannerSnapshot } from "../banners/store";
-import { giftOwner, markGiftUsed } from "../birthday/service";
+import { crmGiftHint, giftOwner, markGiftUsed } from "../birthday/service";
 import {
 	campaignCovers,
 	campaignPrograms,
@@ -1904,6 +1904,91 @@ export function createCommerce(config: Config) {
 		});
 		return { options: records.map((r) => r.option), expiresAt };
 	}
+	/**
+	 * The voucher box in crm mode (Task 213): the CRM's word on the code (webQuote, nothing written), never the
+	 * website's own coupon data. A birthday code checked before the buyer's phone is known (the gift link opens the
+	 * checkout) is shown from the gift the website sent (crmGiftHint); the quote with the phone decides.
+	 */
+	async function previewCrm(
+		input: {
+			lines: { variantId: string; quantity: number }[];
+			couponCode: string;
+			mobile?: string;
+		},
+		ctx: { clientIp?: string },
+	): Promise<{
+		coupon?: { code: string; amount: number };
+		couponError?: string;
+		merchandiseTotal: number;
+	}> {
+		const c = crmOnly();
+		const code = input.couponCode.trim().toUpperCase();
+		const lines = input.lines.flatMap((l) => {
+			try {
+				return priced([l], false);
+			} catch (e) {
+				if (e instanceof CommerceError) return [];
+				throw e;
+			}
+		});
+		const local = lines.reduce((n, l) => n + l.lineTotal, 0);
+		const basisLines = lines.flatMap((l) => {
+			const uuid = c.variantUuid(l.variantId);
+			return uuid
+				? [{ variantId: uuid, qty: l.quantity, quotedUnitPrice: l.unitPrice }]
+				: [];
+		});
+		if (!basisLines.length)
+			return { couponError: "NO_ELIGIBLE_ITEMS", merchandiseTotal: local };
+		const basis: CrmQuoteBasis = {
+			lines: basisLines,
+			couponCode: code,
+			shippingFee: 0,
+		};
+		const a = await requestQuote(c.client, basis, {
+			customerPhone: input.mobile,
+			clientIp: ctx.clientIp,
+		});
+		if (a.kind === "rate_limited") throw new CommerceError("RATE_LIMITED", 429);
+		if (a.kind !== "ok") {
+			if (a.kind === "refused") console.error("[crm] preview refused", a.error);
+			return { couponError: "UNAVAILABLE", merchandiseTotal: local };
+		}
+		let m: ReturnType<typeof mapCrmQuote>;
+		try {
+			m = mapCrmQuote(a.quote, basis, toWebsiteVariant);
+		} catch (e) {
+			if (!(e instanceof CrmQuoteMismatch)) throw e;
+			console.error("[crm] preview mismatch", e.reason);
+			return { couponError: "UNAVAILABLE", merchandiseTotal: local };
+		}
+		if (a.quote.coupon?.applied && m.couponDiscount > 0)
+			return {
+				coupon: { code, amount: m.couponDiscount },
+				merchandiseTotal: m.merchandiseTotal,
+			};
+		if (a.quote.coupon?.applied)
+			return {
+				couponError: "NO_ELIGIBLE_ITEMS",
+				merchandiseTotal: m.merchandiseTotal,
+			};
+		const reason = a.quote.coupon?.reason;
+		if (reason === "bound_other" && !input.mobile) {
+			const gift = crmGiftHint(code, config.dataDir, Date.now());
+			const before = m.merchandiseTotal;
+			if (gift)
+				return before >= gift.minOrder
+					? {
+							coupon: { code, amount: Math.min(gift.amount, before) },
+							merchandiseTotal: before,
+						}
+					: { couponError: "MIN_ORDER", merchandiseTotal: before };
+		}
+		return {
+			couponError: couponErrorOf(reason),
+			merchandiseTotal: m.merchandiseTotal,
+		};
+	}
 	async function quoteCrm(
 		owner: string,
 		body: z.infer<typeof quoteInput>,
@@ -2683,10 +2768,16 @@ export function createCommerce(config: Config) {
 				now,
 			).sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt));
 		},
-		async previewPromotion(input: {
-			lines: { variantId: string; quantity: number }[];
-			couponCode: string;
-		}) {
+		async previewPromotion(
+			input: {
+				lines: { variantId: string; quantity: number }[];
+				couponCode: string;
+				/** The buyer's phone when the form has one (crm mode: a birthday code is tied to it). */
+				mobile?: string;
+			},
+			ctx: { clientIp?: string } = {},
+		) {
+			if (crm) return previewCrm(input, ctx);
 			// A voucher check never fails the whole cart: lines that cannot be bought right now (hidden, unknown,
 			// over stock) are left out, as before campaigns; checkout itself still rejects them.
 			const lines = input.lines.flatMap((l) => {
@@ -3324,6 +3415,8 @@ export function createCommerce(config: Config) {
 		 * request for staff ({cancelled: false, requestRef} → "Đã gửi yêu cầu hủy cho shop"). Same idempotencyKey →
 		 * same answer from the CRM.
 		 */
+		/** The CRM client in crm mode (order requests, Task 213), else null. Server only: holds the service key. */
+		crmClient: () => crm?.client ?? null,
 		async cancelOrder(
 			owner: string,
 			ref: string,

@@ -116,6 +116,13 @@ CREATE INDEX IF NOT EXISTS gifts_valid ON gifts(valid_to);`);
 		},
 		kv,
 		setKv,
+		/** kv rows whose key starts with prefix (CRM queues, Task 213). */
+		kvPrefix: (prefix: string) =>
+			db
+				.prepare(
+					"SELECT key,value FROM kv WHERE substr(key,1,length(?))=? ORDER BY key",
+				)
+				.all(prefix, prefix) as { key: string; value: string }[],
 		get,
 		/** First answer wins: a saved birthday never changes, a "no thanks" can later become a birthday. */
 		save(row: {

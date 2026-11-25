@@ -438,7 +438,14 @@ export function Checkout({
 			const response = await fetch("/api/engagement/promotions/preview", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ couponCode: code, lines: cart }),
+				// The buyer's phone once typed: a birthday code is checked against it (CRM, Task 213).
+				body: JSON.stringify({
+					couponCode: code,
+					lines: cart,
+					...(/^0\d{9}$/.test(recipient.mobile)
+						? { mobile: recipient.mobile }
+						: {}),
+				}),
 			});
 			const body = (await response.json().catch(() => null)) as {
 				data?: { coupon?: { amount: number }; couponError?: string };
@@ -455,7 +462,12 @@ export function Checkout({
 			if (failure || !body?.data?.coupon) {
 				setCouponError(couponMessage(failure || "NOT_FOUND"));
 				// A gift link whose code is spent or over stops being offered.
-				if (code === readGiftCode() && failure !== "UNAVAILABLE")
+				// Another phone typed: the gift link stays (the right phone may still be typed).
+				if (
+					code === readGiftCode() &&
+					failure !== "UNAVAILABLE" &&
+					failure !== "OTHER_PHONE"
+				)
 					dropGiftCode();
 				return;
 			}

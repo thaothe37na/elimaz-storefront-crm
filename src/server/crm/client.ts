@@ -38,6 +38,13 @@ export type CrmClient = {
 		body: unknown,
 		opts?: CrmPostOptions,
 	): Promise<CrmResult<T>>;
+	/** POST raw bytes (webUploadRequestFile, Task 213): the body is the file, Content-Type its media type. */
+	postBytes<T>(
+		path: string,
+		bytes: Uint8Array<ArrayBuffer>,
+		contentType: string,
+		opts?: CrmPostOptions,
+	): Promise<CrmResult<T>>;
 };
 
 // Only web paths, already percent-encoded by the caller: no "..", no scheme or host, no query (use `query`).
@@ -79,7 +86,7 @@ export function createCrmClient(o: CrmClientOptions): CrmClient {
 		method: "GET" | "POST",
 		target: URL,
 		headers: Record<string, string>,
-		body?: string,
+		body?: string | Uint8Array<ArrayBuffer>,
 	): Promise<CrmResult<T>> {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -161,22 +168,38 @@ export function createCrmClient(o: CrmClientOptions): CrmClient {
 		},
 		async post<T>(path: string, body: unknown, opts: CrmPostOptions = {}) {
 			const target = url(path);
-			const headers: Record<string, string> = {
-				"Content-Type": "application/json",
-			};
-			if (opts.idempotencyKey !== undefined) {
-				if (!IDEMPOTENCY_KEY.test(opts.idempotencyKey))
-					throw new Error(
-						"CRM client: Idempotency-Key must match ^[A-Za-z0-9_-]{1,128}$",
-					);
-				headers["Idempotency-Key"] = opts.idempotencyKey;
-			}
-			if (opts.attempt !== undefined) {
-				if (!Number.isInteger(opts.attempt) || opts.attempt < 1)
-					throw new Error("CRM client: attempt must be a positive integer");
-				headers["X-Attempt"] = String(opts.attempt);
-			}
+			const headers = writeHeaders("application/json", opts);
 			return send<T>("POST", target, headers, JSON.stringify(body));
 		},
+		async postBytes<T>(
+			path: string,
+			bytes: Uint8Array<ArrayBuffer>,
+			contentType: string,
+			opts: CrmPostOptions = {},
+		) {
+			const target = url(path);
+			if (!/^[a-z]+\/[a-z0-9.+-]+$/.test(contentType))
+				throw new Error("CRM client: bad Content-Type");
+			return send<T>("POST", target, writeHeaders(contentType, opts), bytes);
+		},
 	};
+
+	function writeHeaders(contentType: string, opts: CrmPostOptions) {
+		const headers: Record<string, string> = {
+			"Content-Type": contentType,
+		};
+		if (opts.idempotencyKey !== undefined) {
+			if (!IDEMPOTENCY_KEY.test(opts.idempotencyKey))
+				throw new Error(
+					"CRM client: Idempotency-Key must match ^[A-Za-z0-9_-]{1,128}$",
+				);
+			headers["Idempotency-Key"] = opts.idempotencyKey;
+		}
+		if (opts.attempt !== undefined) {
+			if (!Number.isInteger(opts.attempt) || opts.attempt < 1)
+				throw new Error("CRM client: attempt must be a positive integer");
+			headers["X-Attempt"] = String(opts.attempt);
+		}
+		return headers;
+	}
 }
