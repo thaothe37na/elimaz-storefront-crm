@@ -4,6 +4,7 @@
 // motion write style="" attributes, which a nonce cannot cover.
 // CSP_MODE: "report" (default) only reports violations to /api/csp-report, "enforce" blocks them, "off" sends none.
 // Start in report mode after any change to third-party tools, read the staff chat, then switch to enforce.
+import { crmFilesOrigin } from "../crm/files-origin";
 export type CspMode = "enforce" | "report" | "off";
 
 export const cspMode = (
@@ -31,7 +32,11 @@ const META_FORM = "https://www.facebook.com";
 
 export function buildCsp(
 	nonce: string,
-	{ dev = false, reportOnly = false } = {},
+	{
+		dev = false,
+		reportOnly = false,
+		crmFiles = crmFilesOrigin(),
+	}: { dev?: boolean; reportOnly?: boolean; crmFiles?: URL | null } = {},
 ) {
 	const directives: Record<string, string[]> = {
 		"default-src": ["'self'"],
@@ -51,6 +56,8 @@ export function buildCsp(
 			"https://*.nvncdn.com",
 			// The Bộ Công Thương badge in the footer is the ministry's own embed image (19/11/2026).
 			"https://fileserver.online.gov.vn",
+			// COMMERCE_SOURCE=crm (Task 464): the CRM's file server (CRM_FILES_ORIGIN) for banner pictures and photos.
+			...(crmFiles ? [crmFiles.origin] : []),
 			...ANALYTICS,
 		],
 		"font-src": ["'self'", "data:"],

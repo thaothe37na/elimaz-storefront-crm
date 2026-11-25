@@ -70,9 +70,11 @@ import {
 	MAX_WEIGHT_GRAMS,
 } from "../crm/shipping";
 import { CrmSourceError, createCrmSource } from "../crm/source";
-import { explainLooks, MAX_HOME_LOOKS } from "../looks/rules";
+import { explainLooks, type Look, MAX_HOME_LOOKS } from "../looks/rules";
 import { lookSnapshot } from "../looks/store";
-import { watchLooks } from "../looks/watch";
+import { LOOK_FIX_CRM, watchLooks } from "../looks/watch";
+import { lookKey, lookKeyOf, lookSlug } from "../../features/looks/look-link";
+import { explainCrmLooks } from "../crm/content";
 import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
 import { type NhanhSettings, readNhanhSettings } from "../nhanh/config";
 import { httpsUrl } from "../nhanh/mapping";
@@ -105,6 +107,14 @@ import {
 import { searchMatcher } from "./search";
 import type { CommerceSource } from "./source";
 
+/** decodeURIComponent that keeps a malformed link part as it is instead of throwing. */
+const safeDecode = (part: string) => {
+	try {
+		return decodeURIComponent(part);
+	} catch {
+		return part;
+	}
+};
 export class CommerceError extends Error {
 	constructor(
 		public code: string,
@@ -883,6 +893,14 @@ export function createCommerce(config: Config) {
 		if (!crmCampaigns) return campaignSnapshot(config.dataDir);
 		if (config.crmBackground !== false) void crmCampaigns.tick();
 		return crmCampaigns.snapshot();
+	}
+	// Home banners and looks (Task 464): in crm mode local copies of the CRM's lists (crm/content.ts), else the website's
+	// own (admin). Reads start a refresh in the background when one is due; the copy answers meanwhile.
+	const crmContentCopy = crmLive?.content ?? null;
+	function contentNow() {
+		if (crmContentCopy && config.crmBackground !== false)
+			void crmContentCopy.tick();
+		return crmContentCopy;
 	}
 	const flagsNow = (): PromoFlags =>
 		crmCampaigns ? { ...promoFlags(), campaigns: true } : promoFlags();
@@ -2697,13 +2715,18 @@ export function createCommerce(config: Config) {
 					),
 		product,
 		campaignCatalog,
-		/** Home banners set in the admin, resolved against these products; null until staff first save a list. */
+		/** Home banners (set in the admin, or the CRM's in crm mode), resolved against these products; null until there is
+		 * a list (staff never saved one, or no answer from the CRM yet). */
 		homeBanners(
 			products: PublicProduct[],
 			categories: Category[],
 			now = Date.now(),
 		) {
-			const { banners } = bannerSnapshot(config.dataDir);
+			const content = contentNow();
+			const fromCrm = content ? content.banners() : null;
+			const banners = content
+				? (fromCrm?.banners ?? null)
+				: bannerSnapshot(config.dataDir).banners;
 			if (!banners) return null;
 			// The flash sale block under the banner shows the running campaign's pieces (its first 30 variants, as
 			// HomeFlash asks for): the banner picks other models first.
@@ -2722,31 +2745,83 @@ export function createCommerce(config: Config) {
 				products,
 				categories,
 				avoid,
-				hasImage: (id) => bannerImageExists(config.dataDir, id),
-				// Banners stay the website's own until Task 464 (banners from the CRM), with the campaigns they name.
-				campaigns: promoFlags().campaigns
-					? campaignSnapshot(config.dataDir)
+				...(fromCrm
+					? { hasImage: fromCrm.hasImage, imageUrl: fromCrm.imageUrl }
+					: { hasImage: (id) => bannerImageExists(config.dataDir, id) }),
+				// The campaigns a banner names: the CRM's copy in crm mode (always on there, Task 463), else the website's.
+				campaigns: flagsNow().campaigns
+					? campaignsNow()
 					: { revision: 0, campaigns: [] },
 				now,
 			});
 		},
-		/** "Hôm nay mặc gì?" looks set in the admin, resolved against these products; null until staff first save. */
+		/** "Hôm nay mặc gì?" looks (set in the admin, or the CRM's in crm mode), resolved against these products; null
+		 * until there is a list. */
 		homeLooks(
 			products: PublicProduct[],
 			categories: Category[],
 			now = Date.now(),
 		) {
+			const productName = (id: string) => {
+				const p = products.find((x) => x.id === id);
+				return p ? [p.code, p.name].filter(Boolean).join(" · ") : undefined;
+			};
+			const content = contentNow();
+			if (content) {
+				const copy = content.homeLooks();
+				if (!copy) return null;
+				const explained = explainCrmLooks(copy.looks, {
+					products,
+					categories,
+					now,
+				});
+				// Home looks the CRM hides (a piece not on sale, sold out, photo gone) and the ones the website's catalogue
+				// copy cannot show yet are told to the Sale group as before (owner 09/11); staff fix them in the CRM.
+				const crmNames = new Map(
+					copy.hidden.flatMap((h) =>
+						h.productId && h.productName
+							? [[h.productId, h.productName] as const]
+							: [],
+					),
+				);
+				watchLooks(
+					[...copy.looks, ...copy.hidden],
+					[...copy.hidden, ...explained],
+					(id) => productName(id) ?? crmNames.get(id),
+					LOOK_FIX_CRM,
+				);
+				return explained.flatMap((e) => e.shown ?? []).slice(0, MAX_HOME_LOOKS);
+			}
 			const { looks: all } = lookSnapshot(config.dataDir);
 			if (!all) return null;
 			// Only the looks switched on for the home (at most MAX_HOME_LOOKS); the rest live by their link (owner 13/11).
 			const looks = all.filter((l) => l.enabled);
 			const explained = explainLooks(looks, { products, categories, now });
 			// A look staff turned on that the page has to hide is told to the Sale group (owner 09/11).
-			watchLooks(looks, explained, (id) => {
-				const p = products.find((x) => x.id === id);
-				return p ? [p.code, p.name].filter(Boolean).join(" · ") : undefined;
-			});
+			watchLooks(looks, explained, productName);
 			return explained.flatMap((e) => e.shown ?? []).slice(0, MAX_HOME_LOOKS);
+		},
+		/**
+		 * The saved look a /bo-phoi/<name>-<key> link names (on the home or not), or undefined: the website's list, or in
+		 * crm mode the CRM's (copy, else webLook). Two looks sharing the key (unlikely): the full name part decides. The
+		 * CRM not answering for a look not in the copy → CommerceError CRM_UNAVAILABLE.
+		 */
+		async lookByLink(slug: string): Promise<Look | undefined> {
+			const key = lookKeyOf(encodeURIComponent(safeDecode(slug)));
+			if (!key) return undefined;
+			const content = contentNow();
+			let same: Look[];
+			if (content) {
+				try {
+					same = await content.lookByKey(key);
+				} catch {
+					throw new CommerceError("CRM_UNAVAILABLE", 503);
+				}
+			} else
+				same = (lookSnapshot(config.dataDir).looks ?? []).filter(
+					(l) => lookKey(l.id) === key,
+				);
+			return same.find((l) => lookSlug(l) === safeDecode(slug)) ?? same[0];
 		},
 		/** One saved look as its own page shows it (on the home or not), or why it cannot show now. */
 		lookById(
@@ -2755,6 +2830,16 @@ export function createCommerce(config: Config) {
 			categories: Category[],
 			now = Date.now(),
 		) {
+			const content = contentNow();
+			if (content) {
+				const look = content.lookById(id);
+				if (!look) return null;
+				return explainCrmLooks(
+					[look],
+					{ products, categories, now },
+					{ ignoreEnabled: true },
+				)[0];
+			}
 			const look = lookSnapshot(config.dataDir).looks?.find((l) => l.id === id);
 			if (!look) return null;
 			return explainLooks(

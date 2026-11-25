@@ -85,6 +85,17 @@ export type FakeCrm = {
 		 * (ETag), webCampaign finds one by link key (draft → 404), webQuote applies the running ones like the CRM
 		 * (scope, lowest price, tie → smaller id, allowCoupon). `status` is what the CRM computed; tests set it. */
 		webCampaigns: CrmSchemas["WebCampaignPublic"][];
+		/** Task 464: home banners as the CRM keeps them. webHomeBanners lists the switched-on ones inside their hours
+		 * (the CRM's other hiding rules are the tests' business: leave such a banner out or switch it off). */
+		webBanners: (CrmSchemas["WebHomeBanner"] & { enabled: boolean })[];
+		/** Task 464: looks as the CRM keeps them. `hidden` = why the CRM hides it now (product-missing, sold-out,
+		 * photo-missing; set by tests). webHomeLooks home=true: on-home looks shown (≤ 6, in order) and on-home looks
+		 * hidden for a watched reason; home=false: every look shown by its link; webLook: one of those by link key. */
+		webLooks: (CrmSchemas["WebLook"] & {
+			hidden?: CrmSchemas["LookHidden"];
+			productName?: string;
+			hiddenProductId?: string;
+		})[];
 		/** Coupons by upper-case code: an amount off the lines without a campaign, or a refusal reason. */
 		coupons: Map<
 			string,
@@ -232,6 +243,30 @@ const withEtag = (req: FakeRequest, body: unknown): FakeReply => {
 		return { status: 304, headers: { ETag: etag } };
 	return { status: 200, body, headers: { ETag: etag } };
 };
+
+/** webHomeLooks as the CRM builds it (content.LookStatuses): times and the test-set `hidden` reason decide. */
+function fakeLookList(crm: FakeCrm, home: boolean): CrmSchemas["WebLookList"] {
+	const now = Date.now();
+	const out: CrmSchemas["WebLookList"] = { items: [], hidden: [] };
+	for (const { hidden, productName, hiddenProductId, ...l } of crm.state
+		.webLooks) {
+		if (home && !l.onHome) continue;
+		const timed =
+			(!l.startsAt || Date.parse(l.startsAt) <= now) &&
+			(!l.endsAt || now < Date.parse(l.endsAt));
+		if (timed && !hidden) {
+			if (!home || out.items.length < 6) out.items.push(l);
+		} else if (home && timed && hidden)
+			out.hidden.push({
+				id: l.id,
+				name: l.name,
+				reason: hidden,
+				...(hiddenProductId ? { productId: hiddenProductId } : {}),
+				...(productName ? { productName } : {}),
+			});
+	}
+	return out;
+}
 
 /** The running campaign the CRM applies to one variant (promotion.ActiveForVariants): scope covers the product or
  * its category, 0 < round(list × (100 − %) / 100) < list, lowest price, tie → smaller id. */
@@ -435,6 +470,28 @@ const defaults: Record<string, FakeHandler> = {
 			(x) => x.linkKey === req.params.linkKey && x.status !== "draft",
 		);
 		return c ? { status: 200, body: c } : errorReply(404, "not_found");
+	},
+	webHomeBanners(req, crm) {
+		const now = Date.now();
+		const body: CrmSchemas["WebHomeBannerList"] = {
+			items: crm.state.webBanners
+				.filter(
+					(b) =>
+						b.enabled &&
+						(!b.startsAt || Date.parse(b.startsAt) <= now) &&
+						(!b.endsAt || now < Date.parse(b.endsAt)),
+				)
+				.map(({ enabled: _e, ...b }) => b),
+		};
+		return withEtag(req, body);
+	},
+	webHomeLooks(req, crm) {
+		return withEtag(req, fakeLookList(crm, req.query.home === "true"));
+	},
+	webLook(req, crm) {
+		const key = req.params.linkKey.toLowerCase();
+		const l = fakeLookList(crm, false).items.find((x) => x.linkKey === key);
+		return l ? { status: 200, body: l } : errorReply(404, "not_found");
 	},
 	webCatalogTaxonomy(req, crm) {
 		return withEtag(req, crm.state.taxonomy);
@@ -908,6 +965,8 @@ export async function startFakeCrm(
 			priceOrders: false,
 			campaigns: new Map(),
 			webCampaigns: [],
+			webBanners: [],
+			webLooks: [],
 			coupons: new Map(),
 			orderChanges: [],
 			orderViews: new Map(),

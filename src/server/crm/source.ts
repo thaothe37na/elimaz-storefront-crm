@@ -3,7 +3,8 @@
 // createOrder/findOrder here stay unused). Shipping (Task 214) goes through crm/shipping.ts: the service asks
 // `crm.shipping` for fees (the Nhanh-shaped shippingChoices is not used in crm mode); carriers and delivery days come
 // from the CRM. Coupons go through the CRM quote (Task 213); discount campaigns are a local copy of webCampaigns
-// (Task 463, crm/campaigns.ts) priced by the commerce service; flash sale comes in Task 217.
+// (Task 463, crm/campaigns.ts) priced by the commerce service; home banners and looks are local copies too (Task 464,
+// crm/content.ts); flash sale comes in Task 217.
 // Nothing here calls Nhanh.
 import type { CommerceSource } from "../commerce/source";
 import type { LocationRow } from "../nhanh/store";
@@ -11,6 +12,7 @@ import type { PromotionSource } from "../promotions/source";
 import { type CrmCampaigns, createCrmCampaigns } from "./campaigns";
 import { type CatalogSync, createCatalogSync, STATE } from "./catalog-sync";
 import type { CrmClient, CrmSchemas } from "./client";
+import { type CrmContent, createCrmContent } from "./content";
 import {
 	AVAILABLE_UNITS,
 	CRM_VARIANT_PREFIX,
@@ -52,6 +54,7 @@ type Runtime = {
 	client: CrmClient;
 	sync: CatalogSync;
 	campaigns: CrmCampaigns;
+	content: CrmContent;
 	timer?: NodeJS.Timeout;
 	catalog?: {
 		revision: string;
@@ -95,6 +98,11 @@ function runtime(settings: CrmSourceSettings, client: CrmClient): Runtime {
 				store,
 				now: settings.now,
 			}),
+			content: createCrmContent({
+				client: { get: (...a) => holder.client.get(...a) },
+				store,
+				now: settings.now,
+			}),
 			availability: new Map(),
 			shipping: createCrmShipping(() => holder.client, settings.now),
 		};
@@ -103,14 +111,16 @@ function runtime(settings: CrmSourceSettings, client: CrmClient): Runtime {
 	}
 	r.client = client;
 	if (settings.background !== false && !r.timer) {
-		const { sync, campaigns } = r;
+		const { sync, campaigns, content } = r;
 		r.timer = setInterval(() => {
 			void sync.tick();
 			void campaigns.tick();
+			void content.tick();
 		}, 15_000);
 		r.timer.unref();
 		void sync.tick();
 		void campaigns.tick();
+		void content.tick();
 	}
 	return r;
 }
@@ -131,6 +141,8 @@ export function createCrmSource(
 	sync: CatalogSync;
 	/** Discount campaigns: local copy of webCampaigns (Task 463). */
 	campaigns: CrmCampaigns;
+	/** Home banners and looks: local copies of webHomeBanners and webHomeLooks (Task 464). */
+	content: CrmContent;
 	/** For orders (Task 212) and shipping (Task 214): the CRM client and copy of this data folder, address codes,
 	 * CRM variant ids, CRM shipping (fees, carriers). */
 	crm: {
@@ -303,6 +315,7 @@ export function createCrmSource(
 		sourceName: "crm",
 		sync: rt.sync,
 		campaigns: rt.campaigns,
+		content: rt.content,
 		crm: {
 			get client() {
 				return rt.client;

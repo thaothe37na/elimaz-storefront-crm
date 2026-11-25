@@ -46,7 +46,12 @@ const httpsUrl = (url: string) => {
 };
 /** The widest https rendition of a photo (WebP preferred at equal width); next/image resizes it for each screen. */
 function photoUrl(image: WebImage): string | null {
-	const best = image.variants
+	return bestPhotoUrl(image.variants);
+}
+/** The same choice for any list of renditions (a look's photo, Task 464): equal to the product gallery's URL of that
+ * file, so a look photo is found among its pieces' photos. */
+export function bestPhotoUrl(variants: WebImage["variants"]): string | null {
+	const best = variants
 		.filter((v) => httpsUrl(v.url) && v.width > 0)
 		.sort(
 			(a, b) =>

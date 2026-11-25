@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { notFound, redirect } from "next/navigation";
 import { HomeLooks } from "../../../components/HomeLooks";
 import { Crumbs } from "../../../components/lab/Crumbs";
@@ -6,27 +5,12 @@ import { StateBlock } from "../../../components/lab/StateBlock";
 import Link from "../../../components/SmartLink";
 import { support } from "../../../features/content/config";
 import { siteConfig } from "../../../server/site/config";
-import {
-	lookKey,
-	lookKeyOf,
-	lookPath,
-	lookSlug,
-} from "../../../features/looks/look-link";
+import { lookPath, lookSlug } from "../../../features/looks/look-link";
 import { catalogAll, readCommerce } from "../../../server/commerce/read";
-import { lookSnapshot } from "../../../server/looks/store";
 export const dynamic = "force-dynamic";
 
-/** The look a link names (the id part) among the looks staff saved, or undefined. */
-function findLook(slug: string) {
-	const key = lookKeyOf(slug);
-	if (!key) return undefined;
-	const dataDir = resolve(process.env.FIXTURE_DATA_DIR ?? ".fixture-data");
-	const same = (lookSnapshot(dataDir).looks ?? []).filter(
-		(l) => lookKey(l.id) === key,
-	);
-	// Two looks sharing the first 8 hex is unlikely (random ids), but then the full name part decides.
-	return same.find((l) => lookSlug(l) === decodeURIComponent(slug)) ?? same[0];
-}
+/** The look a link names (the id part) among the looks staff saved (the website's, or the CRM's in crm mode). */
+const findLook = (slug: string) => readCommerce().lookByLink(slug);
 
 /**
  * One look's own page (owner 13/11): the same block as on the home — photo, pieces with sizes, the whole look's price,
@@ -40,7 +24,7 @@ export default async function Page({
 	params: Promise<{ slug: string }>;
 }) {
 	const { slug } = await params;
-	const saved = findLook(slug);
+	const saved = await findLook(slug);
 	if (!saved) notFound();
 	if (decodeURIComponent(slug) !== lookSlug(saved)) redirect(lookPath(saved));
 	const api = readCommerce();
@@ -90,7 +74,7 @@ export async function generateMetadata({
 }: {
 	params: Promise<{ slug: string }>;
 }) {
-	const look = findLook((await params).slug);
+	const look = await findLook((await params).slug);
 	if (!look) return { title: "Bộ phối" };
 	const title = look.title || `Bộ phối ${look.name.toLowerCase()}`;
 	const description =

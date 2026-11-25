@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { deviceSizes, imageSizes } from "./src/server/media/photo-sizes";
 import { BASELINE_CSP } from "./src/server/security/csp";
+import { crmFilesOrigin } from "./src/server/crm/files-origin";
 
 // Baseline security headers for every route; HSTS only when served over HTTPS (Caddy in production).
 const https = (process.env.APP_ORIGIN ?? "").startsWith("https://");
@@ -13,6 +14,8 @@ const securityHeaders = [
 	{ key: "Content-Security-Policy", value: BASELINE_CSP },
 	...(https ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
 ];
+// COMMERCE_SOURCE=crm (Task 464): photos and banner pictures come from the CRM's file server (set at build time).
+const crmFiles = crmFilesOrigin();
 const config: NextConfig = {
 	// Self-contained server (only traced dependencies): a small Docker image built on GitHub Actions.
 	output: "standalone",
@@ -38,6 +41,16 @@ const config: NextConfig = {
 		remotePatterns: [
 			{ protocol: "https", hostname: "pos.nvncdn.com" },
 			{ protocol: "https", hostname: "**.nvncdn.com" },
+			...(crmFiles
+				? [
+						{
+							protocol: "https" as const,
+							hostname: crmFiles.hostname,
+							...(crmFiles.port ? { port: crmFiles.port } : {}),
+							pathname: "/**",
+						},
+					]
+				: []),
 		],
 	},
 	// "Bộ sưu tập" and the label shelves were removed (owner 28/10): old links land on the product list, not a 404.

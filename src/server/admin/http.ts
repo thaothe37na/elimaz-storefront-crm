@@ -106,8 +106,8 @@ type Config = {
 	homeProducts?: () => PublicProduct[];
 	/** Carriers the CRM uses, for "Hãng giao hàng trên web" (owner 11/11). */
 	carrierCatalog?: () => CarrierRow[] | Promise<CarrierRow[]>;
-	/** COMMERCE_SOURCE (Task 214): "crm" → carriers are read from the CRM and saving them here is refused; campaign
-	 * writes answer 410 moved_to_crm (Task 463, QĐ41). */
+	/** COMMERCE_SOURCE (Task 214): "crm" → carriers are read from the CRM and saving them here is refused; campaign,
+	 * banner and look writes answer 410 moved_to_crm (Tasks 463, 464, QĐ41). */
 	commerceSource?: string;
 	/** Cloudflare Access signing keys; tests pass their own. */
 	accessCerts?: CertsFetcher;
@@ -587,6 +587,18 @@ export function createAdminHandler(config: Config) {
 					return fail(code, (e as { status?: number }).status ?? 400);
 				}
 			}
+			// QĐ41 (Task 464): with COMMERCE_SOURCE=crm home banners and looks are made in the CRM; a save (or an upload,
+			// or a preview of a list that would never be saved) here would never reach a shopper, so every write is refused
+			// before its body is read. Reads stay as before.
+			if (
+				config.commerceSource === "crm" &&
+				request.method !== "GET" &&
+				(route === "banners" ||
+					route.startsWith("banners/") ||
+					route === "looks" ||
+					route.startsWith("looks/"))
+			)
+				return fail("moved_to_crm", 410);
 			// Home banners (owner 28/10): staff choose what the home banner shows; products and prices come from live
 			// data when the page renders, so the preview here runs the same resolver.
 			if (route === "banners" && request.method === "GET") {
