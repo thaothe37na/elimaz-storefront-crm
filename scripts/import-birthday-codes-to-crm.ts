@@ -2,11 +2,13 @@
 // --dry-run checks the file and prints the batches without sending anything; --apply sends them. Safe to run again:
 // codes the CRM already has with the same terms are skipped, other terms are reported as conflicts (never changed);
 // a busy batch is resent with the same Idempotency-Key, and a new run uses new keys so its counts are fresh. CRM_SERVICE_KEY is read from the environment and never printed.
+// boundPhone (CRM Task 491): the code then works only for orders to that phone; a code the CRM already has with
+// another phone (or none) is a conflict. Phones are never printed (conflicts list codes only).
 //
 //   CRM_API_URL=… CRM_SERVICE_KEY=… node scripts/import-birthday-codes-to-crm.ts --dry-run|--apply birthday-codes.json
 //
 // Self-contained (node built-ins only) so Node runs it as is.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -21,6 +23,8 @@ export type ImportItem = {
 	givenAt?: string;
 	used?: boolean;
 	batchName?: string;
+	/** The phone the code was given to (required: see checkItems). */
+	boundPhone: string;
 };
 export type ImportReport = {
 	batches: number;
@@ -39,6 +43,8 @@ export type PostImport = (
 >;
 
 const CODE = /^[A-Za-z0-9-]{3,32}$/;
+/** As the CRM's customer.NormalizePhone: 0, 84 or +84, then 9 or 10 digits not starting with 0. */
+const PHONE = /^(?:\+84|84|0)[1-9]\d{8,9}$/;
 const okDate = (s: unknown) =>
 	typeof s === "string" && !Number.isNaN(Date.parse(s));
 const money = (n: unknown) =>
@@ -70,6 +76,13 @@ export function checkItems(raw: unknown): ImportItem[] {
 		if (it.givenAt !== undefined && !okDate(it.givenAt)) throw bad("givenAt");
 		if (it.batchName !== undefined && String(it.batchName).length > 120)
 			throw bad("batchName");
+		// Every birthday code was given to one phone: without it the code would work for anyone at the CRM (and a
+		// later import with the phone could not fix it: other terms are a conflict).
+		if (
+			typeof it.boundPhone !== "string" ||
+			!PHONE.test(it.boundPhone.replace(/[\s.-]/g, ""))
+		)
+			throw bad("boundPhone");
 	});
 	return items as ImportItem[];
 }
@@ -88,7 +101,8 @@ export async function importBirthdayCodes(
 ): Promise<ImportReport> {
 	const size = options.batchSize ?? 500;
 	const log = options.log ?? (() => {});
-	const runId = options.runId ?? `${Date.now().toString(36)}-${process.pid}`;
+	// Random: the key is a hash of the batch (phones included), so it must not be guessable from the batch alone.
+	const runId = options.runId ?? randomUUID();
 	const sleep =
 		options.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
 	const report: ImportReport = {

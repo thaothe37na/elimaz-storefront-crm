@@ -137,6 +137,10 @@ type GiftState = {
 	zalo: string | null;
 	mail: string | null;
 	given: boolean;
+	/** Failed rounds the CRM has counted (webBirthdayGiftFailed answered). */
+	failures?: number;
+	/** A failed round not yet counted by the CRM: resent with the same key until it answers. */
+	failPending?: boolean;
 };
 
 /** What the voucher box may show for a CRM birthday code before the buyer's phone is known (sent by this website). */
@@ -158,17 +162,31 @@ export type CrmGiftRun = {
 	given: number;
 	sent: { zalo: number; mail: number };
 	failed: string[];
+	/** Gifts no channel reached, reported to the CRM (webBirthdayGiftFailed) in this run. */
+	reportedFailed?: number;
 };
+
+/** Outbox page size, pages read per run, and gifts tried per run (the run holds the 10-minute "gifts" lock). */
+export const OUTBOX_PAGE = 200;
+export const OUTBOX_MAX_PAGES = 10;
+export const GIFTS_PER_RUN = 500;
 
 const errText = (e: unknown) =>
 	(e instanceof Error ? e.message : String(e)).slice(0, 80);
 /** "+84912345678" → "0912345678" (the senders and the gift text use the local form). */
 const localPhone = (p: string) => p.replace(/^\+84(?=\d{9}$)/, "0");
 
+/** "Not sent yet" for a channel that failed or had no sender: a new round (after a counted failure) tries again. */
+const retryable = (v: string | null) =>
+	v !== null && (v === "off" || v.startsWith("failed:"));
+
 /**
- * Sends the CRM's gifts (outbox): each wanted channel once (sent, off or failed is remembered per code, so a crash
- * or a lost "given" never sends twice), then marks the code given at the CRM when at least one channel reached the
- * customer. A gift no channel reached stays in the CRM's "Cần nhắn" list for staff.
+ * Sends the CRM's gifts (outbox, read page by page with its cursor): each wanted channel once per round (sent, off or
+ * failed is remembered per code, so a crash or a lost "given" never sends twice), then marks the code given at the
+ * CRM when at least one channel reached the customer. A gift no channel reached is reported once per round
+ * (webBirthdayGiftFailed, one key per code and round): the CRM takes it out of the outbox for a while, so it never
+ * holds back newer gifts, and brings it back for another round (or, after its last round, leaves it to staff in
+ * "Cần nhắn"). A send cut off half way ("sending") is neither resent, marked given nor reported.
  */
 export async function sendCrmGifts(deps: {
 	client: CrmClient;
@@ -183,22 +201,64 @@ export async function sendCrmGifts(deps: {
 		given: 0,
 		sent: { zalo: 0, mail: 0 },
 		failed: [],
+		reportedFailed: 0,
 	};
 	const push = await pushBirthdays(client, store);
 	run.failed.push(...push.refused);
-	const res = await client.get<CrmSchemas["WebBirthdayOutbox"]>(
-		"/api/v1/web/birthdays/outbox",
-		// The CRM lists the oldest gifts not given yet; ones no channel reached stay there, so read the most it allows.
-		{ limit: "500" },
-	);
-	if (!res.ok || !Array.isArray(res.data?.items)) {
-		run.failed.push(
-			`OUTBOX ${res.ok ? "empty" : res.kind === "unreachable" ? res.cause : res.error}`,
+	const seen = new Set<string>();
+	let tried = 0;
+	let cursor: string | undefined;
+	for (let page = 0; ; page++) {
+		if (page >= OUTBOX_MAX_PAGES) {
+			// The rest waits for the next run (the CRM keeps them; given and reported gifts have left the list).
+			run.failed.push("OUTBOX more next run");
+			break;
+		}
+		const res = await client.get<CrmSchemas["WebBirthdayOutbox"]>(
+			"/api/v1/web/birthdays/outbox",
+			{ limit: String(OUTBOX_PAGE), ...(cursor ? { cursor } : {}) },
 		);
-		return run;
+		if (!res.ok || !Array.isArray(res.data?.items)) {
+			run.failed.push(
+				`OUTBOX ${res.ok ? "empty" : res.kind === "unreachable" ? res.cause : res.error}`,
+			);
+			break;
+		}
+		let full = false;
+		for (const item of res.data.items) {
+			if (tried >= GIFTS_PER_RUN) {
+				full = true;
+				break;
+			}
+			const code = String(item.code ?? "").toUpperCase();
+			if (seen.has(code)) continue;
+			seen.add(code);
+			if (await giftOne(item, code)) tried++;
+		}
+		if (full) {
+			run.failed.push("OUTBOX more next run");
+			break;
+		}
+		const next = res.data.nextCursor;
+		if (!next || next === cursor || !res.data.items.length) break;
+		cursor = next;
 	}
-	for (const item of res.data.items) {
-		const code = String(item.code ?? "").toUpperCase();
+	// Old hints go once their code has lapsed.
+	for (const { key, value } of store.kvPrefix(GIFT_PREFIX)) {
+		try {
+			if ((JSON.parse(value) as GiftState).validTo <= deps.now - 86_400_000)
+				store.setKv(key, null);
+		} catch {
+			store.setKv(key, null);
+		}
+	}
+	return run;
+
+	/** One outbox gift; true when a message was tried (counts toward GIFTS_PER_RUN). */
+	async function giftOne(
+		item: CrmSchemas["WebBirthdayOutboxItem"],
+		code: string,
+	): Promise<boolean> {
 		const from = Date.parse(item.validFrom);
 		const to = Date.parse(item.validTo);
 		if (
@@ -209,47 +269,35 @@ export async function sendCrmGifts(deps: {
 			!Number.isSafeInteger(item.minOrder)
 		) {
 			run.failed.push("OUTBOX bad item");
-			continue;
+			return false;
 		}
-		if (to <= deps.now) continue;
+		if (to <= deps.now) return false;
 		run.due++;
 		const key = GIFT_PREFIX + code;
+		const fresh = (): GiftState => ({
+			amount: item.amount,
+			minOrder: item.minOrder,
+			validTo: to,
+			zalo: null,
+			mail: null,
+			given: false,
+		});
 		let state: GiftState;
 		try {
-			state = JSON.parse(store.kv(key) ?? "null") ?? {
-				amount: item.amount,
-				minOrder: item.minOrder,
-				validTo: to,
-				zalo: null,
-				mail: null,
-				given: false,
-			};
+			state = JSON.parse(store.kv(key) ?? "null") ?? fresh();
 		} catch {
-			state = {
-				amount: item.amount,
-				minOrder: item.minOrder,
-				validTo: to,
-				zalo: null,
-				mail: null,
-				given: false,
-			};
+			state = fresh();
 		}
 		const save = () => store.setKv(key, JSON.stringify(state));
 		save();
-		const phone = localPhone(item.phone);
-		const gift = {
-			name: item.fullName,
-			phone,
-			email: item.email ?? null,
-			code,
-			amount: item.amount,
-			minOrder: item.minOrder,
-			validFrom: vnDay(from),
-			// validTo is 0:00 Vietnam time after the last day the code works.
-			validTo: vnDay(to - 1),
-			link: `${origin}/?qua=${encodeURIComponent(code)}`,
-			stopLink: `${origin}/huy-nhan-tin?qua=${encodeURIComponent(item.stopToken)}`,
-		};
+		if (state.failPending) {
+			// The last round's report got no answer: same key again (the CRM counts it once).
+			const report = await reportFailed(state);
+			// Counted just now → the CRM takes the gift out until retryAt. A stored answer (counted before, the
+			// answer lost) with the gift listed again → it is back for its next round: go on.
+			if (!report || report.answer.given || !report.replayed) return false;
+		}
+		let attempted = false;
 		for (const channel of ["zalo", "mail"] as const) {
 			if (state[channel] !== null) continue;
 			const wanted = channel === "zalo" ? item.zalo : item.mail && !!item.email;
@@ -260,11 +308,12 @@ export async function sendCrmGifts(deps: {
 				save();
 				continue;
 			}
+			attempted = true;
 			// Marked before sending: a crash or a second run never sends twice (the gift then waits in "Cần nhắn").
 			state[channel] = "sending";
 			save();
 			try {
-				await sender(gift);
+				await sender(giftOf(item, code, from, to));
 				state[channel] = "sent";
 				run.sent[channel]++;
 			} catch (e) {
@@ -273,8 +322,18 @@ export async function sendCrmGifts(deps: {
 			}
 			save();
 		}
-		if (state.given || (state.zalo !== "sent" && state.mail !== "sent"))
-			continue;
+		const reached = state.zalo === "sent" || state.mail === "sent";
+		// Cut off half way and nothing else reached the customer: may have arrived, so neither given nor reported.
+		if (!reached && (state.zalo === "sending" || state.mail === "sending"))
+			return attempted;
+		if (!reached) {
+			// No channel reached the customer this round: tell the CRM (the gift then leaves the outbox for a while).
+			state.failPending = true;
+			save();
+			await reportFailed(state);
+			return attempted;
+		}
+		if (state.given) return attempted;
 		const given = await client.post<CrmSchemas["WebCouponGiven"]>(
 			`/api/v1/web/coupons/${encodeURIComponent(code)}/given`,
 			{},
@@ -288,15 +347,62 @@ export async function sendCrmGifts(deps: {
 			run.failed.push(
 				`GIVEN ${code} ${given.kind === "unreachable" ? given.cause : given.error}`,
 			);
-	}
-	// Old hints go once their code has lapsed.
-	for (const { key, value } of store.kvPrefix(GIFT_PREFIX)) {
-		try {
-			if ((JSON.parse(value) as GiftState).validTo <= deps.now - 86_400_000)
-				store.setKv(key, null);
-		} catch {
-			store.setKv(key, null);
+		return attempted;
+
+		/** webBirthdayGiftFailed for the pending round; on an answer the round is closed and its channels reset. */
+		async function reportFailed(s: GiftState) {
+			const round = (s.failures ?? 0) + 1;
+			const res = await client.post<CrmSchemas["WebBirthdayGiftFailure"]>(
+				`/api/v1/web/birthdays/gifts/${encodeURIComponent(code)}/failed`,
+				{},
+				{ idempotencyKey: sha(`gift-failed:${code}:${round}`) },
+			);
+			if (!res.ok) {
+				run.failed.push(
+					`GIFT_FAILED ${code} ${res.kind === "unreachable" ? res.cause : res.error}`,
+				);
+				// Not a birthday gift at the CRM (anymore): nothing to report.
+				if (res.kind === "final" && res.error === "not_found") {
+					s.failPending = false;
+					save();
+				}
+				return undefined;
+			}
+			const answer = res.data ?? { code, failures: round, given: false };
+			s.failPending = false;
+			// The CRM's count wins (the next round's key follows it).
+			s.failures = Number.isSafeInteger(answer.failures)
+				? Math.max(answer.failures, round)
+				: round;
+			if (answer.given) s.given = true;
+			// The next round (when the CRM brings the gift back) tries the channels that did not reach the customer.
+			else
+				for (const channel of ["zalo", "mail"] as const)
+					if (retryable(s[channel])) s[channel] = null;
+			save();
+			run.reportedFailed = (run.reportedFailed ?? 0) + 1;
+			return { answer, replayed: res.replayed };
 		}
 	}
-	return run;
+
+	function giftOf(
+		item: CrmSchemas["WebBirthdayOutboxItem"],
+		code: string,
+		from: number,
+		to: number,
+	) {
+		return {
+			name: item.fullName,
+			phone: localPhone(item.phone),
+			email: item.email ?? null,
+			code,
+			amount: item.amount,
+			minOrder: item.minOrder,
+			validFrom: vnDay(from),
+			// validTo is 0:00 Vietnam time after the last day the code works.
+			validTo: vnDay(to - 1),
+			link: `${origin}/?qua=${encodeURIComponent(code)}`,
+			stopLink: `${origin}/huy-nhan-tin?qua=${encodeURIComponent(item.stopToken)}`,
+		};
+	}
 }

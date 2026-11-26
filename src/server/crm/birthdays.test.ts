@@ -370,7 +370,7 @@ describe("birthdays through the CRM", () => {
 			expect(sent).toEqual(["SNAB12CD"]);
 		});
 
-		it("no channel reached the customer → not marked given (stays in the CRM's 'Cần nhắn'), not retried", async () => {
+		it("no channel reached the customer → not marked given, reported failed once, not retried while the CRM holds it back", async () => {
 			crm.state.outbox = [gift({ mail: false })];
 			let calls = 0;
 			const deps = {
@@ -387,9 +387,12 @@ describe("birthdays through the CRM", () => {
 			};
 			const run = await sendCrmGifts(deps);
 			expect(run.failed).toEqual(["ZALO SNAB12CD ZNS_DOWN"]);
+			expect(run.reportedFailed).toBe(1);
 			await sendCrmGifts(deps);
 			expect(calls).toBe(1);
 			expect(ops("webMarkCouponGiven")).toHaveLength(0);
+			expect(ops("webBirthdayGiftFailed")).toHaveLength(1);
+			expect(crm.state.giftFailures.get("SNAB12CD")?.failures).toBe(1);
 		});
 
 		it("an outbox the CRM did not answer is reported, nothing sent", async () => {
@@ -533,7 +536,16 @@ describe("still-valid website birthday codes → CRM (scripts)", () => {
 			// Last usable day → the CRM's "stops working at 0:00 Vietnam time the day after".
 			const last = items.find((i) => i.validTo.startsWith("2026-11-25T17"));
 			expect(last).toBeTruthy();
-			expect(JSON.stringify(items)).not.toContain("0900000001");
+			// Task 213b: each code goes bound to the phone it was given to (CRM Task 491); no name leaves.
+			expect(
+				Object.fromEntries(items.map((i) => [i.code, i.boundPhone])),
+			).toEqual({
+				SN0001: "0900000001",
+				SN0002: "0900000002",
+				SN0003: "0900000003",
+				SN0005: "0900000005",
+			});
+			expect(Object.keys(one).sort()).not.toContain("name");
 			expect(checkItems({ items })).toHaveLength(4);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
@@ -546,6 +558,7 @@ describe("still-valid website birthday codes → CRM (scripts)", () => {
 		value: 100_000,
 		validFrom: "2026-11-20T00:00:00+07:00",
 		validTo: "2026-12-01T00:00:00+07:00",
+		boundPhone: `09${String(n).padStart(8, "0")}`,
 	});
 
 	it("dry run sends nothing; apply sends batches of 500 with a stable key; a rerun skips", async () => {

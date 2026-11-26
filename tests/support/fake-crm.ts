@@ -154,6 +154,11 @@ export type FakeCrm = {
 		given: Map<string, string>;
 		/** Task 213: imported codes (webImportCoupons) by upper-case code. */
 		imported: Map<string, CrmSchemas["WebCouponImportItem"]>;
+		/** Task 213b (CRM Task 491): failures the website reported per code (webBirthdayGiftFailed). Rounds 1–2 hide
+		 * the gift from the outbox until retryAt; the 3rd keeps it out (staff's "Cần nhắn"). */
+		giftFailures: Map<string, { failures: number; retryAt?: string }>;
+		/** Task 213b: birthday profiles imported (webImportBirthdays) by phone, with the website's own stop code. */
+		importedBirthdays: Map<string, CrmSchemas["WebBirthdayImportItem"]>;
 		/** Task 465: the shop paused web orders (webIntakeStatus; webCreateOrder refuses a sync order with 503
 		 * web_orders_paused and still takes a queued one, as the CRM does). */
 		webOrdersPaused: boolean;
@@ -945,6 +950,12 @@ function requestHandlers(): Record<string, FakeHandler> {
 	};
 }
 
+/** As the CRM's customer.NormalizePhone: "+84…" for 0/84/+84 then 9–10 digits not starting with 0; else null. */
+function crmPhone(raw: string): string | null {
+	const m = /^(?:\+84|84|0)([1-9]\d{8,9})$/.exec(raw.replace(/[ \t.-]/g, ""));
+	return m ? `+84${m[1]}` : null;
+}
+
 // Task 213: birthdays (Task 468) and website coupons (Task 197) as the CRM answers them.
 function birthdayHandlers(): Record<string, FakeHandler> {
 	return {
@@ -975,18 +986,125 @@ function birthdayHandlers(): Record<string, FakeHandler> {
 			const p = [...crm.state.birthdays.values()].find(
 				(x) => x.stopToken === token,
 			);
+			// Task 491: an imported profile keeps the website's stop code (old links still work).
+			const imported = [...crm.state.importedBirthdays.values()].find(
+				(x) => x.stopToken === token,
+			);
+			if (imported) {
+				imported.stoppedAt ??= new Date().toISOString();
+				return { status: 200, body: { stoppedAt: imported.stoppedAt } };
+			}
 			if (!p) return errorReply(404, "not_found");
 			p.stoppedAt ??= new Date().toISOString();
 			return { status: 200, body: { stoppedAt: p.stoppedAt } };
 		},
 		webBirthdayOutbox(req, crm) {
 			const limit = Number(req.query.limit ?? 100);
+			const now = Date.now();
+			const listed = (g: CrmSchemas["WebBirthdayOutboxItem"]) => {
+				if (crm.state.given.has(g.code)) return false;
+				const f = crm.state.giftFailures.get(g.code);
+				return !f || (!!f.retryAt && Date.parse(f.retryAt) <= now);
+			};
+			// Keyset like the CRM: the cursor is the last code of the previous page (an unknown one → invalid_input).
+			let from = 0;
+			if (req.query.cursor !== undefined) {
+				const at = crm.state.outbox.findIndex(
+					(g) => `c:${g.code}` === req.query.cursor,
+				);
+				if (at < 0) return errorReply(400, "invalid_input");
+				from = at + 1;
+			}
+			const rest = crm.state.outbox.slice(from).filter(listed);
+			const items = rest.slice(0, limit);
 			const body: CrmSchemas["WebBirthdayOutbox"] = {
-				items: crm.state.outbox
-					.filter((g) => !crm.state.given.has(g.code))
-					.slice(0, limit),
+				items,
+				...(rest.length > limit
+					? { nextCursor: `c:${items[items.length - 1].code}` }
+					: {}),
 			};
 			return { status: 200, body };
+		},
+		webBirthdayGiftFailed(req, crm) {
+			const code = req.params.code.toUpperCase();
+			if (!crm.state.outbox.some((g) => g.code === code))
+				return errorReply(404, "not_found");
+			const given = crm.state.given.has(code);
+			const f = crm.state.giftFailures.get(code) ?? { failures: 0 };
+			if (!given && f.failures < 3) {
+				f.failures++;
+				f.retryAt =
+					f.failures < 3
+						? new Date(Date.now() + 6 * 3_600_000).toISOString()
+						: undefined;
+				crm.state.giftFailures.set(code, f);
+			}
+			const body: CrmSchemas["WebBirthdayGiftFailure"] = {
+				code,
+				failures: f.failures,
+				given,
+				...(!given && f.retryAt ? { retryAt: f.retryAt } : {}),
+			};
+			return { status: 200, body };
+		},
+		webImportBirthdays(req, crm) {
+			const items = (req.body as CrmSchemas["WebBirthdayImportRequest"])?.items;
+			if (!Array.isArray(items) || !items.length || items.length > 500)
+				return errorReply(400, "invalid_input");
+			const tokens = new Set(items.map((i) => i.stopToken));
+			const phones = new Set(items.map((i) => i.phone));
+			if (tokens.size !== items.length || phones.size !== items.length)
+				return errorReply(400, "invalid_input");
+			if (new Set(items.map((i) => crmPhone(i.phone))).size !== items.length)
+				return errorReply(400, "invalid_input");
+			for (const i of items) {
+				if (!crmPhone(i.phone)) return errorReply(422, "invalid_phone");
+				if (
+					!/^[A-Za-z0-9_-]{16,100}$/.test(i.stopToken) ||
+					(i.mail && !i.email) ||
+					Number.isNaN(Date.parse(i.savedAt)) ||
+					(i.stoppedAt !== undefined && Number.isNaN(Date.parse(i.stoppedAt)))
+				)
+					return errorReply(400, "invalid_input");
+			}
+			const report: CrmSchemas["WebBirthdayImportReport"] = {
+				inserted: 0,
+				skipped: 0,
+				stopped: 0,
+				conflicts: [],
+			};
+			items.forEach((item, i) => {
+				const phone = crmPhone(item.phone);
+				const had = [...crm.state.importedBirthdays.values()].find(
+					(x) => crmPhone(x.phone) === phone,
+				);
+				// A profile registered through webRegisterBirthday (CRM stop code) wins: conflict, stop still applies.
+				const registered = [...crm.state.birthdays.values()].find(
+					(x) => crmPhone(x.phone) === phone,
+				);
+				const owner = [...crm.state.importedBirthdays.values()].find(
+					(x) => x.stopToken === item.stopToken,
+				);
+				if (registered) {
+					report.conflicts.push(i);
+					if (item.stoppedAt && !registered.stoppedAt) {
+						registered.stoppedAt = item.stoppedAt;
+						report.stopped++;
+					}
+				} else if (!had && !owner) {
+					crm.state.importedBirthdays.set(item.phone, item);
+					report.inserted++;
+					if (item.stoppedAt) report.stopped++;
+				} else if (had && had.stopToken === item.stopToken) report.skipped++;
+				else {
+					report.conflicts.push(i);
+					if (had && item.stoppedAt && !had.stoppedAt) {
+						had.stoppedAt = item.stoppedAt;
+						report.stopped++;
+					}
+				}
+			});
+			return { status: 200, body: report };
 		},
 		webMarkCouponGiven(req, crm) {
 			const code = req.params.code.toUpperCase();
@@ -1007,6 +1125,10 @@ function birthdayHandlers(): Record<string, FakeHandler> {
 				return errorReply(400, "invalid_input");
 			const codes = new Set(items.map((i) => i.code.toUpperCase()));
 			if (codes.size !== items.length) return errorReply(400, "invalid_input");
+			if (
+				items.some((i) => i.boundPhone !== undefined && !crmPhone(i.boundPhone))
+			)
+				return errorReply(422, "invalid_phone");
 			const report: CrmSchemas["WebCouponImportReport"] = {
 				inserted: 0,
 				skipped: 0,
@@ -1019,6 +1141,8 @@ function birthdayHandlers(): Record<string, FakeHandler> {
 					i.minSubtotal ?? 0,
 					i.validFrom,
 					i.validTo,
+					// Task 491: the phone a code is bound to is part of its terms (compared normalised, as the CRM).
+					i.boundPhone ? crmPhone(i.boundPhone) : null,
 				]);
 			for (const item of items) {
 				const code = item.code.toUpperCase();
@@ -1090,6 +1214,8 @@ export async function startFakeCrm(
 			outbox: [],
 			given: new Map(),
 			imported: new Map(),
+			giftFailures: new Map(),
+			importedBirthdays: new Map(),
 			webOrdersPaused: false,
 			feedback: [],
 		},

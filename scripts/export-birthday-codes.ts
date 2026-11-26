@@ -1,8 +1,11 @@
 // Export the birthday gift codes the website handed out that still work (Task 213, M5-30), for the CRM to import
 // (import-birthday-codes-to-crm.ts → webImportCoupons). Reads birthday.sqlite only (never Nhanh), read-only.
-// Expired codes are left out; used ones go with used: true so the CRM refuses them too. No phone or name leaves here.
+// Expired codes are left out; used ones go with used: true so the CRM refuses them too. Each code goes with the phone
+// it was given to (boundPhone, CRM Task 491): at the CRM it then works only for orders to that phone, as on the
+// website. No name or email leaves here, but the file holds phones: write it outside the repository, delete it after
+// the import, and never paste it in a chat or a ticket. Counts only go to stderr.
 //
-//   node scripts/export-birthday-codes.ts [--data-dir <dir>] > birthday-codes.json
+//   node scripts/export-birthday-codes.ts [--data-dir <dir>] > /safe/place/birthday-codes.json
 //
 // Self-contained (node built-ins and better-sqlite3) so Node runs it as is.
 import { resolve } from "node:path";
@@ -27,9 +30,12 @@ export type ExportedCode = {
 	givenAt?: string;
 	used: boolean;
 	batchName?: string;
+	/** The phone the gift was given to (0xxxxxxxxx); the CRM binds the code to it. */
+	boundPhone: string;
 };
 
 type Row = {
+	phone: string;
 	code: string;
 	amount: number;
 	min_order: number;
@@ -46,7 +52,7 @@ export function exportBirthdayCodes(file: string, now: number) {
 		const today = vnDay(now);
 		const rows = db
 			.prepare(
-				`SELECT g.code, g.amount, g.min_order, g.valid_from, g.valid_to, g.created_at, g.used_order, b.name
+				`SELECT g.phone, g.code, g.amount, g.min_order, g.valid_from, g.valid_to, g.created_at, g.used_order, b.name
  FROM gifts g LEFT JOIN batches b ON b.key = g.batch_key
  WHERE g.valid_to >= ? ORDER BY g.valid_from, g.code`,
 			)
@@ -62,6 +68,7 @@ export function exportBirthdayCodes(file: string, now: number) {
 				givenAt: new Date(r.created_at).toISOString(),
 				used: r.used_order !== null,
 				...(r.name ? { batchName: r.name.slice(0, 120) } : {}),
+				boundPhone: r.phone,
 			}),
 		);
 	} finally {
