@@ -130,21 +130,26 @@ export function createHandler(
 				const recipient = order.recipient;
 				try {
 					if (request.method === "GET")
-						data = birthdayView(recipient, config.dataDir);
+						data = await birthdayView(recipient, config.dataDir);
 					else if (request.method === "POST") {
 						const body = await readJson(request);
-						data =
+						const decline =
 							body &&
 							typeof body === "object" &&
 							(body as { decline?: unknown }).decline === true &&
-							Object.keys(body).length === 1
-								? declineBirthday(recipient, order.publicRef, config.dataDir)
-								: saveBirthday(
-										recipient,
-										order.publicRef,
-										body,
-										config.dataDir,
-									);
+							Object.keys(body).length === 1;
+						data = decline
+							? await declineBirthday(
+									recipient,
+									order.publicRef,
+									config.dataDir,
+								)
+							: await saveBirthday(
+									recipient,
+									order.publicRef,
+									body,
+									config.dataDir,
+								);
 					} else throw new CommerceError("METHOD_NOT_ALLOWED", 405);
 				} catch (e) {
 					if (e instanceof BirthdayError)

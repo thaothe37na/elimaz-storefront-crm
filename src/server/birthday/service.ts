@@ -6,6 +6,10 @@ import {
 	sendCrmGifts,
 	stopWithCrm,
 } from "../crm/birthdays";
+import {
+	type CrmBirthdaySettings,
+	createCrmBirthdaySettings,
+} from "../crm/birthday-settings";
 import { type CrmClient, createCrmClient } from "../crm/client";
 import { commerceMode, crmSettings } from "../crm/settings";
 import { readNhanhSettings } from "../nhanh/config";
@@ -46,6 +50,33 @@ function crmBirthdayClient(): CrmClient | null {
 		: null;
 }
 
+// One CRM settings reader for the process (its copy is what a CRM outage falls back on); a new one if the CRM changes.
+let crmGift: { key: string; reader: CrmBirthdaySettings } | null = null;
+/**
+ * The gift settings the card and the form go by. crm mode (Task 213d): the CRM's (webBirthdaySettings), the website's
+ * own are not used; null (card hidden) while the CRM has never answered or crm mode lacks its settings. Other modes:
+ * the website's saved settings, as before.
+ */
+async function giftSettings(
+	store: BirthdayStore,
+): Promise<GiftSettings | null> {
+	if (commerceMode() !== "crm") return store.settings();
+	const s = crmSettings();
+	if (!s.crm) return null;
+	const key = `${s.crm.apiUrl}\n${s.crm.serviceKey}`;
+	if (crmGift?.key !== key)
+		crmGift = {
+			key,
+			reader: createCrmBirthdaySettings({
+				client: createCrmClient({
+					baseUrl: s.crm.apiUrl,
+					serviceKey: s.crm.serviceKey,
+				}),
+			}),
+		};
+	return crmGift.reader.get();
+}
+
 export class BirthdayError extends Error {
 	constructor(
 		public code: string,
@@ -57,13 +88,13 @@ export class BirthdayError extends Error {
 type OrderRecipient = { name: string; mobile: string; email?: string };
 
 /** What the order result page shows: the card, a "saved" line, or nothing. */
-export function birthdayView(
+export async function birthdayView(
 	recipient: OrderRecipient | undefined,
 	dataDir?: string,
 ) {
 	const store = birthdays(dataDir);
-	const settings = store.settings();
-	if (!recipient || !settings.enabled) return { state: "off" as const };
+	const settings = await giftSettings(store);
+	if (!recipient || !settings?.enabled) return { state: "off" as const };
 	const row = store.get(recipient.mobile);
 	const offer = {
 		amount: settings.amount,
@@ -103,7 +134,7 @@ function savedLine(
 	};
 }
 
-export function saveBirthday(
+export async function saveBirthday(
 	recipient: OrderRecipient | undefined,
 	orderRef: string,
 	input: unknown,
@@ -111,7 +142,7 @@ export function saveBirthday(
 	now = Date.now(),
 ) {
 	const store = birthdays(dataDir);
-	if (!recipient || !store.settings().enabled)
+	if (!recipient || !(await giftSettings(store))?.enabled)
 		throw new BirthdayError("BIRTHDAY_OFF", 409);
 	const parsed = birthdayInput.safeParse(input);
 	if (!parsed.success || !validDayMonth(parsed.data.day, parsed.data.month))
@@ -147,7 +178,7 @@ export function saveBirthday(
 	}
 	return birthdayView(recipient, dataDir);
 }
-export function declineBirthday(
+export async function declineBirthday(
 	recipient: OrderRecipient | undefined,
 	orderRef: string,
 	dataDir?: string,

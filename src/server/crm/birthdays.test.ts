@@ -17,6 +17,7 @@ import { DEFAULT_GIFT_SETTINGS, vnDay } from "../birthday/rules";
 import type { GiftToSend } from "../birthday/send";
 import {
 	birthdays,
+	birthdayView,
 	crmGiftHint,
 	runGiftsNow,
 	saveBirthday,
@@ -81,6 +82,8 @@ describe("birthdays through the CRM", () => {
 		// The legacy switch still says Nhanh: crm mode must not go there.
 		process.env.COMMERCE_MODE = "nhanh";
 		birthdays(dir).saveSettings({ ...DEFAULT_GIFT_SETTINGS, enabled: true });
+		// Task 213d: in crm mode the form goes by the CRM's settings (its default is off).
+		crm.state.birthdaySettings.enabled = true;
 		logs = [];
 		for (const level of ["log", "warn", "error", "info"] as const)
 			vi.spyOn(console, level).mockImplementation((...a: unknown[]) => {
@@ -124,13 +127,13 @@ describe("birthdays through the CRM", () => {
 				orderRef: "ELZ-0",
 				now: Date.now() - 86_400_000,
 			});
-			saveBirthday(
+			await saveBirthday(
 				{ name: "Khách cũ", mobile: "0987654321" },
 				"ELZ-1",
 				{ day: 1, month: 2, zalo: true, mail: false },
 				dir,
 			);
-			saveBirthday(
+			await saveBirthday(
 				recipient,
 				"ELZ-2",
 				{ day: 30, month: 11, zalo: true, mail: false },
@@ -158,8 +161,10 @@ describe("birthdays through the CRM", () => {
 		});
 
 		it("CRM down → kept; the next gift run sends it once", async () => {
+			// The card was shown (settings held) before the CRM stopped.
+			await birthdayView(recipient, dir);
 			crm.down();
-			saveBirthday(
+			await saveBirthday(
 				recipient,
 				"ELZ-2",
 				{ day: 30, month: 11, zalo: true, mail: false },

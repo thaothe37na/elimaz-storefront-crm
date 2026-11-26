@@ -164,6 +164,10 @@ export type FakeCrm = {
 		webOrdersPaused: boolean;
 		/** Task 465: feedback kept by the CRM (webSubmitFeedback), one per Idempotency-Key. */
 		feedback: (CrmSchemas["WebFeedbackRequest"] & { id: string })[];
+		/** Task 213d (CRM Task 512): webBirthdaySettings answers this body with its ETag. Starts as the CRM's default
+		 * when staff never saved (enabled false); tests may add fields the staff screen shares (the website ignores them). */
+		birthdaySettings: CrmSchemas["BirthdaySettingsFields"] &
+			Record<string, unknown>;
 	};
 	/** Queue steps for an operation; each request consumes one. */
 	script(operation: string, ...steps: FakeStep[]): void;
@@ -959,6 +963,8 @@ function crmPhone(raw: string): string | null {
 // Task 213: birthdays (Task 468) and website coupons (Task 197) as the CRM answers them.
 function birthdayHandlers(): Record<string, FakeHandler> {
 	return {
+		webBirthdaySettings: (req, crm) =>
+			withEtag(req, crm.state.birthdaySettings),
 		webRegisterBirthday(req, crm) {
 			const b = req.body as CrmSchemas["WebBirthdayRequest"];
 			if (
@@ -1227,6 +1233,14 @@ export async function startFakeCrm(
 			importedBirthdays: new Map(),
 			webOrdersPaused: false,
 			feedback: [],
+			birthdaySettings: {
+				enabled: false,
+				amount: 50000,
+				minOrder: 0,
+				daysBefore: 7,
+				validDays: 14,
+				minLeadDays: 30,
+			},
 		},
 		script(operation, ...steps) {
 			scripts.set(operation, [...(scripts.get(operation) ?? []), ...steps]);
