@@ -1072,6 +1072,7 @@ function birthdayHandlers(): Record<string, FakeHandler> {
 				skipped: 0,
 				stopped: 0,
 				conflicts: [],
+				rejected: [],
 			};
 			items.forEach((item, i) => {
 				const phone = crmPhone(item.phone);
