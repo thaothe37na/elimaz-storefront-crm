@@ -973,11 +973,15 @@ export function createCommerce(config: Config) {
 		);
 	}
 
-	// Operator pause stops new orders only; recovery of already-sent intents keeps working.
+	// Operator pause stops new orders only; recovery of already-sent intents keeps working. crm mode (Task 465): the
+	// pause is the CRM's (webIntakeStatus, read before the order starts and kept 5 s); the admin's own switch is not
+	// used there (its writes answer 410), so an old "paused" left in admin_settings cannot block orders for good.
 	function assertCheckoutOpen() {
 		if (
-			(nhanh?.readOnly && !nhanh.dryRunOrders) ||
-			checkoutPause(config.dataDir).paused
+			crm
+				? crm.intake.paused()
+				: (nhanh?.readOnly && !nhanh.dryRunOrders) ||
+					checkoutPause(config.dataDir).paused
 		)
 			throw new CommerceError("CHECKOUT_PAUSED", 503);
 	}
@@ -2287,6 +2291,8 @@ export function createCommerce(config: Config) {
 		ctx: { clientIp?: string },
 	) {
 		const c = crmOnly();
+		// The CRM's pause, for a fast "no" (the CRM checks again when the order arrives: 503 web_orders_paused).
+		await c.intake.refresh();
 		const prepared = store.transaction((repo) => {
 			const old =
 				repo.get("intents", key, owner) ??

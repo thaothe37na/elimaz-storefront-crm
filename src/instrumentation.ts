@@ -29,6 +29,17 @@ export async function register() {
 		"./server/birthday/scheduler"
 	);
 	startBirthdayScheduler();
+	// Task 465: COMMERCE_SOURCE=crm → feedback still waiting for the CRM (e.g. queued before a restart) is sent again
+	// every minute without waiting for the next shopper.
+	const { commerceMode } = await import("./server/crm/settings");
+	if (commerceMode() === "crm") {
+		const [{ crmFeedbackClient }, { feedbackDataDir, startFeedbackResend }] =
+			await Promise.all([
+				import("./server/crm/feedback"),
+				import("./server/feedback/store"),
+			]);
+		startFeedbackResend(feedbackDataDir(), crmFeedbackClient);
+	}
 }
 
 export const onRequestError: Instrumentation.onRequestError = async (

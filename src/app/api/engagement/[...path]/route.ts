@@ -2,6 +2,7 @@ import { ZodError, z } from "zod";
 import { getVerifiedCustomer } from "../../../../server/auth/access";
 import { stopBirthdayAny } from "../../../../server/birthday/service";
 import { readCommerce } from "../../../../server/commerce/read";
+import { crmFeedbackClient } from "../../../../server/crm/feedback";
 import { commerceMode } from "../../../../server/crm/settings";
 import {
 	demoReviewSummary,
@@ -11,7 +12,12 @@ import {
 	EngagementError,
 	readEngagement,
 } from "../../../../server/engagement/store";
-import { FeedbackError, readFeedback } from "../../../../server/feedback/store";
+import {
+	FeedbackError,
+	feedbackDataDir,
+	readFeedback,
+	startFeedbackResend,
+} from "../../../../server/feedback/store";
 import { promoFlags } from "../../../../server/promotions/source";
 import { PayloadTooLarge, readCapped } from "../../../../server/security/body";
 import {
@@ -94,20 +100,27 @@ async function handle(request: Request, path: string[]) {
 		}
 	}
 	// "Góp ý cho ELIMAZ" (owner 05/11): anyone may send; the human check, a hidden honeypot field and at most 5 per
-	// hour per client keep it clean. Stored for staff in the admin; nothing goes to Nhanh.
+	// hour per client keep it clean. Stored for staff in the admin (crm mode: sent to the CRM); nothing goes to Nhanh.
 	if (resource === "feedback" && method === "POST" && !id) {
 		if (!(await verifyHuman(request)))
 			throw new EngagementError("HUMAN_CHECK_FAILED", 403);
+		const input = await readBody(request);
+		const meta = {
+			client: clientKey(request.headers),
+			device: request.headers.get("user-agent") ?? undefined,
+		};
 		try {
-			return json(
-				{
-					data: readFeedback().submit(await readBody(request), {
-						client: clientKey(request.headers),
-						device: request.headers.get("user-agent") ?? undefined,
-					}),
-				},
-				201,
-			);
+			// Task 465: COMMERCE_SOURCE=crm → the CRM keeps feedback (queued here until it has it).
+			if (commerceMode() === "crm") {
+				const client = crmFeedbackClient();
+				if (!client) throw new EngagementError("UNAVAILABLE", 503);
+				startFeedbackResend(feedbackDataDir(), crmFeedbackClient);
+				return json(
+					{ data: await readFeedback().submitToCrm(input, meta, client) },
+					201,
+				);
+			}
+			return json({ data: readFeedback().submit(input, meta) }, 201);
 		} catch (e) {
 			if (e instanceof FeedbackError)
 				throw new EngagementError(e.code, e.status);

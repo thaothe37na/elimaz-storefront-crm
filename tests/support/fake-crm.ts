@@ -154,6 +154,11 @@ export type FakeCrm = {
 		given: Map<string, string>;
 		/** Task 213: imported codes (webImportCoupons) by upper-case code. */
 		imported: Map<string, CrmSchemas["WebCouponImportItem"]>;
+		/** Task 465: the shop paused web orders (webIntakeStatus; webCreateOrder refuses a sync order with 503
+		 * web_orders_paused and still takes a queued one, as the CRM does). */
+		webOrdersPaused: boolean;
+		/** Task 465: feedback kept by the CRM (webSubmitFeedback), one per Idempotency-Key. */
+		feedback: (CrmSchemas["WebFeedbackRequest"] & { id: string })[];
 	};
 	/** Queue steps for an operation; each request consumes one. */
 	script(operation: string, ...steps: FakeStep[]): void;
@@ -601,6 +606,9 @@ const defaults: Record<string, FakeHandler> = {
 			const { request: _r, submittedVia: _s, ...created } = known;
 			return { status: 201, body: created };
 		}
+		// Task 465 (CRM Task 456): no Retry-After, nothing stored; a queued order is still taken.
+		if (crm.state.webOrdersPaused && order.submittedVia === "sync")
+			return errorReply(503, "web_orders_paused");
 		let grandTotal = order.quoted?.grandTotal ?? 0;
 		let priceReview = false;
 		// Task 490: checked before the order is written; a direct order is refused (stored under the key), a queued one
@@ -743,6 +751,42 @@ const defaults: Record<string, FakeHandler> = {
 			provinces: crm.state.shipping.estimates,
 		};
 		return { status: 200, body };
+	},
+	webIntakeStatus(_req, crm) {
+		return { status: 200, body: { paused: crm.state.webOrdersPaused } };
+	},
+	webSubmitFeedback(req, crm) {
+		// Same checks as the CRM's (Task 455); one row per key (the key store above).
+		const b = req.body as CrmSchemas["WebFeedbackRequest"];
+		const topics = ["product", "delivery", "website", "service", "other"];
+		// Every limit of WebFeedbackRequest (contract), plus no unknown field.
+		const max: Record<string, number> = {
+			body: 2000,
+			name: 80,
+			contact: 120,
+			orderRef: 60,
+			page: 300,
+			device: 120,
+			clientHash: 128,
+		};
+		const known = new Set(["topic", "mood", ...Object.keys(max)]);
+		if (
+			!b ||
+			typeof b !== "object" ||
+			Object.keys(b).some((k) => !known.has(k)) ||
+			!topics.includes(b.topic) ||
+			typeof b.body !== "string" ||
+			b.body.trim().length < 1 ||
+			Object.entries(max).some(([k, n]) => {
+				const v = (b as Record<string, unknown>)[k];
+				return v !== undefined && (typeof v !== "string" || v.length > n);
+			}) ||
+			(b.mood !== undefined && (b.mood < 1 || b.mood > 5))
+		)
+			return errorReply(400, "invalid_input");
+		const id = randomUUID();
+		crm.state.feedback.push({ ...b, id });
+		return { status: 201, body: { id } };
 	},
 	webCancelOrder(req, crm) {
 		const ref = req.params.externalRef;
@@ -1046,6 +1090,8 @@ export async function startFakeCrm(
 			outbox: [],
 			given: new Map(),
 			imported: new Map(),
+			webOrdersPaused: false,
+			feedback: [],
 		},
 		script(operation, ...steps) {
 			scripts.set(operation, [...(scripts.get(operation) ?? []), ...steps]);

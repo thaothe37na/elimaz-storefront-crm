@@ -3,7 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST, POST as route } from "../src/app/api/engagement/[...path]/route";
+import { createCrmClient } from "../src/server/crm/client";
+import { readFeedback, stopFeedbackResend } from "../src/server/feedback/store";
 import { resetRateLimits } from "../src/server/security/rate-limit";
+import { type FakeCrm, startFakeCrm } from "./support/fake-crm";
 
 const origin = "http://127.0.0.1:4175";
 const preview = (body: string, ip = "203.0.113.20") =>
@@ -93,5 +96,62 @@ describe("wishlist endpoint for guests", () => {
 		expect(
 			(await call("DELETE", ["wishlist", "chan-vay-chu-a-xoe"])).status,
 		).toBe(401);
+	});
+});
+
+// Task 465: COMMERCE_SOURCE=crm → the /gop-y form goes to the CRM (fake CRM here); the CRM down is not the shopper's
+// problem (201, sent again later with the same key).
+describe("feedback endpoint with the CRM as source", () => {
+	let crm: FakeCrm;
+	let dataDir: string;
+	beforeEach(async () => {
+		crm = await startFakeCrm();
+		dataDir = await mkdtemp(join(tmpdir(), "elimaz-eng-fb-crm-"));
+		vi.stubEnv("APP_ORIGIN", origin);
+		vi.stubEnv("FIXTURE_DATA_DIR", dataDir);
+		vi.stubEnv("COMMERCE_SOURCE", "crm");
+		vi.stubEnv("CRM_API_URL", crm.url);
+		vi.stubEnv("CRM_SERVICE_KEY", crm.serviceKey);
+	});
+	afterEach(async () => {
+		vi.unstubAllEnvs();
+		stopFeedbackResend();
+		await crm.close();
+	});
+	const send = (body: unknown) =>
+		route(
+			new Request(`${origin}/api/engagement/feedback`, {
+				method: "POST",
+				headers: { Origin: origin, "Content-Type": "application/json" },
+				body: JSON.stringify(body),
+			}),
+			{ params: Promise.resolve({ path: ["feedback"] }) },
+		);
+	const valid = {
+		topic: "delivery",
+		body: "Giao hàng nhanh, đóng gói rất cẩn thận.",
+		consent: true,
+	};
+	it("201 and one row at the CRM; nothing in the website's own list", async () => {
+		const res = await send(valid);
+		expect(res.status).toBe(201);
+		expect(crm.state.feedback).toHaveLength(1);
+		expect(readFeedback().list().items).toHaveLength(0);
+	});
+	it("CRM down → still 201; queued and sent once it is back", async () => {
+		crm.down();
+		expect((await send(valid)).status).toBe(201);
+		expect(readFeedback().waitingForCrm()).toBe(1);
+		crm.up();
+		const client = createCrmClient({
+			baseUrl: crm.url,
+			serviceKey: crm.serviceKey,
+		});
+		await readFeedback().resendToCrm(client);
+		expect(crm.state.feedback).toHaveLength(1);
+	});
+	it("a short text is refused as before (400), nothing sent", async () => {
+		expect((await send({ ...valid, body: "ngắn" })).status).toBe(400);
+		expect(crm.requests).toHaveLength(0);
 	});
 });

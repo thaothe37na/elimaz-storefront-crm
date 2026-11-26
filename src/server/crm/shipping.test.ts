@@ -831,7 +831,7 @@ describe("carrier settings when the CRM is the source", () => {
 			return { dataDir, call, cookie };
 		}
 
-		it("GET carriers reads the CRM (source crm); saving is refused with 409 managed_in_crm", async () => {
+		it("GET carriers reads the CRM (source crm); saving is refused with 410 moved_to_crm (Task 465)", async () => {
 			const { dataDir, call, cookie } = await admin(async () => [
 				{
 					carrierId: 11,
@@ -866,13 +866,13 @@ describe("carrier settings when the CRM is the source", () => {
 				{ revision: 0, enabled: [11], preferred: 11 },
 				cookie,
 			);
-			expect(saved.status).toBe(409);
+			expect(saved.status).toBe(410);
 			expect(await saved.json()).toEqual({
-				error: { code: "managed_in_crm" },
+				error: { code: "moved_to_crm" },
 			});
-			// Refused before the body is read: even a malformed one gets 409, not 400.
+			// Refused before the body is read: even a malformed one gets 410, not 400.
 			const malformed = await call("carriers/save", { x: 1 }, cookie);
-			expect(malformed.status).toBe(409);
+			expect(malformed.status).toBe(410);
 			expect(existsSync(join(dataDir, "carrier-settings.json"))).toBe(false);
 			rmSync(dataDir, { recursive: true, force: true });
 		});

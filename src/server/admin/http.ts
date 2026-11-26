@@ -106,8 +106,8 @@ type Config = {
 	homeProducts?: () => PublicProduct[];
 	/** Carriers the CRM uses, for "Hãng giao hàng trên web" (owner 11/11). */
 	carrierCatalog?: () => CarrierRow[] | Promise<CarrierRow[]>;
-	/** COMMERCE_SOURCE (Task 214): "crm" → carriers are read from the CRM and saving them here is refused; campaign,
-	 * banner and look writes answer 410 moved_to_crm (Tasks 463, 464, QĐ41). */
+	/** COMMERCE_SOURCE (Task 214): "crm" → carriers are read from the CRM; every write of a section the CRM owns
+	 * (movedToCrm) answers 410 moved_to_crm (Tasks 463–465, QĐ41). */
 	commerceSource?: string;
 	/** Cloudflare Access signing keys; tests pass their own. */
 	accessCerts?: CertsFetcher;
@@ -271,6 +271,26 @@ function integrationStatus(config: Config) {
 	};
 }
 
+/**
+ * Admin sections whose data the CRM owns once COMMERCE_SOURCE=crm (QĐ41): campaigns (Task 463), home banners and
+ * looks (Task 464), the web-order pause, feedback, order requests, carriers on the web and birthdays (Task 465).
+ * Writes to these answer 410 moved_to_crm; login, logout and every read are untouched.
+ */
+const MOVED_TO_CRM = [
+	"campaigns",
+	"campaign-targets",
+	"banners",
+	"looks",
+	"checkout-pause",
+	"feedback",
+	"support-case",
+	"carriers",
+	"birthdays",
+];
+export function movedToCrm(route: string) {
+	return MOVED_TO_CRM.some((r) => route === r || route.startsWith(`${r}/`));
+}
+
 export function createAdminHandler(config: Config) {
 	return async function handle(
 		request: Request,
@@ -351,6 +371,15 @@ export function createAdminHandler(config: Config) {
 			}
 			if (route === "me" && request.method === "GET")
 				return json({ data: staff });
+			// QĐ41 (Tasks 463–465): with COMMERCE_SOURCE=crm this data lives in the CRM; a save here would never reach a
+			// shopper (or would be a second place writing the same thing), so every write is refused before its body is
+			// read. Reads stay as before.
+			if (
+				config.commerceSource === "crm" &&
+				request.method !== "GET" &&
+				movedToCrm(route)
+			)
+				return fail("moved_to_crm", 410);
 			if (route === "status" && request.method === "GET")
 				return json({
 					data: {
@@ -381,10 +410,6 @@ export function createAdminHandler(config: Config) {
 				route.startsWith("campaigns/") ||
 				route === "campaign-targets"
 			) {
-				// QĐ41 (Task 463): with COMMERCE_SOURCE=crm campaigns are made in the CRM; a save here would never reach a
-				// shopper, so every write is refused before its body is read (reads stay as before).
-				if (config.commerceSource === "crm" && request.method !== "GET")
-					return fail("moved_to_crm", 410);
 				if (!promoFlags().campaigns) return fail("FEATURE_DISABLED", 404);
 				if (route === "campaigns/detail" && request.method === "GET") {
 					const id = campaignDetailId(request);
@@ -587,18 +612,6 @@ export function createAdminHandler(config: Config) {
 					return fail(code, (e as { status?: number }).status ?? 400);
 				}
 			}
-			// QĐ41 (Task 464): with COMMERCE_SOURCE=crm home banners and looks are made in the CRM; a save (or an upload,
-			// or a preview of a list that would never be saved) here would never reach a shopper, so every write is refused
-			// before its body is read. Reads stay as before.
-			if (
-				config.commerceSource === "crm" &&
-				request.method !== "GET" &&
-				(route === "banners" ||
-					route.startsWith("banners/") ||
-					route === "looks" ||
-					route.startsWith("looks/"))
-			)
-				return fail("moved_to_crm", 410);
 			// Home banners (owner 28/10): staff choose what the home banner shows; products and prices come from live
 			// data when the page renders, so the preview here runs the same resolver.
 			if (route === "banners" && request.method === "GET") {
@@ -826,8 +839,6 @@ export function createAdminHandler(config: Config) {
 				return json({ data: { ...settings, carriers: [...rows, ...extra] } });
 			}
 			if (route === "carriers/save" && request.method === "POST") {
-				// crm: set in the CRM; refused before the body is read (nothing written either way).
-				if (config.commerceSource === "crm") return fail("managed_in_crm", 409);
 				try {
 					const saved = saveCarrierSettings(
 						config.dataDir,

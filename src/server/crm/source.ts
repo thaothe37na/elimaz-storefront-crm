@@ -22,6 +22,7 @@ import {
 	mapCrmCatalog,
 	mapCrmLocations,
 } from "./mapping";
+import { type CrmIntake, createCrmIntake } from "./intake";
 import { type CrmShipping, createCrmShipping } from "./shipping";
 import { type CrmStore, closeCrmStores, createCrmStore } from "./store";
 
@@ -65,6 +66,7 @@ type Runtime = {
 	availability: Map<string, { at: number; units: number }>;
 	locationsTriedAt?: number;
 	shipping: CrmShipping;
+	intake: CrmIntake;
 };
 const runtimes = new Map<string, Runtime>();
 
@@ -105,6 +107,7 @@ function runtime(settings: CrmSourceSettings, client: CrmClient): Runtime {
 			}),
 			availability: new Map(),
 			shipping: createCrmShipping(() => holder.client, settings.now),
+			intake: createCrmIntake(() => holder.client, settings.now),
 		};
 		r = holder;
 		runtimes.set(settings.dataDir, r);
@@ -149,6 +152,8 @@ export function createCrmSource(
 		client: CrmClient;
 		store: CrmStore;
 		shipping: CrmShipping;
+		/** Web-order pause from the CRM (Task 465), kept 5 s. */
+		intake: CrmIntake;
 		locationCode(
 			cityId: number,
 			wardId: number,
@@ -322,6 +327,7 @@ export function createCrmSource(
 			},
 			store,
 			shipping: rt.shipping,
+			intake: rt.intake,
 			locationCode: (cityId, wardId) =>
 				locations()?.code(cityId, wardId) ?? null,
 			variantUuid: crmVariantId,
