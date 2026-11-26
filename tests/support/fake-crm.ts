@@ -1083,9 +1083,14 @@ function birthdayHandlers(): Record<string, FakeHandler> {
 				const registered = [...crm.state.birthdays.values()].find(
 					(x) => crmPhone(x.phone) === phone,
 				);
-				const owner = [...crm.state.importedBirthdays.values()].find(
-					(x) => x.stopToken === item.stopToken,
-				);
+				// As CRM Task 510: the stop code already on another customer's profile (imported or registered).
+				const owner =
+					[...crm.state.importedBirthdays.values()].find(
+						(x) => x.stopToken === item.stopToken,
+					) ??
+					[...crm.state.birthdays.values()].find(
+						(x) => x.stopToken === item.stopToken,
+					);
 				if (registered) {
 					report.conflicts.push(i);
 					if (item.stoppedAt && !registered.stoppedAt) {
@@ -1096,10 +1101,13 @@ function birthdayHandlers(): Record<string, FakeHandler> {
 					crm.state.importedBirthdays.set(item.phone, item);
 					report.inserted++;
 					if (item.stoppedAt) report.stopped++;
-				} else if (had && had.stopToken === item.stopToken) report.skipped++;
+				} else if (!had) {
+					// No profile for this phone and the code is someone else's: nothing written, no customer.
+					report.rejected.push({ index: i, reason: "stop_token_taken" });
+				} else if (had.stopToken === item.stopToken) report.skipped++;
 				else {
 					report.conflicts.push(i);
-					if (had && item.stoppedAt && !had.stoppedAt) {
+					if (item.stoppedAt && !had.stoppedAt) {
 						had.stoppedAt = item.stoppedAt;
 						report.stopped++;
 					}

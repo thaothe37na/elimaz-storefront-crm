@@ -11,7 +11,10 @@
 //
 // Safe to run again: a profile the CRM already has with the same stop code is skipped; one the CRM has with another
 // code (the first registration wins) is reported by position in conflicts and not changed, except that a stop on the
-// website still stops it. "Không, cảm ơn" rows (declined) are not sign-ups: counted, not sent.
+// website still stops it. "Không, cảm ơn" rows (declined) are not sign-ups: counted, not sent. A profile whose stop code
+// already belongs to another customer's profile is rejected by the CRM (Task 510, reason stop_token_taken: no customer,
+// no profile written): counted by reason with row positions, the other batches still go, and --apply then ends with
+// exit code 3 (1 stays "failed, run again", 2 a usage error) so the owner looks at those rows.
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -63,12 +66,17 @@ export type BirthdayImportReport = {
 	stopped: number;
 	/** Positions (from 1) in the item list. */
 	conflicts: number[];
+	/** Items the CRM refused, nothing written (Task 510): position (from 1) in the item list and the CRM's reason. */
+	rejected: Rejection[];
 };
+export type Rejection = { at: number; reason: string };
 type Answer = {
 	inserted: number;
 	skipped: number;
 	stopped: number;
 	conflicts: number[];
+	/** Index from 0 in the batch, as the CRM sends it. */
+	rejected: { index: number; reason: string }[];
 };
 /** One CRM call: the answer, or why not (status 0: no answer). */
 export type PostBirthdays = (
@@ -174,6 +182,7 @@ export async function importBirthdays(
 		skipped: 0,
 		stopped: 0,
 		conflicts: [],
+		rejected: [],
 	};
 	for (let i = 0; i < items.length; i += size) {
 		const chunk = items.slice(i, i + size);
@@ -199,11 +208,25 @@ export async function importBirthdays(
 		report.skipped += answer.data.skipped;
 		report.stopped += answer.data.stopped;
 		report.conflicts.push(...answer.data.conflicts.map((at) => i + at + 1));
+		report.rejected.push(...answer.data.rejected.map((r) => ({ at: i + r.index + 1, reason: r.reason })));
 		log(
-			`Batch ${n}/${report.batches}: Inserted ${answer.data.inserted}, Skipped ${answer.data.skipped}, Stopped ${answer.data.stopped}, Conflicts ${answer.data.conflicts.length}`,
+			`Batch ${n}/${report.batches}: Inserted ${answer.data.inserted}, Skipped ${answer.data.skipped}, Stopped ${answer.data.stopped}, Conflicts ${answer.data.conflicts.length}, Rejected ${answer.data.rejected.length}`,
 		);
 	}
 	return report;
+}
+
+/** The CRM's reason as a short code (it is printed): anything else becomes "unknown". */
+const reasonCode = (reason: unknown) =>
+	typeof reason === "string" && /^[a-z_]{1,40}$/.test(reason) ? reason : "unknown";
+
+/** "stop_token_taken: rows 3, 7; other: row 9", rows named as in "Left out" (rowOf maps item positions to rows). */
+export function rejectedByReason(rejected: Rejection[], rowOf: number[]): string {
+	const by = new Map<string, number[]>();
+	for (const r of rejected) by.set(r.reason, [...(by.get(r.reason) ?? []), rowOf[r.at - 1] ?? r.at]);
+	return [...by]
+		.map(([reason, rows]) => `${reason} ${rows.length}: row${rows.length > 1 ? "s" : ""} ${rows.join(", ")}`)
+		.join("; ");
 }
 
 /** webImportBirthdays over fetch; the key goes in the Authorization header only. */
@@ -236,6 +259,10 @@ export function crmPostBirthdays(baseUrl: string, serviceKey: string): PostBirth
 					skipped: Number(data.skipped ?? 0),
 					stopped: Number(data.stopped ?? 0),
 					conflicts: data.conflicts.map(Number).filter(Number.isInteger),
+					// A CRM before Task 510 sends no rejected (it reported those items in conflicts).
+					rejected: (Array.isArray(data.rejected) ? data.rejected : [])
+						.filter((r) => Number.isInteger(r?.index) && r.index >= 0 && r.index < body.items.length)
+						.map((r) => ({ index: r.index, reason: reasonCode(r.reason) })),
 				},
 			};
 		const retry = res.status === 503 || res.status === 429;
@@ -328,9 +355,16 @@ async function main(argv: string[]) {
 		log: say,
 	});
 	say(
-		`${apply ? "Imported" : "Dry run, nothing sent:"} ${built.items.length} profiles in ${report.batches} batches. Inserted ${report.inserted}, Skipped ${report.skipped}, Stopped ${report.stopped}, Conflicts ${report.conflicts.length}${report.conflicts.length ? ` (rows ${report.conflicts.map((at) => built.rowOf[at - 1]).join(", ")})` : ""}`,
+		`${apply ? "Imported" : "Dry run, nothing sent:"} ${built.items.length} profiles in ${report.batches} batches. Inserted ${report.inserted}, Skipped ${report.skipped}, Stopped ${report.stopped}, Conflicts ${report.conflicts.length}${report.conflicts.length ? ` (rows ${report.conflicts.map((at) => built.rowOf[at - 1]).join(", ")})` : ""}, Rejected ${report.rejected.length}${report.rejected.length ? ` (${rejectedByReason(report.rejected, built.rowOf)})` : ""}`,
 	);
 	if (!apply) say("--apply only on the opening night, with the owner's OK (docs/tasks/task-213b.md).");
+	if (report.rejected.length) {
+		// The rest is imported (a rerun skips it); these rows are not: the owner decides what to do with them.
+		process.stderr.write(
+			`${report.rejected.length} profiles rejected by the CRM, nothing written for them (docs/tasks/task-213c.md)\n`,
+		);
+		process.exitCode = 3;
+	}
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)

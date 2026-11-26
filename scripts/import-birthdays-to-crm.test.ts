@@ -1,11 +1,12 @@
 // Task 213b (website side of CRM Task 491): the opening-night import of the website's birthday sign-ups
 // (webImportBirthdays) keeps stop codes and the stopped state, is a dry run unless --apply, sends 500 per call with
 // one key per batch, and prints counts and positions only. The still-valid code import sends boundPhone.
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openBirthdays } from "../src/server/birthday/store";
 import { type CrmSchemas, createCrmClient } from "../src/server/crm/client";
@@ -19,6 +20,7 @@ import {
 	importBirthdays,
 	type PostBirthdays,
 	readBirthdays,
+	rejectedByReason,
 } from "./import-birthdays-to-crm";
 
 const SCRIPT_URL = "./import-birthdays-to-crm.ts";
@@ -137,7 +139,15 @@ describe("birthday sign-ups → CRM (import-birthdays-to-crm, Task 213b)", () =>
 			"Batch 2/2: 1 profiles (dry run, not sent)",
 		]);
 		const applied = await importBirthdays(items, { apply: true, post: postTo(crm), log: (l) => lines.push(l) });
-		expect(applied).toMatchObject({ batches: 2, sent: 2, inserted: 501, skipped: 0, stopped: 1, conflicts: [] });
+		expect(applied).toMatchObject({
+			batches: 2,
+			sent: 2,
+			inserted: 501,
+			skipped: 0,
+			stopped: 1,
+			conflicts: [],
+			rejected: [],
+		});
 		const calls = crm.requests.filter((r) => r.operation === "webImportBirthdays");
 		expect(calls.map((r) => (r.body as { items: unknown[] }).items.length)).toEqual([500, 1]);
 		const keys = calls.map((r) => r.headers["idempotency-key"]);
@@ -192,7 +202,7 @@ describe("birthday sign-ups → CRM (import-birthdays-to-crm, Task 213b)", () =>
 		const post = crmPostBirthdays(crm.url, crm.serviceKey);
 		const items = buildBirthdayImport([row(1)], new Set()).items;
 		const ok = await post({ items }, "bimp-a");
-		expect(ok).toEqual({ ok: true, data: { inserted: 1, skipped: 0, stopped: 0, conflicts: [] } });
+		expect(ok).toEqual({ ok: true, data: { inserted: 1, skipped: 0, stopped: 0, conflicts: [], rejected: [] } });
 		expect(crm.requests[0].headers.authorization).toBe(`Bearer ${crm.serviceKey}`);
 		expect(crm.requests[0].headers["idempotency-key"]).toBe("bimp-a");
 		crm.script("webImportBirthdays", { kind: "error", status: 503, error: "retry_later", retryAfter: 2 });
@@ -334,6 +344,175 @@ describe("still-valid codes go bound to their phone (webImportCoupons boundPhone
 			expect(checkItems({ items: [item(4, "+84900000004")] })).toHaveLength(1);
 		} finally {
 			await crm.close();
+		}
+	});
+});
+
+describe("profiles the CRM rejects (webImportBirthdays rejected, CRM Task 510 → Task 213c)", () => {
+	let crm: FakeCrm;
+	beforeEach(async () => {
+		crm = await startFakeCrm();
+	});
+	afterEach(async () => {
+		await crm.close();
+	});
+	/** Another customer's profile already holds `token` (imported earlier). */
+	const takenBy = (phone: string, token: string) =>
+		crm.state.importedBirthdays.set(phone, {
+			phone,
+			day: 1,
+			month: 1,
+			zalo: true,
+			mail: false,
+			stopToken: token,
+			savedAt: new Date(T0).toISOString(),
+		});
+
+	it("a stop code another customer holds → rejected by position and reason across batches, nothing written, not a conflict", async () => {
+		takenBy("0911111111", row(2).stop_token);
+		// A form registration (CRM stop code) can hold the code too.
+		crm.state.birthdays.set("+84922222222", {
+			phone: "+84922222222",
+			fullName: "Khách",
+			day: 1,
+			month: 1,
+			zalo: true,
+			mail: false,
+			stopToken: row(5).stop_token,
+		});
+		const built = buildBirthdayImport(
+			[row(1), row(2, { stopped_at: T0 }), row(3, { state: "declined" }), row(4), row(5), row(6)],
+			new Set(),
+		);
+		const lines: string[] = [];
+		const r = await importBirthdays(built.items, {
+			apply: true,
+			post: postTo(crm),
+			batchSize: 2,
+			log: (l) => lines.push(l),
+		});
+		// Items 2 (row 2) and 4 (row 5, after the declined row) are the CRM's index 1 of batches 1 and 2.
+		expect(r).toMatchObject({
+			sent: 3,
+			inserted: 3,
+			skipped: 0,
+			stopped: 0,
+			conflicts: [],
+			rejected: [
+				{ at: 2, reason: "stop_token_taken" },
+				{ at: 4, reason: "stop_token_taken" },
+			],
+		});
+		expect(crm.state.importedBirthdays.has(row(2).phone)).toBe(false);
+		expect(crm.state.importedBirthdays.has(row(5).phone)).toBe(false);
+		// The holder's profile is not stopped by the rejected item's stop.
+		expect(crm.state.importedBirthdays.get("0911111111")?.stoppedAt).toBeUndefined();
+		expect(lines).toEqual([
+			"Batch 1/3: Inserted 1, Skipped 0, Stopped 0, Conflicts 0, Rejected 1",
+			"Batch 2/3: Inserted 1, Skipped 0, Stopped 0, Conflicts 0, Rejected 1",
+			"Batch 3/3: Inserted 1, Skipped 0, Stopped 0, Conflicts 0, Rejected 0",
+		]);
+		// Printed by row (the declined row is not counted among rows, as in "Left out").
+		expect(rejectedByReason(r.rejected, built.rowOf)).toBe("stop_token_taken 2: rows 2, 4");
+		// A rerun: imported ones skip, the rejected ones are rejected again (same answer, nothing written).
+		const again = await importBirthdays(built.items, { apply: true, post: postTo(crm) });
+		expect(again).toMatchObject({ inserted: 0, skipped: 3, rejected: [{ at: 2 }, { at: 4 }] });
+	});
+
+	it("a phone that already has a profile stays a conflict (or skipped), never rejected, whoever holds the code", async () => {
+		takenBy("0911111111", row(1).stop_token);
+		takenBy(row(2).phone, "CrmOwnStopToken0000009");
+		// row 2's phone has a profile and its code is a third customer's: still a conflict (the CRM looks at the phone).
+		takenBy("0933333333", row(2).stop_token);
+		const items = buildBirthdayImport([row(1), row(2)], new Set()).items;
+		const r = await importBirthdays(items, { apply: true, post: postTo(crm) });
+		expect(r).toMatchObject({ inserted: 0, conflicts: [2], rejected: [{ at: 1, reason: "stop_token_taken" }] });
+	});
+
+	it("the script's own CRM call reads rejected; a reason it does not know prints as unknown; a CRM before 510 means none", async () => {
+		const post = crmPostBirthdays(crm.url, crm.serviceKey);
+		takenBy("0911111111", row(1).stop_token);
+		const items = buildBirthdayImport([row(1), row(2)], new Set()).items;
+		expect(await post({ items }, "bimp-r1")).toEqual({
+			ok: true,
+			data: {
+				inserted: 1,
+				skipped: 0,
+				stopped: 0,
+				conflicts: [],
+				rejected: [{ index: 0, reason: "stop_token_taken" }],
+			},
+		});
+		const reply = (body: unknown) =>
+			crm.script("webImportBirthdays", { kind: "reply", reply: { status: 200, body } });
+		reply({
+			inserted: 0,
+			skipped: 0,
+			stopped: 0,
+			conflicts: [],
+			rejected: [
+				{ index: 1, reason: "0909 Lan <b>" },
+				{ index: 2, reason: "stop_token_taken" },
+				{ index: -1, reason: "stop_token_taken" },
+			],
+		});
+		expect(await post({ items }, "bimp-r2")).toMatchObject({
+			ok: true,
+			data: { rejected: [{ index: 1, reason: "unknown" }] },
+		});
+		reply({ inserted: 2, skipped: 0, stopped: 0, conflicts: [] });
+		expect(await post({ items }, "bimp-r3")).toMatchObject({ ok: true, data: { inserted: 2, rejected: [] } });
+	});
+
+	it("rejectedByReason groups by reason and names rows", () => {
+		expect(rejectedByReason([], [])).toBe("");
+		expect(
+			rejectedByReason(
+				[
+					{ at: 1, reason: "stop_token_taken" },
+					{ at: 2, reason: "unknown" },
+					{ at: 3, reason: "stop_token_taken" },
+				],
+				[4, 6, 9],
+			),
+		).toBe("stop_token_taken 2: rows 4, 9; unknown 1: row 6");
+	});
+
+	it("the command with --apply: counts rejected by reason with row positions only, exit code 1; none rejected → exit 0", async () => {
+		const run = promisify(execFile);
+		const dir = mkdtempSync(join(tmpdir(), "bday-rej-"));
+		try {
+			const store = openBirthdays(dir);
+			for (const [phone, name] of [
+				["0912345678", "Nguyễn Văn Bình"],
+				["0987654321", "Trần Thị Lan"],
+			] as const)
+				store.save({ phone, name, email: null, day: 3, month: 4, zalo: true, mail: false, orderRef: "ELZ-1", now: T0 });
+			store.close();
+			const env = { ...process.env, CRM_API_URL: crm.url, CRM_SERVICE_KEY: crm.serviceKey };
+			// Another customer already holds the second row's code at the CRM: that row is rejected.
+			const { rows } = await readBirthdays(dir, dir);
+			const second = buildBirthdayImport(rows, new Set());
+			takenBy("0911111111", second.items[1].stopToken);
+			const failed = await run(process.execPath, [SCRIPT, "--apply", "--data-dir", dir], { env }).then(
+				() => null,
+				(e: { code: number; stdout: string; stderr: string }) => e,
+			);
+			// 3, not 1 ("failed, run again"): the rest is in, these rows need a person.
+			expect(failed?.code).toBe(3);
+			expect(failed?.stdout).toContain("Inserted 1, Skipped 0, Stopped 0, Conflicts 0, Rejected 1 (stop_token_taken 1: row 2)");
+			expect(failed?.stderr).toContain("1 profiles rejected by the CRM, nothing written for them");
+			const all = `${failed?.stdout}${failed?.stderr}`;
+			expect(all).not.toMatch(/0912345678|0987654321|\+8491|\+8498|Bình|Lan|WebStop/);
+			expect(all).not.toContain(second.items[1].stopToken);
+			expect(all).not.toContain(crm.serviceKey);
+			// The holder lets go (another CRM): a clean run ends with 0.
+			crm.state.importedBirthdays.delete("0911111111");
+			const ok = await run(process.execPath, [SCRIPT, "--apply", "--data-dir", dir], { env });
+			expect(ok.stdout).toContain("Inserted 1, Skipped 1, Stopped 0, Conflicts 0, Rejected 0");
+			expect(ok.stderr).not.toContain("rejected");
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
 		}
 	});
 });
