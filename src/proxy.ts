@@ -1,10 +1,18 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { movedProductPath } from "./server/crm/legacy-redirect";
 import { buildCsp, cspMode } from "./server/security/csp";
 
 // A fresh nonce per page request: Next reads it from the request's Content-Security-Policy header and puts it on its
 // own scripts; the layout reads x-nonce for its inline guard. The browser gets the policy as enforcing or
 // report-only depending on CSP_MODE (see server/security/csp.ts).
 export function proxy(request: NextRequest) {
+	// CRM mode (Task 215): an old Nhanh product URL moves for good to the same model's CRM page, query kept.
+	const moved = movedProductPath(request.nextUrl.pathname);
+	if (moved) {
+		const url = request.nextUrl.clone();
+		url.pathname = moved;
+		return NextResponse.redirect(url, 301);
+	}
 	const mode = cspMode();
 	if (mode === "off") return NextResponse.next();
 	const nonce = Buffer.from(
