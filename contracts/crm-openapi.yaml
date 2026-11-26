@@ -1169,6 +1169,21 @@ components:
         - look_dot_invalid
         - look_photo_invalid
         - look_window_invalid
+        # Hộp chat, Live (M4, Task 143; mã do task hiện thực trả, khai trước theo kế hoạch)
+        - already_assigned
+        - assignee_not_allowed
+        - attachment_not_ready
+        - attachment_rejected
+        - channel_read_only
+        - comment_claimed
+        - oauth_state_invalid
+        - open_draft_exists
+        - page_connected_elsewhere
+        - page_not_accessible
+        - private_reply_used
+        - seller_mismatch
+        - send_not_allowed
+        - template_variable_missing
       properties:
         error:
           type: string
@@ -1210,6 +1225,34 @@ components:
             type: string
             format: uuid
           description: Chỉ có ở item_unavailable — biến thể không bán được trên web, theo thứ tự gửi (Task 194)
+        denyReason:
+          # Chỉ có ở send_not_allowed — lý do chính sách gửi của kênh không cho gửi (M4, Task 156)
+          $ref: "#/components/schemas/SendDenyReason"
+        until:
+          type: string
+          format: date-time
+          description: Chỉ có ở send_not_allowed — lúc cửa sổ gửi đóng (M4)
+        claimedBy:
+          type: string
+          description: Chỉ có ở comment_claimed — tên hiển thị của nhân viên đã chốt comment (M4, Task 172)
+        orderId:
+          type: string
+          format: uuid
+          description: Chỉ có ở comment_claimed — đơn nháp của comment (M4, Task 172)
+        orderCode:
+          type: string
+          description: Chỉ có ở comment_claimed — mã đơn nháp của comment (M4, Task 172)
+        drafts:
+          type: array
+          description: Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172)
+          items:
+            $ref: "#/components/schemas/LiveDraftRef"
+        name:
+          type: string
+          description: Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161)
+        assignee:
+          # Chỉ có ở already_assigned — người đang phụ trách hội thoại (M4, Task 160)
+          $ref: "#/components/schemas/Actor"
     ShipAddress:
       type: object
       additionalProperties: false
@@ -2504,6 +2547,16 @@ components:
       type: string
       description: Kênh của đơn (manual, facebook, web; mốc sau có thể thêm giá trị)
       pattern: "^[a-z][a-z0-9_]{0,31}$"
+    Actor:
+      type: object
+      required: [id, name]
+      description: Người làm (nhân viên; hệ thống có id rỗng uuid 0)
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     DiscountKind:
       type: string
       enum: [percent, fixed]
@@ -2873,3 +2926,40 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WebBirthdayOutboxItem"
+    SendDenyReason:
+      type: string
+      description: Lý do chính sách gửi của kênh không cho gửi (SendPolicy của adapter, 04 mục 4)
+      enum: [window_closed, private_reply_used, private_reply_expired, blocked_by_user, no_permission, read_only, comment_removed]
+    LiveDraftItem:
+      type: object
+      required: [variantId, name, quantity]
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+    LiveDraftRef:
+      type: object
+      required: [orderId, code, items, grandTotal, version]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveDraftItem"
+        grandTotal:
+          $ref: "#/components/schemas/Money"
+        version:
+          type: integer
+          format: int64
+        expiresAt:
+          type: string
+          format: date-time
