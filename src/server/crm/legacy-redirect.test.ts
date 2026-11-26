@@ -7,15 +7,21 @@ import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { proxy } from "../../proxy";
 import {
+	legacyCategorySearch,
 	legacyProductPath,
+	loadLegacyCategoryMap,
 	loadLegacyIdMap,
+	movedCategorySearch,
 	movedProductPath,
+	parseLegacyCategoryMap,
 	parseLegacyIdMap,
 } from "./legacy-redirect";
 
 const P1 = "00000000-0000-4000-8001-000000000001";
 const P2 = "00000000-0000-4000-8001-000000000002";
 const P3 = "00000000-0000-4000-8001-000000000003";
+const C1 = "00000000-0000-4000-8003-000000000001";
+const C2 = "00000000-0000-4000-8003-000000000002";
 // As scripts/crm-id-map.ts writes it: Nhanh 101 and 150 matched; 103 not; 104 matched but its slug is shared (no hint).
 const file = {
 	version: 1,
@@ -31,6 +37,8 @@ const file = {
 		[P1]: "so-mi-dai-tay-ea26-101",
 		[P2]: "vay-cong-so-ea26-150",
 	},
+	// Task 215b: Nhanh 7 "Áo" and its sub-category 12 "Áo > Áo sơ mi" matched; "13" is not a uuid (dropped).
+	categories: { "7": C1, "12": C2, "13": "not-a-uuid", x: C1 },
 };
 const map = parseLegacyIdMap(file);
 
@@ -167,5 +175,125 @@ describe("src/proxy.ts", () => {
 		);
 		expect(nhanh.status).toBe(200);
 		expect(nhanh.headers.get("location")).toBeNull();
+	});
+});
+
+// Task 215b: old category listings "/san-pham?categoryId=nhanh-cat-<id>".
+const cats = parseLegacyCategoryMap(file);
+const q = (s: string) => new URLSearchParams(s);
+
+describe("legacyCategorySearch", () => {
+	it("a matched category and sub-category → the CRM category, other filters kept in order", () => {
+		expect(
+			legacyCategorySearch(
+				"/san-pham",
+				q("categoryId=nhanh-cat-7"),
+				cats,
+			)?.toString(),
+		).toBe(`categoryId=crm-cat-${C1}`);
+		expect(
+			legacyCategorySearch(
+				"/san-pham",
+				q(
+					"sort=price-asc&categoryId=nhanh-cat-12&color=%C4%90en%2CTr%E1%BA%AFng&tt.chat-lieu=linen&utm_source=zalo",
+				),
+				cats,
+			)?.toString(),
+		).toBe(
+			`sort=price-asc&categoryId=crm-cat-${C2}&color=%C4%90en%2CTr%E1%BA%AFng&tt.chat-lieu=linen&utm_source=zalo`,
+		);
+		expect(
+			legacyCategorySearch(
+				"/san-pham/",
+				q("categoryId=nhanh-cat-7"),
+				cats,
+			)?.get("categoryId"),
+		).toBe(`crm-cat-${C1}`);
+	});
+	it("not matched, not Nhanh, several or no categoryId, another page → null (goes on as today)", () => {
+		for (const s of [
+			"categoryId=nhanh-cat-99", // not matched (deleted, name clash): today's "removed category" page
+			"categoryId=nhanh-cat-13", // bad CRM id in the file
+			`categoryId=crm-cat-${C1}`, // the new URL itself: never moved again (no loop)
+			"categoryId=nhanh-cat-0", // Nhanh's "no category"
+			"categoryId=nhanh-cat-7x",
+			"categoryId=nhanh-cat-7&categoryId=nhanh-cat-12",
+			"sort=newest",
+			"",
+		])
+			expect(legacyCategorySearch("/san-pham", q(s), cats)).toBeNull();
+		expect(
+			legacyCategorySearch("/tim-kiem", q("categoryId=nhanh-cat-7"), cats),
+		).toBeNull();
+		expect(
+			legacyCategorySearch("/san-pham/ao-7", q("categoryId=nhanh-cat-7"), cats),
+		).toBeNull();
+		expect(
+			legacyCategorySearch("/san-pham", q("categoryId=nhanh-cat-7"), null),
+		).toBeNull();
+	});
+	it("keeps only well-formed entries; a map without categories still moves products", () => {
+		expect([...(cats ?? new Map())]).toEqual([
+			["7", C1],
+			["12", C2],
+		]);
+		const { categories: _, ...older } = file;
+		expect(parseLegacyCategoryMap(older)?.size).toBe(0);
+		expect(parseLegacyIdMap(older)?.size).toBe(2);
+		expect(parseLegacyCategoryMap({ ...file, version: 2 })).toBeNull();
+	});
+});
+
+describe("movedCategorySearch", () => {
+	it("only in CRM mode", async () => {
+		const dir = await mapDir();
+		expect(
+			movedCategorySearch("/san-pham", q("categoryId=nhanh-cat-7"), {
+				COMMERCE_SOURCE: "crm",
+				FIXTURE_DATA_DIR: dir,
+			})?.toString(),
+		).toBe(`categoryId=crm-cat-${C1}`);
+		expect(loadLegacyCategoryMap({ FIXTURE_DATA_DIR: dir })?.size).toBe(2);
+		for (const env of [
+			{ COMMERCE_MODE: "nhanh", FIXTURE_DATA_DIR: dir },
+			{ COMMERCE_SOURCE: "nhanh", FIXTURE_DATA_DIR: dir },
+			{ FIXTURE_DATA_DIR: dir },
+		])
+			expect(
+				movedCategorySearch("/san-pham", q("categoryId=nhanh-cat-7"), env),
+			).toBeNull();
+	});
+});
+
+describe("src/proxy.ts, category listings", () => {
+	it("CRM mode: an old category URL answers 301, filters kept; the new URL goes on (no loop)", async () => {
+		vi.stubEnv("COMMERCE_SOURCE", "crm");
+		vi.stubEnv("FIXTURE_DATA_DIR", await mapDir());
+		const r = proxy(
+			new NextRequest(
+				"https://elimaz.com.vn/san-pham?categoryId=nhanh-cat-12&variantSize=M%2CL&minPrice=200000&cursor=abc",
+			),
+		);
+		expect(r.status).toBe(301);
+		expect(r.headers.get("location")).toBe(
+			`https://elimaz.com.vn/san-pham?categoryId=crm-cat-${C2}&variantSize=M%2CL&minPrice=200000&cursor=abc`,
+		);
+		const next = proxy(new NextRequest(r.headers.get("location") ?? ""));
+		expect(next.status).toBe(200);
+		expect(next.headers.get("location")).toBeNull();
+		const unknown = proxy(
+			new NextRequest("https://elimaz.com.vn/san-pham?categoryId=nhanh-cat-99"),
+		);
+		expect(unknown.status).toBe(200);
+		expect(unknown.headers.get("location")).toBeNull();
+	});
+	it("Nhanh mode: the old category URL is the live one (no redirect)", async () => {
+		vi.stubEnv("COMMERCE_SOURCE", "nhanh");
+		vi.stubEnv("FIXTURE_DATA_DIR", await mapDir());
+		const r = proxy(
+			new NextRequest("https://elimaz.com.vn/san-pham?categoryId=nhanh-cat-7"),
+		);
+		expect(r.status).toBe(200);
+		expect(r.headers.get("location")).toBeNull();
 	});
 });

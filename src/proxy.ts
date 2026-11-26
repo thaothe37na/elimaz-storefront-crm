@@ -1,5 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { movedProductPath } from "./server/crm/legacy-redirect";
+import {
+	movedCategorySearch,
+	movedProductPath,
+} from "./server/crm/legacy-redirect";
 import { buildCsp, cspMode } from "./server/security/csp";
 
 // A fresh nonce per page request: Next reads it from the request's Content-Security-Policy header and puts it on its
@@ -11,6 +14,16 @@ export function proxy(request: NextRequest) {
 	if (moved) {
 		const url = request.nextUrl.clone();
 		url.pathname = moved;
+		return NextResponse.redirect(url, 301);
+	}
+	// CRM mode (Task 215b): an old Nhanh category listing moves to the CRM category, every other parameter kept.
+	const search = movedCategorySearch(
+		request.nextUrl.pathname,
+		request.nextUrl.searchParams,
+	);
+	if (search) {
+		const url = request.nextUrl.clone();
+		url.search = `?${search.toString()}`;
 		return NextResponse.redirect(url, 301);
 	}
 	const mode = cspMode();

@@ -10,19 +10,26 @@ import { productCode as srcProductCode } from "../src/server/nhanh/naming";
 import { createNhanhStore } from "../src/server/nhanh/store";
 import {
 	crmProduct,
+	categoryId,
 	crmVariant,
 	productId,
 	sampleTaxonomy,
 	variantId,
 } from "../tests/support/crm-catalog";
 import { type FakeCrm, startFakeCrm } from "../tests/support/fake-crm";
+import { createCrmStore } from "../src/server/crm/store";
 import {
 	buildIdMap,
+	type CrmCategoryLite,
 	crmSlug,
 	fetchCrmCatalog,
+	fetchCrmCategories,
+	matchCategories,
+	type NhanhCategory,
 	type NhanhModel,
 	type NhanhSku,
 	productCode,
+	readCrmCopyCategories,
 	readNhanhSnapshot,
 	slugify,
 	summary,
@@ -266,5 +273,138 @@ describe("reading the website's data and the CRM", () => {
 		await expect(
 			fetchCrmCatalog(fake.url, "ek_wrong", { sleep: async () => {} }),
 		).rejects.toThrow(/^CRM catalogue page 1: http_401$/);
+	});
+});
+
+// Task 215b: Nhanh categories → CRM categories by name path.
+const nhanhCats: NhanhCategory[] = [
+	{ id: 7, name: "Áo", parentId: null },
+	{ id: 12, name: "Áo sơ mi", parentId: 7 },
+	{ id: 13, name: "  ÁO   SƠ MI ", parentId: 20 }, // under "Váy đầm" in Nhanh: a different path
+	{ id: 20, name: "Váy đầm", parentId: null },
+	{ id: 21, name: "Váy công sở", parentId: 20 },
+	{ id: 30, name: "Phụ kiện", parentId: null }, // not in the CRM
+	{ id: 40, name: "Quần", parentId: null }, // two CRM categories have this path
+	{ id: 50, name: "Áo khoác", parentId: 999 }, // parent deleted in Nhanh → top level, as the website lists it
+	{ id: 60, name: "A", parentId: 61 },
+	{ id: 61, name: "B", parentId: 60 }, // parent loop
+];
+const crmCats: CrmCategoryLite[] = [
+	{ id: categoryId(1), name: "Áo" },
+	{ id: categoryId(2), name: "áo sơ mi", parentId: categoryId(1) },
+	{ id: categoryId(3), name: "Váy đầm" },
+	{ id: categoryId(4), name: "Váy công sở", parentId: categoryId(3) },
+	{ id: categoryId(5), name: "Áo sơ mi", parentId: categoryId(3) },
+	{ id: categoryId(6), name: "Quần" },
+	{ id: categoryId(7), name: "Quần " },
+	{ id: categoryId(8), name: "Áo khoác" },
+	{ id: categoryId(9), name: "Áo sơ mi" }, // top-level "Áo sơ mi": not Nhanh 12's path
+];
+
+describe("matchCategories (Task 215b)", () => {
+	it("matches by the whole name path (case and spaces aside), sub-categories under the right parent", () => {
+		const { categories } = matchCategories(nhanhCats, crmCats);
+		expect(categories).toEqual({
+			"7": categoryId(1),
+			"12": categoryId(2),
+			"13": categoryId(5),
+			"20": categoryId(3),
+			"21": categoryId(4),
+			"50": categoryId(8),
+		});
+	});
+	it("a path two CRM categories share, a missing one and a Nhanh parent loop are reported, never guessed", () => {
+		const { categories, unmatched } = matchCategories(nhanhCats, crmCats);
+		expect(categories["40"]).toBeUndefined();
+		expect(unmatched).toEqual([
+			{ nhanhId: 30, path: ["Phụ kiện"], reason: "not_found" },
+			{ nhanhId: 40, path: ["Quần"], reason: "ambiguous" },
+			{ nhanhId: 60, path: ["A"], reason: "parent_loop" },
+			{ nhanhId: 61, path: ["B"], reason: "parent_loop" },
+		]);
+	});
+	it("a CRM category in a parent loop never matches; a CRM parent that is missing means top level", () => {
+		const { categories } = matchCategories(
+			[
+				{ id: 1, name: "X", parentId: null },
+				{ id: 2, name: "Y", parentId: null },
+			],
+			[
+				{ id: categoryId(1), name: "X", parentId: categoryId(2) },
+				{ id: categoryId(2), name: "Z", parentId: categoryId(1) },
+				{ id: categoryId(3), name: "Y", parentId: categoryId(99) },
+				// Malformed entries are left out, not a crash.
+				{ id: categoryId(4) } as unknown as CrmCategoryLite,
+				null as unknown as CrmCategoryLite,
+			],
+		);
+		expect(categories).toEqual({ "2": categoryId(3) });
+	});
+	it("goes into crm-id-map.json and the printed report; no categories → an empty part", () => {
+		const map = buildIdMap(
+			{ models, skus, categories: nhanhCats },
+			crm,
+			new Date(),
+			crmCats,
+		);
+		expect(Object.keys(map.categories)).toHaveLength(6);
+		expect(map.unmatched.categories).toHaveLength(4);
+		const lines = summary(map, { models: 3, skus: 5, categories: 10 });
+		expect(lines).toContain("Categories: 6/10 matched, 4 unmatched");
+		expect(lines).toContain('  category nhanh 40 "Quần": ambiguous');
+		const none = buildIdMap({ models, skus }, crm);
+		expect(none.categories).toEqual({});
+		expect(none.unmatched.categories).toEqual([]);
+	});
+});
+
+describe("reading categories (Task 215b)", () => {
+	it("from nhanh.sqlite, the fake CRM taxonomy (key in the header only) and the website's CRM copy", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "elimaz-idmap-cat-"));
+		const store = createNhanhStore(dir);
+		store.upsertCatalog([], [], 1);
+		store.replaceCategories(
+			nhanhCats.map((c) => ({ ...c, order: 0, image: "", content: "", status: 1 })),
+		);
+		const snapshot = readNhanhSnapshot(dir);
+		expect(snapshot.categories).toEqual(nhanhCats);
+
+		fake = await startFakeCrm();
+		fake.state.taxonomy = {
+			categories: crmCats.map((c, i) => ({
+				...c,
+				slug: `c-${i}`,
+				depth: c.parentId ? 1 : 0,
+				position: i,
+			})),
+			attributes: [],
+			tags: [],
+		};
+		fake.script("webCatalogTaxonomy", {
+			kind: "error",
+			status: 503,
+			error: "retry_later",
+		});
+		const fetched = await fetchCrmCategories(fake.url, fake.serviceKey, {
+			sleep: async () => {},
+		});
+		const calls = fake.requests.filter((r) => r.operation === "webCatalogTaxonomy");
+		expect(calls).toHaveLength(2);
+		expect(calls[1].headers.authorization).toBe(`Bearer ${fake.serviceKey}`);
+		expect(JSON.stringify(calls[1].query)).not.toContain(fake.serviceKey);
+		expect(buildIdMap(snapshot, [], new Date(), fetched).categories["12"]).toBe(
+			categoryId(2),
+		);
+		await expect(
+			fetchCrmCategories(fake.url, "ek_wrong", { sleep: async () => {} }),
+		).rejects.toThrow(/^CRM taxonomy: http_401$/);
+
+		const copy = createCrmStore(dir);
+		copy.getState("taxonomy"); // opens (creates) crm.sqlite, still without a taxonomy
+		expect(readCrmCopyCategories(dir)).toBeNull();
+		copy.setData("taxonomy", JSON.stringify(fake.state.taxonomy));
+		expect(readCrmCopyCategories(dir)?.map((c) => c.id)).toEqual(
+			crmCats.map((c) => c.id),
+		);
 	});
 });

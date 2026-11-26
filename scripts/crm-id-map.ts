@@ -5,8 +5,10 @@
 //
 //   CRM_API_URL=… CRM_SERVICE_KEY=… node scripts/crm-id-map.ts [--data-dir .fixture-data] [--out <file>] [--crm-copy]
 //
-// The map is read by src/server/crm/legacy-redirect.ts (src/proxy.ts: 301 for old product URLs in CRM mode), by
-// scripts/apply-crm-id-map.ts (wishlist and reviews) and by the admin export (Task 466).
+// Categories (Task 215b): a Nhanh category matches the CRM category with the same name path ("Áo > Áo sơ mi", names
+// compared without case or extra spaces); a path that two CRM categories share is never guessed (unmatched).
+// The map is read by src/server/crm/legacy-redirect.ts (src/proxy.ts: 301 for old product and category URLs in CRM
+// mode), by scripts/apply-crm-id-map.ts (wishlist and reviews) and by the admin export (Task 466).
 // Self-contained (node built-ins and better-sqlite3) so Node runs it as is; slugify and productCode are copies
 // of src/features/text.ts and src/server/nhanh/naming.ts, kept equal by scripts/crm-id-map.test.ts.
 import { renameSync, rmSync, writeFileSync } from "node:fs";
@@ -21,6 +23,7 @@ export type UnmatchedReason =
 	| "ambiguous"
 	| "product_unmatched"
 	| "other_product";
+export type CategoryUnmatchedReason = "not_found" | "ambiguous" | "parent_loop";
 export type CrmIdMap = {
 	version: 1;
 	generatedAt: string;
@@ -34,6 +37,8 @@ export type CrmIdMap = {
 	nhanhSlugs: Record<string, string>;
 	/** CRM variant id → CRM product id, for the variants in `variants`. */
 	variantProducts: Record<string, string>;
+	/** Nhanh category id → CRM category id (same name path). Old "?categoryId=nhanh-cat-<id>" URLs move there. */
+	categories: Record<string, string>;
 	unmatched: {
 		products: {
 			nhanhId: number;
@@ -49,6 +54,11 @@ export type CrmIdMap = {
 			shown: boolean;
 			reason: UnmatchedReason;
 		}[];
+		categories: {
+			nhanhId: number;
+			path: string[];
+			reason: CategoryUnmatchedReason;
+		}[];
 	};
 };
 
@@ -61,6 +71,9 @@ export type NhanhSku = {
 	/** On the website now (not hidden, has colour and size): the rows that matter most when unmatched. */
 	shown: boolean;
 };
+export type NhanhCategory = { id: number; name: string; parentId: number | null };
+/** What the map needs from a CRM WebCategory (webCatalogTaxonomy). */
+export type CrmCategoryLite = { id: string; name: string; parentId?: string };
 /** What the map needs from a CRM WebProduct. */
 export type CrmProductLite = {
 	id: string;
@@ -105,12 +118,97 @@ export function crmSlug(p: { id: string; name: string; code: string }) {
 	return `${slugify(name) || "san-pham"}-${code ? slugify(code) || p.id.slice(0, 8) : p.id.slice(0, 8)}`;
 }
 
+const nameKey = (s: string) =>
+	s.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("vi");
+
+/**
+ * Name path from the top of a category tree, as the website lists it (nhanh-projection.ts, mapping.ts): a parent
+ * that is not in the tree, or the category itself, means top level. Null on a parent loop.
+ */
+function categoryPath<K>(
+	start: K,
+	byId: Map<K, { name: string; parent: K | null | undefined }>,
+): string[] | null {
+	const path: string[] = [];
+	const seen = new Set<K>();
+	for (let at: K | null = start; at !== null; ) {
+		const c = byId.get(at);
+		if (!c || seen.has(at) || seen.size >= 20) return null;
+		seen.add(at);
+		path.unshift(c.name.replace(/\s+/g, " ").trim());
+		at =
+			c.parent !== null &&
+			c.parent !== undefined &&
+			c.parent !== at &&
+			byId.has(c.parent)
+				? c.parent
+				: null;
+	}
+	return path;
+}
+
+/** Pure: Nhanh category id → CRM category id by name path; a path two CRM categories share stays unmatched. */
+export function matchCategories(
+	nhanh: NhanhCategory[],
+	crmAll: CrmCategoryLite[],
+): Pick<CrmIdMap, "categories"> & {
+	unmatched: CrmIdMap["unmatched"]["categories"];
+} {
+	// A malformed CRM entry (no id or name) is left out, so it can neither match nor stop the run.
+	const crm = crmAll.filter(
+		(c) =>
+			!!c &&
+			typeof c.id === "string" &&
+			typeof c.name === "string" &&
+			(c.parentId === undefined || typeof c.parentId === "string"),
+	);
+	const crmById = new Map(
+		crm.map((c) => [c.id, { name: c.name, parent: c.parentId }]),
+	);
+	const byPath = new Map<string, string[]>();
+	for (const c of crm) {
+		const path = categoryPath(c.id, crmById);
+		if (!path) continue;
+		const key = path.map(nameKey).join("\u0000");
+		byPath.set(key, [...(byPath.get(key) ?? []), c.id]);
+	}
+	const nhanhById = new Map(
+		nhanh.map((c) => [c.id, { name: c.name, parent: c.parentId }]),
+	);
+	const out: ReturnType<typeof matchCategories> = {
+		categories: {},
+		unmatched: [],
+	};
+	for (const c of nhanh) {
+		const path = categoryPath(c.id, nhanhById);
+		if (!path) {
+			out.unmatched.push({
+				nhanhId: c.id,
+				path: [c.name.trim().slice(0, 120)],
+				reason: "parent_loop",
+			});
+			continue;
+		}
+		const hits = byPath.get(path.map(nameKey).join("\u0000")) ?? [];
+		if (hits.length === 1) out.categories[String(c.id)] = hits[0];
+		else
+			out.unmatched.push({
+				nhanhId: c.id,
+				path: path.map((n) => n.slice(0, 120)),
+				reason: hits.length ? "ambiguous" : "not_found",
+			});
+	}
+	return out;
+}
+
 /** Pure: matches the Nhanh snapshot to the CRM catalogue. Models by product code, SKUs by SKU inside the matched model. */
 export function buildIdMap(
-	nhanh: { models: NhanhModel[]; skus: NhanhSku[] },
+	nhanh: { models: NhanhModel[]; skus: NhanhSku[]; categories?: NhanhCategory[] },
 	crm: CrmProductLite[],
 	now = new Date(),
+	crmCategories: CrmCategoryLite[] = [],
 ): CrmIdMap {
+	const cats = matchCategories(nhanh.categories ?? [], crmCategories);
 	const byCode = new Map<string, CrmProductLite[]>();
 	for (const p of crm) {
 		const key = productCode(p.name, p.code);
@@ -151,7 +249,8 @@ export function buildIdMap(
 		productSlugs: {},
 		nhanhSlugs: {},
 		variantProducts: {},
-		unmatched: { products: [], variants: [] },
+		categories: cats.categories,
+		unmatched: { products: [], variants: [], categories: cats.unmatched },
 	};
 	const shownModels = new Set(
 		nhanh.skus.filter((s) => s.shown).map((s) => s.modelId),
@@ -241,7 +340,25 @@ export function readNhanhSnapshot(dataDir: string) {
 				shown: p.publication !== "HIDDEN" && !!p.color && !!p.size,
 			};
 		});
-		return { models, skus };
+		const hasCategories = !!db
+			.prepare(
+				"SELECT 1 FROM sqlite_master WHERE type='table' AND name='nhanh_categories'",
+			)
+			.get();
+		const categories: NhanhCategory[] = hasCategories
+			? (
+					db
+						.prepare(
+							"SELECT id, name, parent_id FROM nhanh_categories ORDER BY id",
+						)
+						.all() as { id: number; name: string; parent_id: number | null }[]
+				).map((r) => ({
+					id: r.id,
+					name: String(r.name ?? ""),
+					parentId: r.parent_id ?? null,
+				}))
+			: [];
+		return { models, skus, categories };
 	} finally {
 		db.close();
 	}
@@ -264,6 +381,73 @@ export function readCrmCopy(dataDir: string): CrmProductLite[] {
 	}
 }
 
+/** The CRM taxonomy the website keeps in its copy (crm_state "taxonomy"); null when the copy has none yet. */
+export function readCrmCopyCategories(dataDir: string): CrmCategoryLite[] | null {
+	const db = new Database(join(resolve(dataDir), "crm.sqlite"), {
+		readonly: true,
+		fileMustExist: true,
+	});
+	try {
+		const row = db
+			.prepare("SELECT value FROM crm_state WHERE key='taxonomy'")
+			.get() as { value: string } | undefined;
+		if (!row) return null;
+		const t = JSON.parse(row.value) as { categories?: CrmCategoryLite[] };
+		return Array.isArray(t.categories) ? t.categories : null;
+	} finally {
+		db.close();
+	}
+}
+
+type Fetched<T> = { body: T | null };
+/** One GET with the service key in the Authorization header only; busy (429, 503, no answer) is sent again 4 times. */
+async function getJson<T>(
+	url: string,
+	serviceKey: string,
+	label: string,
+	sleep: (ms: number) => Promise<void>,
+): Promise<Fetched<T>> {
+	for (let tries = 0; ; tries++) {
+		let res: Response | null = null;
+		try {
+			res = await fetch(url, {
+				headers: {
+					Authorization: `Bearer ${serviceKey}`,
+					Accept: "application/json",
+				},
+				redirect: "error",
+				signal: AbortSignal.timeout(30_000),
+			});
+		} catch {
+			res = null;
+		}
+		if (res?.ok) return { body: (await res.json().catch(() => null)) as T | null };
+		const busy = !res || res.status === 429 || res.status === 503;
+		if (!busy || tries >= 4)
+			throw new Error(`${label}: ${res ? `http_${res.status}` : "no answer"}`);
+		await sleep(2_000 * (tries + 1));
+	}
+}
+
+/** The CRM category tree (webCatalogTaxonomy). */
+export async function fetchCrmCategories(
+	baseUrl: string,
+	serviceKey: string,
+	options: { sleep?: (ms: number) => Promise<void> } = {},
+): Promise<CrmCategoryLite[]> {
+	const sleep =
+		options.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+	const { body } = await getJson<{ categories?: CrmCategoryLite[] }>(
+		`${baseUrl.replace(/\/+$/, "")}/api/v1/web/catalog/taxonomy`,
+		serviceKey,
+		"CRM taxonomy",
+		sleep,
+	);
+	if (!body || !Array.isArray(body.categories))
+		throw new Error("CRM taxonomy: not a taxonomy");
+	return body.categories;
+}
+
 /** Every product page of webCatalogProducts. The key goes in the Authorization header only. */
 export async function fetchCrmCatalog(
 	baseUrl: string,
@@ -278,32 +462,12 @@ export async function fetchCrmCatalog(
 	for (let page = 1; page <= (options.maxPages ?? 1000); page++) {
 		const url = `${base}?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
 		type Page = { items?: CrmProductLite[]; nextCursor?: string };
-		let body = null as Page | null;
-		for (let tries = 0; ; tries++) {
-			let res: Response | null = null;
-			try {
-				res = await fetch(url, {
-					headers: {
-						Authorization: `Bearer ${serviceKey}`,
-						Accept: "application/json",
-					},
-					redirect: "error",
-					signal: AbortSignal.timeout(30_000),
-				});
-			} catch {
-				res = null;
-			}
-			if (res?.ok) {
-				body = (await res.json().catch(() => null)) as Page | null;
-				break;
-			}
-			const busy = !res || res.status === 429 || res.status === 503;
-			if (!busy || tries >= 4)
-				throw new Error(
-					`CRM catalogue page ${page}: ${res ? `http_${res.status}` : "no answer"}`,
-				);
-			await sleep(2_000 * (tries + 1));
-		}
+		const { body } = await getJson<Page>(
+			url,
+			serviceKey,
+			`CRM catalogue page ${page}`,
+			sleep,
+		);
 		if (!body || !Array.isArray(body.items))
 			throw new Error(`CRM catalogue page ${page}: not a product page`);
 		out.push(...body.items);
@@ -323,10 +487,14 @@ export function writeMap(file: string, map: CrmIdMap) {
 	}
 }
 
-export function summary(map: CrmIdMap, nhanh: { models: number; skus: number }) {
+export function summary(
+	map: CrmIdMap,
+	nhanh: { models: number; skus: number; categories?: number },
+) {
 	const lines = [
 		`Products: ${Object.keys(map.products).length}/${nhanh.models} matched, ${map.unmatched.products.length} unmatched (${map.unmatched.products.filter((p) => p.shown).length} on the website now)`,
 		`SKUs: ${Object.keys(map.variants).length}/${nhanh.skus} matched, ${map.unmatched.variants.length} unmatched (${map.unmatched.variants.filter((v) => v.shown).length} on the website now)`,
+		`Categories: ${Object.keys(map.categories).length}/${nhanh.categories ?? 0} matched, ${map.unmatched.categories.length} unmatched`,
 	];
 	for (const p of map.unmatched.products)
 		lines.push(
@@ -335,6 +503,10 @@ export function summary(map: CrmIdMap, nhanh: { models: number; skus: number }) 
 	for (const v of map.unmatched.variants)
 		lines.push(
 			`  sku nhanh ${v.nhanhId} (model ${v.nhanhProductId}) "${v.sku}"${v.shown ? " [shown]" : ""}: ${v.reason}`,
+		);
+	for (const c of map.unmatched.categories)
+		lines.push(
+			`  category nhanh ${c.nhanhId} "${c.path.join(" > ")}": ${c.reason}`,
 		);
 	return lines;
 }
@@ -363,8 +535,11 @@ async function main(argv: string[]) {
 	const out = resolve(arg(argv, "--out") ?? join(dataDir, "crm-id-map.json"));
 	const nhanh = readNhanhSnapshot(dataDir);
 	let crm: CrmProductLite[];
-	if (argv.includes("--crm-copy")) crm = readCrmCopy(dataDir);
-	else {
+	let crmCategories: CrmCategoryLite[] | null;
+	if (argv.includes("--crm-copy")) {
+		crm = readCrmCopy(dataDir);
+		crmCategories = readCrmCopyCategories(dataDir);
+	} else {
 		const baseUrl = process.env.CRM_API_URL?.trim();
 		const serviceKey = process.env.CRM_SERVICE_KEY?.trim();
 		if (!baseUrl || !serviceKey)
@@ -372,12 +547,18 @@ async function main(argv: string[]) {
 				"CRM_API_URL and CRM_SERVICE_KEY are needed (or --crm-copy to read the website's CRM copy)",
 			);
 		crm = await fetchCrmCatalog(baseUrl, serviceKey);
+		crmCategories = await fetchCrmCategories(baseUrl, serviceKey);
 	}
-	const map = buildIdMap(nhanh, crm);
+	if (!crmCategories)
+		process.stdout.write(
+			"No CRM taxonomy in the copy yet: no category is matched (old category URLs keep today's behaviour)\n",
+		);
+	const map = buildIdMap(nhanh, crm, new Date(), crmCategories ?? []);
 	writeMap(out, map);
 	for (const line of summary(map, {
 		models: nhanh.models.length,
 		skus: nhanh.skus.length,
+		categories: nhanh.categories.length,
 	}))
 		process.stdout.write(`${line}\n`);
 	process.stdout.write(`Wrote ${out} (CRM products read: ${crm.length})\n`);

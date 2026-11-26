@@ -73,7 +73,11 @@ export function checkMap(raw: unknown): IdMapForApply {
 		!isRecord(m.products, NHANH_ID, UUID) ||
 		!isRecord(m.variants, NHANH_ID, UUID) ||
 		!isRecord(m.productSlugs, UUID, SLUG) ||
-		!isRecord(m.variantProducts, UUID, UUID)
+		!isRecord(m.variantProducts, UUID, UUID) ||
+		// Task 215b: categories (Nhanh category id → CRM category id) are optional (maps written before them), checked
+		// like the rest when present: one bad entry refuses the whole file.
+		("categories" in m &&
+			!isRecord((m as { categories?: unknown }).categories, NHANH_ID, UUID))
 	)
 		throw new Error("not a crm-id-map.json (version 1) file");
 	return {

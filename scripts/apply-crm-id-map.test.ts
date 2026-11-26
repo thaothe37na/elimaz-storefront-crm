@@ -145,6 +145,7 @@ describe("apply-crm-id-map", () => {
 	it("refuses a file that is not a version 1 map, or has any malformed entry", () => {
 		const ok = { version: 1, ...map };
 		expect(checkMap(ok)).toEqual(map);
+		expect(checkMap({ ...ok, categories: { "7": P1 } })).toEqual(map);
 		expect(() => checkMap({ variants: {} })).toThrow(/version 1/);
 		for (const bad of [
 			{ ...ok, version: 2 },
@@ -154,6 +155,10 @@ describe("apply-crm-id-map", () => {
 			{ ...ok, productSlugs: { [P1]: "Có Dấu" } },
 			{ ...ok, productSlugs: { [P1]: "x".repeat(121) } },
 			{ ...ok, variantProducts: { [V1]: 7 } },
+			// Task 215b: categories are optional, but checked when present.
+			{ ...ok, categories: { "7": "not-a-uuid" } },
+			{ ...ok, categories: { x: P1 } },
+			{ ...ok, categories: null },
 		])
 			expect(() => checkMap(bad)).toThrow(/version 1/);
 	});
