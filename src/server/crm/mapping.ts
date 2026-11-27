@@ -204,6 +204,20 @@ function weightOf(variants: WebVariant[]) {
 	return { weightGrams: min === max ? [min] : [min, max] };
 }
 
+/**
+ * CRM measureCm (Task 516: Dài/Rộng/Cao in cm, whole numbers 1–1000, only the figures staff entered) → the same
+ * measureCm the Nhanh projection gives, so the "Số đo sản phẩm" row reads alike. A figure that is not a positive
+ * finite number is dropped (a correct CRM never sends one); none left → no measureCm, no row.
+ */
+function measureOf(p: WebProduct) {
+	const measureCm: { length?: number; width?: number; height?: number } = {};
+	for (const k of ["length", "width", "height"] as const) {
+		const n = p.measureCm?.[k];
+		if (typeof n === "number" && Number.isFinite(n) && n > 0) measureCm[k] = n;
+	}
+	return Object.keys(measureCm).length ? { measureCm } : {};
+}
+
 export function mapCrmCatalog(
 	items: WebProduct[],
 	lookups: {
@@ -262,6 +276,7 @@ export function mapCrmCatalog(
 			...attributesOf(p),
 			...(sold > 0 ? { soldRecently: sold } : {}),
 			...weightOf(visible),
+			...measureOf(p),
 			galleryByColor,
 			variants: visible.map((v) => ({
 				id: CRM_VARIANT_PREFIX + v.id,

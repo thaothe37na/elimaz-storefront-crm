@@ -1,6 +1,7 @@
 // CRM web catalogue → the website's product type (Task 211, M5-28): [WB02] (what shoppers see), [WB09] (variants
 // that stopped selling are hidden and cannot be ordered).
 import { describe, expect, it } from "vitest";
+import { measureText } from "../../features/catalog/measure";
 import { productSchema } from "../../features/commerce/contracts";
 import {
 	categoryId,
@@ -230,6 +231,65 @@ describe("safeArticleHtml: the CRM builds and escapes the article; the website s
 		'<a href=" JaVaScRiPt:alert(1)">x</a>',
 	])("anything a correct CRM never sends empties the article: %s", (html) => {
 		expect(safeArticleHtml(html)).toBe("");
+	});
+});
+
+describe("mapCrmCatalog: measureCm (CRM Task 516) → the same «Số đo sản phẩm» row as Nhanh", () => {
+	const measured = (measureCm: unknown) =>
+		build([
+			crmProduct(1, { measureCm } as Partial<ReturnType<typeof crmProduct>>),
+		]).products[0];
+
+	it.each([
+		// The two fixture products the e2e product-measure spec reads (Nhanh source gives the same text).
+		[{ length: 88, width: 20 }, "Dài 88 cm · Rộng 20 cm"],
+		[{ length: 30, width: 25, height: 3 }, "Dài 30 cm · Rộng 25 cm · Cao 3 cm"],
+		[{ height: 1000 }, "Cao 1.000 cm"],
+		[{ width: 1 }, "Rộng 1 cm"],
+	])("%j → %s, valid for the public product schema", (m, text) => {
+		const p = measured(m);
+		expect(p.measureCm).toEqual(m);
+		const { sourceModelId: _, ...shown } = p;
+		expect(productSchema.safeParse(shown).success).toBe(true);
+		// measureText keeps "label value cm" on one line with no-break spaces (the e2e spec compares the same way).
+		expect(measureText(p.measureCm)?.replaceAll("\u00a0", " ")).toBe(text);
+	});
+
+	it.each([
+		["absent", undefined],
+		["empty object", {}],
+	])("%s → no measureCm, no row (like the chân váy fixture)", (_, m) => {
+		const p = measured(m);
+		expect(p).not.toHaveProperty("measureCm");
+		expect(measureText(p.measureCm)).toBeUndefined();
+	});
+
+	it("figures a correct CRM never sends are dropped one by one; unknown keys never reach the product", () => {
+		const p = measured({
+			length: 0,
+			width: -5,
+			height: 12,
+			depth: 9,
+		});
+		expect(p.measureCm).toEqual({ height: 12 });
+		const { sourceModelId: _, ...shown } = p;
+		expect(productSchema.safeParse(shown).success).toBe(true);
+		expect(
+			measured({ length: Number.NaN, width: "20", height: null }),
+		).not.toHaveProperty("measureCm");
+	});
+
+	it("measureCm does not depend on which variants are on sale", () => {
+		const p = build([
+			crmProduct(1, {
+				measureCm: { length: 70 },
+				variants: [
+					crmVariant(1, 0, { status: "discontinued", sellable: false }),
+					crmVariant(1, 1),
+				],
+			}),
+		]).products[0];
+		expect(p.measureCm).toEqual({ length: 70 });
 	});
 });
 

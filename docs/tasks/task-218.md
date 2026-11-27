@@ -201,7 +201,7 @@ bằng lời gọi helper, không đổi ý test.
 | Số tiền phụ thuộc phí ship fixture (vd "529.000" ở checkout) | checkout, cart-select, price-review, promotions, result-layout | Phí do hãng giả của CRM tính | Hãng giả của seed trả đúng phí fixture (30.000 nội thành thử) hoặc test đọc phí từ trang |
 | Chức năng admin đã dời về CRM (ghi qua admin → 410 `moved_to_crm` ở CRM mode, Task 450) | admin, home-banners, home-looks, look-page, release-0511 (phần admin), support-reply, top-bar-run; promo: campaign-link, birthday, carrier-settings, result-layout | Dữ liệu (banner, bộ phối, chiến dịch, trả lời yêu cầu, quà sinh nhật, hãng) giờ tạo ở CRM | Phần hiển thị: tạo dữ liệu qua API admin của CRM (hoặc seed mở rộng `version 2`) rồi giữ phần kiểm trên website; phần thao tác admin website: `test.skip(E2E_COMMERCE_SOURCE==="crm", "đã dời về CRM, kiểm ở CRM")` có ghi tên trong tệp task |
 | `admin.spec.ts` «Kết nối Nhanh», «Dữ liệu thử; chưa nối Nhanh.» | admin | Màn nối Nhanh không áp dụng ở CRM | `skip` ở CRM mode kèm lý do |
-| Kích thước (cm) `measureCm` | product-measure (và chỗ hiện kích thước ở buy-button, layout-matrix, order-bar, shein-learnings, size-chart nếu kiểm số cm) | `src/server/crm/mapping.ts` chưa đọc kích thước từ CRM | Việc của website + hợp đồng (xem "Việc phát hiện thêm"); tới lúc đó `skip` ca kích thước ở CRM mode |
+| Kích thước (cm) `measureCm` | product-measure (và chỗ hiện kích thước ở buy-button, layout-matrix, order-bar, shein-learnings, size-chart nếu kiểm số cm) | ~~`src/server/crm/mapping.ts` chưa đọc kích thước từ CRM~~ **Đã xong (Task 516w, 27/11):** CRM Task 516 gửi `measureCm`, mapping đọc nó | Không `skip` nữa: ca kích thước chạy ở CRM mode như nguồn Nhanh (chỉ còn đổi đường dẫn theo dòng "Đường dẫn sản phẩm" ở trên) |
 | Danh mục `nhanh-cat-da-xoa` | seo «…categoryId=nhanh-cat-da-xoa…» | Ở CRM danh mục là `crm-cat-<uuid>`; ca "danh mục đã xóa" vẫn đúng ý nhưng id nên theo nguồn | Dùng `crm-cat-00000000-…` ở CRM mode |
 | Ảnh chụp chuẩn | visual-baseline (đã đỏ sẵn 8 ca trên main), product-design | Ảnh/thứ tự có thể khác chút | So với 9 đỏ sẵn; làm mới baseline chỉ khi chủ shop OK |
 | Mẫu giá 0 ₫ "Chưa mở bán" | price-review «a cart line without a price yet (0 ₫ in Nhanh)…» | CRM không cho giá 0 (seed từ chối) | Ca này chỉ cho nguồn Nhanh: `skip` ở CRM mode kèm lý do |
@@ -302,7 +302,7 @@ thiếu khóa → "CRM_SERVICE_KEY is missing or not an ek_… key" ; CRM_E2E_SU
 
 ## Việc phát hiện thêm
 
-1. **Kích thước (cm) chưa có ở CRM mode**: `src/server/crm/mapping.ts` không đọc kích thước, nên `product-measure.spec.ts`
+1. **(Đã xong ở Task 516w, 27/11: CRM Task 516 + `measureOf` trong `src/server/crm/mapping.ts`.)** **Kích thước (cm) chưa có ở CRM mode**: `src/server/crm/mapping.ts` không đọc kích thước, nên `product-measure.spec.ts`
    và chỗ hiện số cm sẽ đỏ ở nguồn CRM. Cần: trường kích thước trong `WebProduct` (hợp đồng CRM) + mapping website. Ghi
    cho điều phối M5; không làm ở task này.
 2. **WB02 chưa có e2e "đổi ở CRM thì website đổi"**: cần một bước đổi giá/tồn qua API admin của CRM giữa test (hoặc lệnh

@@ -127,6 +127,33 @@ describe("change feed every 15 s", () => {
 		expect(after.variants.map((v) => v.unitPrice)).toEqual([399_000]);
 	});
 
+	it("measurements entered in the CRM reach the product after one sync round (CRM Task 516)", async () => {
+		crm.state.products = seed(2);
+		const s = sync();
+		await s.tick();
+		const read = () =>
+			source()
+				.catalog()
+				.products.find((p) => p.sourceModelId === productId(2))!;
+		expect(read()).not.toHaveProperty("measureCm");
+
+		crm.state.products[1] = crmProduct(2, {
+			measureCm: { length: 88, width: 20 },
+			version: 2,
+		});
+		crm.state.changedProductIds = [productId(2)];
+		clock += 15_000;
+		await s.tick();
+		expect(read().measureCm).toEqual({ length: 88, width: 20 });
+
+		// Staff clear the figures (CRM sends no measureCm) → the row goes too.
+		crm.state.products[1] = crmProduct(2, { version: 3 });
+		crm.state.changedProductIds = [productId(2)];
+		clock += 15_000;
+		await s.tick();
+		expect(read()).not.toHaveProperty("measureCm");
+	});
+
 	it("next round asks from the CRM's until − 30 s, and not before 15 s", async () => {
 		crm.state.products = seed(1);
 		const s = sync();
