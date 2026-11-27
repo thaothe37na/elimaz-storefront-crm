@@ -822,6 +822,117 @@ paths:
           $ref: "#/components/responses/RetryLater"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/web/flash-sales/current:
+    get:
+      operationId: webFlashCurrent
+      summary: Đợt flash sale đã lên lịch hay đang mở còn hạn, kèm số suất còn trống từng món (Task 204, M5-21)
+      description: |
+        serverTime là giờ của CRM để website đếm ngược tới startsAt. status là trạng thái hiệu lực: scheduled trước giờ
+        mở, open từ giờ mở tới endsAt (đợt đã quá endsAt không trả). Phần tĩnh (đợt, món, giá) đệm 2 s và làm mới theo
+        báo hiệu flash_sale, flash_item. remaining là số suất còn trống (không tính suất đang giữ cho đơn nháp hay đã
+        bán), lấy từ trạng thái của cổng flash sale (vòng dựng lại mỗi 2 s từ PostgreSQL); cổng không biết thì đếm ở
+        PostgreSQL. soldOut = remaining 0. Chỉ để hiện: lượt mua luôn chốt ở CRM.
+      x-auth: service_key
+      x-permission: web.catalog.read
+      responses:
+        "200":
+          description: Các đợt theo giờ mở tăng dần, món theo mã tăng dần
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebFlashCurrent"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/flash-orders/{externalRef}/complete:
+    post:
+      operationId: webFlashComplete
+      summary: Khách hoàn tất đơn nháp flash sale trong hạn giữ suất (Task 204, M5-21)
+      description: |
+        Đơn nháp của lượt mua (externalRef của lượt mua) thành đơn new (COD, không mã giảm): ghi địa chỉ, phí ship, lựa
+        chọn giao hàng (cùng dạng đơn web, đối chiếu như webCreateOrder), ghi chú; suất đang giữ thành đã bán. phone phải
+        là SĐT của khách đã mua (SĐT khác, mã không có, không phải đơn flash → 404 not_found, không lộ đơn có tồn tại).
+        Quá hạn giữ → đơn bị hủy (suất trả lại đợt) và 422 hold_expired. Đơn đã hoàn tất → trả lại kết quả (200). Lưu
+        theo khóa: 200, 422 hold_expired. Không lưu: 404, 400 (phone_required, invalid_input), 422 địa chỉ, giao hàng,
+        503.
+      x-auth: service_key
+      x-permission: web.flash.buy
+      parameters:
+        - $ref: "#/components/parameters/ExternalRef"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebFlashCompleteRequest"
+      responses:
+        "200":
+          description: Đơn đã hoàn tất
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebFlashCompleted"
+        "503":
+          $ref: "#/components/responses/RetryLater"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/flash-sales/{saleId}/items/{itemId}/buy:
+    post:
+      operationId: webFlashBuy
+      summary: Khách bấm mua một món flash sale (Task 203, M5-20); bốn lớp chắn trước khi chạm database
+      description: |
+        Thứ tự: khóa dịch vụ → giới hạn của khóa → cổng nhận vào flash (giới hạn theo SĐT 10 lượt/10 s và theo IP 30/10 s
+        → 429 too_fast kèm Retry-After; X-Attempt ≤ 1 và cờ hết suất bật → 200 {result: sold_out} không lưu, không
+        chạm database; bộ điều tiết theo món và theo shop từ chối → 503 retry_later kèm Retry-After) → khóa chống trùng →
+        transaction mua (order.BuyFlash). Từ X-Attempt 2 (website gửi lại cùng Idempotency-Key khi mất câu trả lời) bỏ
+        qua cờ hết suất để trả lại kết quả đã lưu (QĐ21). Lưu theo khóa: 200 bought (code, externalRef, expiresAt),
+        sold_out, over_limit, not_open. Không lưu: 400 phone_required (thiếu hay sai SĐT), 400 bad_request (thân sai,
+        clientIp sai, X-Attempt ngoài 1–10), 429, 503 (cổng, suất đang bị lượt khác khóa, database tạm bận), 404 (món
+        không có hay không thuộc đợt). Khách mới tạo tên "Khách website", SĐT là danh tính, nguồn web.
+      x-auth: service_key
+      x-permission: web.flash.buy
+      x-admission: flash
+      x-body-limit: 2048
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: saleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: X-Attempt
+          in: header
+          required: false
+          description: Lần gửi của cùng Idempotency-Key (1–10, mặc định 1)
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 10
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebFlashBuyRequest"
+      responses:
+        "200":
+          description: Kết quả cuối của lượt mua (bought, sold_out, over_limit, not_open)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebFlashBuyResult"
+        "503":
+          $ref: "#/components/responses/RetryLater"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/web/orders/changes:
     get:
       operationId: webOrderChanges
@@ -1241,6 +1352,10 @@ components:
         - request_not_allowed
         # Khách hủy đơn web (M5, Task 196)
         - cannot_cancel
+        # Hoàn tất đơn nháp flash sale sau hạn giữ (M5, Task 202)
+        - hold_expired
+        # Lượt mua flash sale thiếu hay sai SĐT (M5, Task 203, FS18)
+        - phone_required
         # Hãng/dịch vụ khách chọn trên website (M5, Task 490)
         - shipping_carrier_unavailable
         - shipping_fee_mismatch
@@ -1419,20 +1534,21 @@ components:
     MeasureCm:
       type: object
       description: >-
-        Số đo của mẫu (Task 516): Dài, Rộng, Cao theo cm, số nguyên 1–1000, mỗi số tùy chọn (vắng mặt là chưa nhập).
-        Cùng dạng với measureCm của website (chỉ các số đã nhập)
+        Số đo của mẫu (Task 516, 517): Dài, Rộng, Cao theo cm, 0,1–1000, tối đa một chữ số thập phân (vd 72.5), mỗi số
+        tùy chọn (vắng mặt là chưa nhập). Số ngoài khoảng hay có hơn một chữ số thập phân → 422 invalid_input. Cùng dạng
+        với measureCm của website (chỉ các số đã nhập)
       properties:
         length:
-          type: integer
-          format: int32
+          type: number
+          format: double
           description: Dài (cm)
         width:
-          type: integer
-          format: int32
+          type: number
+          format: double
           description: Rộng (cm)
         height:
-          type: integer
-          format: int32
+          type: number
+          format: double
           description: Cao (cm)
     WebProductPage:
       type: object
@@ -1761,6 +1877,146 @@ components:
         changed:
           type: boolean
           description: Có dòng bán được mà quotedUnitPrice khác giá CRM
+    WebFlashBuyRequest:
+      type: object
+      additionalProperties: false
+      required: [externalRef, phone, qty, clientIp]
+      properties:
+        externalRef:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Mã đơn của website (khóa nghiệp vụ, một đơn cho mỗi mã)
+        phone:
+          type: string
+          maxLength: 32
+          description: SĐT khách (chuẩn hóa về +84…; thiếu hay sai → 400 phone_required)
+        qty:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 10
+        clientIp:
+          type: string
+          format: ip
+          description: IP của khách (giới hạn theo IP; IPv6 theo /64)
+    WebFlashCurrent:
+      type: object
+      required: [serverTime, sales]
+      properties:
+        serverTime:
+          type: string
+          format: date-time
+          description: Giờ của CRM lúc trả lời (website đếm ngược theo giờ này)
+        sales:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebFlashSaleState"
+    WebFlashSaleState:
+      type: object
+      required: [id, name, startsAt, endsAt, status, items]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [scheduled, open]
+          description: Trạng thái hiệu lực theo serverTime (QĐ-204-1)
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebFlashItemState"
+    WebFlashItemState:
+      type: object
+      required: [id, variantId, productId, salePrice, regularPrice, quantity, perCustomerLimit, holdMinutes, remaining, soldOut]
+      properties:
+        id:
+          type: string
+          format: uuid
+        variantId:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        salePrice:
+          $ref: "#/components/schemas/Money"
+        regularPrice:
+          $ref: "#/components/schemas/Money"
+        quantity:
+          type: integer
+          format: int32
+          description: Tổng số suất của món
+        perCustomerLimit:
+          type: integer
+          format: int32
+        holdMinutes:
+          type: integer
+          format: int32
+          description: Số phút giữ suất cho đơn nháp sau khi bấm mua
+        remaining:
+          type: integer
+          format: int32
+          description: Số suất còn trống (gợi ý, có thể cũ tới vài giây)
+        soldOut:
+          type: boolean
+    WebFlashCompleteRequest:
+      type: object
+      additionalProperties: false
+      required: [phone, shipAddress, shippingFee]
+      properties:
+        phone:
+          $ref: "#/components/schemas/PhoneInput"
+        shipAddress:
+          $ref: "#/components/schemas/ShipAddress"
+        shippingFee:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          description: Phí giao website đã tính (đồng)
+        shippingChoice:
+          $ref: "#/components/schemas/WebShippingChoice"
+        note:
+          type: string
+          maxLength: 2000
+          description: Ghi chú của khách
+    WebFlashCompleted:
+      type: object
+      required: [code, status, grandTotal]
+      properties:
+        code:
+          type: string
+          description: Mã đơn
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        grandTotal:
+          $ref: "#/components/schemas/Money"
+    WebFlashBuyResult:
+      type: object
+      required: [result]
+      properties:
+        result:
+          type: string
+          enum: [bought, sold_out, over_limit, not_open]
+        code:
+          type: string
+          description: Mã đơn nháp (chỉ khi bought)
+        externalRef:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+          description: Hạn giữ suất của đơn nháp (chỉ khi bought)
     WebOrderRequest:
       type: object
       additionalProperties: false
@@ -2581,7 +2837,7 @@ components:
           type: boolean
         reason:
           type: string
-          enum: [not_found, disabled, not_started, expired, channel, seller, bound_other, min_subtotal, exhausted, customer_limit]
+          enum: [not_found, disabled, not_started, expired, channel, seller, bound_other, min_subtotal, exhausted, customer_limit, zero_discount]
           description: Có khi applied = false
     WebAvailability:
       type: object
@@ -2690,7 +2946,7 @@ components:
         - returned
     CouponRejectReason:
       type: string
-      enum: [not_found, disabled, not_started, expired, exhausted, min_subtotal, channel, bound_other, customer_limit, seller]
+      enum: [not_found, disabled, not_started, expired, exhausted, min_subtotal, channel, bound_other, customer_limit, seller, zero_discount]
     OrderChannel:
       type: string
       description: Kênh của đơn (manual, facebook, web; mốc sau có thể thêm giá trị)
