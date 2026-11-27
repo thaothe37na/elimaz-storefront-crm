@@ -1250,6 +1250,15 @@ components:
         - another_run_in_progress
         - invalid_gift_settings
         - last_web_carrier
+        # Đợt flash sale (M5, Task 199); trùng biến thể dùng already_exists, biến thể ngừng bán variant_not_for_sale
+        - not_editable
+        - not_a_discount
+        - invalid_flash_window
+        # Vòng đời đợt flash sale (M5, Task 200); thiếu hàng dùng insufficient_stock (kèm shortages)
+        - flash_overlap
+        - flash_sale_empty
+        - flash_not_active
+        - flash_ended
         # Banner trang chủ (M5, Task 453); ảnh bị từ chối dùng file_rejected
         - too_many_banners
         - invalid_banner
@@ -1284,6 +1293,17 @@ components:
         - seller_mismatch
         - send_not_allowed
         - template_variable_missing
+        # Báo cáo (M6, Task 225; mã do task hiện thực trả, khai trước theo kế hoạch)
+        - bad_params
+        - bad_date
+        - range_too_long
+        - unknown_report
+        - export_forbidden
+        - run_not_found
+        - no_snapshot
+        - run_not_ready
+        - run_expired
+        - too_many_runs
       properties:
         error:
           type: string
@@ -1353,6 +1373,11 @@ components:
         assignee:
           # Chỉ có ở already_assigned — người đang phụ trách hội thoại (M4, Task 160)
           $ref: "#/components/schemas/Actor"
+        shortages:
+          type: array
+          description: Chỉ có ở insufficient_stock của lên lịch, thêm suất đợt flash sale — mọi món thiếu hàng (Task 200)
+          items:
+            $ref: "#/components/schemas/FlashShortage"
     ShipAddress:
       type: object
       additionalProperties: false
@@ -1391,6 +1416,24 @@ components:
     VariantStatus:
       type: string
       enum: [active, discontinued]
+    MeasureCm:
+      type: object
+      description: >-
+        Số đo của mẫu (Task 516): Dài, Rộng, Cao theo cm, số nguyên 1–1000, mỗi số tùy chọn (vắng mặt là chưa nhập).
+        Cùng dạng với measureCm của website (chỉ các số đã nhập)
+      properties:
+        length:
+          type: integer
+          format: int32
+          description: Dài (cm)
+        width:
+          type: integer
+          format: int32
+          description: Rộng (cm)
+        height:
+          type: integer
+          format: int32
+          description: Cao (cm)
     WebProductPage:
       type: object
       required: [items]
@@ -1444,6 +1487,9 @@ components:
             $ref: "#/components/schemas/WebImage"
         variants:
           type: array
+          description: >-
+            Theo thứ tự nhân viên đặt trong CRM, rồi mã (Task 513); website giữ nguyên thứ tự mảng và suy thứ tự màu, cỡ
+            theo lần xuất hiện đầu tiên
           items:
             $ref: "#/components/schemas/WebVariant"
         updatedAt:
@@ -1458,6 +1504,8 @@ components:
         version:
           type: integer
           format: int64
+        measureCm:
+          $ref: "#/components/schemas/MeasureCm"
     WebAttr:
       type: object
       required: [name, value, position]
@@ -2806,6 +2854,23 @@ components:
     WebCampaignScope:
       type: string
       enum: [all, products, categories]
+    FlashShortage:
+      type: object
+      required: [variantId, sku, need, sellable]
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        need:
+          type: integer
+          format: int32
+          description: Số suất cần giữ
+        sellable:
+          type: integer
+          format: int32
+          description: Số có thể bán hiện tại của biến thể
     WebCampaignStatus:
       type: string
       enum: [draft, paused, scheduled, active, ended]
