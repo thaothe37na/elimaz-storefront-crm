@@ -1,0 +1,344 @@
+[
+ {
+  "file": "home-hien-tai-390.jpg",
+  "url": "/",
+  "width": 390,
+  "call": "hiện tại"
+ },
+ {
+  "file": "home-chay-4-390.jpg",
+  "url": "/",
+  "width": 390,
+  "call": "FM.home({phase:'running',count:4})"
+ },
+ {
+  "file": "home-hien-tai-1512.jpg",
+  "url": "/",
+  "width": 1512,
+  "call": "hiện tại"
+ },
+ {
+  "file": "home-chay-4-1512.jpg",
+  "url": "/",
+  "width": 1512,
+  "call": "FM.home({phase:'running',count:4})"
+ },
+ {
+  "file": "home-hien-tai-360.jpg",
+  "url": "/",
+  "width": 360,
+  "call": "hiện tại"
+ },
+ {
+  "file": "home-chay-4-360.jpg",
+  "url": "/",
+  "width": 360,
+  "call": "FM.home({phase:'running',count:4})"
+ },
+ {
+  "file": "home-hien-tai-dau-390.jpg",
+  "url": "/",
+  "width": 390,
+  "call": "hiện tại"
+ },
+ {
+  "file": "home-chay-4-dau-390.jpg",
+  "url": "/",
+  "width": 390,
+  "call": "FM.home({phase:'running',count:4})"
+ },
+ {
+  "file": "home-chay-4-dau-1512.jpg",
+  "url": "/",
+  "width": 1512,
+  "call": "FM.home({phase:'running',count:4})"
+ },
+ {
+  "file": "home-chay-12-390.jpg",
+  "url": "/",
+  "width": 390,
+  "call": "FM.home({phase:'running',count:12})"
+ },
+ {
+  "file": "home-chay-1-390.jpg",
+  "url": "/",
+  "width": 390,
+  "call": "FM.home({phase:'running',count:1})"
+ },
+ {
+  "file": "home-sap-mo-390.jpg",
+  "url": "/",
+  "width": 390,
+  "call": "FM.home({phase:'upcoming',count:4})"
+ },
+ {
+  "file": "home-ket-thuc-390.jpg",
+  "url": "/",
+  "width": 390,
+  "call": "FM.home({phase:'ended',count:4})"
+ },
+ {
+  "file": "home-tam-ngung-390.jpg",
+  "url": "/",
+  "width": 390,
+  "call": "FM.home({phase:'paused',count:4})"
+ },
+ {
+  "file": "home-chay-12-1512.jpg",
+  "url": "/",
+  "width": 1512,
+  "call": "FM.home({phase:'running',count:12})"
+ },
+ {
+  "file": "home-chay-1-1512.jpg",
+  "url": "/",
+  "width": 1512,
+  "call": "FM.home({phase:'running',count:1})"
+ },
+ {
+  "file": "home-sap-mo-1512.jpg",
+  "url": "/",
+  "width": 1512,
+  "call": "FM.home({phase:'upcoming',count:4})"
+ },
+ {
+  "file": "home-ket-thuc-1512.jpg",
+  "url": "/",
+  "width": 1512,
+  "call": "FM.home({phase:'ended',count:4})"
+ },
+ {
+  "file": "home-tam-ngung-1512.jpg",
+  "url": "/",
+  "width": 1512,
+  "call": "FM.home({phase:'paused',count:4})"
+ },
+ {
+  "file": "home-khong-co-dot-390.jpg",
+  "url": "/",
+  "width": 390,
+  "call": "FM.home({phase:'none'})"
+ },
+ {
+  "file": "home-chay-12-360.jpg",
+  "url": "/",
+  "width": 360,
+  "call": "FM.home({phase:'running',count:12})"
+ },
+ {
+  "file": "trang-hien-tai-390.jpg",
+  "url": "/san-pham?collection=flash-sale",
+  "width": 390,
+  "call": "hiện tại"
+ },
+ {
+  "file": "trang-flash-390.jpg",
+  "url": "/san-pham",
+  "width": 390,
+  "call": "FM.page({count:12})"
+ },
+ {
+  "file": "trang-hien-tai-1512.jpg",
+  "url": "/san-pham?collection=flash-sale",
+  "width": 1512,
+  "call": "hiện tại"
+ },
+ {
+  "file": "trang-flash-1512.jpg",
+  "url": "/san-pham",
+  "width": 1512,
+  "call": "FM.page({count:12})"
+ },
+ {
+  "file": "trang-hien-tai-360.jpg",
+  "url": "/san-pham?collection=flash-sale",
+  "width": 360,
+  "call": "hiện tại"
+ },
+ {
+  "file": "trang-flash-360.jpg",
+  "url": "/san-pham",
+  "width": 360,
+  "call": "FM.page({count:12})"
+ },
+ {
+  "file": "pdp-hien-tai-390.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 390,
+  "call": "hiện tại"
+ },
+ {
+  "file": "pdp-chay-390.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 390,
+  "call": "FM.pdp({phase:'running',long:false})"
+ },
+ {
+  "file": "pdp-hien-tai-1512.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 1512,
+  "call": "hiện tại"
+ },
+ {
+  "file": "pdp-chay-1512.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 1512,
+  "call": "FM.pdp({phase:'running',long:false})"
+ },
+ {
+  "file": "pdp-hien-tai-360.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 360,
+  "call": "hiện tại"
+ },
+ {
+  "file": "pdp-chay-360.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 360,
+  "call": "FM.pdp({phase:'running',long:true})"
+ },
+ {
+  "file": "pdp-sap-mo-390.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 390,
+  "call": "FM.pdp({phase:'upcoming'})"
+ },
+ {
+  "file": "pdp-het-suat-390.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 390,
+  "call": "FM.pdp({phase:'out'})"
+ },
+ {
+  "file": "pdp-tam-ngung-390.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 390,
+  "call": "FM.pdp({phase:'paused'})"
+ },
+ {
+  "file": "sdt-390.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 390,
+  "call": "FM.pdp({phase:'running'});FM.sheet({kind:'phone',wide:false})"
+ },
+ {
+  "file": "pdp-sap-mo-1512.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 1512,
+  "call": "FM.pdp({phase:'upcoming'})"
+ },
+ {
+  "file": "pdp-het-suat-1512.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 1512,
+  "call": "FM.pdp({phase:'out'})"
+ },
+ {
+  "file": "pdp-tam-ngung-1512.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 1512,
+  "call": "FM.pdp({phase:'paused'})"
+ },
+ {
+  "file": "sdt-1512.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 1512,
+  "call": "FM.pdp({phase:'running'});FM.sheet({kind:'phone',wide:true})"
+ },
+ {
+  "file": "pdp-du-so-luong-390.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 390,
+  "call": "FM.pdp({phase:'limit'})"
+ },
+ {
+  "file": "sdt-loi-390.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 390,
+  "call": "FM.pdp({phase:'running'});FM.sheet({kind:'error'})"
+ },
+ {
+  "file": "sdt-dang-dong-390.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 390,
+  "call": "FM.pdp({phase:'running'});FM.sheet({kind:'busy'})"
+ },
+ {
+  "file": "sdt-dang-dong-360.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 360,
+  "call": "FM.pdp({phase:'running',long:true});FM.sheet({kind:'busy',long:true})"
+ },
+ {
+  "file": "sdt-dang-dong-1512.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 1512,
+  "call": "FM.pdp({phase:'running'});FM.sheet({kind:'busy',wide:true})"
+ },
+ {
+  "file": "sdt-vua-het-390.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 390,
+  "call": "FM.pdp({phase:'running'});FM.sheet({kind:'soldout'})"
+ },
+ {
+  "file": "sdt-du-so-luong-390.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 390,
+  "call": "FM.pdp({phase:'running'});FM.sheet({kind:'limit'})"
+ },
+ {
+  "file": "sdt-qua-nhanh-390.jpg",
+  "url": "/san-pham/chan-vay-chu-a-xoe?mau=Xanh%20than",
+  "width": 390,
+  "call": "FM.pdp({phase:'running'});FM.sheet({kind:'fast'})"
+ },
+ {
+  "file": "dat-hang-hien-tai-390.jpg",
+  "url": "/dat-hang",
+  "width": 390,
+  "call": "hiện tại"
+ },
+ {
+  "file": "giu-suat-390.jpg",
+  "url": "/dat-hang",
+  "width": 390,
+  "call": "FM.hold({state:'hold',long:false})"
+ },
+ {
+  "file": "dat-hang-hien-tai-1512.jpg",
+  "url": "/dat-hang",
+  "width": 1512,
+  "call": "hiện tại"
+ },
+ {
+  "file": "giu-suat-1512.jpg",
+  "url": "/dat-hang",
+  "width": 1512,
+  "call": "FM.hold({state:'hold',long:false})"
+ },
+ {
+  "file": "dat-hang-hien-tai-360.jpg",
+  "url": "/dat-hang",
+  "width": 360,
+  "call": "hiện tại"
+ },
+ {
+  "file": "giu-suat-360.jpg",
+  "url": "/dat-hang",
+  "width": 360,
+  "call": "FM.hold({state:'hold',long:true})"
+ },
+ {
+  "file": "giu-suat-het-gio-390.jpg",
+  "url": "/dat-hang",
+  "width": 390,
+  "call": "FM.hold({state:'expired'})"
+ },
+ {
+  "file": "giu-suat-het-gio-1512.jpg",
+  "url": "/dat-hang",
+  "width": 1512,
+  "call": "FM.hold({state:'expired'})"
+ }
+]
