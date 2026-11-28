@@ -234,6 +234,38 @@ describe("flash sale through the CRM (createCommerce, crm mode)", () => {
 		expect(FLASH_MAX_TRIES).toBe(5);
 	});
 
+	it("409 request_in_progress (a stopped CRM still holds the key) → «busy» after Retry-After, same key, then bought; never failed (Task 533)", async () => {
+		crm.script(
+			"webFlashBuy",
+			...times(2, {
+				kind: "error",
+				status: 409,
+				error: "request_in_progress",
+				retryAfter: 2,
+			}),
+		);
+		const answers = [await buy(), await buy(), await buy()];
+		expect(answers.slice(0, 2)).toEqual(
+			times(2, { result: "busy", retryAfterMs: 2000 } as never),
+		);
+		expect(answers[2].result).toBe("bought");
+		expect(new Set(buys().map((r) => r.headers["idempotency-key"])).size).toBe(
+			1,
+		);
+		expect(buys().map((r) => r.headers["x-attempt"])).toEqual(["1", "2", "3"]);
+		expect(crm.state.flash.holds.size).toBe(1);
+	});
+
+	it("409 request_in_progress without Retry-After waits the 1 s default, not an error", async () => {
+		crm.script("webFlashBuy", {
+			kind: "error",
+			status: 409,
+			error: "request_in_progress",
+		});
+		expect(await buy()).toEqual({ result: "busy", retryAfterMs: 1000 });
+		expect((await buy()).result).toBe("bought");
+	});
+
 	it("answer lost after the CRM wrote it: the resend gets the stored bought, one hold only [FS04]", async () => {
 		crm.script("webFlashBuy", { kind: "lose-answer" });
 		expect((await buy()).result).toBe("busy");

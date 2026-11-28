@@ -463,6 +463,51 @@ describe("order requests through the CRM", () => {
 			expect(ops("webCancelOrder")).toHaveLength(1);
 		});
 
+		it("409 request_in_progress → waits Retry-After, resends under the same key, the case is created (Task 534)", async () => {
+			crm.state.cancelOutcomes.set(ORDER, {
+				cancelled: false,
+				requestRef: "YC-0102",
+			});
+			crm.script("webCancelOrder", {
+				kind: "error",
+				status: 409,
+				error: "request_in_progress",
+				retryAfter: 1,
+			});
+			const r = await support().create(ORDER, cancel(key(45)));
+			expect(r.ref).toBe("YC-0102");
+			const calls = ops("webCancelOrder");
+			expect(calls).toHaveLength(2);
+			expect(calls[1].headers["idempotency-key"]).toBe(
+				calls[0].headers["idempotency-key"],
+			);
+		});
+
+		it("409 request_in_progress on every send → 1 + 3 sends, same key, then «try later» 503; the same form later still lands (Task 534)", async () => {
+			crm.state.cancelOutcomes.set(ORDER, {
+				cancelled: false,
+				requestRef: "YC-0103",
+			});
+			const busy = {
+				kind: "error",
+				status: 409,
+				error: "request_in_progress",
+				retryAfter: 1,
+			} as const;
+			crm.script("webCancelOrder", busy, busy, busy, busy);
+			expect(await codeOf(support().create(ORDER, cancel(key(46))))).toBe(
+				"CRM_UNAVAILABLE:503",
+			);
+			const keys = ops("webCancelOrder").map(
+				(x) => x.headers["idempotency-key"],
+			);
+			expect(keys).toHaveLength(4);
+			expect(new Set(keys).size).toBe(1);
+			expect((await support().create(ORDER, cancel(key(46)))).ref).toBe(
+				"YC-0103",
+			);
+			}, 20_000);
+
 		it("delivered at the CRM → not eligible; CRM down → 503, same key later → the CRM's stored answer", async () => {
 			crm.state.cancelOutcomes.set(ORDER, {
 				status: 422,
