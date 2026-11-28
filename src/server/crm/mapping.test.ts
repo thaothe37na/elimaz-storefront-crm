@@ -1,8 +1,6 @@
 // CRM web catalogue → the website's product type (Task 211, M5-28): [WB02] (what shoppers see), [WB09] (variants
 // that stopped selling are hidden and cannot be ordered).
 import { describe, expect, it } from "vitest";
-import { measureText } from "../../features/catalog/measure";
-import { productSchema } from "../../features/commerce/contracts";
 import {
 	categoryId,
 	crmProduct,
@@ -14,6 +12,8 @@ import {
 	sampleTaxonomy,
 	variantId,
 } from "../../../tests/support/crm-catalog";
+import { measureText } from "../../features/catalog/measure";
+import { productSchema } from "../../features/commerce/contracts";
 import {
 	AVAILABLE_UNITS,
 	CRM_VARIANT_PREFIX,
@@ -246,6 +246,8 @@ describe("mapCrmCatalog: measureCm (CRM Task 516) → the same «Số đo sản 
 		[{ length: 30, width: 25, height: 3 }, "Dài 30 cm · Rộng 25 cm · Cao 3 cm"],
 		[{ height: 1000 }, "Cao 1.000 cm"],
 		[{ width: 1 }, "Rộng 1 cm"],
+		// CRM Task 517: one decimal place, shown with the Vietnamese comma.
+		[{ length: 72.5, height: 0.5 }, "Dài 72,5 cm · Cao 0,5 cm"],
 	])("%j → %s, valid for the public product schema", (m, text) => {
 		const p = measured(m);
 		expect(p.measureCm).toEqual(m);

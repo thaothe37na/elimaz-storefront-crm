@@ -41,6 +41,7 @@ import {
 } from "../features/checkout/recovery";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
+import { couponMessage } from "../features/commerce/coupon-messages";
 import { support } from "../features/content/config";
 import { usePromotions, variantSale } from "../features/promotions/client";
 import {
@@ -62,24 +63,6 @@ import Link from "./SmartLink";
 /** As in the cart: at or below this many pieces left, the line says "Chỉ còn N". */
 const LOW_STOCK = 3;
 
-/** Engine coupon errors (spec 22/Q03) in customer words. */
-const couponMessages: Record<string, string> = {
-	NOT_FOUND: "Mã ưu đãi không đúng hoặc không còn áp dụng.",
-	INACTIVE: "Mã ưu đãi không đúng hoặc không còn áp dụng.",
-	EXPIRED: "Mã ưu đãi đã hết hạn.",
-	NOT_STARTED: "Mã ưu đãi chưa đến thời gian áp dụng.",
-	USED_UP: "Mã ưu đãi đã hết lượt sử dụng.",
-	MIN_ORDER: "Đơn chưa đạt giá trị tối thiểu để dùng mã này.",
-	MAX_ORDER: "Đơn vượt giá trị tối đa áp dụng mã này.",
-	NO_ELIGIBLE_ITEMS:
-		"Mã không áp dụng cho sản phẩm trong giỏ (kể cả sản phẩm đang ưu đãi).",
-	UNAVAILABLE: "Chưa kiểm tra được mã lúc này. Vui lòng thử lại sau.",
-	OTHER_PHONE:
-		"Mã quà sinh nhật chỉ dùng cho đơn giao tới số điện thoại được tặng mã.",
-	FEATURE_DISABLED: "Hiện chưa áp dụng mã ưu đãi trên website.",
-};
-const couponMessage = (code: string) =>
-	couponMessages[code] ?? couponMessages.NOT_FOUND;
 const DRAFT_KEY = "elimaz-checkout-draft-v1";
 const draftSchema = z.object({
 	recipient: z

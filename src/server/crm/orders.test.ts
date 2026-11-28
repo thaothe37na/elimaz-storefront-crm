@@ -1112,6 +1112,7 @@ describe("crm/orders pieces", () => {
 		expect(couponErrorOf("customer_limit")).toBe("USED_UP");
 		expect(couponErrorOf("min_subtotal")).toBe("MIN_ORDER");
 		expect(couponErrorOf("bound_other")).toBe("OTHER_PHONE");
+		expect(couponErrorOf("zero_discount")).toBe("NO_DISCOUNT");
 		expect(couponErrorOf("channel")).toBe("NOT_FOUND");
 		expect(couponErrorOf(undefined)).toBe("NOT_FOUND");
 	});

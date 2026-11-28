@@ -19,3 +19,13 @@ describe("product measurements from Nhanh Kích thước (owner 17/11)", () => {
 		expect(raw({ width: 20 })).toBe("Rộng\u00a020\u00a0cm");
 	});
 });
+
+describe("CRM decimal measureCm (Task 517)", () => {
+	it("shows 72.5 as 72,5 cm with the Vietnamese comma, whole numbers unchanged", () => {
+		expect(measureText({ length: 72.5 })).toBe("Dài 72,5 cm");
+		expect(measureText({ length: 72.5, width: 20, height: 0.5 })).toBe(
+			"Dài 72,5 cm · Rộng 20 cm · Cao 0,5 cm",
+		);
+		expect(measureText({ length: 1000 })).toBe("Dài 1.000 cm");
+	});
+});

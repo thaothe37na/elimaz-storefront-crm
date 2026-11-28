@@ -207,6 +207,8 @@ export function couponErrorOf(
 			return "OTHER_PHONE";
 		case "disabled":
 			return "INACTIVE";
+		case "zero_discount":
+			return "NO_DISCOUNT";
 		default:
 			// not_found, channel, seller, unknown: "Mã ưu đãi không đúng hoặc không còn áp dụng."
 			return "NOT_FOUND";
