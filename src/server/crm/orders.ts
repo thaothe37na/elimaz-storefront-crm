@@ -11,6 +11,7 @@
 //   cancel     webCancelOrder (cancelled at once, or a cancel request for staff).
 // Nothing here logs or returns a phone, a name, an address or the service key; log lines carry codes only.
 import type { PublicOrderStatus } from "../commerce/service";
+import { resendWhileBusy } from "./busy";
 import type { CrmClient, CrmResult, CrmSchemas } from "./client";
 import type { CrmStore } from "./store";
 
@@ -504,10 +505,12 @@ export async function cancelOrder(
 	idempotencyKey: string,
 	note?: string,
 ): Promise<CancelOutcome> {
-	const r = await client.post<CrmSchemas["WebCancelOutcome"]>(
-		`/api/v1/web/orders/${encodeURIComponent(externalRef)}/cancel`,
-		note ? { note } : {},
-		{ idempotencyKey },
+	const r = await resendWhileBusy(() =>
+		client.post<CrmSchemas["WebCancelOutcome"]>(
+			`/api/v1/web/orders/${encodeURIComponent(externalRef)}/cancel`,
+			note ? { note } : {},
+			{ idempotencyKey },
+		),
 	);
 	forgetOrderViews(externalRef);
 	if (r.ok) {

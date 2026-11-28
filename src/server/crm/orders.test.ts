@@ -503,6 +503,68 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 			expect(alerts).toHaveLength(0);
 		});
 
+		it("409 request_in_progress with Retry-After 3 s (> 2 s) → the shopper's request does not wait: one send, PROCESSING, the queue resends under the same key (Task 534)", async () => {
+			crm.script("webCreateOrder", {
+				kind: "error",
+				status: 409,
+				error: "request_in_progress",
+				retryAfter: 3,
+			});
+			const q = await quote();
+			const t0 = Date.now();
+			const first = await checkout(q);
+			expect(Date.now() - t0).toBeLessThan(2000);
+			expect(first.status).toBe("PROCESSING");
+			expect(created()).toHaveLength(1);
+			await api().recoverStuck(Date.now() + 31_000);
+			expect(created()).toHaveLength(2);
+			expect(created()[1].headers["idempotency-key"]).toBe(
+				created()[0].headers["idempotency-key"],
+			);
+			expect(await api().intent(OWNER, first.intentRef)).toMatchObject({
+				status: "ACCEPTED",
+			});
+			expect(crm.state.orders.size).toBe(1);
+			expect(alerts).toHaveLength(0);
+		});
+
+		it("409 request_in_progress twice in a row → the shopper's request stops after the resend (PROCESSING, no error), the queue finishes it under the same key (Task 534)", async () => {
+			crm.script(
+				"webCreateOrder",
+				{
+					kind: "error",
+					status: 409,
+					error: "request_in_progress",
+					retryAfter: 1,
+				},
+				{
+					kind: "error",
+					status: 409,
+					error: "request_in_progress",
+					retryAfter: 1,
+				},
+			);
+			const q = await quote();
+			const first = await checkout(q);
+			expect(first.status).toBe("PROCESSING");
+			expect(created()).toHaveLength(2);
+			await api().recoverStuck(Date.now() + 31_000);
+			expect(created()).toHaveLength(3);
+			expect(
+				new Set(created().map((r) => r.headers["idempotency-key"])).size,
+			).toBe(1);
+			expect(
+				created().every(
+					(r) => (r.body as { submittedVia: string }).submittedVia === "sync",
+				),
+			).toBe(true);
+			expect(await api().intent(OWNER, first.intentRef)).toMatchObject({
+				status: "ACCEPTED",
+			});
+			expect(crm.state.orders.size).toBe(1);
+			expect(alerts).toHaveLength(0);
+		});
+
 		it("CRM refused it but the answer was lost → the resend gets that refusal back, no order at another price", async () => {
 			const q = await quote();
 			setPrice(480_000);
@@ -975,6 +1037,40 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 			await expect(
 				api().cancelOrder("b".repeat(64), ref, { idempotencyKey: key(5) }),
 			).rejects.toMatchObject({ code: "NOT_FOUND" });
+		});
+
+		it("cancel: 409 request_in_progress → waits Retry-After and resends under the same key, then the answer (Task 534)", async () => {
+			const ref = await placed();
+			crm.script("webCancelOrder", {
+				kind: "error",
+				status: 409,
+				error: "request_in_progress",
+				retryAfter: 1,
+			});
+			expect(
+				await api().cancelOrder(OWNER, ref, { idempotencyKey: key(6) }),
+			).toEqual({ cancelled: true });
+			const calls = requests("webCancelOrder");
+			expect(calls).toHaveLength(2);
+			expect(calls[1].headers["idempotency-key"]).toBe(
+				calls[0].headers["idempotency-key"],
+			);
+		});
+
+		it("cancel: 409 request_in_progress with Retry-After 5 s → no wait, one send, «try later» 503 (Task 534)", async () => {
+			const ref = await placed();
+			crm.script("webCancelOrder", {
+				kind: "error",
+				status: 409,
+				error: "request_in_progress",
+				retryAfter: 5,
+			});
+			const t0 = Date.now();
+			await expect(
+				api().cancelOrder(OWNER, ref, { idempotencyKey: key(7) }),
+			).rejects.toMatchObject({ code: "CRM_UNAVAILABLE", status: 503 });
+			expect(Date.now() - t0).toBeLessThan(2000);
+			expect(requests("webCancelOrder")).toHaveLength(1);
 		});
 
 		it("deliveredPhones counts a CRM order once the feed reports it delivered (not returned)", async () => {

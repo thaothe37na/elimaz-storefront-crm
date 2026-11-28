@@ -8,6 +8,7 @@ import {
 	type ServiceRequest,
 } from "../../features/support/contracts";
 import type { CrmClient, CrmResult, CrmSchemas } from "./client";
+import { resendWhileBusy } from "./busy";
 import { CRM_VARIANT_PREFIX } from "./mapping";
 
 export type CrmRequest = CrmSchemas["WebCustomerRequest"];
@@ -47,11 +48,13 @@ export async function uploadRequestFile(
 	idempotencyKey: string,
 ): Promise<CrmWrite<{ fileId: string }>> {
 	const r = write(
-		await client.postBytes<CrmSchemas["WebRequestFile"]>(
-			"/api/v1/web/files",
-			bytes,
-			"image/webp",
-			{ idempotencyKey },
+		await resendWhileBusy(() =>
+			client.postBytes<CrmSchemas["WebRequestFile"]>(
+				"/api/v1/web/files",
+				bytes,
+				"image/webp",
+				{ idempotencyKey },
+			),
 		),
 	);
 	if (r.kind === "ok" && !UUID.test(String(r.data.fileId ?? "")))
@@ -66,10 +69,12 @@ export async function createRequest(
 	idempotencyKey: string,
 ): Promise<CrmWrite<CrmSchemas["WebRequestRef"]>> {
 	const r = write(
-		await client.post<CrmSchemas["WebRequestRef"]>(
-			`${orderPath(externalRef)}/requests`,
-			body,
-			{ idempotencyKey },
+		await resendWhileBusy(() =>
+			client.post<CrmSchemas["WebRequestRef"]>(
+				`${orderPath(externalRef)}/requests`,
+				body,
+				{ idempotencyKey },
+			),
 		),
 	);
 	if (r.kind === "ok" && (typeof r.data.ref !== "string" || !r.data.ref))
@@ -105,10 +110,12 @@ export async function replyRequest(
 	idempotencyKey: string,
 ) {
 	return write(
-		await client.post<CrmSchemas["WebRequestRef"]>(
-			`${orderPath(externalRef)}/requests/${encodeURIComponent(ref)}/messages`,
-			{ message },
-			{ idempotencyKey },
+		await resendWhileBusy(() =>
+			client.post<CrmSchemas["WebRequestRef"]>(
+				`${orderPath(externalRef)}/requests/${encodeURIComponent(ref)}/messages`,
+				{ message },
+				{ idempotencyKey },
+			),
 		),
 	);
 }
@@ -120,10 +127,12 @@ export async function withdrawRequest(
 	idempotencyKey: string,
 ) {
 	return write(
-		await client.post<CrmSchemas["WebRequestRef"]>(
-			`${orderPath(externalRef)}/requests/${encodeURIComponent(ref)}/cancel`,
-			{},
-			{ idempotencyKey },
+		await resendWhileBusy(() =>
+			client.post<CrmSchemas["WebRequestRef"]>(
+				`${orderPath(externalRef)}/requests/${encodeURIComponent(ref)}/cancel`,
+				{},
+				{ idempotencyKey },
+			),
 		),
 	);
 }

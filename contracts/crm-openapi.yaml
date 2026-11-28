@@ -1316,6 +1316,7 @@ components:
         - carrier_account_unavailable
         - cod_locked_by_shipment
         - correction_blocked
+        - exchange_credit_pending
         - create_in_progress
         - order_not_shippable
         - payment_exceeds_total
