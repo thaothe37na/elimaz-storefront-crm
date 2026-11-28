@@ -35,6 +35,12 @@ import { AddedToast } from "./AddedToast";
 import { CopyCode } from "./CopyCode";
 import { DeliveryEstimate } from "./DeliveryEstimate";
 import { Dialog } from "./Dialog";
+import {
+	FlashPanel,
+	FlashSheet,
+	flashButton,
+	useProductFlash,
+} from "./FlashBuy";
 import { Crumbs } from "./lab/Crumbs";
 import { Icon } from "./lab/Icon";
 import { Price } from "./lab/Price";
@@ -58,6 +64,7 @@ export function ProductDetails({
 	initialColor,
 	freeShipThreshold,
 	deliveryEstimate = null,
+	flashSale = false,
 }: {
 	product: PublicProduct;
 	categoryName: string;
@@ -68,6 +75,8 @@ export function ProductDetails({
 	freeShipThreshold?: number;
 	/** Days from order to delivery from the shop's delivered orders (null until known). */
 	deliveryEstimate?: DeliveryEstimateValue;
+	/** Flash sale through the CRM is on (Task 217): the flash panel and the single "Mua ngay giá flash" button. */
+	flashSale?: boolean;
 }) {
 	const returnFocus = useRef<HTMLElement | null>(null);
 	const sizeChoices = useRef<HTMLDivElement>(null);
@@ -291,6 +300,29 @@ export function ProductDetails({
 					? "Đã thêm vào giỏ"
 					: "Thêm vào giỏ";
 	const off = sale && price !== undefined ? percentOff(price, sale.price) : 0;
+	// Flash sale (Task 217, mockup 216): while a flash price shows, one button and no cart, no quantity (QĐ6).
+	const flash = useProductFlash(flashSale, product, color, variant);
+	const flashBtn = flashButton(flash);
+	const flashPrice = flash.mode === "running" || flash.mode === "upcoming";
+	// The sheet keeps the sale and item it was opened for: a poll that turns the piece "Hết suất" must not close it
+	// while it shows the answer.
+	const [flashTarget, setFlashTarget] = useState<{
+		sale: Extract<typeof flash, { sale: unknown }>["sale"];
+		item: Extract<typeof flash, { item: unknown }>["item"];
+		variant: NonNullable<typeof variant>;
+	} | null>(null);
+	const flashOpener = useRef<HTMLElement | null>(null);
+	function flashBuy(opener: EventTarget | null) {
+		if (flash.mode !== "running") return;
+		if (!size || !variant) {
+			ready();
+			setError("Chọn kích cỡ trước khi mua.");
+			return;
+		}
+		flashOpener.current = opener instanceof HTMLElement ? opener : null;
+		setError("");
+		setFlashTarget({ sale: flash.sale, item: flash.item, variant });
+	}
 	// Lab "Thanh lịch tối giản" product page (productFull): photos beside the details; the phone buy bar slides in once
 	// the buy buttons scroll away.
 	return (
@@ -317,7 +349,14 @@ export function ProductDetails({
 							product={product}
 							color={color}
 							onColor={changeColor}
-							discount={off || undefined}
+							discount={
+								(flash.mode === "running" || flash.mode === "upcoming"
+									? Math.round(
+											(1 - flash.item.salePrice / flash.item.regularPrice) *
+												100,
+										)
+									: off) || undefined
+							}
 						/>
 					</div>
 					<section className="pinfo product-panel">
@@ -374,7 +413,8 @@ export function ProductDetails({
 								<span className="muted">Chưa mở bán</span>
 							</div>
 						)}
-						{price !== undefined && !unpriced && (
+						{flashPrice && <FlashPanel flash={flash} />}
+						{price !== undefined && !unpriced && !flashPrice && (
 							<div
 								className={"price product-price" + (sale ? " sale-price" : "")}
 							>
@@ -417,6 +457,8 @@ export function ProductDetails({
 								)}
 							</div>
 						)}
+						{/* Sold out, limit reached, paused: the regular price and buttons stay, the flash panel under it. */}
+						{!flashPrice && <FlashPanel flash={flash} />}
 						<div className="variant-section">
 							<div className="opt-h">
 								<p>
@@ -555,34 +597,41 @@ export function ProductDetails({
 							<span className="ql" id={quantityLabel}>
 								Số lượng
 							</span>
+							{flashPrice ? (
+								<span className="fs-qty">1 suất</span>
+							) : (
+								<div
+									className="qty quantity-control"
+									role="group"
+									aria-labelledby={quantityLabel}
+								>
+									<button
+										type="button"
+										className="tap"
+										aria-label="Giảm số lượng"
+										disabled={quantity <= 1}
+										onClick={() => setQuantity((x) => x - 1)}
+									>
+										<Icon name="minus" />
+									</button>
+									<span>{quantity}</span>
+									<button
+										type="button"
+										className="tap"
+										aria-label="Tăng số lượng"
+										disabled={
+											!variant || quantity >= Math.min(20, variant.available)
+										}
+										onClick={() => setQuantity((x) => x + 1)}
+									>
+										<Icon name="plus" />
+									</button>
+								</div>
+							)}
 							<div
-								className="qty quantity-control"
-								role="group"
-								aria-labelledby={quantityLabel}
+								className={"buyrow2 buy-row" + (flashPrice ? " fs-one" : "")}
+								ref={buyRow}
 							>
-								<button
-									type="button"
-									className="tap"
-									aria-label="Giảm số lượng"
-									disabled={quantity <= 1}
-									onClick={() => setQuantity((x) => x - 1)}
-								>
-									<Icon name="minus" />
-								</button>
-								<span>{quantity}</span>
-								<button
-									type="button"
-									className="tap"
-									aria-label="Tăng số lượng"
-									disabled={
-										!variant || quantity >= Math.min(20, variant.available)
-									}
-									onClick={() => setQuantity((x) => x + 1)}
-								>
-									<Icon name="plus" />
-								</button>
-							</div>
-							<div className="buyrow2 buy-row" ref={buyRow}>
 								<button
 									type="button"
 									className={
@@ -603,14 +652,25 @@ export function ProductDetails({
 										addLabel
 									)}
 								</button>
-								<button
-									className="btn btn-buy button buy buy-now"
-									type="button"
-									disabled={disabled}
-									onClick={buy}
-								>
-									{buying ? "Đang chuyển…" : "Mua ngay"}
-								</button>
+								{flashBtn ? (
+									<button
+										className="btn btn-buy button buy buy-now flash-buy"
+										type="button"
+										disabled={flashBtn.disabled}
+										onClick={(e) => flashBuy(e.currentTarget)}
+									>
+										{flashBtn.label}
+									</button>
+								) : (
+									<button
+										className="btn btn-buy button buy buy-now"
+										type="button"
+										disabled={disabled}
+										onClick={buy}
+									>
+										{buying ? "Đang chuyển…" : "Mua ngay"}
+									</button>
+								)}
 							</div>
 							{/* Owner 08/11 (chốt): the heart is its own grid cell of the buy box: beside "Số lượng" below
 							    1000px, so the two buy buttons share the whole row; after them on laptops, as before. */}
@@ -622,6 +682,7 @@ export function ProductDetails({
 								bare
 							/>
 						</div>
+						{flashBtn && <p className="fs-buy-note">{flashBtn.note}</p>}
 						<a
 							className="lnk zl size-help"
 							href={support.zalo}
@@ -812,7 +873,11 @@ export function ProductDetails({
 				</div>
 			</div>
 			<aside
-				className={"dock dock2 product-sticky-buy" + (showDock ? " show" : "")}
+				className={
+					"dock dock2 product-sticky-buy" +
+					(showDock ? " show" : "") +
+					(flashPrice ? " fs-one" : "")
+				}
 				aria-label="Mua sản phẩm đang xem"
 				aria-hidden={!showDock || undefined}
 				inert={!showDock || undefined}
@@ -844,8 +909,12 @@ export function ProductDetails({
 							(unpriced ? (
 								<b className="money">Chưa mở bán</b>
 							) : (
-								<b className={"money" + (sale ? " sale" : "")}>
-									{money((sale?.price ?? price) * quantity)}
+								<b className={"money" + (sale || flashPrice ? " sale" : "")}>
+									{money(
+										flash.mode === "running" || flash.mode === "upcoming"
+											? flash.item.salePrice
+											: (sale?.price ?? price) * quantity,
+									)}
 								</b>
 							))}
 						<small>
@@ -875,15 +944,41 @@ export function ProductDetails({
 										: "Thêm vào giỏ"}
 					</span>
 				</button>
-				<button
-					className="btn btn-buy button buy buy-now"
-					type="button"
-					onClick={buy}
-					disabled={disabled}
-				>
-					{buying ? "Đang chuyển…" : "Mua ngay"}
-				</button>
+				{flashBtn ? (
+					<button
+						className="btn btn-buy button buy buy-now flash-buy"
+						type="button"
+						onClick={(e) => flashBuy(e.currentTarget)}
+						disabled={flashBtn.disabled}
+					>
+						{flashBtn.label}
+					</button>
+				) : (
+					<button
+						className="btn btn-buy button buy buy-now"
+						type="button"
+						onClick={buy}
+						disabled={disabled}
+					>
+						{buying ? "Đang chuyển…" : "Mua ngay"}
+					</button>
+				)}
 			</aside>
+			{flashTarget && (
+				<FlashSheet
+					open
+					onOpenChange={(open) => {
+						if (!open) setFlashTarget(null);
+					}}
+					product={product}
+					variant={flashTarget.variant}
+					sale={flashTarget.sale}
+					item={flashTarget.item}
+					onLimit={flash.markLimit}
+					onRegular={() => void buy()}
+					returnFocusRef={flashOpener}
+				/>
+			)}
 			{cart && added && (
 				<AddedToast
 					key={added.at}

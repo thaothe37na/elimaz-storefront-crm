@@ -73,6 +73,9 @@ type Limits = {
 	couponPreview: RateLimiter;
 	/** Codes that do not exist (NOT_FOUND), from the preview or a quote: guessing codes is what this stops. */
 	couponFailures: RateLimiter;
+	/** Flash-sale clicks (Task 217): the CRM limits 30 per IP per 10 s; the website stops a flood before it spends the
+	 * service key's own budget. */
+	flashBuys: RateLimiter;
 };
 const open: RateLimiter = {
 	take: () => true,
@@ -84,6 +87,7 @@ const unlimited: Limits = {
 	quotes: open,
 	couponPreview: open,
 	couponFailures: open,
+	flashBuys: open,
 };
 /**
  * enabled = false gives limiters that allow everything: fixture mode makes no Nhanh calls and only runs on localhost
@@ -97,6 +101,7 @@ export function rateLimits(enabled = true): Limits {
 		quotes: createRateLimiter({ limit: 60, windowMs: 60_000 }),
 		couponPreview: createRateLimiter({ limit: 10, windowMs: 60_000 }),
 		couponFailures: createRateLimiter({ limit: 5, windowMs: 10 * 60_000 }),
+		flashBuys: createRateLimiter({ limit: 30, windowMs: 10_000 }),
 	};
 	return holder[KEY];
 }

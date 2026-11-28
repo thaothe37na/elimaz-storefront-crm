@@ -58,8 +58,9 @@ export default defineConfig({
 			COMMERCE_SOURCE: "crm",
 			CRM_API_URL: crmApiUrl,
 			CRM_SERVICE_KEY: serviceKey,
-			// Flash sale is the second round (owner's decision pending): off, so the suites test what ships first.
-			FLASH_SALE_ENABLED: "0",
+			// Flash sale is the second round (owner's decision pending): off, so the suites test what ships first;
+			// E2E_FLASH=1 turns it on for tests/e2e/flash-sale.spec.ts (Task 217).
+			FLASH_SALE_ENABLED: process.env.E2E_FLASH === "1" ? "1" : "0",
 		},
 	},
 });

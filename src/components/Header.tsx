@@ -501,7 +501,12 @@ export function Header({
 		rememberBrowse(path);
 	}, [path]);
 	if (focusedPath(path))
-		return <FocusedHeader checkout={path.startsWith("/dat-hang")} />;
+		return (
+			<FocusedHeader
+				checkout={path.startsWith("/dat-hang")}
+				flash={path.startsWith("/dat-hang/flash/")}
+			/>
+		);
 	const hintText = keywords[hint] ?? "";
 	// Owner 06/11 (mockup "sửa lỗi rà soát"): hints come from product names, so "Tìm Sơ mi…" — lower the first letter
 	// after "Tìm".

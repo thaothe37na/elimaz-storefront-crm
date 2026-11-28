@@ -62,6 +62,13 @@ import {
 	requestQuote,
 	syncOrderChanges,
 } from "../crm/orders";
+import {
+	type FlashItem,
+	flashBuy as crmFlashBuy,
+	flashComplete as crmFlashComplete,
+	flashHold as crmFlashHold,
+	flashState as crmFlashState,
+} from "../crm/flash";
 import { crmSettings } from "../crm/settings";
 import {
 	type CrmShipChoice,
@@ -205,6 +212,8 @@ export type Config = {
 	crm?: { apiUrl: string; serviceKey: string };
 	crmFetch?: typeof fetch;
 	crmBackground?: boolean;
+	/** Flash sale through the CRM (Task 217); default FLASH_SALE_ENABLED (crm mode only, QĐ2). */
+	flashSale?: boolean;
 	/** Staff alerts of the CRM order queue; default the Sale Telegram group (tests count them). */
 	notify?: (text: string) => unknown;
 	// Published freeship threshold (VND, on merchandise after discounts). Defaults to SITE_/NHANH_FREE_SHIP_THRESHOLD.
@@ -2704,7 +2713,171 @@ export function createCommerce(config: Config) {
 			...(changedAt ? { statusUpdatedAt: changedAt } : {}),
 		};
 	}
+	// Flash sale through the CRM (Task 217, M5-34): only in crm mode with FLASH_SALE_ENABLED (QĐ2); otherwise every
+	// flash path answers 404 and nothing is shown. Flash items never enter the cart (QĐ6).
+	const flashOn = () =>
+		!!crm && (config.flashSale ?? crmSettings().flashSaleEnabled);
+	function flashCrm() {
+		if (!flashOn() || !crm) throw new CommerceError("NOT_FOUND", 404);
+		return crm;
+	}
+	const flashKnown = (webVariantId: string) =>
+		!!sourceRead(() => crmLive?.sourceVariant(webVariantId));
+	async function flashStateNow() {
+		const c = flashCrm();
+		return crmFlashState(c.client, config.dataDir, flashKnown);
+	}
+	/** The item a click is for, as the CRM's current state offers it (null: not in a sale shown now). */
+	async function flashItem(saleId: unknown, itemId: unknown) {
+		const state = await flashStateNow();
+		if (state.paused) return "paused" as const;
+		for (const sale of state.sales)
+			if (sale.id === saleId)
+				for (const it of sale.items)
+					if (it.id === itemId)
+						return {
+							...it,
+							saleId: sale.id,
+							saleName: sale.name,
+						} as FlashItem & {
+							saleId: string;
+							saleName: string;
+						};
+		return null;
+	}
+	const flashLine = (hold: {
+		ref: string;
+		variantId: string;
+		salePrice: number;
+	}) =>
+		({
+			variantId: hold.variantId,
+			quantity: 1,
+			unitPrice: hold.salePrice,
+			lineTotal: hold.salePrice,
+			// Keeps a flash hold's shipping options apart from a cart with the same piece.
+			flashProgramId: "crm-flash:" + hold.ref,
+		}) satisfies PricedLine;
+	function flashHoldFor(owner: string, ref: unknown) {
+		const c = flashCrm();
+		const hold =
+			typeof ref === "string" ? crmFlashHold(c.store, owner, ref) : null;
+		if (!hold) throw new CommerceError("NOT_FOUND", 404);
+		return hold;
+	}
 	return {
+		/** flash/state (Task 217): the running and next sales, `paused` when the CRM does not answer [FS11]. */
+		flashState: () => flashStateNow(),
+		/** flash/buy: one click on "Giữ suất" (the browser resends a busy one itself, the server keeps the key). */
+		async flashBuy(owner: string, input: unknown, ctx: { clientIp: string }) {
+			const body = parse(
+				z.strictObject({
+					saleId: z.uuid(),
+					itemId: z.uuid(),
+					phone: z.string().max(32),
+				}),
+				input,
+			);
+			const c = flashCrm();
+			const item = await flashItem(body.saleId, body.itemId);
+			if (item === "paused") return { result: "paused" as const };
+			return crmFlashBuy(
+				{ client: c.client, store: c.store },
+				{ owner, phone: body.phone, clientIp: ctx.clientIp, item },
+			);
+		},
+		/** flash/holds/{ref}: the hold page (this browser's own hold only). */
+		flashHold: (owner: string, ref: string) => flashHoldFor(owner, ref),
+		/** flash/shipping: shipping options for a hold, as for a cart of that one piece at its flash price. */
+		async flashShipping(owner: string, input: unknown) {
+			const body = parse(
+				z.strictObject({
+					ref: z.string().max(40),
+					recipient: destinationSchema,
+				}),
+				input,
+			);
+			const hold = flashHoldFor(owner, body.ref);
+			if (hold.status !== "holding")
+				throw new CommerceError("HOLD_EXPIRED", 409);
+			validateRecipient(body.recipient);
+			return shippingOptionsCrm(
+				owner,
+				body.recipient,
+				[flashLine(hold)],
+				hold.salePrice,
+			);
+		},
+		/** flash/complete: the hold becomes an order (COD, no coupon, QĐ6) with the fee of the option picked [FS15]. */
+		async flashComplete(owner: string, input: unknown) {
+			const body = parse(
+				z.strictObject({
+					ref: z.string().max(40),
+					recipient: recipientSchema,
+					shippingOptionRef: z.uuid(),
+					note: z.string().trim().max(500).optional(),
+				}),
+				input,
+			);
+			const c = flashCrm();
+			const hold = flashHoldFor(owner, body.ref);
+			if (hold.status === "completed")
+				return {
+					result: "completed" as const,
+					code: hold.code ?? "",
+					grandTotal: hold.grandTotal ?? 0,
+				};
+			if (hold.status === "expired") return { result: "expired" as const };
+			// The phone the slot was held with is the buyer's (QĐ27): it cannot change here.
+			if (body.recipient.mobile !== hold.phone)
+				throw new CommerceError("INVALID_INPUT");
+			validateRecipient(body.recipient);
+			const place = c.locationCode(
+				body.recipient.cityId,
+				body.recipient.wardId,
+			);
+			if (!place) throw new CommerceError("INVALID_INPUT");
+			const line = flashLine(hold);
+			const shipment = store.transaction((repo) =>
+				repo.get("shipping", body.shippingOptionRef, owner),
+			);
+			if (
+				!shipment ||
+				!shipment.crm ||
+				!shipment.crmQuote ||
+				shipment.fingerprint !== shippingFingerprint([line], body.recipient) ||
+				Date.parse(shipment.option.expiresAt) <= Date.now()
+			)
+				throw new CommerceError("SHIPPING_OPTION_INVALID", 409);
+			const fullFee = shipment.fullFee ?? shipment.option.customerFee;
+			const answer = await crmFlashComplete(
+				{ client: c.client, store: c.store },
+				{
+					owner,
+					ref: hold.ref,
+					shipAddress: {
+						name: body.recipient.name,
+						phone: body.recipient.mobile,
+						line: body.recipient.address,
+						provinceCode: place.provinceCode,
+						wardCode: place.wardCode,
+					},
+					shippingFee: applyFree(fullFee, hold.salePrice),
+					shippingChoice: shippingChoiceOf(
+						shipment.crm,
+						fullFee,
+						shipment.crmQuote,
+					),
+					...(body.note ? { note: body.note } : {}),
+				},
+			);
+			if (answer.result === "invalid") throw new CommerceError("INVALID_INPUT");
+			if (answer.result === "not_found")
+				throw new CommerceError("NOT_FOUND", 404);
+			if (answer.result === "busy")
+				throw new CommerceError("CRM_UNAVAILABLE", 503);
+			return answer;
+		},
 		/**
 		 * Settles orders whose order/add answer was lost, even when the shopper closed the page: at most once a
 		 * minute per data folder, up to 20 orders sent over two minutes ago (order/list first, then the single

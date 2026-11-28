@@ -4,7 +4,7 @@ import { PublicApiError, parseCommerceResponse } from "./contracts";
 
 /** Requests the server only accepts with a "Tôi là con người" token (see server/commerce/http.ts). */
 const humanChecked = (path: string) =>
-	/^(checkouts|order-lookups|service-requests)$|^orders\/[^/]+\/service-requests$/.test(
+	/^(checkouts|order-lookups|service-requests|flash\/complete)$|^orders\/[^/]+\/service-requests$/.test(
 		path.split("?")[0],
 	);
 export async function commerceRequest<T>(

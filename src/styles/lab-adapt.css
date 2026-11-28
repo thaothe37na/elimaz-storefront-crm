@@ -9872,3 +9872,156 @@ body:has(.psrch.search-layer) .contact-actions {
 	color: var(--s-sale);
 	background: var(--s-soft);
 }
+
+/*
+ * Flash sale through the CRM (Task 217, M5-34): the approved mockup Task 216 direction A (docs/design/lab/mockups/
+ * flash-sale-216, chốt 27/11), coded as drawn. Web-only rules (the lab has no flash sale; the 05/11 strip classes
+ * .hfs-t / .hfs-clock / .hfs-all it reuses live above). Only existing tokens, the four corner sizes (2px var(--s-r),
+ * 8px, 14px, round) and type sizes already in use.
+ */
+/* ---------- Home block ---------- */
+.shop .fs-home { padding-top: 20px; }
+.shop .fs-box { padding: 18px 20px 20px; border-radius: 14px; background: var(--s-soft); }
+.shop .fs-h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+.shop .fs-h .hfs-t { margin-right: auto; }
+.shop .fs-h .hfs-all { margin-left: 8px; }
+.shop .fs-rule { margin: 8px 0 14px; font-size: 12.5px; color: var(--s-muted); }
+.shop .fs-state { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px var(--s-rule); color: var(--s-muted); font: 600 12.5px/1 var(--body); }
+.shop .fs-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.shop .fs-row > .pc:nth-child(n + 6) { display: none; } /* feature (2 columns) + 3 cards = one full row (child 2 is the hidden duplicate) */
+@media (max-width: 1439px) {
+	.shop .fs-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	.shop .fs-row > .pc:nth-child(n + 5) { display: none; }
+}
+
+/* Card additions (inside the real .pc card) */
+.shop .fs-card .pr .money { color: var(--s-sale); }
+.shop .fs-card.is-ended .pr .money { color: var(--s-ink); }
+.shop .fs-sold { display: grid; gap: 5px; padding: 0 12px 12px; margin-top: -4px; }
+.shop .fs-bar { height: 6px; border-radius: 999px; background: var(--s-rule); overflow: hidden; }
+.shop .fs-bar i { display: block; height: 100%; border-radius: 999px; background: var(--s-sale); }
+.shop .fs-lab { font-size: 12px; line-height: 1.35; color: var(--s-muted); }
+.shop .fs-lab b { color: var(--s-ink); font-weight: 600; }
+.shop .is-low .fs-lab, .shop .is-low .fs-lab b { color: var(--s-sale); font-weight: 600; }
+.shop .is-out .fs-bar i { background: var(--s-muted); }
+.shop .is-out .im img { opacity: .5; }
+.shop .is-out .pr .money { color: var(--s-muted); }
+.shop .pc .fs-out-tag { position: absolute; left: 50%; top: 50%; z-index: 2; transform: translate(-50%, -50%); padding: 6px 12px; border-radius: var(--s-r); background: var(--s-ink); color: #fff; font: 600 13px/1.2 var(--body); white-space: nowrap; }
+
+/* Feature card ("Sản phẩm nổi bật", laptops only): the deepest discount, two columns wide */
+.shop .fs-feat { grid-column: span 2; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px rgb(232 226 220 / .7), 0 10px 24px -20px rgb(0 0 0 / .4); }
+.shop .fs-feat .ph { position: relative; min-height: 100%; overflow: hidden; background: var(--s-surface); }
+.shop .fs-feat .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.shop .fs-feat .ph .tagd { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 3px 8px; border-radius: 999px; background: var(--s-sale); color: #fff; font: 700 13px/1.3 var(--body); }
+.shop .fs-feat .in { display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 18px; min-width: 0; }
+.shop .fs-tag { align-self: flex-start; padding: 3px 8px; border-radius: var(--s-r); background: var(--s-soft); color: var(--s-sale); font: 700 12px/1.3 var(--body); }
+.shop .fs-feat h3 { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.4; color: #4a423e; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shop .fs-fp { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.shop .fs-fp .money { font-size: 26px; font-weight: 700; color: var(--s-sale); line-height: 1.1; }
+.shop .fs-fp .was { font-size: 14px; }
+.shop .fs-save { font-size: 12.5px; color: var(--s-sale); font-weight: 600; }
+.shop .fs-feat .fs-sold { padding: 0; margin: 0; }
+.shop .fs-feat .fs-lab { font-size: 12.5px; }
+.shop .fs-lim { margin: 0; font-size: 12.5px; color: var(--s-muted); }
+.shop .fs-feat .btn { margin-top: 6px; width: 100%; }
+.shop .fs-feat .in { justify-content: center; }
+.shop .fs-feat.is-ended .fs-fp .money { color: var(--s-ink); }
+.shop .fs-row > .pc.fs-dup { display: none; } /* the feature piece as a plain card: phones and tablets only */
+
+@media (max-width: 999px) {
+	.shop .fs-row { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 24px) / 2.3); gap: 12px; overflow-x: auto; scrollbar-width: none; margin-right: calc(-1 * var(--gut, 16px)); padding: 2px var(--gut, 16px) 6px 2px; }
+	.shop .fs-row > .pc, .shop .fs-row > .pc:nth-child(n + 4), .shop .fs-row > .pc:nth-child(n + 5), .shop .fs-row > .pc.fs-dup { display: grid; }
+	.shop .fs-feat { display: none; }
+}
+@media (max-width: 759px) {
+	.shop .fs-home { padding-top: 16px; }
+	.shop .fs-box { margin-inline: calc(-1 * var(--gut, 16px)); padding: 16px 16px 16px; border-radius: 0; }
+	.shop .fs-h { gap: 8px 10px; }
+	.shop .fs-h .hfs-t { font-size: 17px; }
+	.shop .fs-h .hfs-dot, .shop .fs-h .hfs-pn { display: none; }
+	.shop .fs-h .hfs-clock { order: 3; width: 100%; }
+	.shop .fs-h .hfs-all { margin-left: 0; }
+	.shop .fs-rule { margin: 6px 0 12px; }
+}
+
+/* One notice style for every flash state (8px info box) */
+.shop .fs-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 8px; background: #fff; box-shadow: 0 0 0 1px var(--s-rule); font-size: 13px; }
+.shop .fs-box .fs-note { margin-top: 12px; }
+.shop .pinfo .fs-note { background: var(--s-soft); box-shadow: none; }
+.shop .fs-note .ico { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.shop .fs-qty { font-size: 14px; font-weight: 600; }
+
+/* ---------- Product page ---------- */
+.shop .fs-pdp { display: grid; gap: 8px; padding: 12px 14px; border-radius: 8px; background: var(--s-soft); }
+.shop .fs-pdp-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; }
+.shop .fs-pdp-h > b { display: inline-flex; align-items: center; gap: 6px; color: var(--s-sale); font: 800 15px/1.2 var(--body); }
+.shop .fs-pdp-h .hfs-bolt { width: 24px; height: 24px; }
+.shop .fs-pdp-h .hfs-bolt svg { width: 13px; height: 13px; }
+.shop .fs-pdp-h .hfs-clock { margin-left: auto; }
+.shop .fs-pdp .fs-sold { padding: 0; margin: 0; }
+.shop .fs-pdp .fs-lab { font-size: 12.5px; }
+.shop .fs-pdp .fs-lim { font-size: 12.5px; }
+.shop .fs-pdp.is-out { background: var(--s-surface); }
+.shop .fs-pdp.is-out .fs-pdp-h > b { color: var(--s-ink); }
+.shop .fs-pdp-note { margin: 0; font-size: 12.5px; color: var(--s-muted); }
+.shop .fs-pdp-note b { color: var(--s-ink); font-weight: 600; }
+.shop .buyrow2.fs-one { grid-template-columns: minmax(0, 1fr) !important; }
+.shop .buyrow2.fs-one .add-line { display: none !important; }
+.shop .fs-buy-note { margin: 8px 0 0; font-size: 12.5px; color: var(--s-muted); }
+.shop .fs-buy-note.is-err { color: var(--s-sale); font-weight: 600; }
+
+/* ---------- Phone-number sheet (FS18), busy retry, results ---------- */
+.fs-sheet .sh-b { gap: 12px; }
+.fs-sheet .oi { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.fs-sheet .oi .th { position: relative; width: 56px; height: 70px; overflow: hidden; border-radius: var(--s-r); background: var(--s-surface); }
+.fs-sheet .oi .th img { width: 100%; height: 100%; object-fit: cover; }
+.fs-sheet .oi b { display: block; font-size: 13.5px; font-weight: 500; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fs-sheet .oi small { display: block; font-size: 12.5px; color: var(--s-muted); }
+.fs-sheet .oi .p { text-align: right; white-space: nowrap; }
+.fs-sheet .oi .p .money { display: block; color: var(--s-sale); font-weight: 700; font-size: 15px; }
+.fs-sheet .oi .p .was { font-size: 12px; }
+.fs-sheet label.l { font-size: 13px; font-weight: 600; }
+.fs-sheet .inp { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--s-rule); border-radius: var(--s-r); font: 16px var(--body); color: var(--s-ink); background: #fff; }
+.fs-sheet .inp.err { border-color: var(--s-sale); }
+.fs-sheet .fine { margin: 0; font-size: 12.5px; color: var(--s-muted); }
+.fs-sheet .ferr { font-style: normal; font-size: 12.5px; color: var(--s-sale); font-weight: 600; }
+.fs-sheet .fs-try { display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px; background: var(--s-surface); font-size: 13px; }
+.fs-sheet .fs-try b { font-size: 14px; }
+.fs-sheet .fs-try .fs-bar i { background: var(--s-ink); }
+.fs-sheet .fs-res { display: grid; gap: 4px; padding: 12px 14px; border-radius: 8px; background: var(--s-soft); font-size: 13px; }
+.fs-sheet .fs-res b { font-size: 14px; }
+.fs-sheet .fs-spin { display: inline-block; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
+.fs-sheet .fs-bar { height: 6px; border-radius: 999px; background: var(--s-rule); overflow: hidden; }
+.fs-sheet .fs-bar i { display: block; height: 100%; border-radius: 999px; }
+
+/* ---------- Hold page ---------- */
+.shop .fs-hold { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; margin: 0 0 16px; padding: 14px 16px; border-radius: 8px; background: var(--s-soft); }
+.shop .fs-hold .hfs-bolt { width: 32px; height: 32px; }
+.shop .fs-hold p { margin: 0; font-size: 13px; color: var(--s-muted); }
+.shop .fs-hold p b { display: block; font-size: 15px; color: var(--s-ink); }
+.shop .fs-hold .hfs-cells b { min-width: 40px; height: 36px; font-size: 18px; }
+.shop .fs-ro { background: var(--s-surface) !important; color: var(--s-ink); border: 1px solid var(--s-rule); border-radius: var(--s-r); background: var(--s-surface); font-size: 16px; }
+.shop .fs-ro-h { margin: -4px 0 8px; font-size: 12.5px; color: var(--s-muted); }
+@media (max-width: 759px) {
+	.shop .fs-hold { grid-template-columns: auto minmax(0, 1fr); }
+	.shop .fs-hold .hfs-cells { grid-column: 1 / -1; justify-self: start; }
+}
+
+/* ---------- Flash sale page ---------- */
+.shop .fs-page-h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 18px 20px; border-radius: 14px; background: var(--s-soft); margin-bottom: 20px; }
+.shop .fs-page-h h1 { margin: 0; display: flex; align-items: center; gap: 8px; font: 800 26px/1.2 var(--body); }
+.shop .fs-page-h h1 em { font-style: normal; color: var(--s-sale); }
+.shop .fs-page-h .hfs-clock { margin-left: auto; }
+.shop .fs-page-h .fs-rule { width: 100%; margin: 0; }
+.shop .fs-sub { margin: 28px 0 12px; font: 700 18px/1.3 var(--body); color: #1a1614; }
+.shop .fs-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 1439px) { .shop .fs-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 759px) {
+	.shop .fs-page-h { margin-inline: calc(-1 * var(--gut, 16px)); border-radius: 0; padding: 16px; }
+	.shop .fs-page-h h1 { font-size: 26px; }
+	.shop .fs-page-h .hfs-clock { margin-left: 0; width: 100%; }
+	.shop .fs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+
+/* Phone buy bar while a flash price shows: the single "Mua ngay giá flash" button (behaviour 9). */
+.shop .dock2.fs-one .add-line { display: none !important; }

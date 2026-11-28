@@ -168,6 +168,24 @@ export type FakeCrm = {
 		 * when staff never saved (enabled false); tests may add fields the staff screen shares (the website ignores them). */
 		birthdaySettings: CrmSchemas["BirthdaySettingsFields"] &
 			Record<string, unknown>;
+		/** Task 217 (CRM Task 203/204): flash sales as webFlashCurrent answers them (remaining counts down on each
+		 * bought), and the draft orders of bought slots by externalRef. serverTime: the CRM clock (default now). */
+		flash: {
+			serverTime?: string;
+			sales: CrmSchemas["WebFlashSaleState"][];
+			holds: Map<
+				string,
+				{
+					phone: string;
+					saleId: string;
+					itemId: string;
+					code: string;
+					expiresAt: string;
+					completed?: CrmSchemas["WebFlashCompleted"];
+					request?: unknown;
+				}
+			>;
+		};
 	};
 	/** Queue steps for an operation; each request consumes one. */
 	script(operation: string, ...steps: FakeStep[]): void;
@@ -809,7 +827,92 @@ const defaults: Record<string, FakeHandler> = {
 	},
 	...requestHandlers(),
 	...birthdayHandlers(),
+	...flashHandlers(),
 };
+
+// Task 217: flash sale as the CRM answers it (Task 203/204 contract): bought / sold_out / over_limit / not_open,
+// 400 phone_required, 404 for an unknown item; complete → new order, 422 hold_expired, 404 for another phone.
+function flashHandlers(): Record<string, FakeHandler> {
+	const nowOf = (crm: FakeCrm) =>
+		crm.state.flash.serverTime
+			? Date.parse(crm.state.flash.serverTime)
+			: Date.now();
+	const phoneOf = (raw: unknown) => {
+		const d = typeof raw === "string" ? raw.replace(/[\s.-]/g, "") : "";
+		if (/^0\d{9}$/.test(d)) return "+84" + d.slice(1);
+		if (/^\+84\d{9}$/.test(d)) return d;
+		return null;
+	};
+	let n = 0;
+	return {
+		webFlashCurrent(_req, crm) {
+			return {
+				status: 200,
+				body: {
+					serverTime: new Date(nowOf(crm)).toISOString(),
+					sales: crm.state.flash.sales,
+				},
+			};
+		},
+		webFlashBuy(req, crm) {
+			const b = req.body as CrmSchemas["WebFlashBuyRequest"];
+			const phone = phoneOf(b?.phone);
+			if (!phone) return errorReply(400, "phone_required");
+			if (!b.externalRef || b.qty < 1 || !b.clientIp)
+				return errorReply(400, "bad_request");
+			const sale = crm.state.flash.sales.find(
+				(s) => s.id === req.params.saleId,
+			);
+			const item = sale?.items.find((i) => i.id === req.params.itemId);
+			if (!sale || !item) return errorReply(404, "not_found");
+			if (sale.status !== "open")
+				return { status: 200, body: { result: "not_open" } };
+			const mine = [...crm.state.flash.holds.values()].filter(
+				(h) => h.itemId === item.id && h.phone === phone,
+			).length;
+			if (mine + b.qty > item.perCustomerLimit)
+				return { status: 200, body: { result: "over_limit" } };
+			if (item.remaining < b.qty)
+				return { status: 200, body: { result: "sold_out" } };
+			item.remaining -= b.qty;
+			item.soldOut = item.remaining === 0;
+			const code = `DH${String(++n).padStart(6, "0")}`;
+			const expiresAt = new Date(
+				nowOf(crm) + item.holdMinutes * 60_000,
+			).toISOString();
+			crm.state.flash.holds.set(b.externalRef, {
+				phone,
+				saleId: sale.id,
+				itemId: item.id,
+				code,
+				expiresAt,
+			});
+			return {
+				status: 200,
+				body: { result: "bought", code, externalRef: b.externalRef, expiresAt },
+			};
+		},
+		webFlashComplete(req, crm) {
+			const b = req.body as CrmSchemas["WebFlashCompleteRequest"];
+			const hold = crm.state.flash.holds.get(req.params.externalRef);
+			if (!hold || phoneOf(b?.phone) !== hold.phone)
+				return errorReply(404, "not_found");
+			if (hold.completed) return { status: 200, body: hold.completed };
+			if (Date.parse(hold.expiresAt) <= nowOf(crm))
+				return errorReply(422, "hold_expired");
+			const item = crm.state.flash.sales
+				.flatMap((s) => s.items)
+				.find((i) => i.id === hold.itemId);
+			hold.completed = {
+				code: hold.code,
+				status: "new",
+				grandTotal: (item?.salePrice ?? 0) + b.shippingFee,
+			};
+			hold.request = b;
+			return { status: 200, body: hold.completed };
+		},
+	};
+}
 
 // Task 213: order requests as the CRM answers them (Task 195/486 rules the website relies on).
 function requestHandlers(): Record<string, FakeHandler> {
@@ -1241,6 +1344,7 @@ export async function startFakeCrm(
 				validDays: 14,
 				minLeadDays: 30,
 			},
+			flash: { sales: [], holds: new Map() },
 		},
 		script(operation, ...steps) {
 			scripts.set(operation, [...(scripts.get(operation) ?? []), ...steps]);

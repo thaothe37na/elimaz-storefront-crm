@@ -15,6 +15,7 @@ import {
 import { customerAuthAvailable } from "../../../server/auth/config";
 import { readCommerce } from "../../../server/commerce/read";
 import { CommerceError } from "../../../server/commerce/service";
+import { crmSettings } from "../../../server/crm/settings";
 import { siteConfig } from "../../../server/site/config";
 export const dynamic = "force-dynamic";
 export default async function Page({
@@ -54,6 +55,7 @@ export default async function Page({
 				key={product.id}
 				product={product}
 				freeShipThreshold={siteConfig().freeShipThreshold}
+				flashSale={crmSettings().flashSaleEnabled}
 				deliveryEstimate={(() => {
 					try {
 						return api.deliveryEstimate();

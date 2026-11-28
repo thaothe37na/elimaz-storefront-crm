@@ -23,7 +23,14 @@ export function rememberBrowse(path: string) {
 	}
 }
 
-export function FocusedHeader({ checkout }: { checkout: boolean }) {
+export function FocusedHeader({
+	checkout,
+	flash = false,
+}: {
+	checkout: boolean;
+	/** The flash sale hold page (Task 217, behaviour 4): back to the product, not to the cart. */
+	flash?: boolean;
+}) {
 	const [back, setBack] = useState("/san-pham");
 	useEffect(() => {
 		try {
@@ -40,13 +47,19 @@ export function FocusedHeader({ checkout }: { checkout: boolean }) {
 				<div className="left">
 					<Link
 						className="back focus-back"
-						href={checkout ? "/gio-hang" : back}
+						href={flash ? back : checkout ? "/gio-hang" : back}
 					>
 						<Icon name="back" />
 						<span className="lg">
-							{checkout ? "Quay lại giỏ hàng" : "Tiếp tục mua sắm"}
+							{flash
+								? "Quay lại sản phẩm"
+								: checkout
+									? "Quay lại giỏ hàng"
+									: "Tiếp tục mua sắm"}
 						</span>
-						<span className="sm">{checkout ? "Giỏ hàng" : "Mua tiếp"}</span>
+						<span className="sm">
+							{flash ? "Sản phẩm" : checkout ? "Giỏ hàng" : "Mua tiếp"}
+						</span>
 					</Link>
 				</div>
 				<Link className="logo" href="/" aria-label="ELIMAZ — Trang chủ">

@@ -1,3 +1,4 @@
+import { HomeFlashSale } from "../components/FlashSale";
 import { HomeFlashStrip } from "../components/HomeFlash";
 import { HomeLooks } from "../components/HomeLooks";
 import {
@@ -14,6 +15,7 @@ import { departmentOf } from "../features/catalog/departments";
 import { delivery, support } from "../features/content/config";
 import { money } from "../features/format/money";
 import { catalogAll, readCommerce } from "../server/commerce/read";
+import { crmSettings } from "../server/crm/settings";
 import { siteConfig } from "../server/site/config";
 export const dynamic = "force-dynamic";
 // Title, description and share card come from the layout; the canonical drops ad parameters (?fbclid=, ?utm_…).
@@ -111,6 +113,8 @@ export default function Page() {
 				{heroSlides.length > 0 && <HomeHero slides={heroSlides} />}
 				<HomeFlashStrip />
 			</div>
+			{/* Flash sale through the CRM (Task 217, mockup 216 direction A): its own block right after the banner frame. */}
+			{crmSettings().flashSaleEnabled && <HomeFlashSale />}
 			{/* Owner 04/11: the categories right under the offer, so a first visit sees what the shop sells. */}
 			<section className="sec wrapx" aria-labelledby="home-cats-heading">
 				<div className="sec-h">

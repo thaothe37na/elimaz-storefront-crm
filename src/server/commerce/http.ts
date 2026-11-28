@@ -9,7 +9,7 @@ import {
 } from "../birthday/service";
 import { notifyStaff } from "../notify/telegram";
 import { PayloadTooLarge, readCapped } from "../security/body";
-import { clientKey, trustedClientIp } from "../security/client-ip";
+import { clientIp, clientKey, trustedClientIp } from "../security/client-ip";
 import { verifyHuman } from "../security/human-check";
 import { rateLimits } from "../security/rate-limit";
 import { createSupport } from "../support/service";
@@ -36,6 +36,55 @@ async function readJson(request: Request) {
 	} catch {
 		throw new CommerceError("INVALID_INPUT");
 	}
+}
+/**
+ * Flash sale paths (Task 217, M5-34), per browser session:
+ *   POST flash/buy        {saleId, itemId, phone} → one try at a slot (the browser resends a busy one itself)
+ *   GET  flash/holds/{ref} the hold page of this session's own slot
+ *   POST flash/shipping   {ref, recipient} → shipping options for that one piece
+ *   POST flash/complete   {ref, recipient, shippingOptionRef, note?} → the order (needs "Tôi là con người")
+ * The shopper's IP goes to the CRM only as Cloudflare saw it (cf-connecting-ip, Task 203 limits per IP).
+ */
+async function flash(
+	api: ReturnType<typeof createCommerce>,
+	request: Request,
+	path: string[],
+	owner: string,
+	config: Config,
+) {
+	const limits = rateLimits(config.rateLimit ?? config.mode === "crm");
+	const client = clientKey(request.headers);
+	if (request.method === "GET" && path.length === 3 && path[1] === "holds")
+		return api.flashHold(owner, path[2]);
+	if (request.method !== "POST" || path.length !== 2)
+		throw new CommerceError("METHOD_NOT_ALLOWED", 405);
+	if (path[1] === "buy") {
+		if (!limits.flashBuys.take(client))
+			return { result: "too_fast", retryAfterMs: 3000 };
+		const ip =
+			trustedClientIp(request.headers) ??
+			(config.deployment === "live" ? undefined : localIp(request.headers));
+		// Without Cloudflare's address every shopper counts as one client at the CRM (fails towards "too fast").
+		return api.flashBuy(owner, await readJson(request), {
+			clientIp: ip ?? "127.0.0.1",
+		});
+	}
+	if (path[1] === "shipping") {
+		if (!limits.shippingOptions.take(client))
+			throw new CommerceError("RATE_LIMITED", 429);
+		return api.flashShipping(owner, await readJson(request));
+	}
+	if (path[1] === "complete") {
+		if (!(await verifyHuman(request)))
+			throw new CommerceError("HUMAN_CHECK_FAILED", 403);
+		return api.flashComplete(owner, await readJson(request));
+	}
+	throw new CommerceError("NOT_FOUND", 404);
+}
+/** Local runs only (no Cloudflare): the address from x-forwarded-for when it is a plain IP. */
+function localIp(headers: Headers) {
+	const ip = clientIp(headers);
+	return ip === "unknown" ? undefined : ip;
 }
 export function createHandler(
 	config: Config,
@@ -66,6 +115,19 @@ export function createHandler(
 		let cacheFor = 0;
 		try {
 			const api = createCommerce(config);
+			// flash/state (Task 217) is the same for every shopper: no session cookie, and Cloudflare may keep it 2 s
+			// (layer 1 of the flash-sale defences). Everything else under flash/ is per session below.
+			if (
+				path.length === 2 &&
+				path[0] === "flash" &&
+				path[1] === "state" &&
+				request.method === "GET"
+			) {
+				const data = await api.flashState();
+				const response = respond({ data, meta: { requestId } });
+				response.headers.set("Cache-Control", "public, max-age=0, s-maxage=2");
+				return response;
+			}
 			void api.recoverStuck().catch(() => {});
 			const token = request.headers
 				.get("cookie")
@@ -120,6 +182,10 @@ export function createHandler(
 			)
 				throw new CommerceError("HUMAN_CHECK_FAILED", 403);
 			const url = new URL(request.url);
+			if (resource === "flash") {
+				data = await flash(api, request, path, owner, config);
+				return respond({ data, meta: { requestId } });
+			}
 			// Birthday gift card on the order result page (server/birthday): same access as the order itself.
 			if (
 				resource === "orders" &&

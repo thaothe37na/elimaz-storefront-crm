@@ -10,6 +10,32 @@ import type { CrmSchemas } from "./client";
 
 export type CrmWebProduct = CrmSchemas["WebProduct"];
 
+/**
+ * One flash-sale buy (Task 217), kept on the website server per browser session and item: the Idempotency-Key and
+ * externalRef made on the first click, the last X-Attempt sent, and the CRM's final answer once it came. The phone is
+ * the shopper's own (needed again to complete the order); this file is 0600 like commerce.sqlite and never logged.
+ */
+export type FlashRecord = {
+	itemId: string;
+	saleId: string;
+	key: string;
+	externalRef: string;
+	phone: string;
+	attempt: number;
+	/** Item as it was offered when the buy started (shown on the hold page). */
+	variantId: string;
+	productId: string;
+	salePrice: number;
+	regularPrice: number;
+	saleName: string;
+	result?: "bought" | "sold_out" | "over_limit" | "not_open";
+	code?: string;
+	expiresAt?: string;
+	/** Set once webFlashComplete answered 200 (the order is in the CRM) or 422 hold_expired. */
+	completed?: { code: string; grandTotal: number };
+	expired?: boolean;
+};
+
 function open(dir: string) {
 	mkdirSync(dir, { recursive: true, mode: 0o700 });
 	const file = join(dir, "crm.sqlite");
@@ -24,6 +50,8 @@ CREATE INDEX IF NOT EXISTS crm_variants_product ON crm_variants(product_id);
 CREATE TABLE IF NOT EXISTS crm_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS crm_orders(external_ref TEXT PRIMARY KEY, status TEXT NOT NULL, display_status TEXT NOT NULL,
  shipment_status TEXT, delivered_at TEXT, changed_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS crm_flash(owner TEXT NOT NULL, item_id TEXT NOT NULL, external_ref TEXT NOT NULL UNIQUE,
+ payload TEXT NOT NULL CHECK(json_valid(payload)), updated_at INTEGER NOT NULL, PRIMARY KEY(owner, item_id));
 `);
 	return db;
 }
@@ -194,6 +222,34 @@ export function createCrmStore(dataDir: string) {
 				...(row.delivered_at ? { deliveredAt: row.delivered_at } : {}),
 				changedAt: row.changed_at,
 			};
+		},
+		/** Task 217: the shopper's flash-sale buy of one item (key, attempt, result), per browser session. */
+		flashGet(owner: string, itemId: string): FlashRecord | null {
+			const row = db()
+				.prepare("SELECT payload FROM crm_flash WHERE owner=? AND item_id=?")
+				.get(owner, itemId) as { payload: string } | undefined;
+			return row ? (JSON.parse(row.payload) as FlashRecord) : null;
+		},
+		/** The buy behind a hold page, only for the session that made it. */
+		flashByRef(owner: string, externalRef: string): FlashRecord | null {
+			const row = db()
+				.prepare(
+					"SELECT payload FROM crm_flash WHERE owner=? AND external_ref=?",
+				)
+				.get(owner, externalRef) as { payload: string } | undefined;
+			return row ? (JSON.parse(row.payload) as FlashRecord) : null;
+		},
+		flashPut(owner: string, r: FlashRecord, now = Date.now()) {
+			const d = db();
+			d.transaction(() => {
+				// Old rows go (a sale lasts at most 7 days; holds 30 minutes): the table stays small.
+				d.prepare("DELETE FROM crm_flash WHERE updated_at<?").run(
+					now - 14 * 86_400_000,
+				);
+				d.prepare(
+					"INSERT INTO crm_flash(owner,item_id,external_ref,payload,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(owner,item_id) DO UPDATE SET external_ref=excluded.external_ref,payload=excluded.payload,updated_at=excluded.updated_at",
+				).run(owner, r.itemId, r.externalRef, JSON.stringify(r), now);
+			})();
 		},
 		/** Changes on every write here and on commits from any other connection. */
 		revision(): string {
