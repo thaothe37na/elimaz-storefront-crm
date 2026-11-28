@@ -1419,6 +1419,31 @@ components:
         - run_not_ready
         - run_expired
         - too_many_runs
+        # Phần khởi động (M7, Task 260; mã do Task 262–271 trả, khai trước theo kế hoạch)
+        - opening_exists
+        - warehouse_not_empty
+        - uncounted_lines
+        - ambiguous_code
+        - unknown_code
+        - negative_count
+        - import_already_applied
+        - legacy_return_exists
+        - use_go_live
+        - page_read_only
+        - mode_mismatch
+        - old_tool_not_confirmed
+        - rule_not_configured
+        - import_exists
+        - run_in_progress
+        - step_out_of_order
+        - step_not_skippable
+        - checkpoint_not_passed
+        - checkpoint_stale
+        - not_decider
+        - live_already_completed
+        - run_closed
+        - decider_invalid
+        - exit_not_met
       properties:
         error:
           type: string
@@ -1493,6 +1518,19 @@ components:
           description: Chỉ có ở insufficient_stock của lên lịch, thêm suất đợt flash sale — mọi món thiếu hàng (Task 200)
           items:
             $ref: "#/components/schemas/FlashShortage"
+        count:
+          type: integer
+          format: int32
+          description: Chỉ có ở uncounted_lines — số biến thể phải đếm mà chưa có dòng (M7, Task 262)
+        existingId:
+          type: string
+          format: uuid
+          description: Chỉ có ở legacy_return_exists, import_exists — bản ghi đã có (M7, Task 264, 268)
+        candidates:
+          type: array
+          description: Chỉ có ở ambiguous_code — các biến thể trùng mã quét giữa người bán (M7, Task 263)
+          items:
+            $ref: "#/components/schemas/AmbiguousCodeCandidate"
     ShipAddress:
       type: object
       additionalProperties: false
@@ -1622,6 +1660,11 @@ components:
           format: int64
         measureCm:
           $ref: "#/components/schemas/MeasureCm"
+        preview:
+          type: boolean
+          description: >-
+            true khi sản phẩm còn nháp và khóa có web.catalog.preview (website thử xem trước, M7 Task 261); khóa thường
+            không bao giờ nhận sản phẩm nháp. Đặt đơn với sản phẩm nháp vẫn bị từ chối (variant_not_for_sale)
     WebAttr:
       type: object
       required: [name, value, position]
@@ -3526,3 +3569,15 @@ components:
         expiresAt:
           type: string
           format: date-time
+    AmbiguousCodeCandidate:
+      type: object
+      required: [variantId, sellerId, sku]
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        sellerId:
+          type: string
+          format: uuid
+        sku:
+          type: string
