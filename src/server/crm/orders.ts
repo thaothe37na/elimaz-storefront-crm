@@ -189,7 +189,7 @@ const emptyTotals = (q: CrmSchemas["WebQuote"]) => ({
 	grandTotal: 0,
 });
 
-/** CRM coupon refusal → the website's coupon error words (Checkout.tsx couponMessages). */
+/** CRM coupon refusal → the website's coupon error words (src/features/commerce/coupon-messages.ts). */
 export function couponErrorOf(
 	reason: CrmSchemas["WebQuoteCoupon"]["reason"],
 ): string {

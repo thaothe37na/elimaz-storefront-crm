@@ -28,3 +28,6 @@ Không có (đổi chữ; có test đơn vị).
 
 ## Reviewer
 Xem cuối tệp.
+
+### Kết luận reviewer (general-purpose, 28/11): ĐẠT
+Không có mục bắt buộc sửa. Đã sửa ghi chú: comment trong orders.ts trỏ đúng tệp mới. Lưu ý: mã giảm 0đ không còn bị tính vào luật chống đoán mã (chỉ NOT_FOUND bị đếm), hợp lý vì mã đúng. Import trong mapping.test.ts bị biome đổi thứ tự (vô hại).
