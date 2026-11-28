@@ -1,5 +1,5 @@
 /**
- * Per-client limits for public endpoints that cost a Nhanh call (shipping fee, coupon lookups). The app runs as one
+ * Per-client limits for public endpoints that cost a CRM call (shipping fee, coupon lookups). The app runs as one
  * Node process, so the state lives in memory: a token bucket per key (burst of `limit`, refilled evenly over
  * `windowMs`). Memory stays bounded: buckets idle for a whole window are full again and are dropped, and past
  * `maxKeys` the least recently used key goes first (a flood of addresses can only reset its own oldest buckets).
@@ -90,7 +90,7 @@ const unlimited: Limits = {
 	flashBuys: open,
 };
 /**
- * enabled = false gives limiters that allow everything: fixture mode makes no Nhanh calls and only runs on localhost
+ * enabled = false gives limiters that allow everything: fixture mode makes no CRM calls and only runs on localhost
  * (dev, e2e), where one shared "unknown" client would otherwise trip the limits.
  */
 export function rateLimits(enabled = true): Limits {

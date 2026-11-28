@@ -14,6 +14,7 @@ import { createSupport } from "../support/service";
 import { type CrmSchemas, createCrmClient } from "./client";
 import { forgetOrderViews } from "./orders";
 import { mapCrmRequest, requestErrorOf, toCrmRequest } from "./support";
+import { LEGACY_SOURCE } from "../../features/checkout/legacy-source";
 
 const V1 = "0b1e0000-0000-4000-8000-000000000001";
 const V2 = "0b1e0000-0000-4000-8000-000000000002";
@@ -674,7 +675,7 @@ describe("order requests through the CRM", () => {
 	});
 
 	it("an order that is not a CRM order keeps the website's own requests (no CRM call)", async () => {
-		order.source = "nhanh";
+		order.source = LEGACY_SOURCE;
 		const s = support();
 		const r = await s.create(ORDER, {
 			idempotencyKey: key(60),
@@ -750,7 +751,7 @@ describe("mapping", () => {
 					type: "QUESTION",
 					reason: "OTHER",
 					message: "hello",
-					items: [{ variantId: "nhanh-12", quantity: 1 }],
+					items: [{ variantId: `${LEGACY_SOURCE}-12`, quantity: 1 }],
 				},
 				[],
 			),

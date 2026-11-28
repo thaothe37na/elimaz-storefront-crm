@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { z } from "zod";
@@ -25,6 +25,7 @@ import {
 	campaignPath,
 } from "../../features/promotions/campaign-link";
 import { stripAccents } from "../../features/text";
+import type { OrderSource } from "../../features/checkout/legacy-source";
 import { checkoutPause } from "../admin/store";
 import { bannerImageExists } from "../banners/images";
 import { resolveBanners } from "../banners/rules";
@@ -84,10 +85,6 @@ import { lookSnapshot } from "../looks/store";
 import { LOOK_FIX_CRM, watchLooks } from "../looks/watch";
 import { lookKey, lookKeyOf, lookSlug } from "../../features/looks/look-link";
 import { explainCrmLooks } from "../crm/content";
-import { NhanhError, NhanhUnknownOutcome } from "../nhanh/client";
-import { type NhanhSettings, readNhanhSettings } from "../nhanh/config";
-import { httpsUrl } from "../nhanh/mapping";
-import { createNhanhSource, VARIANT_PREFIX } from "../nhanh/source";
 import { notifyStaff, vnd } from "../notify/telegram";
 import {
 	applyPromotions,
@@ -114,7 +111,6 @@ import {
 	upcomingCategories,
 } from "./fixture";
 import { searchMatcher } from "./search";
-import type { CommerceSource } from "./source";
 
 /** decodeURIComponent that keeps a malformed link part as it is instead of throwing. */
 const safeDecode = (part: string) => {
@@ -142,13 +138,13 @@ const recipientSchema = z.strictObject({
 	cityId: positive,
 	wardId: positive,
 	locationVersion: z.literal("v2"),
-	/** Optional; Nhanh order/add takes it as shippingAddress.email. */
+	/** Optional; kept with the order. */
 	email: z.email().max(200).optional(),
 });
-// Shipping fee depends only on where the parcel goes (Nhanh shipping/fee: city + ward), so shoppers see it before
-// typing their name and phone; the quote still requires the full recipient.
-// "Giao cho người khác nhận" (lab, owner 04/11): Nhanh order/add has one person in shippingAddress (the buyer), so
-// the receiver goes into the order note for Sale and the shipper; the order keeps it to show both on the result page.
+// Shipping fee depends only on where the parcel goes (city + ward), so shoppers see it before typing their name and
+// phone; the quote still requires the full recipient.
+// "Giao cho người khác nhận" (lab, owner 04/11): the buyer stays the recipient and the receiver is kept beside it, so
+// the order and the result page show both.
 const receiverSchema = recipientSchema.pick({ name: true, mobile: true });
 const destinationSchema = recipientSchema.partial({
 	name: true,
@@ -196,8 +192,8 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 	return result.data;
 }
 export type Config = {
-	/** "crm": the CRM web API (COMMERCE_SOURCE=crm, M5); never Nhanh on that path. */
-	mode: "fixture" | "nhanh" | "crm";
+	/** "crm": the CRM web API (COMMERCE_SOURCE=crm, M5); "fixture": local and tests only (Task 222). */
+	mode: "fixture" | "crm";
 	deployment: "staging" | "live";
 	origin: string;
 	dataDir: string;
@@ -205,9 +201,6 @@ export type Config = {
 	fixturePrices?: Record<string, number>;
 	fixtureStock?: Record<string, number>;
 	fixtureShippingUnavailable?: boolean;
-	// Live source settings; read from env when omitted. nhanhFetch replaces the network in tests.
-	nhanh?: NhanhSettings;
-	nhanhFetch?: typeof fetch;
 	// CRM connection; read from env (crmSettings) when omitted. crmBackground false: no sync timer (tests).
 	crm?: { apiUrl: string; serviceKey: string };
 	crmFetch?: typeof fetch;
@@ -216,22 +209,20 @@ export type Config = {
 	flashSale?: boolean;
 	/** Staff alerts of the CRM order queue; default the Sale Telegram group (tests count them). */
 	notify?: (text: string) => unknown;
-	// Published freeship threshold (VND, on merchandise after discounts). Defaults to SITE_/NHANH_FREE_SHIP_THRESHOLD.
+	// Published freeship threshold (VND, on merchandise after discounts). Defaults to SITE_FREE_SHIP_THRESHOLD.
 	freeShipThreshold?: number | null;
-	// Per-client limits on public endpoints that call Nhanh (commerce/http.ts). Default: on in nhanh mode only.
+	// Per-client limits on public endpoints that call the CRM (commerce/http.ts). Default: on in crm mode only.
 	rateLimit?: boolean;
 };
 function envFreeShipThreshold() {
-	const raw =
-		process.env.SITE_FREE_SHIP_THRESHOLD ??
-		process.env.NHANH_FREE_SHIP_THRESHOLD;
+	const raw = process.env.SITE_FREE_SHIP_THRESHOLD;
 	const n = raw ? Number(raw) : NaN;
 	return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 export function validateConfig(value: unknown) {
 	const config = parse(
 		z.object({
-			mode: z.enum(["fixture", "nhanh", "crm"]),
+			mode: z.enum(["fixture", "crm"]),
 			deployment: z.enum(["staging", "live"]),
 			origin: z.url(),
 			dataDir: z.string().optional(),
@@ -301,7 +292,7 @@ type ShippingRecord = {
 	owner: string;
 	fingerprint: string;
 	option: ShippingOption;
-	/** Nhanh and fixture: the carrier sent with the order. Absent in crm mode (the CRM picks the carrier). */
+	/** Fixture: the carrier of the test option. Absent in crm mode (the CRM picks the carrier). */
 	carrier?: z.infer<typeof carrierSchema>;
 	/** crm mode (Task 214): which CRM option this was; never in a response. Sent back to the CRM as the shopper's
 	 * pick (shippingChoice, Task 490) with the quote and the order. */
@@ -362,7 +353,7 @@ export type CheckoutResult = {
 	status: "ACCEPTED" | "PROCESSING";
 	intentRef: string;
 	orderRef?: string;
-	source: "fixture" | "nhanh" | "crm";
+	source: OrderSource;
 };
 export type PublicOrderStatus =
 	| "AwaitingConfirmation"
@@ -401,7 +392,7 @@ type Order = {
 	status: PublicOrderStatus;
 	paymentStatus: "NOT_COLLECTED";
 	shipmentStatus: ShipmentStatus;
-	// Read-only source facts (Nhanh webhook / order list); absent until the source reports them.
+	// Read-only source facts (the CRM order feed); absent until the source reports them.
 	carrier?: { name: string | null; code: string | null };
 	trackingUrl?: string;
 	deliveredAt?: string;
@@ -413,8 +404,8 @@ type Order = {
 	merchandiseTotal: number;
 	payableTotal: number | null;
 	createdAt: string;
-	source: "fixture" | "nhanh" | "crm";
-	// Nhanh mode: row exists before order/add returns; hidden until the source order is confirmed created.
+	source: OrderSource;
+	// Row written before the source confirmed the order; hidden while true.
 	pendingSource?: boolean;
 	sourceOrderId?: number;
 };
@@ -452,18 +443,6 @@ type Store = {
 			fingerprint: string;
 			sourceOrderRef: string;
 			result: CheckoutResult;
-			nhanh?: {
-				appOrderId: string;
-				createdAt: number;
-				payload: unknown;
-				failed?: string;
-				/** When the single resend after a lost response went out; never resent twice. */
-				resentAt?: number;
-				/** When staff were told this order is still unsettled. */
-				alertedAt?: number;
-				/** Dry run: payload saved to nhanh-dry-run/, nothing sent to Nhanh. */
-				dryRun?: boolean;
-			};
 			crm?: CrmIntent;
 		}
 	>;
@@ -507,13 +486,6 @@ function sqliteStore(directory: string) {
 			customerOrders(customerId: string): { publicRef: string }[];
 			// Order lookup by code + phone: the matching browser is granted access to that order.
 			lookupRow(id: string): Store["orders"][string] | undefined;
-			// Checkout stock locks (all-or-nothing per order), shared by every process using this data dir.
-			tryLockStock(
-				variantIds: string[],
-				holder: string,
-				ttlMs: number,
-			): boolean;
-			unlockStock(holder: string): void;
 			grantOrder(id: string, owner: string): void;
 			lookupFailures(id: string, since: number): number;
 			recordLookupFailure(id: string): void;
@@ -523,16 +495,11 @@ function sqliteStore(directory: string) {
 				value: string,
 			): Store["intents"][string] | undefined;
 			intentKey(owner: string, intentRef: string): string | undefined;
-			stuckIntents(
-				sentBefore: number,
-				limit: number,
-			): { key: string; row: Store["intents"][string] }[];
 			// Coupon usage ledger: one row per order intent that applied a code, released if that order never
-			// reached Nhanh.
+			// reached its source.
 			couponUses(code: string): number;
 			recordCouponUse(code: string, intentKey: string, orderRef: string): void;
 			releaseCouponUse(intentKey: string): void;
-			couponFor(intentKey: string): string | undefined;
 			// Drops quotes/shipping options expired over two days ago and lookup failures over a day old.
 			purgeExpired(now: number): void;
 		}) => T,
@@ -633,22 +600,6 @@ function sqliteStore(directory: string) {
 								| undefined;
 							return row ? JSON.parse(row.payload) : undefined;
 						},
-						tryLockStock(variantIds, holder, ttlMs) {
-							const now = Date.now();
-							db.prepare("DELETE FROM stock_locks WHERE expires_at<?").run(now);
-							const held = db.prepare(
-								"SELECT 1 FROM stock_locks WHERE variant_id=? AND holder<>?",
-							);
-							if (variantIds.some((id) => held.get(id, holder))) return false;
-							const put = db.prepare(
-								"INSERT INTO stock_locks(variant_id,holder,expires_at) VALUES(?,?,?) ON CONFLICT(variant_id) DO UPDATE SET holder=excluded.holder, expires_at=excluded.expires_at",
-							);
-							for (const id of variantIds) put.run(id, holder, now + ttlMs);
-							return true;
-						},
-						unlockStock(holder) {
-							db.prepare("DELETE FROM stock_locks WHERE holder=?").run(holder);
-						},
 						lookupRow(id) {
 							const row = db
 								.prepare("SELECT payload FROM orders WHERE id=?")
@@ -681,15 +632,6 @@ function sqliteStore(directory: string) {
 								)
 								.all(customerId) as { publicRef: string }[];
 						},
-						stuckIntents(sentBefore, limit) {
-							return (
-								db
-									.prepare(
-										"SELECT id, payload FROM intents WHERE json_extract(payload,'$.result.status')='PROCESSING' AND json_extract(payload,'$.nhanh.failed') IS NULL AND json_extract(payload,'$.nhanh.createdAt')<? ORDER BY json_extract(payload,'$.nhanh.createdAt') LIMIT ?",
-									)
-									.all(sentBefore, limit) as { id: string; payload: string }[]
-							).map((r) => ({ key: r.id, row: JSON.parse(r.payload) }));
-						},
 						intentKey(owner, intentRef) {
 							const row = db
 								.prepare(
@@ -711,15 +653,6 @@ function sqliteStore(directory: string) {
 							db.prepare(
 								"INSERT INTO coupon_uses(intent_key,code,order_ref,used_at) VALUES(?,?,?,?) ON CONFLICT(intent_key) DO NOTHING",
 							).run(intentKey, code, orderRef, Date.now());
-						},
-						couponFor(intentKey) {
-							return (
-								db
-									.prepare(
-										"SELECT code FROM coupon_uses WHERE intent_key=? AND released_at IS NULL",
-									)
-									.get(intentKey) as { code: string } | undefined
-							)?.code;
 						},
 						releaseCouponUse(intentKey) {
 							db.prepare(
@@ -801,16 +734,6 @@ function toCommerceError(e: unknown): never {
 		}
 		throw new CommerceError("CRM_UNAVAILABLE", 503);
 	}
-	if (e instanceof NhanhError) {
-		if (e.code === "RATE_LIMITED") throw new CommerceError("RATE_LIMITED", 429);
-		if (e.code === "INTEGRATION_REVIEW" || e.code === "STALE_SOURCE")
-			throw new CommerceError(e.code, 503);
-		// Nhanh's code and rejected field names only (NhanhError detail never holds tokens or customer data).
-		// The expected "no token / not synced yet" state stays quiet.
-		if (e.code !== "CRM_UNAVAILABLE")
-			console.error("[nhanh]", e.code, JSON.stringify(e.detail ?? null));
-		throw new CommerceError("CRM_UNAVAILABLE", 503);
-	}
 	throw e;
 }
 function sourceRead<T>(fn: () => T): T {
@@ -834,32 +757,11 @@ let flashSnapshot: {
 	programs: FlashProgram[];
 } | null = null;
 let flashLoading: Promise<void> | null = null;
-// Live source: settings + stored token + synced catalog must all be present; otherwise unavailable, never fixture.
-const lastRecovery = new Map<string, number>();
 // Expired quotes/shipping options and old lookup failures are cleared at most once an hour per data folder.
 const lastPurge = new Map<string, number>();
-function openNhanh(config: Config) {
-	const read = config.nhanh
-		? { ok: true as const, settings: config.nhanh }
-		: readNhanhSettings();
-	if (!read.ok) throw new CommerceError("CRM_UNAVAILABLE", 503);
-	const source: CommerceSource = sourceRead(() =>
-		createNhanhSource(read.settings, config.nhanhFetch),
-	);
-	return {
-		...source,
-		freeShipThreshold: read.settings.freeShipThreshold,
-		depotId: read.settings.depotId,
-		sourceName: read.settings.sourceName,
-		testOrderNote: read.settings.testOrderNote ?? null,
-		readOnly: read.settings.readOnly,
-		dryRunOrders: read.settings.dryRunOrders === true,
-	};
-}
 let crmProblemsLogged = false;
 // COMMERCE_SOURCE=crm: catalogue from the local CRM copy (Task 211); quotes and orders through the CRM web API
-// (Task 212, crm/orders.ts); shipping fees and carriers from the CRM (Task 214, crm/shipping.ts). Never Nhanh on
-// this path.
+// (Task 212, crm/orders.ts); shipping fees and carriers from the CRM (Task 214, crm/shipping.ts).
 const lastCrmRound = new Map<string, number>();
 const crmTimers = new Map<string, NodeJS.Timeout>();
 /** Stops the CRM order queue timers (tests). */
@@ -892,24 +794,20 @@ function openCrm(config: Config) {
 	);
 	return {
 		...source,
-		// Task 214: the free-shipping threshold stays the website's env setting in crm mode (renamed in M5-39).
+		// Task 214, Task 222: the free-shipping threshold stays the website's own env setting (SITE_FREE_SHIP_THRESHOLD).
 		freeShipThreshold: envFreeShipThreshold(),
-		testOrderNote: null,
-		readOnly: false,
-		dryRunOrders: false,
 	};
 }
 export function createCommerce(config: Config) {
 	validateConfig(config);
-	// The live source (Nhanh or the CRM); null = fixture. The name stays from the Nhanh-only days.
-	const crmLive = config.mode === "crm" ? openCrm(config) : null;
-	const nhanh = config.mode === "nhanh" ? openNhanh(config) : crmLive;
-	// Orders through the CRM (Task 212): client, copy, address codes. Null in every other mode.
-	const crm = crmLive?.crm ?? null;
+	// The live source: the CRM (Task 222: the only one); null = fixture.
+	const live = config.mode === "crm" ? openCrm(config) : null;
+	// Orders through the CRM (Task 212): client, copy, address codes. Null in fixture mode.
+	const crm = live?.crm ?? null;
 	// Discount campaigns (Task 463): in crm mode the local copy of the CRM's webCampaigns (crm/campaigns.ts), else the
 	// website's own (admin). The CRM applies running campaigns in every quote whatever PROMO_CAMPAIGNS_ENABLED says, so
 	// in crm mode the website prices with them too: card, cart and quote show the same price.
-	const crmCampaigns = crmLive?.campaigns ?? null;
+	const crmCampaigns = live?.campaigns ?? null;
 	function campaignsNow(): CampaignSnapshot {
 		if (!crmCampaigns) return campaignSnapshot(config.dataDir);
 		if (config.crmBackground !== false) void crmCampaigns.tick();
@@ -917,7 +815,7 @@ export function createCommerce(config: Config) {
 	}
 	// Home banners and looks (Task 464): in crm mode local copies of the CRM's lists (crm/content.ts), else the website's
 	// own (admin). Reads start a refresh in the background when one is due; the copy answers meanwhile.
-	const crmContentCopy = crmLive?.content ?? null;
+	const crmContentCopy = live?.content ?? null;
 	function contentNow() {
 		if (crmContentCopy && config.crmBackground !== false)
 			void crmContentCopy.tick();
@@ -942,17 +840,17 @@ export function createCommerce(config: Config) {
 		crmTimers.set(config.dataDir, timer);
 	}
 	// Local development with the real shop's catalogue (FIXTURE_CATALOG_FILE, fixture mode on localhost only).
-	const snapshot = nhanh ? null : devSnapshot();
-	// One catalogue source for every read below: Nhanh in production, the fixture locally and in tests.
-	const catalogSource = nhanh
+	const snapshot = live ? null : devSnapshot();
+	// One catalogue source for every read below: the CRM copy in production, the fixture locally and in tests.
+	const catalogSource = live
 		? {
 				products: (): PublicProduct[] =>
 					sourceRead(() =>
-						nhanh.catalog().products.map(({ sourceModelId, ...p }) => p),
+						live.catalog().products.map(({ sourceModelId, ...p }) => p),
 					),
 				categories: (): Category[] =>
-					sourceRead(() => nhanh.catalog().categories),
-				upcoming: (): Category[] => sourceRead(() => nhanh.catalog().upcoming),
+					sourceRead(() => live.catalog().categories),
+				upcoming: (): Category[] => sourceRead(() => live.catalog().upcoming),
 			}
 		: snapshot
 			? {
@@ -966,7 +864,7 @@ export function createCommerce(config: Config) {
 					upcoming: (): Category[] => structuredClone(upcomingCategories),
 				};
 	const campaignCatalog = catalogSource.products;
-	// What is on sale comes from Nhanh only (product status): the website is one more sales channel (owner 28/10).
+	// What is on sale comes from the shop source only (product status): the website is one more sales channel (owner 28/10).
 	function listProducts() {
 		const categoryNames = new Map(
 			[...catalogSource.categories(), ...catalogSource.upcoming()].map((c) => [
@@ -986,12 +884,7 @@ export function createCommerce(config: Config) {
 	// pause is the CRM's (webIntakeStatus, read before the order starts and kept 5 s); the admin's own switch is not
 	// used there (its writes answer 410), so an old "paused" left in admin_settings cannot block orders for good.
 	function assertCheckoutOpen() {
-		if (
-			crm
-				? crm.intake.paused()
-				: (nhanh?.readOnly && !nhanh.dryRunOrders) ||
-					checkoutPause(config.dataDir).paused
-		)
+		if (crm ? crm.intake.paused() : checkoutPause(config.dataDir).paused)
 			throw new CommerceError("CHECKOUT_PAUSED", 503);
 	}
 	function withSalePrices<
@@ -1051,10 +944,10 @@ export function createCommerce(config: Config) {
 		return p;
 	}
 	const inventory = (variantId: string) => rawInventory(variantId);
-	// Stock and sellability of one SKU as Nhanh reports it (status 3 "Ngừng bán" = unavailable).
+	// Stock and sellability of one SKU as the shop source reports it (hidden or stopped = unavailable).
 	function rawInventory(variantId: string) {
-		if (nhanh) {
-			const v = sourceRead(() => nhanh.sourceVariant(variantId));
+		if (live) {
+			const v = sourceRead(() => live.sourceVariant(variantId));
 			if (!v) throw new CommerceError("VARIANT_UNAVAILABLE", 409);
 			return {
 				id: variantId,
@@ -1113,7 +1006,7 @@ export function createCommerce(config: Config) {
 			merged.set(l.variantId, (merged.get(l.variantId) ?? 0) + l.quantity);
 		return [...merged].map(([variantId, quantity]) => {
 			const variant = inventory(variantId);
-			// No price yet in Nhanh (0 ₫): not for sale, whatever the page sent (owner 04/11).
+			// No price yet (0 ₫): not for sale, whatever the page sent (owner 04/11).
 			if (variant.unitPrice <= 0)
 				throw new CommerceError("VARIANT_UNAVAILABLE", 409);
 			if (checkStock && quantity > variant.available)
@@ -1127,10 +1020,10 @@ export function createCommerce(config: Config) {
 		});
 	}
 	function validateRecipient(recipient: Pick<Recipient, "cityId" | "wardId">) {
-		if (nhanh) {
+		if (live) {
 			if (
 				!sourceRead(() =>
-					nhanh.validLocation(recipient.cityId, recipient.wardId),
+					live.validLocation(recipient.cityId, recipient.wardId),
 				)
 			)
 				throw new CommerceError("INVALID_INPUT");
@@ -1163,7 +1056,7 @@ export function createCommerce(config: Config) {
 	}
 	function freeShipThreshold() {
 		if (config.freeShipThreshold !== undefined) return config.freeShipThreshold;
-		return nhanh?.freeShipThreshold ?? envFreeShipThreshold();
+		return live?.freeShipThreshold ?? envFreeShipThreshold();
 	}
 	const applyFree = (fee: number, merchandise: number) => {
 		const threshold = freeShipThreshold();
@@ -1171,7 +1064,7 @@ export function createCommerce(config: Config) {
 	};
 	const discountOf = (q: Quote) =>
 		q.lines.reduce((s, l) => s + (l.discount ?? 0), 0);
-	const promoSource = () => (nhanh ? nhanh.promotions : promotionSource());
+	const promoSource = () => (live ? live.promotions : promotionSource());
 	// One pricing path for options, quote and submit: flash price → voucher → points (shared engine, spec 22).
 	async function promote(
 		lines: PricedLine[],
@@ -1367,32 +1260,6 @@ export function createCommerce(config: Config) {
 			throw e;
 		}
 	}
-	// Overlay the read-only Nhanh projection (webhook/order list) onto the website's order snapshot.
-	function projectOrder(order: Order): Order {
-		const p =
-			nhanh && order.source === "nhanh"
-				? nhanh.orderProjection(order.publicRef)
-				: null;
-		if (!p) return order;
-		const status = p.status as PublicOrderStatus;
-		return {
-			...order,
-			status,
-			shipmentStatus: shipmentFor(status),
-			...(p.carrierName || p.carrierCode
-				? { carrier: { name: p.carrierName, code: p.carrierCode } }
-				: {}),
-			// Projections stored before the https rule may still hold another scheme.
-			...(httpsUrl(p.trackingUrl)
-				? { trackingUrl: httpsUrl(p.trackingUrl) as string }
-				: {}),
-			...(p.deliveredAt ? { deliveredAt: p.deliveredAt } : {}),
-			...(p.sourceUpdatedAt
-				? { statusUpdatedAt: new Date(p.sourceUpdatedAt * 1000).toISOString() }
-				: {}),
-			...(p.partialReturnAt ? { partialReturn: true as const } : {}),
-		};
-	}
 	type Repo = Parameters<Parameters<typeof store.transaction>[0]>[0];
 	// quotes, shipping and order_lookup_failures would otherwise grow forever; cleared on a write, at most hourly.
 	function purgeSometimes(repo: Repo, now = Date.now()) {
@@ -1459,265 +1326,7 @@ export function createCommerce(config: Config) {
 			throw new CommerceError("REQUOTE_REQUIRED", 409);
 		return { q, shipment };
 	}
-	function accept(
-		row: Store["intents"][string],
-		key: string,
-		created: { sourceOrderId: number },
-	) {
-		return store.transaction((repo) => {
-			const order = repo.get("orders", row.sourceOrderRef, row.owner);
-			if (order) {
-				order.order.pendingSource = false;
-				order.order.sourceOrderId = created.sourceOrderId;
-				repo.put("orders", row.sourceOrderRef, order);
-			}
-			row.result = {
-				...row.result,
-				status: "ACCEPTED",
-				orderRef: row.sourceOrderRef,
-			};
-			repo.put("intents", key, row);
-			// A birthday gift used on this order: noted so the gift run marks it used in Nhanh too.
-			const code = repo.couponFor(key);
-			if (code) markGiftUsed(code, row.sourceOrderRef, config.dataDir);
-			return row.result;
-		});
-	}
-	// Two phases: persist intent + appOrderId, call order/add outside any SQLite transaction, then record the result.
-	async function checkoutNhanh(
-		source: ReturnType<typeof openNhanh>,
-		owner: string,
-		body: z.infer<typeof checkoutInput>,
-		key: string,
-		fingerprint: string,
-		customerId?: string,
-	) {
-		// A retry of an order already started (same key or same content) resumes it: no new stock check or lock. The
-		// replay is decided before asking Nhanh, so STOCK_CHECK_UNAVAILABLE and CHECKOUT_BUSY always mean that no
-		// order was started and the shopper may simply try again.
-		const replay = store.transaction(
-			(repo) =>
-				!!(
-					repo.get("intents", key, owner) ??
-					repo.findIntent(owner, "fingerprint", fingerprint)
-				),
-		);
-		if (replay)
-			return createNhanhOrder(
-				source,
-				owner,
-				body,
-				key,
-				fingerprint,
-				undefined,
-				customerId,
-			);
-		if (body.resumeOnly) throw new CommerceError("NOT_STARTED", 409);
-		const fresh = await freshForLive(source, owner, body.quoteId);
-		const lines = fresh?.lines ?? [];
-		if (!lines.length)
-			return createNhanhOrder(
-				source,
-				owner,
-				body,
-				key,
-				fingerprint,
-				fresh,
-				customerId,
-			);
-		// New order: hold its variants so a concurrent checkout for the same items waits, confirm the stock live in
-		// Nhanh, and release only after order/add (Nhanh then holds the stock itself, so the next check is exact).
-		return withStockLock(
-			lines.map((l) => l.variantId),
-			async () => {
-				await confirmLiveStock(source, lines);
-				return createNhanhOrder(
-					source,
-					owner,
-					body,
-					key,
-					fingerprint,
-					fresh,
-					customerId,
-				);
-			},
-		);
-	}
 
-	// The snapshot may be behind Nhanh in both directions. If it says "not enough", ask Nhanh before refusing:
-	// restocked items must stay orderable (the live answer also corrects the snapshot for everyone).
-	async function freshForLive(
-		source: ReturnType<typeof openNhanh>,
-		owner: string,
-		quoteId: string,
-	) {
-		const fresh = await freshFor(owner, quoteId);
-		if (fresh) return fresh;
-		// freshFor gives undefined when the quote no longer prices (stock, price, promotion). Refresh the quoted
-		// variants from Nhanh once and retry, so a stale "not enough" never blocks a sale Nhanh can fill.
-		const quoted = store.transaction((repo) =>
-			repo.get("quotes", quoteId, owner),
-		)?.quote.lines;
-		if (!quoted?.length) return fresh;
-		try {
-			await source.liveAvailable(quoted.map((l) => l.variantId));
-		} catch {
-			throw new CommerceError("STOCK_CHECK_UNAVAILABLE", 503);
-		}
-		return freshFor(owner, quoteId);
-	}
-
-	async function withStockLock<T>(variantIds: string[], fn: () => Promise<T>) {
-		const holder = randomUUID();
-		const ids = [...new Set(variantIds)].sort();
-		const deadline = Date.now() + 10_000;
-		for (;;) {
-			let locked = false;
-			try {
-				locked = store.transaction((repo) =>
-					repo.tryLockStock(ids, holder, 30_000),
-				);
-			} catch {
-				locked = false; // another process is writing; try again
-			}
-			if (locked) break;
-			if (Date.now() > deadline) throw new CommerceError("CHECKOUT_BUSY", 503);
-			await new Promise((r) => setTimeout(r, 50));
-		}
-		try {
-			return await fn();
-		} finally {
-			store.transaction((repo) => repo.unlockStock(holder));
-		}
-	}
-
-	async function confirmLiveStock(
-		source: ReturnType<typeof openNhanh>,
-		lines: { variantId: string; quantity: number }[],
-	) {
-		let live: Map<string, number>;
-		try {
-			live = await source.liveAvailable(lines.map((l) => l.variantId));
-		} catch {
-			// Fail closed: without a confirmed count no order is sent (Nhanh is needed for order/add anyway).
-			throw new CommerceError("STOCK_CHECK_UNAVAILABLE", 503);
-		}
-		if (lines.some((l) => (live.get(l.variantId) ?? 0) < l.quantity))
-			throw new CommerceError("INSUFFICIENT_AVAILABLE", 409);
-	}
-
-	async function createNhanhOrder(
-		source: ReturnType<typeof openNhanh>,
-		owner: string,
-		body: z.infer<typeof checkoutInput>,
-		key: string,
-		fingerprint: string,
-		fresh: Awaited<ReturnType<typeof freshFor>>,
-		customerId?: string,
-	) {
-		const prepared = store.transaction((repo) => {
-			const old =
-				repo.get("intents", key, owner) ??
-				repo.findIntent(owner, "fingerprint", fingerprint);
-			if (old) {
-				if (old.fingerprint !== fingerprint)
-					throw new CommerceError("IDEMPOTENCY_CONFLICT", 409);
-				const order = repo.get("orders", old.sourceOrderRef, old.owner);
-				if (!order || (order.customerId && order.customerId !== customerId))
-					throw new CommerceError("NOT_FOUND", 404);
-				return { row: old, existing: true };
-			}
-			assertCheckoutOpen();
-			const { q, shipment } = submittable(repo, body, owner, fresh);
-			// Points redemption in Nhanh (payment.usedPoints) is not verified against double discounting yet.
-			if (q.promotion?.points)
-				throw new CommerceError("INTEGRATION_REVIEW", 503);
-			const publicRef = "ELIMAZ-" + randomUUID();
-			const payload = toNhanhOrder(
-				{
-					externalRef: publicRef,
-					recipient: q.recipient,
-					...(q.receiver ? { receiver: q.receiver } : {}),
-					lines: q.lines.map((l) => ({
-						sourceVariantId: Number(l.variantId.slice(VARIANT_PREFIX.length)),
-						quantity: l.quantity,
-						unitPrice: l.unitPrice,
-					})),
-					...(q.note ? { note: q.note } : {}),
-					// Whole-order voucher amount; Nhanh splits it across lines (docs order/add payment.discountAmount).
-					...(discountOf(q) ? { orderDiscount: discountOf(q) } : {}),
-					...(q.promotion?.coupon
-						? { couponCode: q.promotion.coupon.code }
-						: {}),
-					...(q.invoice ? { invoice: q.invoice } : {}),
-					...(campaignNote(q.lines)
-						? { priceNote: campaignNote(q.lines) }
-						: {}),
-					carrier: {
-						...(shipment.carrier as NonNullable<ShippingRecord["carrier"]>),
-						customerShipFee:
-							q.shippingFee.state === "QUOTED" ? q.shippingFee.amount : 0,
-					},
-				},
-				{
-					depotId: source.depotId,
-					sourceName: source.sourceName,
-					testOrderNote: source.testOrderNote,
-				},
-			);
-			const row: Store["intents"][string] = {
-				owner,
-				fingerprint,
-				sourceOrderRef: publicRef,
-				result: {
-					status: "PROCESSING",
-					intentRef: "INTENT-" + randomUUID(),
-					source: "nhanh",
-				},
-				nhanh: { appOrderId: publicRef, createdAt: Date.now(), payload },
-			};
-			// Same transaction as the checks above: the use is held from the moment the order exists.
-			if (q.promotion?.coupon)
-				repo.recordCouponUse(q.promotion.coupon.code, key, publicRef);
-			repo.put("orders", publicRef, {
-				owner,
-				...(customerId ? { customerId } : {}),
-				order: {
-					recipient: q.recipient,
-					...(q.receiver ? { receiver: q.receiver } : {}),
-					...(q.note ? { note: q.note } : {}),
-					publicRef,
-					status: "AwaitingConfirmation",
-					paymentStatus: "NOT_COLLECTED",
-					shipmentStatus: "NOT_SENT",
-					lines: q.lines,
-					...(q.campaignRevision !== undefined
-						? {
-								campaignRevision: q.campaignRevision,
-								pricingFingerprint: q.pricingFingerprint,
-							}
-						: {}),
-					shippingFee: q.shippingFee,
-					shipping: q.shipping,
-					merchandiseTotal: q.merchandiseTotal,
-					payableTotal: q.payableTotal,
-					createdAt: new Date().toISOString(),
-					source: "nhanh",
-					pendingSource: true,
-				},
-			});
-			repo.put("intents", key, row);
-			return { row, existing: false };
-		});
-		if (prepared.existing) {
-			return prepared.row.result.status === "ACCEPTED"
-				? prepared.row.result
-				: recoverNhanh(source, prepared.row, key, customerId);
-		}
-		const result = await sendNhanh(source, prepared.row, key);
-		if (result.status === "ACCEPTED") notifyNewOrder(prepared.row);
-		return result;
-	}
 	// New web order → Sale Telegram group (no-op unless configured).
 	function notifyNewOrder(row: Store["intents"][string]) {
 		const order = store.transaction((repo) =>
@@ -1741,9 +1350,7 @@ export function createCommerce(config: Config) {
 				`🛍 Đơn web mới ${order.publicRef}`,
 				row.crm
 					? `Đã vào CRM${row.crm.code ? ` (mã ${row.crm.code})` : ""}${row.crm.priceReview ? " · cần kiểm giá" : ""}`
-					: row.nhanh?.dryRun
-						? "(chạy thử, chưa gửi Nhanh)"
-						: "Đã tạo trên Nhanh",
+					: "Đơn thử (không gửi đi)",
 				"",
 				`Khách: ${order.recipient?.name ?? ""} · ${order.recipient?.mobile ?? ""}`,
 				...(order.receiver
@@ -1755,125 +1362,6 @@ export function createCommerce(config: Config) {
 				...(order.note ? [`Ghi chú: ${order.note}`] : []),
 			].join("\n"),
 		);
-	}
-	// Dry run: keep the exact order/add body plus a readable summary to compare with the CRM by hand.
-	function saveDryRun(row: Store["intents"][string], key: string) {
-		const order = store.transaction((repo) =>
-			repo.get("orders", row.sourceOrderRef, row.owner),
-		)?.order;
-		const all = listProducts();
-		const lines = (order?.lines ?? []).map((l) => {
-			const product = all.find((p) =>
-				p.variants.some((v) => v.id === l.variantId),
-			);
-			const variant = product?.variants.find((v) => v.id === l.variantId);
-			return {
-				nhanhProductId: Number(l.variantId.slice(VARIANT_PREFIX.length)),
-				name: product?.name ?? null,
-				code: product?.code ?? null,
-				color: variant?.color ?? null,
-				size: variant?.size ?? null,
-				quantity: l.quantity,
-				unitPrice: l.unitPrice,
-				...(l.listPrice !== undefined ? { listPrice: l.listPrice } : {}),
-				lineTotal: l.lineTotal,
-				...(l.discount ? { discount: l.discount } : {}),
-			};
-		});
-		const dir = join(config.dataDir, "nhanh-dry-run");
-		mkdirSync(dir, { recursive: true, mode: 0o700 });
-		const file = join(dir, row.sourceOrderRef + ".json");
-		writeFileSync(
-			file,
-			JSON.stringify(
-				{
-					appOrderId: row.sourceOrderRef,
-					createdAt: new Date(row.nhanh?.createdAt ?? Date.now()).toISOString(),
-					sentToNhanh: false,
-					endpoint: "POST /v3.0/order/add",
-					summary: order
-						? {
-								recipient: order.recipient,
-								receiver: order.receiver ?? null,
-								note: order.note ?? null,
-								lines,
-								merchandiseTotal: order.merchandiseTotal,
-								shippingFee: order.shippingFee,
-								shipping: order.shipping ?? null,
-								payableTotal: order.payableTotal,
-							}
-						: null,
-					payload: row.nhanh?.payload,
-				},
-				null,
-				2,
-			),
-			{ mode: 0o600 },
-		);
-		if (row.nhanh) row.nhanh.dryRun = true;
-		// A dry run never reaches Nhanh, so it does not keep a voucher use.
-		store.transaction((repo) => repo.releaseCouponUse(key));
-		return accept(row, key, { sourceOrderId: 0 });
-	}
-	async function sendNhanh(
-		source: ReturnType<typeof openNhanh>,
-		row: Store["intents"][string],
-		key: string,
-	) {
-		if (source.dryRunOrders) return saveDryRun(row, key);
-		try {
-			const created = await source.createOrder(row.nhanh?.payload);
-			return accept(row, key, created);
-		} catch (e) {
-			if (e instanceof NhanhUnknownOutcome) return row.result; // stays PROCESSING; recover with the same appOrderId
-			const code = e instanceof NhanhError ? e.code : "INTERNAL_ERROR";
-			// Nhanh refused it, so no order exists: the voucher use goes back. An unknown outcome (above) keeps it.
-			store.transaction((repo) => {
-				if (row.nhanh) row.nhanh.failed = code;
-				repo.put("intents", key, row);
-				repo.releaseCouponUse(key);
-			});
-			throw rejected(code);
-		}
-	}
-	async function recoverNhanh(
-		source: ReturnType<typeof openNhanh>,
-		row: Store["intents"][string],
-		key: string,
-		customerId?: string,
-	) {
-		void customerId;
-		if (!row.nhanh) throw new CommerceError("NOT_FOUND", 404);
-		// An order sent to Nhanh before the switch to the CRM stays as it is: no lookup, no resend (it keeps its one
-		// resend for Nhanh), no alert. Staff settle it in Nhanh.
-		if (row.nhanh.failed) throw rejected(row.nhanh.failed);
-		if (config.mode === "crm") return row.result;
-		const found =
-			source.orderProjection(row.nhanh.appOrderId) ??
-			(await sourceAsync(() =>
-				source.findOrder(row.nhanh!.appOrderId, row.nhanh!.createdAt),
-			).catch(() => null));
-		if (found) return accept(row, key, { sourceOrderId: found.sourceOrderId });
-		// Not visible yet: resend ONCE with the SAME appOrderId (Nhanh blocks duplicates by appId + appOrderId).
-		// After that only order/list or staff review settle it, so a flaky Nhanh is never hammered with copies.
-		if (Date.now() - row.nhanh.createdAt < 120000 || row.nhanh.resentAt)
-			return row.result;
-		store.transaction((repo) => {
-			if (row.nhanh) row.nhanh.resentAt = Date.now();
-			repo.put("intents", key, row);
-		});
-		try {
-			return accept(row, key, await source.createOrder(row.nhanh.payload));
-		} catch {
-			return row.result;
-		}
-	}
-	// Nhanh refused order/add outright, so nothing exists under this appOrderId. The refusal stays on the intent; the
-	// shopper gets a code that says so and starts again from a new quote (a new key), never the same one forever.
-	function rejected(code: string) {
-		if (code === "ERR_INVALID_FORM_FIELDS")
-			return new CommerceError("REQUOTE_REQUIRED", 409);
-		return new CommerceError("ORDER_NOT_CREATED", 503);
 	}
 	// ---------------------------------------------------------------------------------------------------------------
 	// Orders through the CRM (Task 212). Prices are the CRM's: the quote asks webQuote with the copy's list prices as
@@ -1889,8 +1377,8 @@ export function createCommerce(config: Config) {
 	 * preferred carrier first (ticked), then the cheapest; the shop's fallback fee when no carrier answered [WB01].
 	 * The shopper's pick goes back to the CRM with the quote and the order (shippingChoice, CRM Task 490), so the
 	 * order carries the carrier and fee the shopper chose and the CRM checks them. The website's own carrier settings
-	 * do not apply (the CRM keeps them). Free shipping stays the website's threshold, as with Nhanh. No answer from the CRM (503 retry_later when
-	 * every carrier failed and the shop has no fallback fee, or the CRM down) → 503, which checkout already shows as
+	 * do not apply (the CRM keeps them). Free shipping stays the website's threshold. No answer from the CRM (503
+	 * retry_later when every carrier failed and the shop has no fallback fee, or the CRM down) → 503, which checkout already shows as
 	 * "Chưa tải được dịch vụ và phí giao… Thử lại" (QĐ19); an empty list → "Chưa có dịch vụ giao phù hợp".
 	 */
 	async function shippingOptionsCrm(
@@ -1905,7 +1393,7 @@ export function createCommerce(config: Config) {
 		const weight = lines.reduce(
 			(n, l) =>
 				n +
-				(sourceRead(() => crmLive?.sourceVariant(l.variantId))?.weightGrams ||
+				(sourceRead(() => live?.sourceVariant(l.variantId))?.weightGrams ||
 					500) *
 					l.quantity,
 			0,
@@ -2722,7 +2210,7 @@ export function createCommerce(config: Config) {
 		return crm;
 	}
 	const flashKnown = (webVariantId: string) =>
-		!!sourceRead(() => crmLive?.sourceVariant(webVariantId));
+		!!sourceRead(() => live?.sourceVariant(webVariantId));
 	async function flashStateNow() {
 		const c = flashCrm();
 		return crmFlashState(c.client, config.dataDir, flashKnown);
@@ -2879,48 +2367,18 @@ export function createCommerce(config: Config) {
 			return answer;
 		},
 		/**
-		 * Settles orders whose order/add answer was lost, even when the shopper closed the page: at most once a
-		 * minute per data folder, up to 20 orders sent over two minutes ago (order/list first, then the single
-		 * resend). One staff alert per order still unsettled after 10 minutes.
+		 * crm mode: one round of the CRM order queue and status feed (Task 212), also run every 30 s by a timer.
+		 * Orders sent to the old POS before the switch are never touched here (Task 222). Fixture: nothing to settle.
 		 */
 		async recoverStuck(now = Date.now()) {
-			// CRM mode: the CRM order queue and status feed (Task 212). Nhanh intents left from before the switch are
-			// never touched here.
 			if (crm) return crmRound(now);
-			if (!nhanh || config.mode === "crm") return 0;
-			if (now - (lastRecovery.get(config.dataDir) ?? 0) < 60_000) return 0;
-			lastRecovery.set(config.dataDir, now);
-			const stuck = store.transaction((repo) =>
-				repo.stuckIntents(now - 120_000, 20),
-			);
-			let settled = 0;
-			for (const { key, row } of stuck) {
-				const result = await recoverNhanh(nhanh, row, key).catch(
-					() => row.result,
-				);
-				if (result.status === "ACCEPTED") settled++;
-				else if (
-					row.nhanh &&
-					!row.nhanh.alertedAt &&
-					now - row.nhanh.createdAt > 600_000
-				) {
-					store.transaction((repo) => {
-						if (row.nhanh) row.nhanh.alertedAt = now;
-						repo.put("intents", key, row);
-					});
-					void notifyStaff(
-						`⚠️ Đơn web ${row.nhanh.appOrderId} chưa xác nhận được với Nhanh sau 10 phút. Kiểm tra trong Nhanh theo mã này (không tạo lại đơn); xem /quan-tri → Đơn cần kiểm tra.`,
-					);
-				}
-			}
-			return settled;
+			return 0;
 		},
 		categories: catalogSource.categories,
 		upcomingCategories: catalogSource.upcoming,
 		/**
 		 * "Dự kiến nhận hàng": the published delivery promise (owner 27/10: 3–5 days), the same for every province, so
-		 * the dates never contradict the policy page. Times measured from delivered Nhanh orders
-		 * (nhanh.deliveryEstimate) are still synced but no longer shown.
+		 * the dates never contradict the policy page.
 		 */
 		deliveryEstimate: (
 			_cityId?: number,
@@ -2929,8 +2387,8 @@ export function createCommerce(config: Config) {
 			maxDays: delivery.maxDays,
 		}),
 		addresses: (parentId?: number) =>
-			nhanh
-				? sourceAsync(() => nhanh.addresses(parentId))
+			live
+				? sourceAsync(() => live.addresses(parentId))
 				: structuredClone(
 						locations.filter((l) =>
 							parentId === undefined
@@ -3074,7 +2532,7 @@ export function createCommerce(config: Config) {
 			)[0];
 		},
 		inventory,
-		// Same source as quote/checkout: Nhanh read-only promotions in nhanh mode, fixture otherwise.
+		// Same source as quote/checkout: none from the CRM copy in crm mode (the CRM quote prices codes), fixture otherwise.
 		promotions: promoSource,
 		/**
 		 * Website campaigns running now that are not clearance ("Flash sale 11.11" made in the admin), as display
@@ -3217,7 +2675,7 @@ export function createCommerce(config: Config) {
 			const colors = filterValues(filter.color),
 				sizes = filterValues(filter.variantSize),
 				specs = specFilterOf(filter);
-			// Search reads the category and its Nhanh parent: "áo nữ" finds Sơ mi nữ models.
+			// Search reads the category and its parent category: "áo nữ" finds Sơ mi nữ models.
 			const allCategories = catalogSource.categories();
 			const categoryNames = new Map(
 				allCategories.map((c) => [
@@ -3240,7 +2698,7 @@ export function createCommerce(config: Config) {
 				(filter.minPrice === undefined ||
 					effectivePrice(v) >= filter.minPrice) &&
 				(filter.maxPrice === undefined || effectivePrice(v) <= filter.maxPrice);
-			// Owner 04/11: a model with no price yet in Nhanh (0 ₫, "Chưa mở bán") is left out of every list, search and
+			// Owner 04/11: a model with no price yet (0 ₫, "Chưa mở bán") is left out of every list, search and
 			// shelf; its own page still opens from a saved link.
 			const filtered = catalogRows.filter(
 				(p) =>
@@ -3285,16 +2743,12 @@ export function createCommerce(config: Config) {
 			const price = (p: ListedProduct) =>
 				Math.min(...p.variants.filter(matchesVariant).map(effectivePrice));
 
-			// Newest first: the date the model was created in Nhanh, else its Nhanh id (creation order); fixture models
-			// were appended over time. Default order is newest first (design: "Mới nhất" is the initial sort);
+			// Newest first: the date the model was created at the source, else list order; fixture models were
+			// appended over time. Default order is newest first (design: "Mới nhất" is the initial sort);
 			// "default" keeps editorial order.
 			if (!sort || sort === "newest") {
 				const rank = (p: ListedProduct, i: number) =>
-					p.listedAt
-						? Date.parse(p.listedAt)
-						: p.id.startsWith("nhanh-model-")
-							? Number(p.id.slice(12))
-							: i;
+					p.listedAt ? Date.parse(p.listedAt) : i;
 				const order = new Map(rows.map((p, i) => [p.id, rank(p, i)]));
 				rows.sort((a, b) => (order.get(b.id) ?? 0) - (order.get(a.id) ?? 0));
 			}
@@ -3331,7 +2785,7 @@ export function createCommerce(config: Config) {
 		},
 		/** The carriers the admin can turn on or off: those the CRM uses (fixture: the two test carriers). */
 		async carrierCatalog() {
-			if (nhanh) return sourceAsync(async () => nhanh.carrierCatalog());
+			if (live) return sourceAsync(async () => live.carrierCatalog());
 			return [
 				{
 					carrierId: 9001,
@@ -3375,56 +2829,6 @@ export function createCommerce(config: Config) {
 			// Fee shown before a voucher is entered uses flash prices; the quote re-applies freeship after discounts.
 			const shown = (await promote(lines, {})).merchandiseTotal;
 			if (crm) return shippingOptionsCrm(owner, body.recipient, lines, shown);
-			if (nhanh) {
-				const weight = lines.reduce(
-					(n, l) =>
-						n +
-						(nhanh.sourceVariant(l.variantId)?.weightGrams || 500) * l.quantity,
-					0,
-				);
-				const choices = await sourceAsync(() =>
-					nhanh.shippingChoices({
-						weightGrams: weight,
-						merchandiseTotal: shown,
-						recipient: {
-							...body.recipient,
-							address: body.recipient.address ?? "",
-						},
-					}),
-				);
-				const live: ShippingRecord[] = choices.map((c) => ({
-					owner,
-					fingerprint,
-					option: {
-						ref: randomUUID(),
-						carrierName: c.carrierName,
-						serviceName: c.serviceName,
-						customerFee: applyFree(c.customerFee, shown),
-						...(applyFree(c.customerFee, shown) < c.customerFee
-							? { fullFee: c.customerFee }
-							: {}),
-						expiresAt,
-					},
-					fullFee: c.customerFee,
-					carrier: {
-						...c.carrier,
-						customerShipFee: applyFree(c.customerFee, shown),
-						orderPackage: {
-							weight,
-							length: 30,
-							width: 20,
-							height: 10,
-							merge: 0,
-						},
-					},
-				}));
-				const offered = offerCarriers(live);
-				store.transaction((repo) => {
-					purgeSometimes(repo);
-					for (const row of offered) repo.put("shipping", row.option.ref, row);
-				});
-				return { options: offered.map((r) => r.option), expiresAt };
-			}
 			const fixtureFee = (fee: number) => applyFree(fee, shown);
 			// Fixture choices only; names/IDs do not imply merchant connections. Live mode fails closed above.
 			const records: ShippingRecord[] = [
@@ -3567,8 +2971,6 @@ export function createCommerce(config: Config) {
 				);
 			if (crm)
 				return checkoutCrm(owner, body, key, fingerprint, customerId, ctx);
-			if (nhanh)
-				return checkoutNhanh(nhanh, owner, body, key, fingerprint, customerId);
 			const fresh = await freshFor(owner, body.quoteId);
 			return store.transaction((repo) => {
 				const old = repo.get("intents", key, owner);
@@ -3646,21 +3048,6 @@ export function createCommerce(config: Config) {
 				if (!row) throw new CommerceError("NOT_FOUND", 404);
 				return settledCrm(row);
 			}
-			if (nhanh) {
-				const found = store.transaction((repo) => {
-					const key = repo.intentKey(owner, ref);
-					const row = key ? repo.get("intents", key, owner) : undefined;
-					return key &&
-						row &&
-						repo.getOrder(row.sourceOrderRef, owner, customerId)
-						? { key, row }
-						: null;
-				});
-				if (!found) throw new CommerceError("NOT_FOUND", 404);
-				return found.row.result.status === "ACCEPTED"
-					? found.row.result
-					: recoverNhanh(nhanh, found.row, found.key, customerId);
-			}
 			return store.transaction((repo) => {
 				const row = repo.findIntent(owner, "intentRef", ref);
 				if (!row || !repo.getOrder(row.sourceOrderRef, owner, customerId))
@@ -3696,7 +3083,7 @@ export function createCommerce(config: Config) {
 						? "customer:" + row.customerId
 						: "guest:" + row.owner,
 					// Support decisions (cancel window, exchange after delivery) use the source status when known.
-					order: projectCrm(projectOrder(row.order)),
+					order: projectCrm(row.order),
 				};
 			});
 		},
@@ -3756,7 +3143,7 @@ export function createCommerce(config: Config) {
 					? await crmOrderView(crm.client, ref).catch(() => null)
 					: null;
 			const { recovered, pendingSource, sourceOrderId, ...visible } =
-				projectCrm(projectOrder(row.order), view);
+				projectCrm(row.order, view);
 			return visible;
 		},
 		/**
@@ -3811,130 +3198,4 @@ export function createCommerce(config: Config) {
 function normalizeMobile(value: string) {
 	const digits = value.replace(/\D/g, "").replace(/^84(?=\d{9}$)/, "0");
 	return /^0\d{9}$/.test(digits) ? digits : "";
-}
-
-/**
- * Nhanh knows nothing about website campaigns, so CRM staff would see SKU prices below the catalog with no
- * reason given. The order note names the campaign; the price itself is sent once, already reduced.
- */
-export function campaignNote(
-	lines: { campaign?: { name: string; percent: number } }[],
-) {
-	const names = [
-		...new Set(
-			lines.flatMap((l) =>
-				l.campaign ? [`${l.campaign.name} (−${l.campaign.percent}%)`] : [],
-			),
-		),
-	];
-	return names.length
-		? `Giá web đã giảm theo chương trình: ${names.join(", ")}`.slice(0, 300)
-		: undefined;
-}
-export function toNhanhOrder(
-	input: unknown,
-	connection: {
-		depotId: number;
-		sourceName: string;
-		// Trial orders: put first in the CRM note so Sale knows not to ship them.
-		testOrderNote?: string | null;
-	},
-) {
-	const order = parse(
-		z.strictObject({
-			externalRef: z.string().min(1).max(100),
-			recipient: recipientSchema,
-			receiver: receiverSchema.optional(),
-			lines: z
-				.array(
-					z.strictObject({
-						sourceVariantId: positive,
-						quantity: positive.max(20),
-						unitPrice: money,
-					}),
-				)
-				.min(1)
-				.max(30),
-			note: z.string().max(500).optional(),
-			priceNote: z.string().max(300).optional(),
-			carrier: carrierSchema.optional(),
-			orderDiscount: positive.optional(),
-			couponCode: z.string().min(1).max(40).optional(),
-			invoice: z
-				.strictObject({
-					type: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-					taxCode: z.string().optional(),
-					name: z.string(),
-					address: z.string(),
-					email: z.string(),
-				})
-				.optional(),
-		}),
-		input,
-	);
-	const gross = order.lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
-	if (order.orderDiscount && order.orderDiscount > gross)
-		throw new CommerceError("INVALID_INPUT");
-	parse(positive, connection.depotId);
-	return {
-		info: {
-			type: 1,
-			status: 54,
-			depotId: connection.depotId,
-			description: [
-				connection.testOrderNote,
-				// Before anything else for Sale and the shipper: shippingAddress holds the buyer, who is not the receiver.
-				order.receiver
-					? `Giao cho người khác nhận: ${order.receiver.name} · ${order.receiver.mobile}`
-					: undefined,
-				order.priceNote,
-				order.note,
-				order.carrier ? undefined : "Phí giao hàng cần ELIMAZ xác nhận.",
-			]
-				.filter(Boolean)
-				.join("\n"),
-		},
-		channel: {
-			appOrderId: order.externalRef,
-			sourceName: connection.sourceName,
-		},
-		...(order.carrier ? { carrier: order.carrier } : {}),
-		shippingAddress: order.recipient,
-		...(order.invoice
-			? {
-					invoice: {
-						tax: {
-							type: order.invoice.type,
-							...(order.invoice.taxCode ? { code: order.invoice.taxCode } : {}),
-							name: order.invoice.name,
-							address: order.invoice.address,
-						},
-						contact: {
-							name: order.recipient.name,
-							mobile: order.recipient.mobile,
-							email: order.invoice.email,
-						},
-					},
-				}
-			: {}),
-		// unitPrice is the VAT-inclusive (flash) price shown to the customer.
-		products: order.lines.map((l) => ({
-			id: l.sourceVariantId,
-			quantity: l.quantity,
-			price: l.unitPrice,
-			priceVatMode: 1,
-		})),
-		// Voucher/points total as one cash order discount: exact to the đồng (per-unit line discounts could not be).
-		// couponCode only records the code; Nhanh does not compute it. No deposit/transfer: no money is collected.
-		...(order.orderDiscount || order.couponCode
-			? {
-					payment: {
-						...(order.orderDiscount
-							? { discountAmount: order.orderDiscount, discountType: "cash" }
-							: {}),
-						...(order.couponCode ? { couponCode: order.couponCode } : {}),
-					},
-				}
-			: {}),
-	};
 }

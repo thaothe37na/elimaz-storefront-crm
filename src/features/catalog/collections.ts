@@ -1,9 +1,9 @@
 /**
- * Lists the website fills by itself from Nhanh and the admin (boss's brief, 29/10): no sub-categories, nobody files
- * products into them. "Sản phẩm mới" = models created in Nhanh lately, "Dành cho bạn" = best sellers of the last
+ * Lists the website fills by itself from the catalogue and the admin (boss's brief, 29/10): no sub-categories, nobody files
+ * products into them. "Sản phẩm mới" = models created lately, "Dành cho bạn" = best sellers of the last
  * 30 days, "Flash Sale" (owner 29/10, third in the menu) = models on a running time-limited sale that is not
  * clearance, "Siêu ưu đãi" = models in a running discount campaign ticked "Hàng cắt mã" (clearance) in the admin.
- * They are not Nhanh categories: a Nhanh product has one category, and filing a shirt under "Sản phẩm mới" would take
+ * They are not shop categories: a product has one category, and filing a shirt under "Sản phẩm mới" would take
  * it out of "Sơ mi nữ".
  */
 export const COLLECTIONS = [
@@ -31,7 +31,7 @@ type Row = {
 	variants: { available: number; saleUnitPrice?: number }[];
 };
 export type CollectionRules = {
-	/** "Sản phẩm mới": created in Nhanh within this many days (CATALOG_NEW_DAYS, default 7). */
+	/** "Sản phẩm mới": created within this many days (CATALOG_NEW_DAYS, default 7). */
 	newDays: number;
 	/** …but never fewer than this many newest models, so a quiet week still shows a full first row or two. */
 	newMin: number;

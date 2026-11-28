@@ -774,7 +774,7 @@ describe("carrier settings when the CRM is the source", () => {
 		);
 		expect(existsSync(join(d, "carrier-settings.json"))).toBe(false);
 		expect(
-			saveCarrierSettings(d, valid, "a", new Date(), "nhanh"),
+			saveCarrierSettings(d, valid, "a", new Date(), "fixture"),
 		).toMatchObject({ revision: 1, enabled: [2] });
 		expect(readCarrierSettings(d).revision).toBe(1);
 		rmSync(d, { recursive: true, force: true });

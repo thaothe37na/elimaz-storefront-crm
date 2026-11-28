@@ -10,7 +10,7 @@ export const metadata = {
 };
 export const dynamic = "force-dynamic";
 export default function Page() {
-	// Nhanh flash price lists or admin campaigns (owner 04/11: "Flash sale 11.11" is made in the admin).
+	// Flash price lists or discount campaigns (owner 04/11: "Flash sale 11.11" is made in the admin).
 	const flags = promoFlags();
 	if (!flags.flash && !flags.campaigns) notFound();
 	// Catalog is newest first. first page on purpose: the 4 newest models are the fallback.

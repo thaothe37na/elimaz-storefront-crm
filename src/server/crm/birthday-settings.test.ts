@@ -1,6 +1,6 @@
 // Task 213d (CRM Task 512): in crm mode the birthday gift card goes by the CRM's settings (webBirthdaySettings), not
 // the website's. Against the fake CRM: the CRM's numbers, 304 keeps the copy, CRM failing with/without a copy, off,
-// fields the website does not know. The Nhanh/fixture path keeps the website's settings.
+// fields the website does not know. The fixture path keeps the website's settings.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,6 +20,7 @@ import {
 	createCrmBirthdaySettings,
 } from "./birthday-settings";
 import { createCrmClient } from "./client";
+import { LEGACY_SOURCE } from "../../features/checkout/legacy-source";
 
 const PHONE = "0912345678";
 const recipient = { name: "Nguyễn Thị Lan", mobile: PHONE };
@@ -188,7 +189,8 @@ describe("birthday gift settings from the CRM", () => {
 			process.env.COMMERCE_SOURCE = "crm";
 			process.env.CRM_API_URL = crm.url;
 			process.env.CRM_SERVICE_KEY = crm.serviceKey;
-			process.env.COMMERCE_MODE = "nhanh";
+			// An old environment may still carry the removed switch (Task 222): it changes nothing.
+			process.env.COMMERCE_MODE = LEGACY_SOURCE;
 		};
 
 		it("the card shows the CRM's amount, minimum order and days, not the website's", async () => {
@@ -272,9 +274,9 @@ describe("birthday gift settings from the CRM", () => {
 		});
 	});
 
-	it("Nhanh mode: the website's settings, the CRM is never asked", async () => {
+	it("not crm mode (the old COMMERCE_MODE switch included): the website's settings, the CRM is never asked", async () => {
 		delete process.env.COMMERCE_SOURCE;
-		process.env.COMMERCE_MODE = "nhanh";
+		process.env.COMMERCE_MODE = LEGACY_SOURCE;
 		process.env.CRM_API_URL = crm.url;
 		process.env.CRM_SERVICE_KEY = crm.serviceKey;
 		expect(await birthdayView(recipient, dir)).toMatchObject({

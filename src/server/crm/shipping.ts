@@ -1,11 +1,10 @@
 // Shipping through the CRM (COMMERCE_SOURCE=crm, Task 214, M5-31): the carriers shown on the web and their order
 // (webShippingCarriers), the fee for one parcel (webShippingQuote), delivery days by province (webDeliveryEstimates).
 // The CRM decides which carriers the web shows, which one is ticked first and the fallback fee (QĐ19); the website
-// only maps its answer. Never Nhanh on this path. Nothing personal goes to the CRM here: province, ward, weight and
+// only maps its answer. Nothing personal goes to the CRM here: province, ward, weight and
 // money only.
 import { createHash } from "node:crypto";
-import type { CarrierCatalogEntry } from "../commerce/source";
-import type { DeliveryWindow } from "../nhanh/mapping";
+import type { CarrierCatalogEntry, DeliveryWindow } from "../commerce/source";
 import type { CrmClient, CrmSchemas } from "./client";
 import type { CrmFailure } from "./errors";
 
@@ -53,7 +52,7 @@ const failureReason = (r: CrmFailure) =>
 /**
  * Options for one parcel, in the CRM's order (the preferred carrier first, then cheapest). Rows that do not make
  * sense (fee not a whole number of đồng, negative, absurd; a carrier row with no name) are left out rather than
- * guessed, as with Nhanh. Throws CrmShippingError when the CRM gives no answer, including 503 retry_later (every
+ * guessed. Throws CrmShippingError when the CRM gives no answer, including 503 retry_later (every
  * carrier failed and the shop has no fallback fee): the website then does what it does today when fees cannot be
  * loaded (QĐ19).
  */
@@ -158,7 +157,7 @@ export const SHIPPING_CHOICE_REFUSALS = new Set([
 
 /**
  * A stable small number for a CRM carrier account, for the website's admin API (its rows are keyed by a number, as
- * Nhanh's carrier ids were). Display only: the website never sends it anywhere.
+ * the old carrier ids were). Display only: the website never sends it anywhere.
  */
 export const carrierNumber = (accountId: string) =>
 	Number.parseInt(

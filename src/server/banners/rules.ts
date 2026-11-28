@@ -13,7 +13,7 @@ import type { CampaignSnapshot } from "../campaigns/store";
  * SHEIN; thông tin banner setup ở trang quản trị"). Each banner draws its products from live data, so it never
  * shows a price or an offer that is not real:
  * - campaign: products the chosen discount campaign covers, at their campaign price; hidden while it is not running.
- * - trending: best sellers of the last 30 days (Nhanh orders); hidden without sales data.
+ * - trending: best sellers of the last 30 days (shop orders); hidden without sales data.
  * - new: newest products. category: newest products of one category.
  * - image (owner 29/10): a finished banner a designer made ("Flash sale 11.11"), uploaded as one laptop picture and
  *   optionally one phone picture; a tap goes to a campaign, a category, a product or the offers page.
@@ -112,7 +112,7 @@ export type BannerItem = {
 	slug: string;
 	name: string;
 	image: { url: string; alt: string };
-	/** A worn photo for the banner (owner 05/11 "ảnh người mẫu"): the colour's second photo, where Nhanh keeps the
+	/** A worn photo for the banner (owner 05/11 "ảnh người mẫu"): the colour's second photo, where the catalogue keeps the
 	 * model shots after the product shot; absent when the colour has one photo. */
 	model?: { url: string; alt: string };
 	price: number;

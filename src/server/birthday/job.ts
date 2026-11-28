@@ -1,13 +1,13 @@
 import type { Issuer } from "./issuer";
 import { dueGift, isoDay, shortDay, vnDay } from "./rules";
 import type { Senders } from "./send";
-import type { BirthdayStore, GiftRow } from "./store";
+import type { BirthdayStore } from "./store";
 
 /**
- * The daily gift run: birthdays whose sending day has come get a code from a Nhanh campaign made for that day, the
- * code is marked "đã tặng" in Nhanh, then sent by Zalo and/or email. Safe to run any number of times: a birthday year
- * gets one gift, a campaign is found by its name before one is created, and codes are handed out inside a
- * transaction. Gifts used on the website are marked used in Nhanh here, so the code cannot be used again at the shop.
+ * The daily gift run outside crm mode (fixture; crm mode: crm/birthdays.ts): birthdays whose sending day has come get
+ * a code from a batch made for that day, then it is sent by Zalo and/or email. Safe to run any number of times: a
+ * birthday year gets one gift, a batch is found by its name before one is created, and codes are handed out inside a
+ * transaction.
  */
 export type GiftRun = {
 	due: number;
@@ -81,7 +81,7 @@ export async function runBirthdayGifts(deps: {
 								amount: settings.amount,
 								minOrder: settings.minOrder,
 								startDate: isoDay(today),
-								// The website reads a Nhanh end date as that day's midnight, so the last usable day is the one before.
+								// The end date is read as that day's midnight, so the last usable day is the one before.
 								endDate: isoDay(validTo + 1),
 							});
 						} catch (e) {
@@ -162,15 +162,6 @@ export async function runBirthdayGifts(deps: {
 						run.failed.push(`${channel.toUpperCase()} ${g.code} ${errText(e)}`);
 					}
 				}
-			}
-		}
-		// Website use → Nhanh "used" (also while gifts are switched off: those codes are still out there).
-		for (const g of store.usedNotInNhanh() as GiftRow[]) {
-			try {
-				await getIssuer().markUsed(g.code);
-				store.markNhanhUsed(g.code, now);
-			} catch (e) {
-				run.failed.push(`USED ${g.code} ${errText(e)}`);
 			}
 		}
 		return run;

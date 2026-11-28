@@ -3,7 +3,7 @@
 // and whether the held slot becomes an order (webFlashComplete). The website only shows the state, keeps one
 // Idempotency-Key per shopper and item, and sends the same key again (X-Attempt rising) when the CRM is busy or the
 // answer was lost (QĐ21, ADR-41). A flash buy is never queued on the website (FS11): no answer → the shopper is told
-// to try again. Never Nhanh on this path. Phone numbers and IPs go to the CRM in the body only and are never logged.
+// to try again. Phone numbers and IPs go to the CRM in the body only and are never logged.
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import type { CrmClient, CrmSchemas } from "./client";

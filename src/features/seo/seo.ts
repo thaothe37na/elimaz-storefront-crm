@@ -30,7 +30,7 @@ export function clip(text: string, max = 158) {
 }
 
 /** The price a shopper pays now for a variant: the running sale price, else the list price. A price of 0 (not yet
- * priced in Nhanh) is never stated: Google would show the model as free. */
+ * priced in the CRM) is never stated: Google would show the model as free. */
 const currentPrice = (v: PublicProduct["variants"][number]) =>
 	v.saleUnitPrice ?? v.unitPrice;
 
@@ -43,9 +43,9 @@ function sellable(product: PublicProduct) {
 }
 
 /**
- * "Sơ mi dài tay sợi tre nữ ELIMAZ (mã EA27.007): giá 349.000 ₫, màu Hồng, Trắng, size S–L. <first line of the Nhanh
+ * "Sơ mi dài tay sợi tre nữ ELIMAZ (mã EA27.007): giá 349.000 ₫, màu Hồng, Trắng, size S–L. <first line of the CRM
  * description>". Facts first, so the clipped end only ever loses description text. The brand is the one the product
- * page and the Product data show (Nhanh "Thương hiệu", else ELIMAZ).
+ * page and the Product data show (CRM "Thương hiệu", else ELIMAZ).
  *
  * A sale price is left out: Google keeps a description for weeks, so "giá 244.300 ₫" would outlive an 11.11 sale.
  * The Product data carries the sale price with its end date instead.
@@ -213,7 +213,7 @@ export function breadcrumbJsonLd(
 	};
 }
 
-/** The product's category trail for breadcrumbs: Nhanh's parent category (if any), then its own category. */
+/** The product's category trail for breadcrumbs: the CRM's parent category (if any), then its own category. */
 export function categoryTrail(product: PublicProduct, categories: Category[]) {
 	const own = categories.find((c) => c.id === product.categoryId);
 	const parent = own?.parentId

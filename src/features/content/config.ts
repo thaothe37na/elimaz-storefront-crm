@@ -7,7 +7,7 @@ export const support = {
 	hours: "8:30–17:30, thứ Hai–Chủ nhật",
 };
 /**
- * Footer "Chúng tôi chấp nhận": only what a website order can use today. Nhanh orders (2026-10-23, last 30 days)
+ * Footer "Chúng tôi chấp nhận": only what a website order can use today. Shop orders (2026-10-23, last 30 days)
  * also show bank transfers, but those are taken by staff; the website has no transfer step yet, so it is not listed
  * until checkout offers it.
  */

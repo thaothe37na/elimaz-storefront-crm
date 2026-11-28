@@ -9,7 +9,6 @@ import {
 	type Coupon,
 	couponRemaining,
 } from "../src/server/promotions/engine";
-import { mapNhanhCoupon } from "../src/server/promotions/source";
 
 const coupon = (over: Partial<Coupon> = {}): Coupon => ({
 	code: "ONCE",
@@ -25,43 +24,27 @@ const coupon = (over: Partial<Coupon> = {}): Coupon => ({
 	...over,
 });
 
-describe("uses left = Nhanh limit − max(Nhanh used, website ledger)", () => {
-	it("counts the ledger when Nhanh does not count web orders", () => {
+describe("uses left = source limit − max(source used, website ledger)", () => {
+	it("counts the ledger when the source does not count web orders", () => {
 		expect(couponRemaining(coupon(), 0)).toBe(1);
 		expect(couponRemaining(coupon(), 1)).toBe(0);
 	});
-	it("does not add both when Nhanh already counted the same use", () => {
-		// limit 1, Nhanh used 1, ledger 1 → 0 left, not −1.
+	it("does not add both when the source already counted the same use", () => {
+		// limit 1, source used 1, ledger 1 → 0 left, not −1.
 		expect(couponRemaining(coupon({ remainingUses: 0, usedCount: 1 }), 1)).toBe(
 			0,
 		);
-		// limit 3, Nhanh used 2 (one web + one at the shop), ledger 1 → 1 left.
+		// limit 3, source used 2 (one web + one at the shop), ledger 1 → 1 left.
 		expect(couponRemaining(coupon({ remainingUses: 1, usedCount: 2 }), 1)).toBe(
 			1,
 		);
-		// No limit in Nhanh stays unlimited.
+		// No limit at the source stays unlimited.
 		expect(
 			couponRemaining(
 				coupon({ remainingUses: Number.POSITIVE_INFINITY, usedCount: 4 }),
 				9,
 			),
 		).toBe(Number.POSITIVE_INFINITY);
-	});
-	it("maps Nhanh totalCanUsed/totalUsed into the limit and the used count", () => {
-		const c = mapNhanhCoupon(
-			{
-				id: 1,
-				startDate: "2026-01-01",
-				endDate: "2099-01-01",
-				status: 1,
-				valueType: 1,
-				value: 20000,
-			},
-			{ code: "once", status: 1, totalCanUsed: 3, totalUsed: 2 },
-			[],
-			9,
-		);
-		expect(c).toMatchObject({ code: "ONCE", remainingUses: 1, usedCount: 2 });
 	});
 	it("the engine answers USED_UP from the ledger", () => {
 		const run = (localUses: number) =>

@@ -40,7 +40,7 @@ const date = (iso: string) =>
 		dateStyle: "medium",
 		timeZone: "Asia/Ho_Chi_Minh",
 	}).format(new Date(iso));
-/** Per-line exchange request (spec 22/Q06). Creates a request only; staff confirm in Nhanh. */
+/** Per-line exchange request (spec 22/Q06). Creates a request only; staff confirm in the CRM. */
 export function ExchangeForm({ orderRef }: { orderRef: string }) {
 	const [order, setOrder] = useState<PublicOrder | null>(null),
 		[eligibility, setEligibility] = useState<ExchangeEligibility | null>(null),

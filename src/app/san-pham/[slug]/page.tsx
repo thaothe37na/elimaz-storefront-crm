@@ -68,7 +68,7 @@ export default async function Page({
 					"Sản phẩm"
 				}
 				parentCategory={(() => {
-					// Nhanh "Danh mục cha" (Áo nữ above Sơ mi nữ) leads the breadcrumb.
+					// CRM "Danh mục cha" (Áo nữ above Sơ mi nữ) leads the breadcrumb.
 					const all = api.categories();
 					const parentId = all.find(
 						(c) => c.id === product.categoryId,
@@ -123,7 +123,7 @@ export async function generateMetadata({
 }) {
 	try {
 		const product = readCommerce().product((await params).slug);
-		// Price, colours, sizes and the first line of the Nhanh description (was one template line for every model).
+		// Price, colours, sizes and the first line of the CRM description (was one template line for every model).
 		const description = productDescription(product);
 		// Share card for Zalo/Facebook: the product's own first photo instead of the site card.
 		const photo = Object.values(product.galleryByColor)[0]?.[0];

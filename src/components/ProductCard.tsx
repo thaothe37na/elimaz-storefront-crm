@@ -47,7 +47,7 @@ export function ProductCard({
 			? preferredColor
 			: (colors[0] ?? ""),
 	);
-	// Owner 04/11: a colour Nhanh has no photo for keeps the model's own photo (dot still shows the colour), not the
+	// Owner 04/11: a colour the CRM has no photo for keeps the model's own photo (dot still shows the colour), not the
 	// "ảnh đang được bổ sung" placeholder.
 	const ownPhotos = product.galleryByColor[color];
 	const photos = ownPhotos?.length
@@ -57,9 +57,9 @@ export function ProductCard({
 	// A photo that fails to load shows the same placeholder as a product without photos, not a broken box.
 	const [broken, setBroken] = useState("");
 	const variant = product.variants.find((v) => v.color === color);
-	// Lab card: a model without a price yet (0 ₫ in Nhanh) reads "Chưa mở bán" and has no quick add.
+	// Lab card: a model without a price yet (0 ₫ in the CRM) reads "Chưa mở bán" and has no quick add.
 	const priced = !!variant && variant.unitPrice > 0;
-	// Real stock of the shown colour (Nhanh), for the flash-sale "Chỉ còn n chiếc" note.
+	// Real stock of the shown colour (the CRM), for the flash-sale "Chỉ còn n chiếc" note.
 	const left = product.variants
 		.filter((v) => v.color === color)
 		.reduce((n, v) => n + Math.max(0, v.available), 0);
@@ -118,7 +118,7 @@ export function ProductCard({
 				/>
 				{anyPriced && <QuickAdd product={product} initialColor={color} />}
 				{/* Every colour of the model (one colour too) as a small round crop of its own photo (owner 04/11: a patterned
-				    piece cannot be shown by a flat colour); a colour with no photo falls back to the dot from its Nhanh name
+				    piece cannot be shown by a flat colour); a colour with no photo falls back to the dot from its CRM name
 				    (features/catalog/swatch.ts). A tap shows the card — photo, price, link — in that colour. They float on
 				    the photo, bottom left (owner 04/11), without a "N màu" count (owner 04/11: not needed). */}
 				{colors.length > 1 && (

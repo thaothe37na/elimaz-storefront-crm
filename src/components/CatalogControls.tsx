@@ -35,7 +35,7 @@ export function CatalogControls({
 	facets?: FacetRow[];
 	colorImages?: Record<string, string>;
 	categories?: Category[];
-	/** Attribute choices from Nhanh (Chất liệu, Kiểu cổ…): one choice per attribute in the dialog. */
+	/** Attribute choices from the CRM (Chất liệu, Kiểu cổ…): one choice per attribute in the dialog. */
 	specOptions?: SpecOption[];
 }) {
 	const router = useRouter(),
@@ -59,7 +59,7 @@ export function CatalogControls({
 	const active = (["minPrice", "maxPrice"] as const).filter(
 		(k) => filters[k] !== undefined,
 	);
-	// Chosen attribute values, named as Nhanh names them (a value no longer offered shows its URL key).
+	// Chosen attribute values, named as the CRM names them (a value no longer offered shows its URL key).
 	const activeSpecs = Object.entries(filters.specs ?? {}).flatMap(
 		([key, values]) =>
 			filterValues(values).map((v) => ({
@@ -214,7 +214,7 @@ export function CatalogControls({
 									<div className="chips wrap">
 										{[
 											{ id: "", name: "Tất cả", sub: false },
-											// Nhanh's tree: each parent, then its sub-categories (marked).
+											// The CRM's tree: each parent, then its sub-categories (marked).
 											...categoryTree(categories).flatMap((c) => [
 												{ ...c, sub: false },
 												...c.children.map((x) => ({ ...x, sub: true })),

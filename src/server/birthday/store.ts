@@ -10,7 +10,7 @@ import {
 
 /**
  * birthday.sqlite in the data directory: saved birthdays (one per phone, never changed), the gift each birthday year
- * received, and the Nhanh campaigns those gifts came from. Every connection uses BEGIN IMMEDIATE, so two processes
+ * received, and the code batches those gifts came from. Every connection uses BEGIN IMMEDIATE, so two processes
  * (an old and a new container during a rolling deploy) never hand out the same code.
  */
 export type BirthdayRow = {
@@ -42,7 +42,6 @@ export type GiftRow = {
 	manual_at: number | null;
 	used_order: string | null;
 	used_at: number | null;
-	nhanh_used: number | null;
 };
 export type BatchRow = {
 	key: string;
@@ -72,7 +71,7 @@ CREATE TABLE IF NOT EXISTS birthdays(phone TEXT PRIMARY KEY, name TEXT NOT NULL,
 CREATE TABLE IF NOT EXISTS gifts(phone TEXT NOT NULL, year INTEGER NOT NULL, code TEXT NOT NULL UNIQUE,
  batch_key TEXT NOT NULL, amount INTEGER NOT NULL, min_order INTEGER NOT NULL, valid_from INTEGER NOT NULL,
  valid_to INTEGER NOT NULL, created_at INTEGER NOT NULL, zalo TEXT, mail TEXT, manual_at INTEGER, used_order TEXT,
- used_at INTEGER, nhanh_used INTEGER, PRIMARY KEY(phone, year));
+ used_at INTEGER, PRIMARY KEY(phone, year));
 CREATE TABLE IF NOT EXISTS batches(key TEXT PRIMARY KEY, batch_id TEXT, name TEXT NOT NULL, count INTEGER NOT NULL,
  amount INTEGER NOT NULL, min_order INTEGER NOT NULL, valid_from INTEGER NOT NULL, valid_to INTEGER NOT NULL,
  created_at INTEGER NOT NULL);
@@ -292,7 +291,7 @@ CREATE INDEX IF NOT EXISTS gifts_valid ON gifts(valid_to);`);
 				want_zalo: number;
 				want_mail: number;
 			})[],
-		/** The website order that used the code (checkout, after Nhanh accepted the order). */
+		/** The website order that used the code (checkout, once the order was taken). */
 		markUsed(code: string, orderRef: string, now: number) {
 			return (
 				db
@@ -302,16 +301,6 @@ CREATE INDEX IF NOT EXISTS gifts_valid ON gifts(valid_to);`);
 					.run(orderRef, now, code.trim().toUpperCase()).changes > 0
 			);
 		},
-		markNhanhUsed(code: string, now: number) {
-			db.prepare("UPDATE gifts SET nhanh_used=? WHERE code=?").run(now, code);
-		},
-		/** Gifts used on the website but not yet marked used in Nhanh (retried by the job). */
-		usedNotInNhanh: () =>
-			db
-				.prepare(
-					"SELECT * FROM gifts WHERE used_order IS NOT NULL AND nhanh_used IS NULL",
-				)
-				.all() as GiftRow[],
 		/** Staff list: gifts whose window touches [from, to], newest birthdays first, with the customer. */
 		giftsBetween: (from: number, to: number) =>
 			db

@@ -9,7 +9,7 @@ import type {
  * Local development with the real shop (owner 29/10: "môi trường dev trên máy t"): `npm run dev:data` saves what
  * elimaz.com shows publicly (products, prices, stock, photos, categories) to a file, and fixture mode reads it instead
  * of the built-in test products when FIXTURE_CATALOG_FILE points at it. Fixture mode only runs on localhost and never
- * talks to Nhanh, so orders placed this way stay on the developer's machine.
+ * talks to the CRM, so orders placed this way stay on the developer's machine.
  */
 export type DevSnapshot = {
 	takenAt: string;

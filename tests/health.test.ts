@@ -6,13 +6,16 @@ import { GET } from "../src/app/api/health/route";
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("keeps the container alive when Nhanh is down, while readiness reports it", async () => {
+it("keeps the container alive when the CRM is unreachable, while readiness reports it", async () => {
 	vi.stubEnv(
 		"FIXTURE_DATA_DIR",
 		await mkdtemp(join(tmpdir(), "elimaz-health-")),
 	);
-	// Nhanh mode with no token: the shop cannot read Nhanh at all.
-	vi.stubEnv("COMMERCE_MODE", "nhanh");
+	// crm mode with no CRM settings: the shop cannot read the CRM at all.
+	vi.stubEnv("COMMERCE_SOURCE", "crm");
+	vi.stubEnv("CRM_API_URL", "");
+	vi.stubEnv("CRM_SERVICE_KEY", "");
+	vi.spyOn(console, "error").mockImplementation(() => {});
 	const live = await GET(new Request("http://x/api/health?live"));
 	expect(live.status).toBe(200);
 	expect((await live.json()).checks).toEqual({ storage: "ok" });

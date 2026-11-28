@@ -492,7 +492,7 @@ export function Checkout({
 		const option = options.find((o) => o.ref === selected);
 		if (option) void choose(option, "");
 	}
-	// The server says no order was created (Nhanh refused it, or points are not open yet) and keeps that answer for
+	// The server says no order was created (the shop source refused it, or points are not open yet) and keeps that answer for
 	// the quote, so the next try needs a fresh quote and key. An unknown outcome never lands here: it is PROCESSING.
 	const sourceRefused = [
 		"ORDER_NOT_CREATED",
@@ -581,7 +581,7 @@ export function Checkout({
 			} else setError(message(e));
 			// A failed "Tôi là con người" check keeps the pending request and its idempotency key on purpose: a
 			// retry ("Kiểm tra lại đơn") resends the same key, so it can never create a second order even if an
-			// earlier attempt did reach Nhanh.
+			// earlier attempt did reach the CRM.
 		} finally {
 			submitting.current = false;
 			setBusy(false);

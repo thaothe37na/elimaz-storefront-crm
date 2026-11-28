@@ -6,11 +6,7 @@ import {
 	type FlashProgram,
 	type PromoFlags,
 } from "../src/server/promotions/engine";
-import {
-	mapNhanhCoupon,
-	mapNhanhPriceList,
-	promoFlags,
-} from "../src/server/promotions/source";
+import { promoFlags } from "../src/server/promotions/source";
 
 const now = Date.parse("2026-10-21T05:00:00Z");
 const allOn: PromoFlags = {
@@ -140,86 +136,5 @@ describe("promotion sources (spec 22/Q04)", () => {
 			voucher: true,
 			pointValue: 1000,
 		});
-	});
-	it("maps documented Nhanh coupon fields and fails closed on other depots", () => {
-		const batch = {
-			id: 1,
-			startDate: "2026-10-01 00:00:00",
-			endDate: "2026-10-31 23:59:59",
-			status: 1,
-			valueType: 1,
-			value: 50000,
-			fromValue: 300000,
-			depotIds: [228219],
-			notApplyWithDiscountPromotion: 1,
-		};
-		const code = { code: "web50", status: 1, totalCanUsed: 10, totalUsed: 3 };
-		expect(mapNhanhCoupon(batch, code, [], 228219)).toMatchObject({
-			code: "WEB50",
-			valueType: 1,
-			value: 50000,
-			remainingUses: 7,
-			minOrder: 300000,
-			notWithSale: true,
-			active: true,
-			startsAt: "2026-09-30T17:00:00.000Z",
-		});
-		expect(mapNhanhCoupon(batch, code, [], 1)).toBeUndefined();
-		expect(mapNhanhCoupon({ id: "x" }, code, [], 228219)).toBeUndefined();
-	});
-	it("accepts a code Nhanh marks as given away (birthday gift) and refuses used, cancelled or inactive ones", () => {
-		const batch = {
-			id: 4,
-			startDate: "2026-11-02",
-			endDate: "2026-11-10",
-			status: 1,
-			valueType: 1,
-			value: 50000,
-		};
-		const code = (status: number) => ({
-			code: "SN8CLHT1",
-			status,
-			totalCanUsed: 1,
-			totalUsed: 0,
-		});
-		expect(mapNhanhCoupon(batch, code(4), [], 228219)).toMatchObject({
-			active: true,
-			remainingUses: 1,
-		});
-		for (const status of [2, 3])
-			expect(mapNhanhCoupon(batch, code(status), [], 228219)?.active).toBe(
-				false,
-			);
-		expect(
-			mapNhanhCoupon({ ...batch, status: 2 }, code(4), [], 228219)?.active,
-		).toBe(false);
-	});
-	it("maps an active Nhanh price list to a flash program", () => {
-		const program = mapNhanhPriceList(
-			{
-				id: 9,
-				name: "Flash 11/11",
-				status: 1,
-				startDate: "2026-11-11 00:00:00",
-				endDate: "2026-11-12 00:00:00",
-			},
-			{ "nhanh-1": 399000, "nhanh-2": -1 },
-		);
-		expect(program).toMatchObject({
-			id: "nhanh-pricelist-9",
-			prices: { "nhanh-1": 399000 },
-		});
-		expect(
-			mapNhanhPriceList(
-				{
-					id: 9,
-					name: "x",
-					status: 2,
-					startDate: "2026-11-11",
-					endDate: "2026-11-12",
-				},
-				{},
-			),
-		).toBeUndefined();
 	});
 });

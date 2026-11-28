@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { expect, it, vi } from "vitest";
-import { createCommerce, toNhanhOrder } from "../src/server/commerce/service";
+import { createCommerce } from "../src/server/commerce/service";
 
 const recipient = {
 	name: "Khách thử",
@@ -146,52 +146,6 @@ it("uses indexed single-record storage, preserves restart access and one order p
 	await expect(restarted.order("b", one.orderRef!)).rejects.toThrow(
 		/NOT_FOUND/,
 	);
-});
-it("maps both server-only shipping profiles without auto-send, collected payment or credentials", () => {
-	const order = {
-		externalRef: "TEST-map",
-		recipient,
-		lines: [{ sourceVariantId: 123, quantity: 1, unitPrice: 499000 }],
-	};
-	const common = {
-		customerShipFee: 30000,
-		orderPackage: { weight: 500, length: 30, width: 20, height: 5, merge: 0 },
-	};
-	const nhanh = toNhanhOrder(
-		{
-			...order,
-			carrier: { ...common, sendCarrierType: 1, id: 9, serviceId: 10 },
-		},
-		{ depotId: 7, sourceName: "Website" },
-	);
-	expect(nhanh.carrier).toMatchObject({
-		sendCarrierType: 1,
-		id: 9,
-		serviceId: 10,
-		customerShipFee: 30000,
-	});
-	expect(nhanh.carrier).not.toHaveProperty("autoSend");
-	expect(nhanh.info.description).not.toContain("cần ELIMAZ");
-	const shop = toNhanhOrder(
-		{
-			...order,
-			carrier: {
-				...common,
-				sendCarrierType: 2,
-				id: 9,
-				serviceCode: "TEST-SERVICE",
-				accountId: 11,
-				shopId: "12",
-			},
-		},
-		{ depotId: 7, sourceName: "Website" },
-	);
-	expect(shop.carrier).toMatchObject({
-		accountId: 11,
-		shopId: 12,
-		serviceCode: "TEST-SERVICE",
-	});
-	expect(shop).not.toHaveProperty("payment");
 });
 it("requires a new quote if the server price, available stock or eligible service changes before submit", async () => {
 	for (const changes of [

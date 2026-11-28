@@ -837,8 +837,8 @@ export async function exportAdminData(o: ExportOptions): Promise<ExportSummary> 
 		new URL("./apply-crm-id-map.ts", import.meta.url).href
 	)) as typeof import("./apply-crm-id-map");
 	const { deliveredPhones } = (await import(
-		new URL("../src/server/birthday/delivered.ts", import.meta.url).href
-	)) as typeof import("../src/server/birthday/delivered");
+		new URL("./legacy-delivered.ts", import.meta.url).href
+	)) as typeof import("./legacy-delivered");
 	const rawMap = JSON.parse(readFileSync(mapFile, "utf8")) as { generatedAt?: unknown };
 	const map = {
 		...checkMap(rawMap),

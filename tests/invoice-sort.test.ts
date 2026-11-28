@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { quoteSchema } from "../src/features/checkout/contracts";
-import { createCommerce, toNhanhOrder } from "../src/server/commerce/service";
+import { createCommerce } from "../src/server/commerce/service";
 
 const recipient = {
 	name: "Khách thử",
@@ -67,31 +67,6 @@ it("accepts an invoice request only when the invoice service is enabled, and val
 			})
 		).invoice?.type,
 	).toBe(3);
-});
-it("maps the invoice to Nhanh invoice.tax/contact using the recipient as contact", () => {
-	const o = toNhanhOrder(
-		{
-			externalRef: "ELIMAZ-x",
-			recipient,
-			lines: [{ sourceVariantId: 1, quantity: 1, unitPrice: 1000 }],
-			invoice,
-		},
-		{ depotId: 7, sourceName: "Website" },
-	);
-	expect(o.invoice).toEqual({
-		tax: {
-			type: 2,
-			code: "0108824877",
-			name: "Công ty thử",
-			address: "170 La Thành, Hà Nội",
-		},
-		contact: {
-			name: "Khách thử",
-			mobile: "0900000000",
-			email: "ketoan@example.com",
-		},
-	});
-	expect(o).not.toHaveProperty("payment");
 });
 it("sorts newest models first", async () => {
 	const c = await api();

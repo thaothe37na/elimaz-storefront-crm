@@ -1,9 +1,9 @@
 /**
- * Vietnamese text helpers shared by the server and the browser. Nhanh and shoppers send both composed and
+ * Vietnamese text helpers shared by the server and the browser. Shop data and shoppers carry both composed and
  * decomposed forms ("ổ" as one code point or "o" + marks), so every comparison goes through one of these.
  */
 
-/** Case-insensitive, accents kept: "  Cổ Đức " → "cổ đức". For matching names staff type in Nhanh. */
+/** Case-insensitive, accents kept: "  Cổ Đức " → "cổ đức". For matching names staff type in the CRM. */
 export const lowerVi = (s: string) =>
 	s.normalize("NFC").trim().toLocaleLowerCase("vi");
 

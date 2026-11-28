@@ -566,7 +566,7 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 			expect(alerts).toEqual([]);
 			const accepted = await api().intent(OWNER, first.intentRef);
 			expect(accepted).toMatchObject({ status: "ACCEPTED" });
-			// Hidden while it was on its way (as with Nhanh); the order page opens once the CRM has it.
+			// Hidden while it was on its way; the order page opens once the CRM has it.
 			expect(
 				await api().order(OWNER, accepted.orderRef as string),
 			).toMatchObject({ source: "crm" });

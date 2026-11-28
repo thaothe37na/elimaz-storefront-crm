@@ -100,7 +100,7 @@ async function handle(request: Request, path: string[]) {
 		}
 	}
 	// "Góp ý cho ELIMAZ" (owner 05/11): anyone may send; the human check, a hidden honeypot field and at most 5 per
-	// hour per client keep it clean. Stored for staff in the admin (crm mode: sent to the CRM); nothing goes to Nhanh.
+	// hour per client keep it clean. Stored for staff in the admin (crm mode: sent to the CRM).
 	if (resource === "feedback" && method === "POST" && !id) {
 		if (!(await verifyHuman(request)))
 			throw new EngagementError("HUMAN_CHECK_FAILED", 403);
@@ -152,7 +152,7 @@ async function handle(request: Request, path: string[]) {
 			data: {
 				flags: {
 					voucher: flags.voucher,
-					// "Offer programs on": Nhanh flash price lists or admin campaigns.
+					// "Offer programs on": flash price lists or discount campaigns.
 					flash: flags.flash || !!flags.campaigns,
 					loyalty: flags.loyalty,
 				},
@@ -166,9 +166,9 @@ async function handle(request: Request, path: string[]) {
 	if (resource === "promotions" && method === "POST" && id === "preview") {
 		const flags = promoFlags();
 		if (!flags.voucher) throw new EngagementError("FEATURE_DISABLED", 409);
-		// Each new code costs up to three Nhanh calls and anyone can call this: limited per client, and much more
+		// Each new code costs a CRM call and anyone can call this: limited per client, and much more
 		// strictly once the client has tried several codes that do not exist (guessing codes).
-		// Live sources only (Nhanh, or the CRM's webQuote in crm mode); the fixture stays unlimited for tests.
+		// The live source only (the CRM's webQuote in crm mode); the fixture stays unlimited for tests.
 		const limits = rateLimits(commerceMode() !== "fixture"),
 			client = clientKey(request.headers);
 		if (
@@ -208,7 +208,7 @@ async function handle(request: Request, path: string[]) {
 	}
 	if (resource === "reviews" && method === "GET" && id) {
 		const summary = store.reviewSummary(id);
-		// Demo copies only (DEMO_REVIEWS=1, never Nhanh/live): sample reviews where a product has none yet.
+		// Demo copies only (DEMO_REVIEWS=1, never live): sample reviews where a product has none yet.
 		if (!summary.count && demoReviewsEnabled()) {
 			let variants: { color: string; size: string }[] = [];
 			try {

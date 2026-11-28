@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * Birthday gift (owner 01/11/2026). After an order the shopper leaves a day and month; a few days before that birthday
- * the website takes a one-use code from a Nhanh coupon campaign it creates, and sends it by Zalo and/or email. Dates
+ * the shopper gets a one-use code (crm mode: made by the CRM; fixture: made here) by Zalo and/or email. Dates
  * are Vietnam calendar days (UTC+7, no daylight saving), counted as whole days since 1970-01-01.
  */
 export const giftSettingsSchema = z.strictObject({
@@ -54,7 +54,7 @@ export function ymd(day: number) {
 		d: d.getUTCDate(),
 	};
 }
-/** 2027-03-05, as Nhanh's Y-m-d fields take it. */
+/** 2027-03-05 (Y-m-d). */
 export const isoDay = (day: number) =>
 	new Date(day * DAY).toISOString().slice(0, 10);
 /** 5/3 or 5/3/2027 for shoppers and staff. */

@@ -21,7 +21,7 @@ const SHOWN = 6;
 
 /**
  * Laptop filter column (owner 04/11: "học theo shein"): on the left of the list from 1000px, every filter at once in
- * sections that fold with − / +: category, size, colour, the attributes from Nhanh and the price. A choice applies at
+ * sections that fold with − / +: category, size, colour, the attributes from the CRM and the price. A choice applies at
  * once (the page reloads its list), long lists show six rows and "+ Xem thêm". Phones and tablets keep the chips and
  * the "Bộ lọc" sheet; the URL parameters are the same, so both stay in step.
  */

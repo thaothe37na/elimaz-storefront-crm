@@ -1,6 +1,6 @@
 // CRM web catalogue (WebProduct, Task 190/191 of the CRM) → the website catalogue (Task 211, M5-28). Pure: no I/O.
-// Display rules follow the Nhanh projection (catalog/nhanh-projection.ts) so shoppers see the same kind of page:
-// only active products with at least one sellable colour/size and (by default) a photo; sold-out sizes stay listed.
+// Display rules kept from the website's earlier catalogue, so shoppers see the same kind of page: only active
+// products with at least one sellable colour/size and (by default) a photo; sold-out sizes stay listed.
 // Prices are the CRM's own (website campaigns are applied later by the commerce service, never by the CRM copy).
 
 import { type ProductSpec, specKey } from "../../features/catalog/specs";
@@ -9,9 +9,12 @@ import type {
 	PublicProduct,
 } from "../../features/commerce/contracts";
 import { lowerVi, slugify } from "../../features/text";
-import type { SourceCatalog, SourceVariantView } from "../commerce/source";
-import { variantAxes } from "../nhanh/mapping";
-import type { LocationRow } from "../nhanh/store";
+import { variantAxes } from "../catalog/variant-axes";
+import type {
+	LocationRow,
+	SourceCatalog,
+	SourceVariantView,
+} from "../commerce/source";
 import type { CrmSchemas } from "./client";
 
 type WebProduct = CrmSchemas["WebProduct"];
@@ -206,7 +209,7 @@ function weightOf(variants: WebVariant[]) {
 
 /**
  * CRM measureCm (Task 516: Dài/Rộng/Cao in cm, whole numbers 1–1000, only the figures staff entered) → the same
- * measureCm the Nhanh projection gives, so the "Số đo sản phẩm" row reads alike. A figure that is not a positive
+ * measureCm the website showed before the CRM, so the "Số đo sản phẩm" row reads alike. A figure that is not a positive
  * finite number is dropped (a correct CRM never sends one); none left → no measureCm, no row.
  */
 function measureOf(p: WebProduct) {
@@ -250,7 +253,7 @@ export function mapCrmCatalog(
 		const name = p.name.replace(/\s+/g, " ").trim();
 		const colors = visible.map((v) => v.color.trim());
 		const galleryByColor = galleryOf(p, name, colors);
-		// Only models with at least one photo are sold on the web (owner decision 22/10), as with Nhanh.
+		// Only models with at least one photo are sold on the web (owner decision 22/10).
 		if (options.requireImages && !Object.keys(galleryByColor).length) continue;
 		const code = p.code.trim().slice(0, 100);
 		let slug = `${slugify(name) || "san-pham"}-${code ? slugify(code) || p.id.slice(0, 8) : p.id.slice(0, 8)}`;

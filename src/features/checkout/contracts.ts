@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ORDER_SOURCES } from "./legacy-source";
 
 const amount = z.number().int().safe().nonnegative();
 export const addressSchema = z.array(
@@ -103,7 +104,7 @@ export const checkoutResultSchema = z.strictObject({
 	status: z.enum(["ACCEPTED", "PROCESSING"]),
 	intentRef: z.string(),
 	orderRef: z.string().optional(),
-	source: z.enum(["fixture", "nhanh", "crm"]),
+	source: z.enum(ORDER_SOURCES),
 });
 export type Recipient = z.infer<typeof recipientSchema>;
 export type Receiver = z.infer<typeof receiverSchema>;
@@ -146,7 +147,7 @@ export const orderSchema = z.strictObject({
 		.catch(undefined),
 	deliveredAt: z.iso.datetime().optional(),
 	statusUpdatedAt: z.iso.datetime().optional(),
-	/** Staff recorded a partial return for this order in Nhanh. */
+	/** Staff recorded a partial return for this order. */
 	partialReturn: z.literal(true).optional(),
 	lines: z.array(pricedLineSchema),
 	shippingFee: z.discriminatedUnion("state", [
@@ -157,7 +158,7 @@ export const orderSchema = z.strictObject({
 	merchandiseTotal: amount,
 	payableTotal: amount.nullable(),
 	createdAt: z.iso.datetime(),
-	source: z.enum(["fixture", "nhanh", "crm"]),
+	source: z.enum(ORDER_SOURCES),
 	recipient: recipientSchema.optional(),
 	receiver: receiverSchema.optional(),
 	note: z.string().optional(),

@@ -1,7 +1,7 @@
 import { lowerVi } from "../text";
 /**
- * Hints per kind of garment, matched on the category name staff give in Nhanh (names, order and which categories
- * exist all come from Nhanh). Used for the menu note, search synonyms and the size-guide measuring steps; a
+ * Hints per kind of garment, matched on the category name staff give in the CRM (names, order and which categories
+ * exist all come from the shop data). Used for the menu note, search synonyms and the size-guide measuring steps; a
  * category that matches nothing simply gets none of these.
  */
 export type Department = {

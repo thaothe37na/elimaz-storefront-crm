@@ -24,6 +24,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 async function setup(
 	extra: Partial<Parameters<typeof createCommerce>[0]> = {},
+	adminMode: "fixture" | "crm" = "fixture",
 ) {
 	const dataDir = await mkdtemp(join(tmpdir(), "elimaz-admin-"));
 	vi.stubEnv(
@@ -41,7 +42,7 @@ async function setup(
 	const handle = createAdminHandler({
 		dataDir,
 		origin,
-		mode: "fixture",
+		mode: adminMode,
 	});
 	const call = (path: string, body?: unknown, cookie = "", from = origin) =>
 		handle(
@@ -221,7 +222,7 @@ describe("operator area", () => {
 			);
 		expect((await call("audit-list")).status).toBe(401);
 	});
-	it("has no web-only hide switch: what is on sale comes from Nhanh (owner 28/10)", async () => {
+	it("has no web-only hide switch: what is on sale comes from the shop source (owner 28/10)", async () => {
 		const { call, login, commerce } = await setup();
 		const cookie = await login();
 		for (const route of ["products", "product-list"])
@@ -257,5 +258,30 @@ describe("operator area", () => {
 			expect.objectContaining({ intentRef: r.intentRef, status: "PROCESSING" }),
 		]);
 		expect(JSON.stringify(status)).not.toMatch(/0900000000|Khách thử/);
+	});
+	it("crm mode (Task 222): the source is the CRM, missing settings are named, the key never shows; no trial orders", async () => {
+		const { call, login } = await setup({}, "crm");
+		const cookie = await login();
+		vi.stubEnv("COMMERCE_SOURCE", "crm");
+		vi.stubEnv("CRM_API_URL", "");
+		vi.stubEnv("CRM_SERVICE_KEY", "");
+		const missing = (await (await call("status", undefined, cookie)).json())
+			.data.integration;
+		expect(missing).toMatchObject({ mode: "crm", connected: false });
+		expect(missing.missingSettings.length).toBeGreaterThan(0);
+		const key = `ek_${"abcdefghijkl"}_${"m".repeat(52)}`;
+		vi.stubEnv("CRM_API_URL", "https://crm.example.test");
+		vi.stubEnv("CRM_SERVICE_KEY", key);
+		const body = await (await call("status", undefined, cookie)).text();
+		expect(JSON.parse(body).data.integration).toEqual({
+			mode: "crm",
+			connected: true,
+			note: "Sản phẩm, giá, tồn kho và đơn hàng do CRM quản lý.",
+		});
+		expect(body).not.toContain(key);
+		expect(body).not.toContain("crm.example.test");
+		expect(
+			(await (await call("dry-run-orders", undefined, cookie)).json()).data,
+		).toEqual([]);
 	});
 });

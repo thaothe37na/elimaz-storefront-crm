@@ -58,7 +58,7 @@ export function QuickAdd({
 		[anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
 	const trigger = useRef<HTMLButtonElement>(null);
 	const promotions = usePromotions();
-	// The same chart as the product page: chosen by the product's category in Nhanh, never guessed from its name.
+	// The same chart as the product page: chosen by the product's category in the CRM, never guessed from its name.
 	const chart = product.categoryName
 		? sizeChartFor(product.categoryName)
 		: undefined;

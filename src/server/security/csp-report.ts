@@ -67,7 +67,7 @@ function pathOf(u: string) {
 // Owner 09/11/2026 ("sao nhiều log này thế?"): most reports come from shoppers' browser extensions and the in-app
 // browsers of Facebook and Zalo, which inject their own code (hosts such as *.on.aws or *.cloud.run, "null" frames,
 // wasm-eval, inline attributes). Only what could be the shop's own code or one of its tools reaches the staff chat:
-// the site itself, Google, Meta, Microsoft Clarity/Bing, Cloudflare, Nhanh's image host and Zalo.
+// the site itself, Google, Meta, Microsoft Clarity/Bing, Cloudflare, the old product photo host (nvncdn) and Zalo.
 const OUR_TOOLS = [
 	"elimaz.com.vn",
 	"elimaz.com",

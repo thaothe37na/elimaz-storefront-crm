@@ -337,7 +337,7 @@ export function nextDelay(attempts: number, retryAfterMs = 0) {
 // Status
 
 /** CRM order label (OrderLabel) → the website's public order status. Internal labels read as "awaiting
- * confirmation" (as webGetOrder does); unknown labels go to review, never guessed (as with Nhanh). */
+ * confirmation" (as webGetOrder does); unknown labels go to review, never guessed. */
 export function publicStatusOf(label: string | undefined): PublicOrderStatus {
 	switch (label) {
 		case "draft":

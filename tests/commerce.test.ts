@@ -2,12 +2,8 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import {
-	createCommerce,
-	toNhanhOrder,
-	validateConfig,
-} from "../src/server/commerce/service";
-import { mapProduct } from "../src/server/nhanh/mapping";
+import { LEGACY_SOURCE } from "../src/features/checkout/legacy-source";
+import { createCommerce, validateConfig } from "../src/server/commerce/service";
 
 const config = {
 	mode: "fixture" as const,
@@ -80,11 +76,16 @@ describe("fixture API contract", () => {
 				.every((p) => !p.variants.some((v) => v.available > 0)),
 		).toBe(true);
 	});
-	it("fails closed for production and unavailable live mode", () => {
+	it("fails closed for production, the removed old mode (Task 222) and a CRM without settings", () => {
 		expect(() => validateConfig({ ...config, deployment: "live" })).toThrow();
+		expect(() => validateConfig({ ...config, mode: LEGACY_SOURCE })).toThrow(
+			/INVALID_INPUT/,
+		);
+		const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
 		expect(() =>
-			createCommerce({ ...config, mode: "nhanh", dataDir: "/tmp/not-used" }),
+			createCommerce({ ...config, mode: "crm", dataDir: "/tmp/not-used" }),
 		).toThrow(/CRM_UNAVAILABLE/);
+		quiet.mockRestore();
 	});
 	it("returns four categories and model/child variants without internal costs", async () => {
 		const api = await setup();
@@ -160,7 +161,7 @@ describe("fixture API contract", () => {
 			}),
 		).rejects.toThrow(/INVALID_INPUT/);
 	});
-	it("never prices a model without a price yet (0 ₫ in Nhanh)", async () => {
+	it("never prices a model without a price yet (0 ₫)", async () => {
 		const api = createCommerce({
 			...config,
 			dataDir: await mkdtemp(join(tmpdir(), "elimaz-zero-")),
@@ -268,125 +269,6 @@ describe("fixture API contract", () => {
 		await expect(api.intent("someone-else", a.intentRef)).rejects.toThrow(
 			/NOT_FOUND/,
 		);
-	});
-	it("normalizes upstream product to a whitelist and ignores totals from other depots", () => {
-		const p = mapProduct(
-			{
-				id: 2175,
-				parentId: 2100,
-				code: "ECV26.002-XANH THAN-XL",
-				name: "Mẫu thử",
-				prices: { retail: 499000, import: 150000, avgCost: 150000 },
-				priceVatMode: 1,
-				images: { avatar: "https://example.com/image.jpg", others: [] },
-				inventory: {
-					available: 999,
-					depots: [
-						{ id: 7, available: 3 },
-						{ id: 8, available: 999 },
-					],
-				},
-			},
-			7,
-		);
-		expect(p.available).toBe(3);
-		expect(p.unitPrice).toBe(499000);
-		expect(JSON.stringify(p)).not.toMatch(/avgCost|import/);
-		expect(() =>
-			mapProduct(
-				{ id: 2175, prices: { retail: 1.5 }, inventory: { depots: [] } },
-				7,
-			),
-		).toThrow();
-	});
-	it("maps a verified snapshot to Nhanh without auto-send or payments", () => {
-		const mapped = toNhanhOrder(
-			{
-				externalRef: "TEST-example",
-				recipient,
-				lines: [{ sourceVariantId: 2175, quantity: 2, unitPrice: 499000 }],
-				note: "Ghi chú thử",
-			},
-			{ depotId: 7, sourceName: "Website" },
-		);
-		expect(mapped.channel.appOrderId).toBe("TEST-example");
-		expect(mapped.info.status).toBe(54);
-		expect(mapped.products).toEqual([
-			{ id: 2175, quantity: 2, price: 499000, priceVatMode: 1 },
-		]);
-		expect(mapped).not.toHaveProperty("payment");
-		expect(mapped).not.toHaveProperty("carrier");
-		expect(mapped.shippingAddress.locationVersion).toBe("v2");
-		expect(mapped.shippingAddress).not.toHaveProperty("email");
-	});
-	it("puts the receiver first in the Nhanh note when someone else receives the parcel (owner 04/11)", () => {
-		const mapped = toNhanhOrder(
-			{
-				externalRef: "TEST-example",
-				recipient,
-				receiver: { name: "Trần Thu Hà", mobile: "0912345678" },
-				lines: [{ sourceVariantId: 2175, quantity: 1, unitPrice: 499000 }],
-				note: "Giao giờ hành chính",
-			},
-			{ depotId: 7, sourceName: "Website" },
-		);
-		// Nhanh keeps one person in shippingAddress: the buyer; the receiver is in the note, before the shopper's own.
-		expect(mapped.shippingAddress.name).toBe(recipient.name);
-		expect(mapped.info.description).toBe(
-			"Giao cho người khác nhận: Trần Thu Hà · 0912345678\nGiao giờ hành chính\nPhí giao hàng cần ELIMAZ xác nhận.",
-		);
-		expect(() =>
-			toNhanhOrder(
-				{
-					externalRef: "TEST-example",
-					recipient,
-					receiver: { name: "Hà", mobile: "123" },
-					lines: [{ sourceVariantId: 2175, quantity: 1, unitPrice: 499000 }],
-				},
-				{ depotId: 7, sourceName: "Website" },
-			),
-		).toThrow();
-	});
-	it("passes the shopper's optional email to Nhanh as shippingAddress.email", () => {
-		const mapped = toNhanhOrder(
-			{
-				externalRef: "TEST-example",
-				recipient: { ...recipient, email: "lan@example.com" },
-				lines: [{ sourceVariantId: 2175, quantity: 1, unitPrice: 499000 }],
-			},
-			{ depotId: 7, sourceName: "Website" },
-		);
-		expect(mapped.shippingAddress.email).toBe("lan@example.com");
-		expect(() =>
-			toNhanhOrder(
-				{
-					externalRef: "TEST-example",
-					recipient: { ...recipient, email: "khong-phai-email" },
-					lines: [{ sourceVariantId: 2175, quantity: 1, unitPrice: 499000 }],
-				},
-				{ depotId: 7, sourceName: "Website" },
-			),
-		).toThrow();
-	});
-	it("puts the test-order notice first in the CRM note during the order trial", () => {
-		const mapped = toNhanhOrder(
-			{
-				externalRef: "TEST-example",
-				recipient,
-				lines: [{ sourceVariantId: 2175, quantity: 1, unitPrice: 499000 }],
-				note: "Giao giờ hành chính",
-			},
-			{
-				depotId: 7,
-				sourceName: "Website",
-				testOrderNote: "ĐƠN TEST TỪ WEBSITE",
-			},
-		);
-		expect(mapped.info.description.split("\n")).toEqual([
-			"ĐƠN TEST TỪ WEBSITE",
-			"Giao giờ hành chính",
-			"Phí giao hàng cần ELIMAZ xác nhận.",
-		]);
 	});
 	it("recovers the same order after a simulated lost source response and restart", async () => {
 		const dataDir = await mkdtemp(join(tmpdir(), "elimaz-unknown-"));

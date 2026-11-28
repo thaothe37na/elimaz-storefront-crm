@@ -5,32 +5,23 @@ import Database from "better-sqlite3";
 /**
  * Phones with at least one website order that reached the customer (owner 02/11/2026: "phải thành công mới ghi nhận").
  * A birthday gift goes only to these, so cancelled or never-collected COD orders made with many numbers earn nothing.
- * Nhanh mode reads the status Nhanh reported for the order (webhook or the 10-minute order list); a fixture order has
- * no Nhanh projection and keeps its own status. A deleted order never counts. An order placed through the CRM (Task
- * 212) counts when the CRM order feed (crm.sqlite in the same data folder) reports it delivered: a delivery date and a
- * status that is not returned or cancelled. Read-only: no file is created here.
+ * A fixture order (and one left from before the CRM, Task 222) counts by its own stored status. An order placed
+ * through the CRM (Task 212) counts when the CRM order feed (crm.sqlite in the same data folder) reports it delivered:
+ * a delivery date and a status that is not returned or cancelled. Read-only: no file is created here.
  */
 export function deliveredPhones(
 	phones: readonly string[],
 	dataDir: string,
-	nhanhDir: string = process.env.NHANH_DATA_DIR ?? dataDir,
 ): Set<string> {
 	const out = new Set<string>();
 	const commerce = join(resolve(dataDir), "commerce.sqlite");
 	if (!phones.length || !existsSync(commerce)) return out;
-	const nhanhFile = join(resolve(nhanhDir), "nhanh.sqlite");
 	const db = new Database(commerce, { readonly: true, fileMustExist: true });
-	const nhanh = existsSync(nhanhFile)
-		? new Database(nhanhFile, { readonly: true, fileMustExist: true })
-		: null;
 	const crmFile = join(resolve(dataDir), "crm.sqlite");
 	const crm = existsSync(crmFile)
 		? new Database(crmFile, { readonly: true, fileMustExist: true })
 		: null;
 	try {
-		const projection = nhanh?.prepare(
-			"SELECT value FROM nhanh_state WHERE key=?",
-		);
 		const hasCrmOrders = !!crm
 			?.prepare(
 				"SELECT 1 FROM sqlite_master WHERE type='table' AND name='crm_orders'",
@@ -70,19 +61,11 @@ export function deliveredPhones(
 						out.add(r.phone);
 					continue;
 				}
-				const raw = projection?.get(`order:${r.ref}`) as
-					| { value: string }
-					| undefined;
-				const p = raw
-					? (JSON.parse(raw.value) as { status?: string; deletedAt?: number })
-					: null;
-				const status = p ? (p.deletedAt ? "" : p.status) : r.status;
-				if (status === "Delivered") out.add(r.phone);
+				if (r.status === "Delivered") out.add(r.phone);
 			}
 		}
 	} finally {
 		db.close();
-		nhanh?.close();
 		crm?.close();
 	}
 	return out;

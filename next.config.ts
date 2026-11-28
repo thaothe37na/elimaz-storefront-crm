@@ -27,12 +27,12 @@ const config: NextConfig = {
 		// repeat visits are instant. Stock shown may be up to this old; checkout always re-checks on the server.
 		staleTimes: { dynamic: 30, static: 120 },
 	},
-	// Dev only: lets the Nhanh OAuth test run through an ngrok https tunnel (open.nhanh.vn rejects localhost).
+	// Dev only: lets an OAuth test run through an ngrok https tunnel (providers reject localhost callbacks).
 	allowedDevOrigins: ["*.ngrok-free.app"],
 	logging: { incomingRequests: { ignore: [/\/api\/auth\//, /\/tai-khoan\//, /\/api\/admin\//] } },
-	// Product photos in live mode come from Nhanh's CDN (images.avatar/others in product/list).
+	// Photos from before the CRM stay on the old POS CDN (nvncdn.com); the CRM's own file host is added below.
 	images: {
-		// Nhanh PNG originals reach 2.4 MB: serve resized WebP. Each size is encoded once and kept 30 days on the data
+		// PNG originals reach 2.4 MB: serve resized WebP. Each size is encoded once and kept 30 days on the data
 		// volume (.next/cache → /data/next-cache), so a redeploy does not re-encode the catalog.
 		formats: ["image/webp"],
 		deviceSizes,

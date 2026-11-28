@@ -1004,7 +1004,7 @@ body.shop {
 	}
 }
 
-/* Product title: two lines and "…" with a ▾ for the full Nhanh name (SHEIN pattern, owner 04/11). */
+/* Product title: two lines and "…" with a ▾ for the full CRM name (SHEIN pattern, owner 04/11). */
 .shop .ptitle {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
@@ -2873,7 +2873,7 @@ body:has(.search-scrim) .contact-actions {
 	object-position: center;
 	object-fit: cover;
 }
-/* A colour with no photo in Nhanh: the same small tab, filled with the named colour. */
+/* A colour with no photo in the CRM: the same small tab, filled with the named colour. */
 .shop .pc .sw-float .swb .cthumb.is-dot {
 	width: 20px;
 	height: 27px;
@@ -4166,7 +4166,7 @@ body:has(.search-scrim) .contact-actions {
 	font-size: 13px;
 }
 /*
- * Product information (owner 04/11 "mô tả giờ xấu thế, thiết kế lại cho đẹp"): Nhanh's description lines become a short
+ * Product information (owner 04/11 "mô tả giờ xấu thế, thiết kế lại cho đẹp"): the CRM's description lines become a short
  * list with small check marks in the interface font; the specifications sit in a soft beige card as label / value rows
  * divided by thin lines — two columns of rows on laptops, one on phones.
  */

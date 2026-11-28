@@ -3,7 +3,7 @@ import { lowerVi } from "../text";
 /**
  * Search suggestions from what the shop sells now (owner 29/10: the fixed five words missed most products and
  * categories): the names of this month's best sellers, then the category names, so the hint in the search box and the
- * suggestion chips follow Nhanh. Names with codes or digits ("251122 set bộ") and repeats are left out.
+ * suggestion chips follow the shop's data. Names with codes or digits ("251122 set bộ") and repeats are left out.
  */
 export function searchKeywords(
 	bestSellers: { name: string; categoryId?: string }[],

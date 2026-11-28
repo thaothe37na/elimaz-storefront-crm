@@ -2,12 +2,10 @@
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import { slugify as srcSlugify } from "../src/features/text";
-import { projectCatalog } from "../src/server/catalog/nhanh-projection";
 import { mapCrmCatalog } from "../src/server/crm/mapping";
-import { productCode as srcProductCode } from "../src/server/nhanh/naming";
-import { createNhanhStore } from "../src/server/nhanh/store";
 import {
 	crmProduct,
 	categoryId,
@@ -35,6 +33,57 @@ import {
 	summary,
 	writeMap,
 } from "./crm-id-map";
+
+/**
+ * Task 222: the website's own Nhanh store is gone, so the test writes nhanh.sqlite itself, with the tables and payload
+ * fields the old store wrote (crm/m5 c720a46, src/server/nhanh/store.ts) and readNhanhSnapshot reads.
+ */
+function writeNhanhCopy(
+	dir: string,
+	data: {
+		models?: { id: number; name: string; code: string }[];
+		variants?: {
+			id: number;
+			modelId: number;
+			code: string;
+			publication: "SELLABLE" | "HIDDEN";
+			color: string | null;
+			size: string | null;
+		}[];
+		categories?: NhanhCategory[];
+	},
+) {
+	const db = new Database(join(dir, "nhanh.sqlite"));
+	db.exec(`CREATE TABLE nhanh_models(id INTEGER PRIMARY KEY, payload TEXT NOT NULL CHECK(json_valid(payload)));
+CREATE TABLE nhanh_variants(id INTEGER PRIMARY KEY, model_id INTEGER NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)));
+CREATE TABLE nhanh_categories(id INTEGER PRIMARY KEY, name TEXT NOT NULL, parent_id INTEGER, payload TEXT NOT NULL DEFAULT '{}');`);
+	for (const m of data.models ?? [])
+		db.prepare("INSERT INTO nhanh_models VALUES(?,?)").run(
+			m.id,
+			JSON.stringify({ ...m, categoryId: 1, images: [] }),
+		);
+	for (const { modelId, ...v } of data.variants ?? [])
+		db.prepare("INSERT INTO nhanh_variants VALUES(?,?,?)").run(
+			v.id,
+			modelId,
+			JSON.stringify({ ...v, sourceVariantId: v.id, unitPrice: 100_000 }),
+		);
+	for (const c of data.categories ?? [])
+		db.prepare("INSERT INTO nhanh_categories VALUES(?,?,?,?)").run(
+			c.id,
+			c.name,
+			c.parentId,
+			"{}",
+		);
+	db.close();
+}
+
+/** What buildIdMap gave for these models on crm/m5 (c720a46), where the test proved it equal to the served slugs. */
+const PINNED_OLD_SLUGS = {
+	"101": "ea26-101-sm-dai-tay-101",
+	"102": "vay-cong-so-2-102",
+	"103": "ao-khoac-3-103",
+};
 
 // Three Nhanh models: EA26.101 and EA26.102 exist in the CRM; the third was typed wrong in Nhanh (EA26.99).
 const models: NhanhModel[] = [
@@ -77,7 +126,7 @@ afterEach(async () => {
 });
 
 describe("copies of the storefront's slug and code rules", () => {
-	it("give the same answers as src/features/text.ts and src/server/nhanh/naming.ts", () => {
+	it("slugify gives the same answers as src/features/text.ts; productCode keeps the old naming rule", () => {
 		for (const s of [
 			"Sơ mi cổ Đức",
 			"  ĐẦM   xòe ",
@@ -86,14 +135,15 @@ describe("copies of the storefront's slug and code rules", () => {
 			"",
 		])
 			expect(slugify(s)).toBe(srcSlugify(s));
-		for (const [name, code] of [
-			["EA26.150 SM DÀI TAY", ""],
-			["Sơ mi", "ea26 150"],
-			["EAB12345 Váy", null],
-			["Áo", "ABC-1"],
-			["Áo", ""],
+		// Task 222: src/server/nhanh/naming.ts is gone; these are the answers it gave on crm/m5 (c720a46).
+		for (const [name, code, want] of [
+			["EA26.150 SM DÀI TAY", "", "EA26.150"],
+			["Sơ mi", "ea26 150", "EA26.150"],
+			["EAB12345 Váy", null, "EAB12.345"],
+			["Áo", "ABC-1", "ABC-1"],
+			["Áo", "", undefined],
 		] as const)
-			expect(productCode(name, code)).toBe(srcProductCode(name, code));
+			expect(productCode(name, code)).toBe(want);
 	});
 	it("crmSlug is the slug the CRM mapping gives the product", () => {
 		const built = mapCrmCatalog(
@@ -202,41 +252,22 @@ describe("buildIdMap", () => {
 describe("reading the website's data and the CRM", () => {
 	it("reads models and SKUs from nhanh.sqlite and every page of webCatalogProducts", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "elimaz-idmap-"));
-		const store = createNhanhStore(dir);
-		const variant = (id: number, code: string, hidden = false) => ({
-			sourceVariantId: id,
-			sourceParentId: null,
-			code,
-			name: "x",
-			categoryId: 1,
-			color: "Đen",
-			size: "M",
-			unitPrice: 100_000,
-			available: 1,
-			publication: hidden ? ("HIDDEN" as const) : ("SELLABLE" as const),
-			weightGrams: null,
-			images: [],
-			sourceUpdatedAt: null,
-		});
-		store.upsertCatalog(
-			models.map((m) => ({ ...m, categoryId: 1, images: [] })),
-			skus.map((s) => ({
+		writeNhanhCopy(dir, {
+			models,
+			variants: skus.map((s) => ({
+				id: s.id,
 				modelId: s.modelId,
-				variant: variant(s.id, s.code, !s.shown),
+				code: s.code,
+				publication: s.shown ? "SELLABLE" : "HIDDEN",
+				color: "Đen",
+				size: "M",
 			})),
-			1,
-		);
+		});
 		const snapshot = readNhanhSnapshot(dir);
-		// nhanhSlugs are the slugs the website serves in Nhanh mode (the old URLs).
-		const served = projectCatalog(
-			store.readCatalog(),
-			{ brandNames: new Map(), sold: {} },
-			{ requireImages: false },
-		).products;
-		expect(served.length).toBeGreaterThan(0);
+		// nhanhSlugs are the slugs the website served in Nhanh mode (the old URLs). Task 222: the website's projection
+		// is gone; on crm/m5 (c720a46) this test checked them against it, and these are the values it served.
 		const oldSlugs = buildIdMap(snapshot, crm).nhanhSlugs;
-		for (const p of served)
-			expect(oldSlugs[String(p.sourceModelId)]).toBe(p.slug);
+		expect(oldSlugs).toEqual(PINNED_OLD_SLUGS);
 		expect(snapshot.models.map((m) => [m.id, m.code])).toEqual([
 			[101, "EA26.101"],
 			[102, "ea26 102"],
@@ -361,11 +392,7 @@ describe("matchCategories (Task 215b)", () => {
 describe("reading categories (Task 215b)", () => {
 	it("from nhanh.sqlite, the fake CRM taxonomy (key in the header only) and the website's CRM copy", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "elimaz-idmap-cat-"));
-		const store = createNhanhStore(dir);
-		store.upsertCatalog([], [], 1);
-		store.replaceCategories(
-			nhanhCats.map((c) => ({ ...c, order: 0, image: "", content: "", status: 1 })),
-		);
+		writeNhanhCopy(dir, { categories: nhanhCats });
 		const snapshot = readNhanhSnapshot(dir);
 		expect(snapshot.categories).toEqual(nhanhCats);
 

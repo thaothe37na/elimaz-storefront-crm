@@ -2,7 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createCommerce, toNhanhOrder } from "../src/server/commerce/service";
+import { createCommerce } from "../src/server/commerce/service";
 
 // Commerce ↔ promotions engine wiring (spec 22/Q03–Q05) using the staging fixture programs:
 // TEST-FLASH-1 sells test-skirt-navy-xl at 449.000đ now; ELIMAZTHU10 = 10%, max 50.000đ, from 300.000đ, not with sale items.
@@ -135,34 +135,5 @@ describe("promotions in quote and checkout", () => {
 				idempotencyKey: "promo-checkout-key-2",
 			}),
 		).rejects.toThrow(/REQUOTE_REQUIRED/);
-	});
-});
-
-describe("voucher mapping to Nhanh order/add", () => {
-	const base = {
-		externalRef: "ELIMAZ-test",
-		recipient,
-		lines: [{ sourceVariantId: 2175, quantity: 3, unitPrice: 100000 }],
-	};
-	const connection = { depotId: 228219, sourceName: "Website" };
-	it("sends the exact voucher total as one cash order discount and records the code, without collecting money", () => {
-		const o = toNhanhOrder(
-			{ ...base, orderDiscount: 100, couponCode: "ELIMAZTHU10" },
-			connection,
-		);
-		expect(o.payment).toEqual({
-			discountAmount: 100,
-			discountType: "cash",
-			couponCode: "ELIMAZTHU10",
-		});
-		expect(o.payment).not.toHaveProperty("depositAmount");
-		expect(o.payment).not.toHaveProperty("transferAmount");
-		expect(o.products).toEqual([
-			{ id: 2175, quantity: 3, price: 100000, priceVatMode: 1 },
-		]);
-		expect(toNhanhOrder(base, connection)).not.toHaveProperty("payment");
-		expect(() =>
-			toNhanhOrder({ ...base, orderDiscount: 300001 }, connection),
-		).toThrow(/INVALID_INPUT/);
 	});
 });

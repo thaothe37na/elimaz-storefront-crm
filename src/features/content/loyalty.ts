@@ -1,5 +1,5 @@
 /**
- * Membership programme content (spec 22/Q04). Tiers, earn rate and benefits live in the Nhanh CRM
+ * Membership programme content (spec 22/Q04). Tiers, earn rate and benefits live in the CRM
  * configuration; fill them here only after the company confirms. Empty = "đang hoàn thiện" layout.
  */
 export type LoyaltyTier = {

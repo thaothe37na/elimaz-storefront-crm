@@ -23,6 +23,7 @@ import { createCrmClient } from "./client";
 import { CRM_VARIANT_PREFIX } from "./mapping";
 import { createCrmSource, CrmSourceError, resetCrmRuntimes } from "./source";
 import { createCrmStore } from "./store";
+import { LEGACY_SOURCE } from "../../features/checkout/legacy-source";
 
 let crm: FakeCrm;
 let dir: string;
@@ -415,7 +416,8 @@ describe("createCrmSource: what checkout reads", () => {
 				weightGrams: 300,
 			},
 		);
-		expect(s.sourceVariant(`nhanh-${123}`)).toBeNull();
+		// A variant id from before the CRM (an old cart line) is not orderable.
+		expect(s.sourceVariant(`${LEGACY_SOURCE}-${123}`)).toBeNull();
 		expect(s.sourceVariant(CRM_VARIANT_PREFIX + "not-a-uuid")).toBeNull();
 	});
 
@@ -425,7 +427,7 @@ describe("createCrmSource: what checkout reads", () => {
 		const ids = [
 			CRM_VARIANT_PREFIX + variantId(1, 0),
 			CRM_VARIANT_PREFIX + variantId(1, 2),
-			"nhanh-5",
+			`${LEGACY_SOURCE}-5`,
 		];
 		const first = await s.liveAvailable(ids);
 		expect([...first]).toEqual([
@@ -492,18 +494,10 @@ describe("createCrmSource: what checkout reads", () => {
 		expect(s.article(p.id)).toBe("<p>Bài viết</p>");
 	});
 
-	it("Nhanh-shaped order and shipping calls are not used in crm mode; promotions give nothing yet (Task 213)", async () => {
+	it("carriers come from the CRM; promotions give nothing from the copy (Task 213, Task 222)", async () => {
 		const s = source();
-		await expect(s.createOrder({})).rejects.toMatchObject({
-			code: "CRM_NOT_READY",
-		});
-		await expect(
-			s.shippingChoices({
-				weightGrams: 1,
-				merchandiseTotal: 1,
-				recipient: { cityId: 1, wardId: 4, address: "x" },
-			}),
-		).rejects.toMatchObject({ code: "CRM_NOT_READY" });
+		// Task 222: the source has no order or shipping-choice calls any more (orders: crm/orders.ts, fees: crm.shipping).
+		expect("createOrder" in s || "shippingChoices" in s).toBe(false);
 		// Task 214: carriers come from the CRM (webShippingCarriers; none set in this fake → empty list).
 		expect(await s.carrierCatalog()).toEqual([]);
 		expect(await s.promotions.flashPrograms(clock)).toEqual([]);

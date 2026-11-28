@@ -68,7 +68,7 @@ export function ProductDetails({
 }: {
 	product: PublicProduct;
 	categoryName: string;
-	/** The category's Nhanh parent (Áo nữ for Sơ mi nữ), shown before it in the breadcrumb. */
+	/** The category's CRM parent (Áo nữ for Sơ mi nữ), shown before it in the breadcrumb. */
 	parentCategory?: { id: string; name: string };
 	initialColor?: string;
 	/** Same threshold the server quote applies; the add-to-cart toast shows what is still missing. */
@@ -281,7 +281,7 @@ export function ProductDetails({
 		colors.length > 0 &&
 		colorPhotos.every(Boolean) &&
 		new Set(colorPhotos.map((p) => p?.url)).size === colors.length;
-	// A colour with no price yet in Nhanh (0 ₫) is shown but not sold (owner 04/11), as the lab card reads it.
+	// A colour with no price yet in the CRM (0 ₫) is shown but not sold (owner 04/11), as the lab card reads it.
 	const unpriced = price !== undefined && price <= 0;
 	const disabled =
 		adding ||
@@ -361,7 +361,7 @@ export function ProductDetails({
 					</div>
 					<section className="pinfo product-panel">
 						<div>
-							{/* Brand from Nhanh "Thương hiệu" (owner 28/10: "lấy từ Nhanh"); none set = the shop's own label. */}
+							{/* Brand from the "Thương hiệu" attribute (owner 28/10); none set = the shop's own label. */}
 							<span className="eyebrow product-code">
 								{brandName(product)} · {categoryName}
 							</span>
@@ -467,7 +467,7 @@ export function ProductDetails({
 								</p>
 							</div>
 							{/* Owner 04/11: each colour is a small 3:4 photo of the piece in that colour with its name under it
-							    (a coloured dot when Nhanh has no photo for it); the chosen one has a dark frame. */}
+							    (a coloured dot when the CRM has no photo for it); the chosen one has a dark frame. */}
 							<div className="colors pcolors">
 								{colors.map((c, i) => (
 									<button
@@ -728,7 +728,7 @@ export function ProductDetails({
 								<summary>
 									Thông tin sản phẩm <Icon name="down" />
 								</summary>
-								{/* Owner 04/11: Nhanh's description lines read as a short list of points, not loose paragraphs. */}
+								{/* Owner 04/11: the CRM's description lines read as a short list of points, not loose paragraphs. */}
 								{product.description?.length ? (
 									<ul className="pdesc-list">
 										{product.description.map((line, i) => (
@@ -741,7 +741,7 @@ export function ProductDetails({
 										<dt>Thương hiệu</dt>
 										<dd>{brandName(product)}</dd>
 									</div>
-									{/* Nhanh "Xuất xứ"; only shown for products where staff have set it (owner 2026-10-27). */}
+									{/* CRM "Xuất xứ"; only shown for products where staff have set it (owner 2026-10-27). */}
 									{product.origin && (
 										<div>
 											<dt>Xuất xứ</dt>
@@ -758,7 +758,7 @@ export function ProductDetails({
 										<dt>Danh mục</dt>
 										<dd>{categoryName}</dd>
 									</div>
-									{/* Nhanh "Khối lượng" (owner 29/10) and "Kích thước" as the garment's measurements (owner 17/11). */}
+									{/* CRM "Khối lượng" (owner 29/10) and "Kích thước" as the garment's measurements (owner 17/11). */}
 									{product.weightGrams && (
 										<div>
 											<dt>Khối lượng</dt>
@@ -775,7 +775,7 @@ export function ProductDetails({
 											<dd>{measure}</dd>
 										</div>
 									)}
-									{/* Specifications from Nhanh attributes (Chất liệu, Kiểu cổ…), in Nhanh's order. */}
+									{/* Specifications from the CRM attributes (Chất liệu, Kiểu cổ…), in the CRM's order. */}
 									{specs.map((s) => (
 										<div key={s.key}>
 											<dt>{s.name}</dt>
@@ -793,7 +793,7 @@ export function ProductDetails({
 										<dd>{sizes.join(" / ") || "Đang cập nhật"}</dd>
 									</div>
 								</dl>
-								{/* Owner 04/11: shown only when Nhanh has material or care lines (no "đang cập nhật" filler). */}
+								{/* Owner 04/11: shown only when the CRM has material or care lines (no "đang cập nhật" filler). */}
 								{content?.material || content?.care?.length ? (
 									<details className="acc sub product-care-disclosure">
 										<summary>

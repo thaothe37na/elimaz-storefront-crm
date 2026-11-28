@@ -24,7 +24,7 @@ export async function register() {
 			message: errorMessage(err),
 		});
 	});
-	// Birthday gifts (owner 01/11/2026): daily Nhanh campaign + Zalo/email, see server/birthday/scheduler.ts.
+	// Birthday gifts (owner 01/11/2026): the daily gift run + Zalo/email, see server/birthday/scheduler.ts.
 	const { startBirthdayScheduler } = await import(
 		"./server/birthday/scheduler"
 	);

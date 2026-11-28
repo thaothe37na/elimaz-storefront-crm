@@ -5,7 +5,7 @@ import { z } from "zod";
 /**
  * Owner 11/11/2026 (mockup "Hãng giao hàng trên web", chốt): staff choose in the admin which carriers checkout
  * offers and which one is ticked first. Kept in the data folder as one small file; no file means every carrier the
- * CRM uses is offered, as before. Carrier ids are Nhanh's (2 Viettel Post, 26 Best Express, 29 SPX).
+ * CRM uses is offered, as before. Carrier ids are numbers (2 Viettel Post, 26 Best Express, 29 SPX).
  */
 export type CarrierSettings = {
 	revision: number;
@@ -105,7 +105,7 @@ export function crmCarrierSettings(
 
 /**
  * The options checkout offers: only enabled carriers, the preferred one marked. If none of the enabled carriers can
- * quote this parcel (staff stopped using it in Nhanh, or it does not serve the ward), the first quotable option stays
+ * quote this parcel (staff stopped using it, or it does not serve the ward), the first quotable option stays
  * so the shopper can still order; `fallback` tells the caller to warn staff.
  */
 export function applyCarrierSettings<T extends { carrierId: number }>(

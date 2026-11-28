@@ -234,14 +234,14 @@ describe("safeArticleHtml: the CRM builds and escapes the article; the website s
 	});
 });
 
-describe("mapCrmCatalog: measureCm (CRM Task 516) → the same «Số đo sản phẩm» row as Nhanh", () => {
+describe("mapCrmCatalog: measureCm (CRM Task 516) → the same «Số đo sản phẩm» row as before the CRM", () => {
 	const measured = (measureCm: unknown) =>
 		build([
 			crmProduct(1, { measureCm } as Partial<ReturnType<typeof crmProduct>>),
 		]).products[0];
 
 	it.each([
-		// The two fixture products the e2e product-measure spec reads (Nhanh source gives the same text).
+		// The two fixture products the e2e product-measure spec reads (the fixture gives the same text).
 		[{ length: 88, width: 20 }, "Dài 88 cm · Rộng 20 cm"],
 		[{ length: 30, width: 25, height: 3 }, "Dài 30 cm · Rộng 25 cm · Cao 3 cm"],
 		[{ height: 1000 }, "Cao 1.000 cm"],

@@ -21,6 +21,7 @@ import {
 	DEFAULT_CRM_TIMEOUT_MS,
 } from "./client";
 import { classifyFailure, retryAfterMs } from "./errors";
+import { LEGACY_SOURCE } from "../../features/checkout/legacy-source";
 
 // Everything the client returns or throws, and everything printed during the file, is checked for the key at the end.
 const seen: unknown[] = [];
@@ -604,22 +605,27 @@ describe("classification helpers", () => {
 
 describe("CRM settings (src/server/site/config.ts)", () => {
 	const KEY = `ek_${"abcdefghijkl"}_${"m".repeat(52)}`;
-	it("COMMERCE_SOURCE unset keeps the legacy COMMERCE_MODE path", () => {
+	it("COMMERCE_SOURCE unset → fixture; the removed COMMERCE_MODE and the old source name are not honoured (Task 222)", () => {
 		expect(crmSettings({})).toEqual({
 			commerceSource: "fixture",
 			flashSaleEnabled: false,
 			crm: undefined,
 			problems: [],
 		});
-		expect(crmSettings({ COMMERCE_MODE: "nhanh" }).commerceSource).toBe(
-			"nhanh",
-		);
-		expect(
-			crmSettings({ COMMERCE_MODE: "nhanh", COMMERCE_SOURCE: "bogus" }),
-		).toMatchObject({
-			commerceSource: "nhanh",
-			problems: ["COMMERCE_SOURCE is not nhanh, crm or fixture"],
+		expect(crmSettings({ COMMERCE_MODE: LEGACY_SOURCE })).toEqual({
+			commerceSource: "fixture",
+			flashSaleEnabled: false,
+			crm: undefined,
+			problems: [],
 		});
+		for (const raw of [LEGACY_SOURCE, "bogus"])
+			expect(
+				crmSettings({ COMMERCE_MODE: LEGACY_SOURCE, COMMERCE_SOURCE: raw }),
+			).toMatchObject({
+				commerceSource: "fixture",
+				crm: undefined,
+				problems: ["COMMERCE_SOURCE is not crm or fixture"],
+			});
 	});
 	it("crm with a valid URL and key", () => {
 		expect(
@@ -673,7 +679,7 @@ describe("CRM settings (src/server/site/config.ts)", () => {
 				.flashSaleEnabled,
 		).toBe(false);
 		expect(
-			crmSettings({ COMMERCE_SOURCE: "nhanh", FLASH_SALE_ENABLED: "true" })
+			crmSettings({ COMMERCE_SOURCE: "fixture", FLASH_SALE_ENABLED: "true" })
 				.flashSaleEnabled,
 		).toBe(false);
 	});

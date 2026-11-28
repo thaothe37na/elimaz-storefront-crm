@@ -8,8 +8,8 @@ import { type CrmFeedbackBody, sendFeedback } from "../crm/feedback";
 
 /**
  * Customer feedback ("Góp ý cho ELIMAZ", owner 05/11): a public form on /gop-y stores here; staff read it in the
- * admin ("Góp ý khách hàng"), add an internal note and move it Mới → Đã xem → Đã phản hồi. Own SQLite file, nothing
- * goes to Nhanh. Only topic and text are required; name, contact and order code are optional.
+ * admin ("Góp ý khách hàng"), add an internal note and move it Mới → Đã xem → Đã phản hồi. Own SQLite file
+ * (crm mode: sent to the CRM, below). Only topic and text are required; name, contact and order code are optional.
  *
  * COMMERCE_SOURCE=crm (Task 465): the feedback goes to the CRM (webSubmitFeedback) instead. Each one waits in
  * `crm_outbox` under its own Idempotency-Key until the CRM has it (CRM down or answer lost → sent again later with the

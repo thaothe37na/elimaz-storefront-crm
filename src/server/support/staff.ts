@@ -7,7 +7,7 @@ import type { ServiceRequest } from "../../features/support/contracts";
 import { CommerceError } from "../commerce/service";
 
 // Staff workflow for service requests (Task 7 / spec 07 S09): the website records decisions and replies;
-// the actual cancellation, exchange order or refund is done by staff in Nhanh.
+// the actual cancellation, exchange order or refund is done by staff in the CRM.
 type State = ServiceRequest["state"];
 const next: Record<State, State[]> = {
 	RECEIVED: ["IN_REVIEW", "NEEDS_INFO", "CONFIRMED", "RESOLVED", "REJECTED"],

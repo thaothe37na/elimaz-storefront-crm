@@ -48,7 +48,7 @@ export function TabBar({
 	categories: Category[];
 	/** Lists the site fills by itself that have models now (Sản phẩm mới, Dành cho bạn, Siêu ưu đãi). */
 	collections?: CollectionLink[];
-	/** Categories created in Nhanh with nothing on sale yet ("Sắp ra mắt"). */
+	/** Categories created in the CRM with nothing on sale yet ("Sắp ra mắt"). */
 	upcoming?: Category[];
 	categoryImages?: Record<string, { url: string; alt: string }>;
 	offers?: boolean;

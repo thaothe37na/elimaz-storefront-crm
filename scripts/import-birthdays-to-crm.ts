@@ -2,7 +2,7 @@
 // 491): an old "Hủy nhận quà sinh nhật" link then still works at the CRM, and a customer who stopped stays stopped.
 // One step of the opening night (Task 213b), with the owner's OK at that moment: dry run by default (reads and checks
 // everything, sends nothing); --apply sends 500 profiles per call. Reads birthday.sqlite (and, for "already had a
-// delivered web order", commerce.sqlite, crm.sqlite and nhanh.sqlite through src/server/birthday/delivered.ts) from a
+// delivered web order", commerce.sqlite, crm.sqlite and nhanh.sqlite through scripts/legacy-delivered.ts) from a
 // private copy, never the live files, never Nhanh. Prints counts and item positions only: no phone, name, email or
 // stop code. CRM_SERVICE_KEY is read from the environment and never printed.
 //
@@ -283,8 +283,8 @@ export async function readBirthdays(dataDir: string, nhanhDir: string) {
 		new URL("./export-admin-data-for-crm.ts", import.meta.url).href
 	)) as typeof import("./export-admin-data-for-crm");
 	const { deliveredPhones } = (await import(
-		new URL("../src/server/birthday/delivered.ts", import.meta.url).href
-	)) as typeof import("../src/server/birthday/delivered");
+		new URL("./legacy-delivered.ts", import.meta.url).href
+	)) as typeof import("./legacy-delivered");
 	if (!existsSync(join(dataDir, "birthday.sqlite"))) throw new Error(`no birthday.sqlite in ${dataDir}`);
 	const work = mkdtempSync(join(tmpdir(), "birthday-import-"));
 	try {

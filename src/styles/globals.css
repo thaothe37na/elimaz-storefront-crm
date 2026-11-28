@@ -286,8 +286,8 @@ textarea:focus-visible {
 /* Product and discovery */
 /* One product grid for every list (home, catalog, search, collections, wishlist, related), SHEIN-style (owner 28/10):
    2 columns on phones, 3 on small tablets, 4 on tablets/small laptops, 5 from 1200px; 3:4 photos. */
-/* Nhanh photos are 2:3; the 3:4 crop takes a little more from the top, which also hides the product code Nhanh
-   prints in that corner. */
+/* Shop photos are 2:3; the 3:4 crop takes a little more from the top, which also hides the product code printed
+   in that corner. */
 /* Phones: names take two lines at most and always reserve two, so codes and prices line up across a row. */
 /* Wider screens: one line, the rest behind an ellipsis (the full name is on the product page). */
 .color-pink {
@@ -311,7 +311,7 @@ textarea:focus-visible {
 /* Phones: one scrollable row instead of wrapping chips onto a second line. */
 /* Hover shows the photo in the main view (ProductGallery peek); mark which thumbnail is being shown. */
 /* Inside the layout grid (24px gap) on phones: same 36px as before the desktop change. */
-/* Shop-entered description from Nhanh (plain text paragraphs) above the facts table, as in the design. */
+/* Shop-entered description from the CRM (plain text paragraphs) above the facts table, as in the design. */
 /* Policy bottom sheet / drawer (ShippingInfo, ReturnInfo). */
 .dialog-actions {
 	position: sticky;
@@ -509,8 +509,8 @@ main:focus {
 	}
 }
 /* Checkout: approved compact layout, shared ELIMAZ type and controls. */
-/* Address8: trigger (nhanh-select-trigger / u-address-button) */
-/* Desktop ≥1000px: anchored searchable dropdown (nhanh-select-panel). */
+/* Address8: trigger (u-address-button) */
+/* Desktop ≥1000px: anchored searchable dropdown. */
 @keyframes popover-enter {
 	from {
 		opacity: 0;
@@ -626,7 +626,7 @@ input[type="search"]::-webkit-search-results-button {
 	gap: 22px;
 }
 /* Navigation composition from the approved Menu screen. */
-/* Phone category menu (approved 29/10): one row per top-level category with a round photo, its Nhanh
+/* Phone category menu (approved 29/10): one row per top-level category with a round photo, its CRM
    sub-categories as chips under it. */
 .collection-entry {
 	display: grid;
@@ -744,7 +744,7 @@ input[type="search"]::-webkit-search-results-button {
 /* Form fields (design.css .form-field). */
 /* Hints are one size everywhere (owner 2026-10-24): 13px like the labels' scale, even on phones where typed text is
    16px so iOS does not zoom the page on focus. The address pickers use the same size and colour for "Chọn …". */
-/* Checkout "Thông tin đặt hàng" — nhanh-checkout.css checkout-compact composition. */
+/* Checkout "Thông tin đặt hàng" — checkout-compact composition. */
 .dock-total {
 	display: flex;
 	flex-direction: column;
@@ -2907,8 +2907,8 @@ input[type="search"]::-webkit-search-results-button {
 /* Desktop menu (owner 29/10, after SHEIN): pointing at a category opens a panel under the black band with its
    sub-categories and four newest models; entries that do not fit the row go under "Thêm". */
 /* Phone menu: the three lists as one row of buttons above the categories; a parent opens its sub-categories in place. */
-/* Filter sheet: a sub-category chip (Sơ mi nữ under Áo nữ) is lighter, so the Nhanh tree reads at a glance. */
-/* A sub-category Nhanh has with nothing on sale yet ("Sắp ra mắt"): shown under its parent, not a link. */
+/* Filter sheet: a sub-category chip (Sơ mi nữ under Áo nữ) is lighter, so the CRM tree reads at a glance. */
+/* A sub-category the CRM has with nothing on sale yet ("Sắp ra mắt"): shown under its parent, not a link. */
 .is-soon {
 	display: inline-flex;
 	align-items: baseline;

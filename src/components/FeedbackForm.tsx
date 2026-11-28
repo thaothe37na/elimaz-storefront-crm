@@ -21,7 +21,7 @@ const MOODS = [
 
 /**
  * "Góp ý cho ELIMAZ" (owner 05/11, mockup approved 04/11 without photos): topic and text are required; the mood,
- * name, contact and order code are optional. It goes to the admin ("Góp ý khách hàng"), never to Nhanh. A hidden
+ * name, contact and order code are optional. It goes to the admin ("Góp ý khách hàng"; crm mode: the CRM). A hidden
  * field catches bots; the server also checks the human token and allows 5 a hour per client.
  */
 export function FeedbackForm({

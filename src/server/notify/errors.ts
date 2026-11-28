@@ -1,7 +1,7 @@
 import { notifyStaff } from "./telegram";
 
 // Code errors → the ELIMAZ Telegram chat (owner 31/10: every code error is reported). Throttled so one broken page
-// or a Nhanh outage sends a few messages, not thousands: each kind (source + code + route) at most once per 10
+// or a CRM outage sends a few messages, not thousands: each kind (source + code + route) at most once per 10
 // minutes, at most 20 messages an hour in total, and the next message says how many were held back. No personal
 // data leaves: paths lose their query string, and long digit runs (phones, order ids) and e-mails are masked.
 

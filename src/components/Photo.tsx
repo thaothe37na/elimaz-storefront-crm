@@ -2,7 +2,7 @@
 import NextImage, { type ImageProps } from "next/image";
 import { useState } from "react";
 
-// next/image with one fallback: a photo that fails to load (deleted in Nhanh, CDN hiccup) shows the ELIMAZ
+// next/image with one fallback: a photo that fails to load (deleted in the CRM, CDN hiccup) shows the ELIMAZ
 // placeholder in the same box instead of a broken-image icon. Used everywhere a product photo is shown.
 // Photos fade in once loaded (lab "Thanh lịch tối giản": .shop img starts transparent, .in shows it); a photo the
 // browser already has (cached, or loaded before the page woke up) shows at once. The first screen's main photos

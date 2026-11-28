@@ -4,11 +4,7 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { deliveredPhones } from "../src/server/birthday/delivered";
-import {
-	fixtureIssuer,
-	type Issuer,
-	nhanhIssuer,
-} from "../src/server/birthday/issuer";
+import { fixtureIssuer, type Issuer } from "../src/server/birthday/issuer";
 import { runBirthdayGifts } from "../src/server/birthday/job";
 import {
 	DEFAULT_GIFT_SETTINGS,
@@ -30,11 +26,6 @@ import {
 	birthdays,
 } from "../src/server/birthday/service";
 import { openBirthdays } from "../src/server/birthday/store";
-import { ALLOWED_PATHS, createNhanhClient } from "../src/server/nhanh/client";
-import {
-	readNhanhSettings,
-	writeStoredToken,
-} from "../src/server/nhanh/config";
 
 const s = DEFAULT_GIFT_SETTINGS;
 const at = (y: number, m: number, d: number, h = 10) =>
@@ -194,15 +185,12 @@ function fakeIssuer() {
 		async markGiven(code) {
 			calls.push(`given ${code}`);
 		},
-		async markUsed(code) {
-			calls.push(`used ${code}`);
-		},
 	};
 	return { issuer, calls };
 }
 
 describe("birthday gift run", () => {
-	it("makes one campaign per day, gives each due birthday one code, sends it and marks website use in Nhanh", async () => {
+	it("makes one campaign per day, gives each due birthday one code and sends it", async () => {
 		const store = openBirthdays(await tmp());
 		const saved = at(2026, 1, 1);
 		const save = (
@@ -271,10 +259,12 @@ describe("birthday gift run", () => {
 		});
 		expect(calls.filter((c) => c.startsWith("campaign"))).toHaveLength(1);
 
+		// Task 222: a code used on the website is no longer reported anywhere by the run (the old POS is gone).
 		store.markUsed(g1?.code as string, "ELZ-9", at(2026, 3, 6));
 		await run();
-		expect(calls).toContain(`used ${g1?.code}`);
-		expect(store.gift("0900000001", 2026)?.nhanh_used).not.toBeNull();
+		expect(
+			calls.filter((c) => !c.startsWith("campaign") && !c.startsWith("given")),
+		).toEqual([]);
 	});
 	it("gives nothing while switched off, and nothing to a phone that stopped the gifts", async () => {
 		const store = openBirthdays(await tmp());
@@ -376,57 +366,40 @@ describe("staff list", () => {
 });
 
 describe("only customers who received an order", () => {
-	it("counts a website order Nhanh reports delivered, never a cancelled or deleted one", async () => {
+	it("counts a website order by its own stored status; a leftover old POS copy is not read (Task 222)", async () => {
 		const dir = await tmp();
 		const commerce = new Database(join(dir, "commerce.sqlite"));
 		commerce.exec(
 			"CREATE TABLE orders(id TEXT PRIMARY KEY, owner TEXT NOT NULL, payload TEXT NOT NULL)",
 		);
 		const order = (ref: string, mobile: string, status: string) =>
-			commerce
-				.prepare("INSERT INTO orders VALUES(?,?,?)")
-				.run(
-					ref,
-					"o",
-					JSON.stringify({
-						order: { publicRef: ref, status, recipient: { mobile } },
-					}),
-				);
-		order("ELIMAZ-a", "0900000001", "AwaitingConfirmation"); // Nhanh: delivered
-		order("ELIMAZ-b", "0900000002", "Delivered"); // fixture order, no Nhanh projection
-		order("ELIMAZ-c", "0900000003", "AwaitingConfirmation"); // Nhanh: cancelled
-		order("ELIMAZ-d", "0900000004", "AwaitingConfirmation"); // Nhanh: delivered, then deleted
-		order("ELIMAZ-e1", "0900000005", "AwaitingConfirmation"); // cancelled, then a second order delivered
-		order("ELIMAZ-e2", "0900000005", "AwaitingConfirmation");
+			commerce.prepare("INSERT INTO orders VALUES(?,?,?)").run(
+				ref,
+				"o",
+				JSON.stringify({
+					order: { publicRef: ref, status, recipient: { mobile } },
+				}),
+			);
+		order("ELIMAZ-a", "0900000001", "AwaitingConfirmation");
+		order("ELIMAZ-b", "0900000002", "Delivered");
+		order("ELIMAZ-c", "0900000003", "Cancelled");
 		commerce.close();
-		const nhanh = new Database(join(dir, "nhanh.sqlite"));
-		nhanh.exec(
+		// What the old POS reported for ELIMAZ-a: no longer read by the website (scripts/legacy-delivered.ts still does).
+		const old = new Database(join(dir, "nhanh.sqlite"));
+		old.exec(
 			"CREATE TABLE nhanh_state(key TEXT PRIMARY KEY, value TEXT NOT NULL)",
 		);
-		const projection = (ref: string, p: object) =>
-			nhanh
-				.prepare("INSERT INTO nhanh_state VALUES(?,?)")
-				.run(`order:${ref}`, JSON.stringify(p));
-		projection("ELIMAZ-a", { status: "Delivered" });
-		projection("ELIMAZ-c", { status: "Cancelled" });
-		projection("ELIMAZ-d", { status: "Delivered", deletedAt: 1 });
-		projection("ELIMAZ-e1", { status: "Cancelled" });
-		projection("ELIMAZ-e2", { status: "Delivered" });
-		nhanh.close();
-		const phones = [
-			"0900000001",
-			"0900000002",
-			"0900000003",
-			"0900000004",
-			"0900000005",
-			"0900000006",
-		];
-		expect([...deliveredPhones(phones, dir, dir)].sort()).toEqual([
-			"0900000001",
-			"0900000002",
-			"0900000005",
-		]);
-		expect(deliveredPhones(phones, await tmp()).size, "no orders yet").toBe(0);
+		old
+			.prepare("INSERT INTO nhanh_state VALUES(?,?)")
+			.run("order:ELIMAZ-a", JSON.stringify({ status: "Delivered" }));
+		old.close();
+		expect([
+			...deliveredPhones(["0900000001", "0900000002", "0900000003"], dir),
+		]).toEqual(["0900000002"]);
+		expect(
+			deliveredPhones(["0900000002"], await tmp()).size,
+			"no orders yet",
+		).toBe(0);
 	});
 
 	it("gives the gift only once an order arrived, and staff see who is waiting for one", async () => {
@@ -589,102 +562,7 @@ describe("staff tabs (paged)", () => {
 	});
 });
 
-describe("Nhanh gift campaign", () => {
-	it("is allowed to write only these two coupon paths, never in read-only mode", async () => {
-		expect(ALLOWED_PATHS).toContain("promotion/batchadd");
-		expect(ALLOWED_PATHS).toContain("promotion/couponupdate");
-		const calls: string[] = [];
-		const api = createNhanhClient({
-			appId: 1,
-			businessId: 2,
-			accessToken: "t".repeat(64),
-			readOnly: true,
-			fetch: async (url) => {
-				calls.push(url);
-				return new Response("{}");
-			},
-		});
-		await expect(
-			api.call("promotion/couponupdate", { act: "used", code: "X" }),
-		).rejects.toThrow(/NHANH_READ_ONLY/);
-		expect(calls).toHaveLength(0);
-	});
-	it("finds the campaign by name before creating it, then reads its codes", async () => {
-		const dir = await tmp();
-		const read = readNhanhSettings({
-			NHANH_APP_ID: "78607",
-			NHANH_BUSINESS_ID: "220244",
-			NHANH_SECRET_KEY: "secret-key",
-			NHANH_DEPOT_ID: "228219",
-			NHANH_SHIP_CONNECTION: "2",
-			NHANH_DATA_DIR: dir,
-		});
-		if (!read.ok) throw new Error("settings");
-		writeStoredToken(dir, {
-			accessToken: "a".repeat(64),
-			expiredAt: Math.floor(Date.now() / 1000) + 86400,
-			businessId: 220244,
-			depotIds: [],
-			permissions: [],
-		});
-		const bodies: { path: string; body: Record<string, unknown> }[] = [];
-		let created = false;
-		const fetchImpl = (async (url: string, init: RequestInit) => {
-			const path = new URL(url).pathname.replace("/v3.0/", "");
-			const body = JSON.parse(String(init.body));
-			bodies.push({ path, body });
-			const reply = (data: unknown) =>
-				new Response(JSON.stringify({ code: 1, data }));
-			if (path === "promotion/batch")
-				return reply(created ? [{ id: 77, name: body.filters.name }] : []);
-			if (path === "promotion/batchadd") {
-				created = true;
-				return reply({ id: 77 });
-			}
-			if (path === "promotion/couponcode")
-				return reply([
-					{ code: "snab12", status: 1 },
-					{ code: "SNCD34", status: 1 },
-				]);
-			return reply({});
-		}) as typeof fetch;
-		const issuer = nhanhIssuer(read.settings, fetchImpl);
-		const req = {
-			name: "Quà sinh nhật web 5/3/2026 – hạn 18/3/2026",
-			count: 2,
-			amount: 50000,
-			minOrder: 0,
-			startDate: "2026-03-05",
-			endDate: "2026-03-19",
-		};
-		expect(await issuer.campaign(req)).toEqual({
-			id: "77",
-			codes: ["SNAB12", "SNCD34"],
-		});
-		const add = bodies.find((b) => b.path === "promotion/batchadd")?.body;
-		expect(add).toEqual({
-			name: req.name,
-			status: 1,
-			startDate: "2026-03-05",
-			endDate: "2026-03-19",
-			codeLength: 6,
-			prefix: "SN",
-			numberOfCodes: 2,
-			canUsedTimes: 1,
-			valueType: 1,
-			value: 50000,
-			description: "Quà sinh nhật khách mua trên website (web tự tạo)",
-		});
-		await issuer.campaign(req);
-		expect(bodies.filter((b) => b.path === "promotion/batchadd")).toHaveLength(
-			1,
-		);
-		await issuer.markGiven("SNAB12");
-		expect(bodies.at(-1)).toEqual({
-			path: "promotion/couponupdate",
-			body: { act: "giveaway", code: "SNAB12" },
-		});
-	});
+describe("fixture gift codes", () => {
 	it("fixture codes are kept for the local voucher source", async () => {
 		const store = openBirthdays(await tmp());
 		const made = await fixtureIssuer(store).campaign({

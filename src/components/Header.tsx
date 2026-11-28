@@ -52,7 +52,7 @@ const catHref = (id: string) =>
 	"/san-pham?categoryId=" + encodeURIComponent(id);
 /**
  * Laptop menu row (lab "Thanh lịch tối giản"): the lists the site fills by itself (only those with models), then
- * Nhanh's top-level categories, then "Ưu đãi" in red. Pointing at a category opens its panel under the header (all
+ * the shop's top-level categories, then "Ưu đãi" in red. Pointing at a category opens its panel under the header (all
  * categories · its sub-categories · its four newest models); a click on the name opens the category, the chevron (or
  * Enter/Space on it) opens the panel without a mouse. When the entries outgrow the row, the last ones move into
  * "Thêm", so the row never scrolls and nothing is hidden.
@@ -405,11 +405,11 @@ export function Header({
 	announcements = [],
 }: {
 	categories: Category[];
-	/** A photo per category (Nhanh image, else its newest photographed model), for the search panel. */
+	/** A photo per category (the category's image, else its newest photographed model), for the search panel. */
 	categoryImages?: Record<string, { url: string; alt: string }>;
 	/** Search hints from what sells now (features/catalog/search-keywords.ts). */
 	keywords?: string[];
-	/** Categories created in Nhanh with nothing on sale yet. */
+	/** Categories created with nothing on sale yet. */
 	upcoming?: Category[];
 	/** Newest models per top-level category, for the desktop menu panel. */
 	previews?: Record<string, MenuProduct[]>;

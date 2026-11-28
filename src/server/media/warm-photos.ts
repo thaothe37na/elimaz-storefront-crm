@@ -2,7 +2,7 @@ import { photoWidths } from "./photo-sizes";
 
 /**
  * Resizes catalog photos in the background, once per photo and width, so the first shopper to open a new product
- * does not wait ~1s per photo while the server shrinks Nhanh's PNG originals (up to 2.4 MB). Owner 28/10.
+ * does not wait ~1s per photo while the server shrinks the PNG originals (up to 2.4 MB). Owner 28/10.
  * Resized photos stay on the data volume (.next/cache → /data/next-cache), so after a restart the pass mostly
  * finds cache hits. One request at a time keeps the shared VPS responsive. A failed photo is retried after the
  * next restart, not on every catalog rebuild.

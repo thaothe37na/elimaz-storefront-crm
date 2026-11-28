@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { modelNote } from "../src/features/content/products";
 import { siteConfig } from "../src/server/site/config";
+import { LEGACY_SOURCE } from "../src/features/checkout/legacy-source";
 
 describe("site config (footer, legal, freeship)", () => {
 	it("shows nothing invented when the company has not provided values", () => {
@@ -33,7 +34,7 @@ describe("site config (footer, legal, freeship)", () => {
 			SITE_EMAIL: "not-an-email",
 			SITE_FACEBOOK_URL: "https://facebook.com/elimaz.test",
 			SITE_INSTAGRAM_URL: "http://insecure.example",
-			NHANH_FREE_SHIP_THRESHOLD: "500000",
+			SITE_FREE_SHIP_THRESHOLD: "500000",
 		});
 		expect(site.business.name).toBe("Công ty thử");
 		expect(site.business.email).toBeUndefined();
@@ -43,13 +44,18 @@ describe("site config (footer, legal, freeship)", () => {
 		]);
 		expect(site.freeShipThreshold).toBe(500000);
 	});
-	it("prefers the explicit site threshold and reads live stage", () => {
+	it("reads the threshold from SITE_FREE_SHIP_THRESHOLD only (Task 222: the old POS variable is gone) and the live stage", () => {
 		const site = siteConfig({
 			SITE_FREE_SHIP_THRESHOLD: "600000",
-			NHANH_FREE_SHIP_THRESHOLD: "500000",
+			[`${LEGACY_SOURCE.toUpperCase()}_FREE_SHIP_THRESHOLD`]: "500000",
 			DEPLOYMENT_STAGE: "live",
 		});
 		expect(site.freeShipThreshold).toBe(600000);
+		expect(
+			siteConfig({
+				[`${LEGACY_SOURCE.toUpperCase()}_FREE_SHIP_THRESHOLD`]: "500000",
+			}).freeShipThreshold,
+		).toBeUndefined();
 		expect(site.staging).toBe(false);
 	});
 	it("formats the model note only from given measurements", () => {

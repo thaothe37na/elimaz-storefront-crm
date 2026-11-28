@@ -1,5 +1,5 @@
 // The commerce service with COMMERCE_SOURCE=crm (Task 211, M5-28): the catalogue comes from the local CRM copy,
-// nothing calls Nhanh; orders go through the CRM (Task 212, orders.test.ts). [WB02], [WB09], [WB14]
+// orders go through the CRM (Task 212, orders.test.ts). [WB02], [WB09], [WB14]
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Database from "better-sqlite3";
@@ -22,19 +22,19 @@ import { CRM_VARIANT_PREFIX } from "./mapping";
 import { commerceMode } from "./settings";
 import { resetCrmRuntimes } from "./source";
 import { createCrmStore } from "./store";
+import { LEGACY_SOURCE } from "../../features/checkout/legacy-source";
 
 describe("commerceMode: which source createCommerce opens", () => {
 	it.each([
 		[{}, "fixture"],
-		[{ COMMERCE_MODE: "nhanh" }, "nhanh"],
-		[{ COMMERCE_MODE: "fixture" }, "fixture"],
-		// Unset or unknown COMMERCE_SOURCE: COMMERCE_MODE exactly as before (an odd value still fails validation).
-		[{ COMMERCE_MODE: "weird" }, "weird"],
-		[{ COMMERCE_SOURCE: "bogus", COMMERCE_MODE: "nhanh" }, "nhanh"],
-		[{ COMMERCE_SOURCE: "crm", COMMERCE_MODE: "nhanh" }, "crm"],
-		// Only crm overrides: other modules (admin, promotions, health) still read COMMERCE_MODE.
-		[{ COMMERCE_SOURCE: "nhanh" }, "fixture"],
-		[{ COMMERCE_SOURCE: "fixture", COMMERCE_MODE: "nhanh" }, "nhanh"],
+		// Task 222: COMMERCE_SOURCE only, "crm" or "fixture". The removed COMMERCE_MODE and the old source name read as
+		// fixture, which createCommerce refuses on live or a public origin (FIXTURE_NOT_ALLOWED, test below).
+		[{ COMMERCE_MODE: LEGACY_SOURCE }, "fixture"],
+		[{ COMMERCE_MODE: "crm" }, "fixture"],
+		[{ COMMERCE_SOURCE: "bogus", COMMERCE_MODE: LEGACY_SOURCE }, "fixture"],
+		[{ COMMERCE_SOURCE: "crm", COMMERCE_MODE: LEGACY_SOURCE }, "crm"],
+		[{ COMMERCE_SOURCE: LEGACY_SOURCE }, "fixture"],
+		[{ COMMERCE_SOURCE: "fixture", COMMERCE_MODE: LEGACY_SOURCE }, "fixture"],
 		[{ COMMERCE_SOURCE: " CRM " }, "crm"],
 	])("%j → %s", (env, mode) => {
 		expect(commerceMode(env)).toBe(mode);
@@ -142,7 +142,7 @@ describe("createCommerce in crm mode", () => {
 		}
 	});
 
-	it("a Nhanh order left PROCESSING in the same data folder is not resent, marked or alerted in crm mode", async () => {
+	it("an order left PROCESSING by the old POS in the same data folder is not resent, marked or alerted in crm mode", async () => {
 		await synced();
 		const sentAt = Date.now() - 30 * 60_000;
 		const row = {
@@ -150,7 +150,11 @@ describe("createCommerce in crm mode", () => {
 			fingerprint: "f",
 			sourceOrderRef: "ELIMAZ-old",
 			result: { status: "PROCESSING" },
-			nhanh: { appOrderId: "ELIMAZ-old", createdAt: sentAt, payload: { x: 1 } },
+			[LEGACY_SOURCE]: {
+				appOrderId: "ELIMAZ-old",
+				createdAt: sentAt,
+				payload: { x: 1 },
+			},
 		};
 		const db = new Database(join(dir, "commerce.sqlite"));
 		db.exec(

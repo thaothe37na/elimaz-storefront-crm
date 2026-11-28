@@ -21,7 +21,7 @@ Chạy trong thư mục này. Server bind `127.0.0.1:4175`. Dùng Node bản đ�
 | GET `/commerce/v1/categories` | Bốn danh mục fixture |
 | GET `/commerce/v1/catalog?q=&categoryId=&size=&cursor=` | Model/variant, ảnh theo màu, giá/tồn thử, phân trang |
 | GET `/commerce/v1/products/:slug` | Chi tiết sản phẩm/biến thể/gallery |
-| GET `/commerce/v1/inventory/:variantId` | Tồn thử một SKU, không phải nguồn đang cập nhật Nhanh |
+| GET `/commerce/v1/inventory/:variantId` | Tồn thử một SKU, không phải nguồn đang cập nhật |
 | GET `/commerce/v1/addresses?parentId=` | Tỉnh/phường thử; không phải mã địa giới thật |
 | POST `/commerce/v1/shipping-options` | Lựa chọn dịch vụ thử gắn với giỏ/địa chỉ/phiên, không lộ tài khoản hãng |
 | POST `/commerce/v1/quotes` | Giá server và dịch vụ được chọn, hạn hiệu lực |
@@ -46,17 +46,15 @@ Body trên gọi `POST /shipping-options`; chọn `options[].ref`, rồi gọi `
 
 Bộ kiểm thử service/HTTP handler gồm parse input, giá server, sai SKU/tồn/địa chỉ, scope phiên, duplicate và cùng key khác payload, restart, expiration và giả lập lost response→recovery. Đây chưa là bộ ca SW/RX đầy đủ.
 
-## Tương thích Nhanh và giới hạn
+## Nguồn dữ liệu và giới hạn
 
-`normalizeNhanhProduct` whitelist SKU/giá/ảnh/đúng kho, không trả giá vốn; thiếu kho hoặc VAT mode chưa hỗ trợ phải dừng. `toNhanhOrder` map SKU con, appOrderId, depot/status/địa chỉ theo tài liệu v3, không gửi payment hoặc carrier.autoSend. Hai hàm thuần có test, không thực hiện HTTP request.
-
-**Live transport chưa triển khai/kiểm chứng.** COMMERCE_MODE=nhanh trả CRM_UNAVAILABLE, không fallback fake. Không có secret/token Nhanh hoặc outgoing request trong app này. Bật Open API chưa tự mở live checkout. Chặng B sẽ hoàn thiện transport/import mapping/địa chỉ/VAT/fee/auth/webhook/stock freshness và nghiệm thu có kiểm soát rồi mới bật.
+Task 222 (M5-39): adapter Nhanh đã gỡ khỏi website. `COMMERCE_SOURCE` chỉ nhận `crm` (API `/api/v1/web/*` của CRM bằng khóa dịch vụ, chỉ ở máy chủ) hoặc `fixture` (mặc định; chỉ chạy trên localhost/staging, live trả `FIXTURE_NOT_ALLOWED`). `COMMERCE_MODE` và mọi biến `NHANH_*` không còn được đọc; ngưỡng miễn phí giao hàng là `SITE_FREE_SHIP_THRESHOLD`. Đơn đặt trước ngày chuyển vẫn giữ `source: "nhanh"` trong dữ liệu và chỉ được đọc lại (`src/features/checkout/legacy-source.ts`). Script đêm mở (`scripts/crm-id-map.ts`, `export-admin-data-for-crm.ts`, `import-birthdays-to-crm.ts`) vẫn đọc `nhanh.sqlite` cũ để chuyển dữ liệu.
 
 IDs/category/size/stock/prices/locations của fixture không phải mapping đầy đủ công ty; chỉ ảnh và tên mẫu lấy từ source đã dùng ở prototype. Đồ ngủ thiếu ảnh không có SKU mua được. Số lượng tồn fake là snapshot cố định, không là engine giữ tồn; không dùng để chứng minh chống oversell nhiều đơn. Giỏ guest giữ SKU/qty và mã biên nhận dọn giỏ trên thiết bị, không lưu giá/tồn/PII; GET cart-products tra đúng các SKU, chưa có lưu giỏ phía server/đa thiết bị. Hỗ trợ có intake/private files/recovery nhưng chưa hoàn thiện operator handoff hoặc real sync. Backend tài khoản đã triển khai riêng cho staging.
 
 ## SQLite hiện tại
 
-Theo yêu cầu người dùng, website dùng SQLite3 trước, qua better-sqlite3 bản pin. File private `.fixture-data/commerce.sqlite`, WAL + transaction cho quote/intent/đơn TEST; tự import JSON fixture cũ một lần, không xóa file gốc. Bảng orders hiện chỉ giả lập đơn nguồn để kiểm API, không bắt nhân bản toàn bộ đơn Nhanh khi live.
+Theo yêu cầu người dùng, website dùng SQLite3 trước, qua better-sqlite3 bản pin. File private `.fixture-data/commerce.sqlite`, WAL + transaction cho quote/intent/đơn TEST; tự import JSON fixture cũ một lần, không xóa file gốc. Bảng orders hiện chỉ giả lập đơn nguồn để kiểm API.
 
 Đây vẫn là môi trường fixture localhost; chưa tenant/RLS SaaS, không nhận đơn thật. Commerce đã query/index theo key, owner, intent reference và customer ID; không nạp toàn snapshot. Trước live còn retention/rate/session/backup và kết nối nguồn thật. Không tự mở server PostgreSQL. Không nhập PII thật hoặc chuyển TEST intent sang live. SQLite đặt trên persistent disk cùng host; không dùng file DB chung nhiều máy. Chi tiết tại docs/storefront/17-sqlite-minimal-persistence.md.
 
@@ -88,7 +86,7 @@ npm run dev:live   # website dev ở http://127.0.0.1:4175 dùng bản chụp đ
 Admin dev (thư mục `apps/admin-nhanh`) ở http://127.0.0.1:4176, trỏ vào website dev; đăng nhập bằng tài khoản `ADMIN_ACCOUNTS` trong `.env.local`.
 Trong Claude Code: cấu hình `elimaz-dev-web` và `elimaz-dev-admin` trong `.claude/launch.json`.
 
-- Chỉ đọc trang công khai: không cần mã Nhanh, không có đơn hàng hay thông tin khách. Đặt hàng ở đây chỉ tạo đơn thử trên máy, không gửi lên Nhanh.
+- Chỉ đọc trang công khai: không cần khóa CRM, không có đơn hàng hay thông tin khách. Đặt hàng ở đây chỉ tạo đơn thử trên máy, không gửi đi đâu.
 - Lần chạy `dev:data` đầu tiên tạo sẵn 2 banner và 5 dịp "Hôm nay mặc gì?" như web thật; sửa trong admin dev được giữ lại khi chụp lại dữ liệu.
 - Giá giảm lấy đúng như lúc chụp; muốn số liệu mới thì chạy lại `npm run dev:data` (không cần tắt server).
 - Địa chỉ giao hàng và phí ship là dữ liệu thử ("Tỉnh/thành thử nghiệm A").

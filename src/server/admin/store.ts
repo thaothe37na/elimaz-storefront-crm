@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 
 // Website-side operator settings (spec 07/S10): checkout pause, audit, login throttling. What is on sale comes from
-// Nhanh only (product status, owner 28/10); nothing here changes CRM data. The old admin_hidden_products table, if
+// the shop source only (product status, owner 28/10); nothing here changes CRM data. The old admin_hidden_products table, if
 // present in a data folder, is no longer read.
 function open(dataDir: string) {
 	const dir = resolve(/*turbopackIgnore: true*/ dataDir);

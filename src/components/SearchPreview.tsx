@@ -174,7 +174,7 @@ export function SearchPreview({
 						</>
 					)}
 				</div>
-				{/* Every category Nhanh has with products, parents first: one tap to its list. */}
+				{/* Every category the CRM has with products, parents first: one tap to its list. */}
 				{tree.length > 0 && (
 					<div className="srch-col">
 						<div className="srch-h">

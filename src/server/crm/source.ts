@@ -1,13 +1,10 @@
 // The CRM as the website's shop source (COMMERCE_SOURCE=crm, Task 211, M5-28): the catalogue (local copy kept by
-// catalog-sync.ts), live availability, addresses. Orders go through crm/orders.ts from the commerce service (Task 212;
-// createOrder/findOrder here stay unused). Shipping (Task 214) goes through crm/shipping.ts: the service asks
-// `crm.shipping` for fees (the Nhanh-shaped shippingChoices is not used in crm mode); carriers and delivery days come
-// from the CRM. Coupons go through the CRM quote (Task 213); discount campaigns are a local copy of webCampaigns
-// (Task 463, crm/campaigns.ts) priced by the commerce service; home banners and looks are local copies too (Task 464,
-// crm/content.ts); flash sale comes in Task 217.
-// Nothing here calls Nhanh.
-import type { CommerceSource } from "../commerce/source";
-import type { LocationRow } from "../nhanh/store";
+// catalog-sync.ts), live availability, addresses. Orders go through crm/orders.ts from the commerce service (Task
+// 212). Shipping (Task 214) goes through crm/shipping.ts: the service asks `crm.shipping` for fees; carriers and
+// delivery days come from the CRM. Coupons go through the CRM quote (Task 213); discount campaigns are a local copy of
+// webCampaigns (Task 463, crm/campaigns.ts) priced by the commerce service; home banners and looks are local copies
+// too (Task 464, crm/content.ts); flash sale through crm/flash.ts (Task 217).
+import type { CommerceSource, LocationRow } from "../commerce/source";
 import type { PromotionSource } from "../promotions/source";
 import { type CrmCampaigns, createCrmCampaigns } from "./campaigns";
 import { type CatalogSync, createCatalogSync, STATE } from "./catalog-sync";
@@ -37,7 +34,7 @@ export class CrmSourceError extends Error {
 
 export type CrmSourceSettings = {
 	dataDir: string;
-	/** Only products with a photo are listed (owner 22/10, as with Nhanh); default true. */
+	/** Only products with a photo are listed (owner 22/10); default true. */
 	requireImages?: boolean;
 	/** Sync timer every 15 s plus a sync on use; false in tests (they call tick() themselves). Default true. */
 	background?: boolean;
@@ -128,7 +125,6 @@ function runtime(settings: CrmSourceSettings, client: CrmClient): Runtime {
 	return r;
 }
 
-const notReady = (what: string) => new CrmSourceError("CRM_NOT_READY", what);
 // Flash sale comes from the CRM in Task 217: nothing applies until then (fail-closed). Campaigns: `campaigns` below.
 const noPromotions: PromotionSource = {
 	flashPrograms: async () => [],
@@ -292,10 +288,6 @@ export function createCrmSource(
 		},
 		addresses,
 		validLocation: (cityId, wardId) => !!locations()?.code(cityId, wardId),
-		// crm mode: the service asks crm.shipping (CRM options are not Nhanh carrier choices).
-		shippingChoices: async () => {
-			throw notReady("shipping via crm.shipping");
-		},
 		carrierCatalog: async () => {
 			try {
 				return await rt.shipping.carriers();
@@ -303,20 +295,12 @@ export function createCrmSource(
 				throw new CrmSourceError("CRM_UNAVAILABLE", "carriers");
 			}
 		},
-		createOrder: async () => {
-			throw notReady("orders");
-		},
-		findOrder: async () => {
-			throw notReady("orders");
-		},
-		orderProjection: () => null,
 		promotions: noPromotions,
 		deliveryEstimate: (cityId) => {
 			if (cityId === undefined) return undefined;
 			const code = locations()?.provinceCode(cityId);
 			return code ? rt.shipping.estimate(code) : undefined;
 		},
-		depotId: 0,
 		sourceName: "crm",
 		sync: rt.sync,
 		campaigns: rt.campaigns,

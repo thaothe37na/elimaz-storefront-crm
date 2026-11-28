@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { ZodError, z } from "zod";
@@ -64,9 +64,8 @@ type CarrierRow = {
 
 import { FeedbackError, readFeedback } from "../feedback/store";
 import { LookError, lookSnapshot, saveLooks } from "../looks/store";
-import { readNhanhSettings, readStoredToken } from "../nhanh/config";
-import { createNhanhStore } from "../nhanh/store";
 import { promoFlags } from "../promotions/source";
+import { crmSettings } from "../crm/settings";
 import { listCases, staffAction } from "../support/staff";
 import { accessConfig, type CertsFetcher, verifyAccessToken } from "./access";
 import {
@@ -94,12 +93,12 @@ import {
 	setCheckoutPause,
 } from "./store";
 
-// Operator API (Task 11, spec 07/S10): status of the Nhanh connection, orders needing review,
-// checkout pause, campaigns and banners. What is on sale comes from Nhanh only (product status). It reads website data only and never writes to Nhanh.
+// Operator API (Task 11, spec 07/S10): status of the shop source, orders needing review, checkout pause, campaigns
+// and banners. What is on sale comes from the shop source only (product status). It reads website data only.
 type Config = {
 	dataDir: string;
 	origin: string;
-	mode: "fixture" | "nhanh";
+	mode: "fixture" | "crm";
 	campaignCatalog?: () => (CampaignProduct & AdminProduct)[];
 	categories?: () => { id: string; name: string }[];
 	/** Products with today's prices (sale prices included), for the home-banner preview. */
@@ -157,23 +156,8 @@ async function body(request: Request, limit = 4096) {
 	}
 }
 
-// Dry-run orders (NHANH_DRY_RUN_ORDERS): exact order/add bodies kept locally, newest first.
-function dryRunOrders(dataDir: string) {
-	const dir = join(dataDir, "nhanh-dry-run");
-	if (!existsSync(dir)) return [];
-	return readdirSync(dir)
-		.filter((f) => /^ELIMAZ-[0-9a-f-]{36}\.json$/.test(f))
-		.flatMap((f) => {
-			try {
-				return [JSON.parse(readFileSync(join(dir, f), "utf8"))];
-			} catch {
-				return [];
-			}
-		})
-		.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
-		.slice(0, 50);
-}
-// Intents that never reached a confirmed source order: staff check them in Nhanh by appOrderId.
+// Intents that never reached a confirmed source order (orders still on their way to the CRM). Task 222: a refusal
+// recorded by the old POS is no longer listed on its own; a row still PROCESSING from before the switch stays listed.
 function reviewQueue(dataDir: string) {
 	const file = join(dataDir, "commerce.sqlite");
 	if (!existsSync(file)) return [];
@@ -189,7 +173,7 @@ function reviewQueue(dataDir: string) {
 			return [];
 		const rows = db
 			.prepare(
-				"SELECT payload FROM intents WHERE json_extract(payload,'$.result.status')='PROCESSING' OR json_extract(payload,'$.nhanh.failed') IS NOT NULL",
+				"SELECT payload FROM intents WHERE json_extract(payload,'$.result.status')='PROCESSING'",
 			)
 			.all() as { payload: string }[];
 		const seen = new Set<string>();
@@ -201,9 +185,9 @@ function reviewQueue(dataDir: string) {
 				intentRef: p.result.intentRef as string,
 				status: p.result.status as string,
 				source: p.result.source as string,
-				failed: (p.nhanh?.failed as string | undefined) ?? null,
-				createdAt: p.nhanh?.createdAt
-					? new Date(p.nhanh.createdAt).toISOString()
+				failed: (p.crm?.failed as string | undefined) ?? null,
+				createdAt: p.crm?.createdAt
+					? new Date(p.crm.createdAt).toISOString()
 					: null,
 			}))
 			.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -212,62 +196,20 @@ function reviewQueue(dataDir: string) {
 	}
 }
 
+/** Which shop source the website reads (Task 222: the CRM, or the fixture locally); never a key or URL. */
 function integrationStatus(config: Config) {
 	if (config.mode === "fixture")
 		return {
 			mode: "fixture",
 			connected: false,
-			note: "Dữ liệu thử; chưa nối Nhanh.",
+			note: "Dữ liệu thử; chưa nối CRM.",
 		};
-	const s = readNhanhSettings();
-	if (!s.ok)
-		return { mode: "nhanh", connected: false, missingSettings: s.missing };
-	const token = readStoredToken(s.settings.dataDir);
-	const store = createNhanhStore(s.settings.dataDir);
-	const at = (key: string) => {
-		const v = Number(store.getState(key) ?? 0);
-		return v ? new Date(v).toISOString() : null;
-	};
-	const expiresAt = token
-		? new Date(token.expiredAt * 1000).toISOString()
-		: null;
-	const daysLeft = token
-		? Math.floor((token.expiredAt * 1000 - Date.now()) / 86400000)
-		: null;
-	let webhooks = { pending: 0, failed: 0 };
-	const inbox = join(s.settings.dataDir, "nhanh.sqlite");
-	if (existsSync(inbox)) {
-		const db = new Database(inbox, { readonly: true, fileMustExist: true });
-		try {
-			const has = db
-				.prepare("SELECT 1 FROM sqlite_master WHERE name='nhanh_webhook_inbox'")
-				.get();
-			if (has)
-				webhooks = db
-					.prepare(
-						"SELECT sum(processed_at IS NULL) pending, sum(error IS NOT NULL) failed FROM nhanh_webhook_inbox",
-					)
-					.get() as { pending: number; failed: number };
-		} finally {
-			db.close();
-		}
-	}
+	const s = crmSettings();
 	return {
-		mode: "nhanh",
-		connected:
-			!!token &&
-			token.businessId === s.settings.businessId &&
-			(daysLeft ?? -1) >= 0 &&
-			!store.getState("tokenRevoked"),
-		businessId: s.settings.businessId,
-		depotId: s.settings.depotId,
-		token: token ? { expiresAt, daysLeft, warn: (daysLeft ?? 0) < 30 } : null,
-		revokedAt: at("tokenRevoked"),
-		catalogSyncedAt: at("catalogSyncedAt"),
-		inventorySyncedAt: at("inventorySyncedAt"),
-		lastSyncError: store.getState("lastSyncError"),
-		catalogReview: Number(store.getState("catalogReview") ?? 0),
-		webhooks: { pending: webhooks.pending ?? 0, failed: webhooks.failed ?? 0 },
+		mode: "crm",
+		connected: !!s.crm,
+		note: "Sản phẩm, giá, tồn kho và đơn hàng do CRM quản lý.",
+		...(s.crm ? {} : { missingSettings: s.problems }),
 	};
 }
 
@@ -999,8 +941,9 @@ export function createAdminHandler(config: Config) {
 				});
 				return json({ data: { ok: true, marked } });
 			}
+			// Trial orders of the old POS are gone (Task 222); the admin still asks, so the list is empty.
 			if (route === "dry-run-orders" && request.method === "GET")
-				return json({ data: dryRunOrders(config.dataDir) });
+				return json({ data: [] });
 			// Operator log as a paged table (owner 28/10): newest first, filter by action and text.
 			if (route === "audit-list" && request.method === "GET") {
 				const values = strictQuery(request, [

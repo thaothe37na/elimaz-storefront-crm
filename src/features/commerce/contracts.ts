@@ -10,9 +10,9 @@ export const variantSchema = z.strictObject({
 	// Active flash price for display only; the quote is authoritative (spec 22/Q05).
 	saleUnitPrice: nonnegative.optional(),
 	saleEndsAt: z.iso.datetime().optional(),
-	/** Which offer set saleUnitPrice: a Nhanh flash program or a website campaign. */
+	/** Which offer set saleUnitPrice: a flash program or a website campaign. */
 	saleKind: z.enum(["flash", "campaign"]).optional(),
-	/** The SKU staff see in Nhanh for this colour/size, e.g. "ECV26.002-ĐEN-S". */
+	/** The SKU staff see in the CRM for this colour/size, e.g. "ECV26.002-ĐEN-S". */
 	sku: z.string().max(100).optional(),
 });
 export const productSchema = z.strictObject({
@@ -21,19 +21,19 @@ export const productSchema = z.strictObject({
 	name: z.string(),
 	code: z.string().min(1).max(100).optional(),
 	categoryId: z.string(),
-	/** Name of the category in Nhanh (size chart, breadcrumbs on cards that have no category list). */
+	/** Name of the category in the CRM (size chart, breadcrumbs on cards that have no category list). */
 	categoryName: z.string().max(100).optional(),
 	variants: z.array(variantSchema),
 	mediaStatus: z.enum(["AVAILABLE", "MISSING"]),
-	/** Plain-text paragraphs from Nhanh product/detail (description, else content). */
+	/** Plain-text paragraphs of the product description. */
 	description: z.array(z.string().max(1000)).max(20).optional(),
-	/** When the model was created in Nhanh ("Mới nhất" sorts by it). */
+	/** When the model was created in the CRM ("Mới nhất" sorts by it). */
 	listedAt: z.iso.datetime().optional(),
-	/** Nhanh "Xuất xứ" (country of origin), shown only when staff have set it. */
+	/** CRM "Xuất xứ" (country of origin), shown only when staff have set it. */
 	origin: z.string().max(100).optional(),
-	/** Nhanh "Thương hiệu"; the product page shows "ELIMAZ" when it is absent. */
+	/** CRM "Thương hiệu"; the product page shows "ELIMAZ" when it is absent. */
 	brand: z.string().max(100).optional(),
-	/** Product specifications from Nhanh attributes (Chất liệu, Kiểu cổ…), colour and size excluded. */
+	/** Product specifications from the CRM attributes (Chất liệu, Kiểu cổ…), colour and size excluded. */
 	specs: z
 		.array(
 			z.strictObject({
@@ -44,9 +44,9 @@ export const productSchema = z.strictObject({
 		)
 		.max(30)
 		.optional(),
-	/** Nhanh "Khối lượng" (gram) of the SKUs on sale: one figure, or the lightest and the heaviest. */
+	/** CRM "Khối lượng" (gram) of the SKUs on sale: one figure, or the lightest and the heaviest. */
 	weightGrams: z.array(z.number().int().positive()).min(1).max(2).optional(),
-	/** Nhanh "Kích thước" (Chiều dài/rộng/cao, cm) as staff entered it: the garment's own measurements, any of the three
+	/** CRM "Kích thước" (Chiều dài/rộng/cao, cm) as staff entered it: the garment's own measurements, any of the three
 	 * (owner 17/11: trousers need length and width, not height). */
 	measureCm: z
 		.strictObject({
@@ -55,7 +55,7 @@ export const productSchema = z.strictObject({
 			height: z.number().positive().optional(),
 		})
 		.optional(),
-	/** Units sold in the last 30 days, every sales channel (Nhanh orders, cancelled/returned and test orders excluded). */
+	/** Units sold in the last 30 days, every sales channel (cancelled/returned and test orders excluded). */
 	soldRecently: z.number().int().nonnegative().optional(),
 	galleryByColor: z.record(
 		z.string(),
@@ -66,9 +66,9 @@ export const categoriesSchema = z.array(
 	z.strictObject({
 		id: z.string(),
 		name: z.string(),
-		/** Nhanh category "Ảnh" (absolute nvncdn.com URL), when staff set one. */
+		/** The category's "Ảnh" (absolute URL), when staff set one. */
 		image: z.string().optional(),
-		/** Nhanh "Danh mục cha": the parent's id when this is a sub-category (Áo nữ → Sơ mi nữ). */
+		/** CRM "Danh mục cha": the parent's id when this is a sub-category (Áo nữ → Sơ mi nữ). */
 		parentId: z.string().optional(),
 	}),
 );

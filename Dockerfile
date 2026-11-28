@@ -19,7 +19,7 @@ RUN NODE_OPTIONS=--max-old-space-size=3072 npx next build --webpack
 FROM node:22-bookworm-slim AS run
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=4175 \
-	FIXTURE_DATA_DIR=/data AUTH_DATA_DIR=/data NHANH_DATA_DIR=/data
+	FIXTURE_DATA_DIR=/data AUTH_DATA_DIR=/data
 RUN useradd --system --uid 10001 elimaz && mkdir -p /data && chown elimaz /data
 # Standalone output: server.js plus only the traced node_modules (≈85 MB instead of ≈1 GB).
 COPY --from=build --chown=elimaz /app/.next/standalone ./

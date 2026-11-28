@@ -1,11 +1,11 @@
 import type { Category } from "../commerce/contracts";
 
-/** A sub-category; `soon` = created in Nhanh with nothing on sale yet ("Sắp ra mắt", not a link). */
+/** A sub-category; `soon` = created in the CRM with nothing on sale yet ("Sắp ra mắt", not a link). */
 export type CategoryChild = Category & { soon?: boolean };
 export type CategoryNode = Category & { children: CategoryChild[] };
 /**
- * Top-level categories in Nhanh's order, each with its sub-categories (Nhanh "Danh mục cha", e.g. Áo nữ → Sơ mi nữ).
- * Menus pass the upcoming categories too, so a parent shows every sub-category Nhanh has under it (Quần nữ → Quần dài
+ * Top-level categories in the CRM's order, each with its sub-categories (CRM "Danh mục cha", e.g. Áo nữ → Sơ mi nữ).
+ * Menus pass the upcoming categories too, so a parent shows every sub-category the CRM has under it (Quần nữ → Quần dài
  * nữ, and Quần short nữ marked "Sắp ra mắt") and matches the CRM.
  */
 export function categoryTree(

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 
 /**
- * Product page title. Nhanh names can be very long, so the title shows two lines with "…" and a ▾ that opens the
+ * Product page title. CRM names can be very long, so the title shows two lines with "…" and a ▾ that opens the
  * full name, as SHEIN does (owner 04/11: keep the full name, never break the layout). The whole name stays in the
  * h1 for search engines and screen readers; the ▾ appears only when the name is actually cut.
  */

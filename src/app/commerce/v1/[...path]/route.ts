@@ -10,7 +10,7 @@ function handler(
 	request: Request,
 	context: { params: Promise<{ path: string[] }> },
 ) {
-	// COMMERCE_SOURCE=crm picks the CRM; otherwise COMMERCE_MODE exactly as before.
+	// COMMERCE_SOURCE=crm picks the CRM; anything else is fixture (refused on live by validateConfig).
 	const mode = commerceMode();
 	const deployment = process.env.DEPLOYMENT_STAGE ?? "staging";
 	const config: Config = {

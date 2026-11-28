@@ -38,7 +38,7 @@ export function Catalog({
 	title: string;
 	items: PublicProduct[];
 	categories: Category[];
-	/** Sub-categories created in Nhanh with nothing on sale yet: a "Sắp ra mắt" tab under their parent. */
+	/** Sub-categories created in the CRM with nothing on sale yet: a "Sắp ra mắt" tab under their parent. */
 	upcoming?: Category[];
 	categoryId?: string;
 	query?: string;
@@ -58,7 +58,7 @@ export function Catalog({
 	head?: ReactNode;
 }) {
 	const category = categories.find((c) => c.id === categoryId);
-	// Tabs: inside a category that has sub-categories in Nhanh, "Tất cả <cha>" and its sub-categories; elsewhere the
+	// Tabs: inside a category that has sub-categories in the CRM, "Tất cả <cha>" and its sub-categories; elsewhere the
 	// top-level categories. On a list the site fills itself (Sản phẩm mới…) the tabs narrow that list.
 	const tree = categoryTree(categories, upcoming);
 	const parent = category

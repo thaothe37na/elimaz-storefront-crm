@@ -1,7 +1,7 @@
 // CRM connection settings for the storefront server (Task 210, M5-27; moved here from site/config.ts in Task 211).
 // SERVER ONLY: holds CRM_SERVICE_KEY.
 /** Where the shop data comes from (QĐ26: "crm" only from opening night, with the owner's own OK). */
-export type CommerceSourceName = "nhanh" | "crm" | "fixture";
+export type CommerceSourceName = "crm" | "fixture";
 export type CrmSettings = {
 	commerceSource: CommerceSourceName;
 	/** QĐ2: flash sale on the website; off by default and only with the CRM as source. */
@@ -11,25 +11,26 @@ export type CrmSettings = {
 	/** Why the CRM settings are unusable (never contains a value). Empty when fine. */
 	problems: string[];
 };
-const SOURCES: readonly CommerceSourceName[] = ["nhanh", "crm", "fixture"];
+const SOURCES: readonly CommerceSourceName[] = ["crm", "fixture"];
 const flagOn = (v: string | undefined) => v === "1" || v === "true";
 
 /**
  * CRM connection (Task 210, M5-27). SERVER ONLY: unlike siteConfig() (whose type the footer uses in the browser),
  * the result holds CRM_SERVICE_KEY, so it must never be passed to a client component, logged or put in a response.
- * COMMERCE_SOURCE unset or unknown → the legacy COMMERCE_MODE path (fixture | nhanh), unchanged.
+ * COMMERCE_SOURCE is "crm" or "fixture" (Task 222: the old POS adapter is gone). Unset → fixture; anything else is
+ * reported in `problems` and also reads as fixture, which createCommerce refuses on a live deployment or a public
+ * origin (FIXTURE_NOT_ALLOWED): a wrong value takes the shop offline, it never shows test products. COMMERCE_MODE is
+ * no longer read.
  */
 export function crmSettings(
 	env: Record<string, string | undefined> = process.env,
 ): CrmSettings {
-	const legacy: CommerceSourceName =
-		(env.COMMERCE_MODE ?? "fixture") === "nhanh" ? "nhanh" : "fixture";
 	const raw = env.COMMERCE_SOURCE?.trim().toLowerCase();
 	const problems: string[] = [];
-	let commerceSource: CommerceSourceName = legacy;
+	let commerceSource: CommerceSourceName = "fixture";
 	if (raw && SOURCES.includes(raw as CommerceSourceName))
 		commerceSource = raw as CommerceSourceName;
-	else if (raw) problems.push("COMMERCE_SOURCE is not nhanh, crm or fixture");
+	else if (raw) problems.push("COMMERCE_SOURCE is not crm or fixture");
 	let crm: CrmSettings["crm"];
 	if (commerceSource === "crm") {
 		const live = env.DEPLOYMENT_STAGE === "live";
@@ -66,14 +67,9 @@ export function crmSettings(
 	};
 }
 
-/**
- * The mode createCommerce opens (Task 211): "crm" only when COMMERCE_SOURCE says crm. Anything else keeps
- * COMMERCE_MODE exactly as before (default fixture): the admin, promotions and health still read COMMERCE_MODE, so a
- * COMMERCE_SOURCE of nhanh or fixture must not send the storefront one way and the rest another.
- */
+/** The mode createCommerce opens (Task 211, Task 222): COMMERCE_SOURCE, "crm" or "fixture" (the default). */
 export function commerceMode(
 	env: Record<string, string | undefined> = process.env,
-): string {
-	if (env.COMMERCE_SOURCE?.trim().toLowerCase() === "crm") return "crm";
-	return env.COMMERCE_MODE ?? "fixture";
+): CommerceSourceName {
+	return crmSettings(env).commerceSource;
 }

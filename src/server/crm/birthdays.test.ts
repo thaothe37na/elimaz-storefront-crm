@@ -33,6 +33,7 @@ import {
 	sendCrmGifts,
 } from "./birthdays";
 import { type CrmSchemas, createCrmClient } from "./client";
+import { LEGACY_SOURCE } from "../../features/checkout/legacy-source";
 
 const PHONE = "0912345678";
 const recipient = { name: "Nguyễn Thị Lan", mobile: PHONE };
@@ -79,8 +80,8 @@ describe("birthdays through the CRM", () => {
 		process.env.COMMERCE_SOURCE = "crm";
 		process.env.CRM_API_URL = crm.url;
 		process.env.CRM_SERVICE_KEY = crm.serviceKey;
-		// The legacy switch still says Nhanh: crm mode must not go there.
-		process.env.COMMERCE_MODE = "nhanh";
+		// An old environment may still carry the removed switch (Task 222): crm mode must not care.
+		process.env.COMMERCE_MODE = LEGACY_SOURCE;
 		birthdays(dir).saveSettings({ ...DEFAULT_GIFT_SETTINGS, enabled: true });
 		// Task 213d: in crm mode the form goes by the CRM's settings (its default is off).
 		crm.state.birthdaySettings.enabled = true;
@@ -243,7 +244,7 @@ describe("birthdays through the CRM", () => {
 	});
 
 	describe("the gift run in crm mode", () => {
-		it("never picks customers or makes codes on the website (no batch, no Nhanh), only the CRM's outbox", async () => {
+		it("never picks customers or makes codes on the website (no batch, no own codes), only the CRM's outbox", async () => {
 			const store = birthdays(dir);
 			store.save({
 				phone: PHONE,

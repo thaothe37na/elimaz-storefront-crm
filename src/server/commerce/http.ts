@@ -449,13 +449,10 @@ export function createHandler(
 					!["quotes", "checkouts", "shipping-options"].includes(resource)
 				)
 					throw new CommerceError("METHOD_NOT_ALLOWED", 405);
-				// Shipping options and quotes are open to every visitor (no "Tôi là con người" check) and can cost Nhanh or
-				// CRM calls (shipping fee, coupon lookups, webQuote): limited per client in nhanh and crm mode. Checkouts
-				// already need the human check.
-				const limits = rateLimits(
-						config.rateLimit ??
-							(config.mode === "nhanh" || config.mode === "crm"),
-					),
+				// Shipping options and quotes are open to every visitor (no "Tôi là con người" check) and can cost CRM
+				// calls (shipping fee, coupon lookups, webQuote): limited per client in crm mode. Checkouts already need
+				// the human check.
+				const limits = rateLimits(config.rateLimit ?? config.mode === "crm"),
 					client = clientKey(request.headers);
 				if (
 					(resource === "shipping-options" &&
@@ -498,7 +495,7 @@ export function createHandler(
 					environment: config.deployment,
 					requestId,
 					...(config.mode === "fixture"
-						? { notice: "Dữ liệu thử — không tạo đơn trong Nhanh." }
+						? { notice: "Dữ liệu thử — không tạo đơn thật." }
 						: {}),
 				},
 			});

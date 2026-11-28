@@ -29,7 +29,7 @@ export async function generateMetadata({
 	try {
 		const api = readCommerce(),
 			categories = api.categories();
-		// A category id that no longer exists (renamed or removed in Nhanh) is not a page of its own.
+		// A category id that no longer exists (renamed or removed in the CRM) is not a page of its own.
 		const category = categories.find((c) => c.id === filters.categoryId);
 		const list = { collection: filters.collection, categoryId: category?.id };
 		// The same models the page counts (photographed or not); the lowest list price, never a passing sale price.

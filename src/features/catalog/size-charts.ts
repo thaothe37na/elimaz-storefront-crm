@@ -70,7 +70,7 @@ const sets: SizeChart = {
 };
 
 export function sizeChartFor(categoryName: string) {
-	// "Set Bộ" in Nhanh (and product names such as "EB27.009 SET BỘ - GHI"); not a menu department.
+	// "Set Bộ" as a category (and product names such as "EB27.009 SET BỘ - GHI"); not a menu department.
 	if (/\bset\b/i.test(categoryName)) return sets;
 	const key = departmentOf(categoryName)?.key;
 	return key ? charts[key] : undefined;

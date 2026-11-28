@@ -1,14 +1,14 @@
 import type { CSSProperties } from "react";
 
 /**
- * Swatch colour from a Vietnamese colour name as written in Nhanh ("TRẮNG XANH", "HOA ĐỎ", "XANH THAN"…).
+ * Swatch colour from a Vietnamese colour name as written in the CRM ("TRẮNG XANH", "HOA ĐỎ", "XANH THAN"…).
  * Two-word names win over single words; "đậm"/"nhạt" shade the colour before them; pattern words
  * (hoa, chấm, kẻ…) add a dotted overlay; two colours split the swatch. Unknown → neutral, never a guess.
  */
 const compound: Record<string, string> = {
 	"xanh than": "#1f2a44",
 	// Owner 04/11: navy reads as the near-black navy of the garment, like "xanh than", not the generic blue.
-	// "xanh lavy" is how several navy sets are typed in Nhanh.
+	// "xanh lavy" is how several navy sets are typed in the CRM.
 	"xanh navy": "#1f2a44",
 	"xanh lavy": "#1f2a44",
 	"xanh rêu": "#5b6b3a",

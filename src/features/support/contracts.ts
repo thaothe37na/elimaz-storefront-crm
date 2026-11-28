@@ -60,7 +60,7 @@ export const serviceRequestSchema = z.strictObject({
 	),
 	/**
 	 * RECEIVED → IN_REVIEW → NEEDS_INFO → CONFIRMED (send-back instructions) → ITEMS_RECEIVED → RESOLVED;
-	 * branches REJECTED, CANCELLED (customer, only while RECEIVED). Staff move states in Nhanh/admin.
+	 * branches REJECTED, CANCELLED (customer, only while RECEIVED). Staff move states in the CRM/admin.
 	 */
 	state: z.enum([
 		"RECEIVED",

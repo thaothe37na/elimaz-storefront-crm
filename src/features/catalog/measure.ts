@@ -1,5 +1,5 @@
 /**
- * "Dài 88 cm · Rộng 20 cm" from Nhanh "Kích thước": only the figures staff entered (owner 17/11). Each figure keeps
+ * "Dài 88 cm · Rộng 20 cm" from CRM "Kích thước": only the figures staff entered (owner 17/11). Each figure keeps
  * its label and unit on one line (no-break spaces), so a narrow phone wraps only between figures.
  */
 export function measureText(

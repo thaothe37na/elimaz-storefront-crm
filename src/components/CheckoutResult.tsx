@@ -64,7 +64,7 @@ export function CheckoutResult() {
 					setOrder(order);
 					setChecking(false);
 					// GA review 17/11: the purchase sent the variant id as the item name, so the sales reports read
-					// "nhanh-1728". Names (and colour / size) come from the catalogue, on the side: the cart update below
+					// a bare variant id. Names (and colour / size) come from the catalogue, on the side: the cart update below
 					// never waits for it, and if the lookup fails the purchase is still reported, with the id as before.
 					const { orderRef } = next;
 					void productsForVariants(order.lines.map((l) => l.variantId))

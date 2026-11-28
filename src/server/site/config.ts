@@ -19,7 +19,8 @@ const url = z
 	.optional();
 /** Bộ Công Thương notification record for elimaz.com.vn (HKD Hoàng Thị Lan Phương), approved 19/11/2026. */
 export const MOIT_RECORD_URL =
-	"https://online.gov.vn/nen-tang/8658aa0e-f062-4e26-872b-167e1a07e388";const schema = z.object({
+	"https://online.gov.vn/nen-tang/8658aa0e-f062-4e26-872b-167e1a07e388";
+const schema = z.object({
 	SITE_COMPANY_NAME: optional,
 	SITE_TAX_CODE: optional,
 	SITE_REGISTRATION_DATE: optional,
@@ -46,7 +47,6 @@ export const MOIT_RECORD_URL =
 	SITE_INSTAGRAM_URL: url,
 	SITE_TIKTOK_URL: url,
 	SITE_FREE_SHIP_THRESHOLD: z.coerce.number().int().positive().optional(),
-	NHANH_FREE_SHIP_THRESHOLD: z.coerce.number().int().positive().optional(),
 	DEPLOYMENT_STAGE: z.string().optional(),
 });
 export type SiteConfig = {
@@ -100,8 +100,7 @@ export function siteConfig(
 		].flatMap(([label, href]) => (href ? [{ label: label!, href }] : [])),
 		// Must equal the threshold the server quote applies; no default, so the cart never
 		// promises free shipping that checkout would then charge.
-		freeShipThreshold:
-			v.SITE_FREE_SHIP_THRESHOLD ?? v.NHANH_FREE_SHIP_THRESHOLD,
+		freeShipThreshold: v.SITE_FREE_SHIP_THRESHOLD,
 		staging,
 	};
 }

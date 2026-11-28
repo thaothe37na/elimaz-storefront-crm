@@ -9,14 +9,14 @@ import { buildCsp, cspMode } from "./server/security/csp";
 // own scripts; the layout reads x-nonce for its inline guard. The browser gets the policy as enforcing or
 // report-only depending on CSP_MODE (see server/security/csp.ts).
 export function proxy(request: NextRequest) {
-	// CRM mode (Task 215): an old Nhanh product URL moves for good to the same model's CRM page, query kept.
+	// CRM mode (Task 215): an old product URL (before the CRM) moves for good to the same model's CRM page, query kept.
 	const moved = movedProductPath(request.nextUrl.pathname);
 	if (moved) {
 		const url = request.nextUrl.clone();
 		url.pathname = moved;
 		return NextResponse.redirect(url, 301);
 	}
-	// CRM mode (Task 215b): an old Nhanh category listing moves to the CRM category, every other parameter kept.
+	// CRM mode (Task 215b): an old category listing (before the CRM) moves to the CRM category, every other parameter kept.
 	const search = movedCategorySearch(
 		request.nextUrl.pathname,
 		request.nextUrl.searchParams,
@@ -52,9 +52,9 @@ export function proxy(request: NextRequest) {
 export const config = {
 	matcher: [
 		{
-			// Pages only: not API routes, Nhanh integrations, Next assets, optimized or stored pictures, or files.
+			// Pages only: not API routes, Next assets, optimized or stored pictures, or files.
 			source:
-				"/((?!api/|integrations/|commerce/|_next/static|_next/image|anh-banner/|anh-mau/|media/|icons/|contracts/|favicon|icon|apple-icon|manifest|robots|sitemap|opengraph-image|\\.well-known/).*)",
+				"/((?!api/|commerce/|_next/static|_next/image|anh-banner/|anh-mau/|media/|icons/|contracts/|favicon|icon|apple-icon|manifest|robots|sitemap|opengraph-image|\\.well-known/).*)",
 			missing: [
 				{ type: "header", key: "next-router-prefetch" },
 				{ type: "header", key: "purpose", value: "prefetch" },

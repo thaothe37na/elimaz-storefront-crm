@@ -611,7 +611,7 @@ describe("home banners and looks from the CRM (crm mode)", () => {
 	});
 });
 
-describe("nhanh (or fixture) keeps the website's own banners and looks", () => {
+describe("fixture keeps the website's own banners and looks", () => {
 	it("homeBanners / homeLooks / lookByLink read commerce.sqlite as before", async () => {
 		const dir = mkdtempSync(join(tmpdir(), "content-fixture-"));
 		try {
@@ -732,8 +732,8 @@ describe("admin banner and look routes with COMMERCE_SOURCE=crm (QĐ41)", () => 
 		expect((await call("banners/save", banners, false)).status).toBe(401);
 		expect((await call("looks/save", looks, false)).status).toBe(401);
 	});
-	it("nhanh (or unset) → the website saves as before", async () => {
-		for (const source of ["nhanh", undefined]) {
+	it("fixture (or unset) → the website saves as before", async () => {
+		for (const source of ["fixture", undefined]) {
 			const call = handler(source);
 			const b = await call("banners/save", banners);
 			expect(b.status).toBe(200);

@@ -2,20 +2,13 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { FormField } from "../FormField";
 
-// Operator area (Task 11): connection health, orders needing a check in Nhanh, checkout pause, web publication, audit.
+// Operator area (Task 11): shop source, orders still on their way, checkout pause, web publication, audit.
 type Status = {
 	integration: {
 		mode: string;
 		connected: boolean;
 		note?: string;
 		missingSettings?: string[];
-		token?: { expiresAt: string; daysLeft: number; warn: boolean } | null;
-		revokedAt?: string | null;
-		catalogSyncedAt?: string | null;
-		inventorySyncedAt?: string | null;
-		lastSyncError?: string | null;
-		catalogReview?: number;
-		webhooks?: { pending: number; failed: number };
 	};
 	checkout: { paused: boolean; reason?: string; at?: number; by?: string };
 	reviewQueue: {
@@ -89,35 +82,11 @@ const errorText: Record<string, string> = {
 	UNAUTHORIZED: "Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.",
 };
 
-type DryRunOrder = {
-	appOrderId: string;
-	createdAt: string;
-	summary: {
-		recipient: { name: string; mobile: string; address: string };
-		lines: {
-			nhanhProductId: number;
-			name: string | null;
-			code: string | null;
-			color: string | null;
-			size: string | null;
-			quantity: number;
-			unitPrice: number;
-			listPrice?: number;
-			lineTotal: number;
-		}[];
-		merchandiseTotal: number;
-		shippingFee: { state: string; amount?: number };
-		shipping: { carrierName: string; serviceName: string } | null;
-		payableTotal: number | null;
-	} | null;
-	payload: unknown;
-};
 export function AdminConsole() {
 	const [staff, setStaff] = useState<string | null | undefined>(undefined);
 	const [status, setStatus] = useState<Status | null>(null);
 	const [audit, setAudit] = useState<Audit[]>([]);
 	const [cases, setCases] = useState<SupportCaseRow[]>([]);
-	const [dryRuns, setDryRuns] = useState<DryRunOrder[]>([]);
 	const [message, setMessage] = useState("");
 	const [busy, setBusy] = useState(false);
 
@@ -128,8 +97,6 @@ export function AdminConsole() {
 		]);
 		const sc = await api<SupportCaseRow[]>("support-cases");
 		setCases(sc.data ?? []);
-		const dr = await api<DryRunOrder[]>("dry-run-orders");
-		setDryRuns(dr.data ?? []);
 		if (s.status === 401) {
 			setStaff(null);
 			return;
@@ -188,8 +155,8 @@ export function AdminConsole() {
 			<div className="shell-container admin-console admin-login">
 				<h1>Quản trị website</h1>
 				<p className="muted">
-					Dành cho nhân viên ELIMAZ. Sản phẩm, tồn kho và đơn hàng vẫn quản lý
-					trên Nhanh.
+					Dành cho nhân viên ELIMAZ. Sản phẩm, tồn kho và đơn hàng quản lý trên
+					CRM.
 				</p>
 				<form onSubmit={login} className="admin-form">
 					<FormField
@@ -246,13 +213,15 @@ export function AdminConsole() {
 			)}
 
 			<section className="admin-card" aria-labelledby="admin-integration">
-				<h2 id="admin-integration">Kết nối Nhanh</h2>
+				<h2 id="admin-integration">Nguồn dữ liệu</h2>
 				{!i ? (
 					<p>Đang tải…</p>
 				) : i.mode === "fixture" ? (
 					<p>{i.note}</p>
 				) : (
 					<dl className="admin-facts">
+						<dt>Nguồn</dt>
+						<dd>{i.note ?? i.mode}</dd>
 						<dt>Trạng thái</dt>
 						<dd>{i.connected ? "Đã kết nối" : "Chưa kết nối"}</dd>
 						{i.missingSettings?.length ? (
@@ -261,34 +230,6 @@ export function AdminConsole() {
 								<dd>{i.missingSettings.join(", ")}</dd>
 							</>
 						) : null}
-						<dt>Hạn token</dt>
-						<dd className={i.token?.warn ? "field-error" : undefined}>
-							{i.token
-								? `${time(i.token.expiresAt)} (còn ${i.token.daysLeft} ngày)${i.token.warn ? " — cần cấp quyền lại" : ""}`
-								: "Chưa cấp quyền"}
-						</dd>
-						{i.revokedAt && (
-							<>
-								<dt>Ứng dụng bị gỡ</dt>
-								<dd className="field-error">{time(i.revokedAt)}</dd>
-							</>
-						)}
-						<dt>Đồng bộ sản phẩm</dt>
-						<dd>{time(i.catalogSyncedAt)}</dd>
-						<dt>Đồng bộ tồn kho</dt>
-						<dd>{time(i.inventorySyncedAt)}</dd>
-						{i.lastSyncError && (
-							<>
-								<dt>Lỗi đồng bộ gần nhất</dt>
-								<dd className="field-error">{i.lastSyncError}</dd>
-							</>
-						)}
-						<dt>SKU cần kiểm tra</dt>
-						<dd>{i.catalogReview ?? 0}</dd>
-						<dt>Webhook chờ / lỗi</dt>
-						<dd>
-							{i.webhooks?.pending ?? 0} / {i.webhooks?.failed ?? 0}
-						</dd>
 					</dl>
 				)}
 			</section>
@@ -335,7 +276,7 @@ export function AdminConsole() {
 							id="pause-reason"
 							name="reason"
 							label="Lý do tạm dừng"
-							placeholder="Ví dụ: Nhanh đang bảo trì, kiểm kê kho"
+							placeholder="Ví dụ: CRM đang bảo trì, kiểm kê kho"
 							required
 							maxLength={300}
 						/>
@@ -349,8 +290,8 @@ export function AdminConsole() {
 			<section className="admin-card" aria-labelledby="admin-review">
 				<h2 id="admin-review">Đơn cần kiểm tra</h2>
 				<p className="muted">
-					Website chưa xác nhận được kết quả tạo đơn. Tìm theo mã đơn trong
-					Nhanh trước khi liên hệ khách; không tạo lại đơn.
+					Website chưa xác nhận được kết quả tạo đơn. Tìm theo mã đơn trong CRM
+					trước khi liên hệ khách; không tạo lại đơn.
 				</p>
 				{status?.reviewQueue.length ? (
 					<table className="admin-table">
@@ -380,96 +321,11 @@ export function AdminConsole() {
 				)}
 			</section>
 
-			{dryRuns.length > 0 && (
-				<section className="admin-card" aria-labelledby="admin-dry-run">
-					<h2 id="admin-dry-run">Đơn chạy thử (chưa gửi Nhanh)</h2>
-					<p className="muted">
-						Dữ liệu đúng như website sẽ gửi qua order/add. Dùng để đối chiếu với
-						cách nhập đơn trong CRM; không có đơn nào được tạo trong Nhanh.
-					</p>
-					{dryRuns.map((d) => (
-						<details key={d.appOrderId} className="admin-dry-run">
-							<summary>
-								{d.appOrderId} · {time(d.createdAt)}
-								{d.summary?.payableTotal != null &&
-									" · " + d.summary.payableTotal.toLocaleString("vi-VN") + "đ"}
-							</summary>
-							{d.summary && (
-								<>
-									<p>
-										{d.summary.recipient.name} · {d.summary.recipient.mobile}
-										<br />
-										{d.summary.recipient.address}
-									</p>
-									<table className="admin-table">
-										<thead>
-											<tr>
-												<th>ID Nhanh</th>
-												<th>Sản phẩm</th>
-												<th>Phân loại</th>
-												<th>SL</th>
-												<th>Đơn giá</th>
-												<th>Thành tiền</th>
-											</tr>
-										</thead>
-										<tbody>
-											{d.summary.lines.map((l) => (
-												<tr key={l.nhanhProductId}>
-													<td>{l.nhanhProductId}</td>
-													<td>
-														{l.name ?? "—"}
-														{l.code ? " (" + l.code + ")" : ""}
-													</td>
-													<td>
-														{[l.color, l.size].filter(Boolean).join(" / ") ||
-															"—"}
-													</td>
-													<td>{l.quantity}</td>
-													<td>
-														{l.unitPrice.toLocaleString("vi-VN")}
-														{l.listPrice
-															? " (giá gốc " +
-																l.listPrice.toLocaleString("vi-VN") +
-																")"
-															: ""}
-													</td>
-													<td>{l.lineTotal.toLocaleString("vi-VN")}</td>
-												</tr>
-											))}
-										</tbody>
-									</table>
-									<p>
-										Tiền hàng sau giảm:{" "}
-										{d.summary.merchandiseTotal.toLocaleString("vi-VN")}đ · Phí
-										giao:{" "}
-										{d.summary.shippingFee.state === "QUOTED"
-											? (d.summary.shippingFee.amount ?? 0).toLocaleString(
-													"vi-VN",
-												) + "đ"
-											: "chờ xác nhận"}
-										{d.summary.shipping
-											? " (" +
-												d.summary.shipping.carrierName +
-												" · " +
-												d.summary.shipping.serviceName +
-												")"
-											: ""}
-									</p>
-								</>
-							)}
-							<pre className="admin-json">
-								{JSON.stringify(d.payload, null, 2)}
-							</pre>
-						</details>
-					))}
-				</section>
-			)}
-
 			<section className="admin-card" aria-labelledby="admin-cases">
 				<h2 id="admin-cases">Yêu cầu về đơn hàng</h2>
 				<p className="muted">
 					Ghi nhận quyết định và trả lời khách. Hủy đơn, tạo đơn đổi hoặc hoàn
-					tiền vẫn thao tác trên Nhanh.
+					tiền thao tác trên CRM.
 				</p>
 				{cases.length ? (
 					cases.map((c) => (

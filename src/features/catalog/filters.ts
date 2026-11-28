@@ -63,7 +63,7 @@ const plainKeys = [
 	"maxPrice",
 	"sort",
 ] as const;
-// Filter parameters from before attributes came from Nhanh ("?form=Dài tay"): the page drops them (redirect).
+// Filter parameters from before attributes came from the shop data ("?form=Dài tay"): the page drops them (redirect).
 const legacy = ["form", "material", "length"];
 /** True when the query uses the old attribute parameters; pages redirect those to the current form. */
 export const hasLegacyParams = (search: URLSearchParams) =>

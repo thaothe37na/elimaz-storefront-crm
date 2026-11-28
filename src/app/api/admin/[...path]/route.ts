@@ -15,10 +15,7 @@ async function handler(
 			/*turbopackIgnore: true*/ process.env.FIXTURE_DATA_DIR ?? ".fixture-data",
 		),
 		origin: process.env.APP_ORIGIN ?? "http://127.0.0.1:4175",
-		mode:
-			(process.env.COMMERCE_MODE ?? "fixture") === "nhanh"
-				? "nhanh"
-				: "fixture",
+		mode: commerceMode(),
 		campaignCatalog: () => readCommerce().campaignCatalog(),
 		categories: () => readCommerce().categories(),
 		// Every product, all pages: the looks and banner pickers search the whole catalogue (09/11: EQ27.008, the 158th

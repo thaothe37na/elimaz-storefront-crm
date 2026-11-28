@@ -163,7 +163,7 @@ export function CartContents({
 	});
 	// A line that cannot be bought now (stopped selling, or none of that colour/size left) cannot be ticked: it waits
 	// under "Tạm hết hàng" and stays out of the order and the totals.
-	// A line with no price yet in Nhanh (0 ₫) is not for sale (owner 04/11): it waits with the sold-out lines.
+	// A line with no price yet in the CRM (0 ₫) is not for sale (owner 04/11): it waits with the sold-out lines.
 	const buyable = resolved.filter(
 			(x) => x.variant && x.variant.available > 0 && x.variant.unitPrice > 0,
 		),

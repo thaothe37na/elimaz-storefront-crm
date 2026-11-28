@@ -17,9 +17,9 @@ export type Product = {
 	categoryId: string;
 	variants: Variant[];
 	mediaStatus: "AVAILABLE" | "MISSING";
-	/** Nhanh "Xuất xứ" in live data; set on one fixture model so both product-page cases are tested. */
+	/** CRM "Xuất xứ" in live data; set on one fixture model so both product-page cases are tested. */
 	origin?: string;
-	/** Nhanh "Kích thước" (cm), only the figures staff entered. */
+	/** CRM "Kích thước" (cm), only the figures staff entered. */
 	measureCm?: { length?: number; width?: number; height?: number };
 };
 export const categories = [
@@ -95,7 +95,7 @@ const baseProducts: Product[] = [
 		name: "Quần suông khóa sườn",
 		categoryId: "test-pants",
 		mediaStatus: "AVAILABLE",
-		// Nhanh "Kích thước" with length and width only, as staff enter trousers (owner 17/11).
+		// CRM "Kích thước" with length and width only, as staff enter trousers (owner 17/11).
 		measureCm: { length: 88, width: 20 },
 		variants: [
 			{
@@ -233,7 +233,7 @@ const productCodes: Record<string, string> = {
 	"test-pants-plain": "EQ26.001",
 	"test-skirt-long": "ECV26.001",
 };
-// Specifications as staff would enter them as Nhanh attributes: several per shirt, one long value, and SKUs that
+// Specifications as staff would enter them as CRM attributes: several per shirt, one long value, and SKUs that
 // differ (two materials). Other fixture models have none, so the name-derived "Kiểu dáng" fallback is tested too.
 const spec = (name: string, ...values: string[]): ProductSpec => ({
 	key: specKey(name),

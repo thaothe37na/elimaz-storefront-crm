@@ -1,11 +1,12 @@
 import { accessSync, constants, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { readCommerce } from "../../../server/commerce/read";
+import { commerceMode } from "../../../server/crm/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 // Readiness for monitoring; "?live" is liveness for the container check. Reports states only, never secrets or data.
-// Liveness leaves Nhanh out on purpose: during a Nhanh outage the site still serves the last catalog, the order
+// Liveness leaves the CRM out on purpose: during a CRM outage the site still serves the last catalog, the order
 // pages and admin, so an unhealthy container (which the proxy stops routing to) would take all of that down too.
 export async function GET(request: Request) {
 	const live = new URL(request.url).searchParams.has("live");
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
 	return Response.json(
 		{
 			status: healthy ? "ok" : "degraded",
-			mode: process.env.COMMERCE_MODE ?? "fixture",
+			mode: commerceMode(),
 			stage: process.env.DEPLOYMENT_STAGE ?? "staging",
 			checks,
 		},

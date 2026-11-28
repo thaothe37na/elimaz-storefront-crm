@@ -644,8 +644,8 @@ describe("admin campaign routes with COMMERCE_SOURCE=crm (QĐ41)", () => {
 		// Still behind the staff login.
 		expect((await call("campaigns/save", input, false)).status).toBe(401);
 	});
-	it("nhanh (or unset) → the website saves as before", async () => {
-		for (const source of ["nhanh", undefined]) {
+	it("fixture (or unset) → the website saves as before", async () => {
+		for (const source of ["fixture", undefined]) {
 			const call = handler(source);
 			const r = await call("campaigns/save", input);
 			expect(r.status).toBe(200);

@@ -8,7 +8,7 @@ import type {
  * "Hôm nay mặc gì?" (owner 29/10): staff build a few occasions in the admin. Each one is a model photo plus the
  * pieces she wears (1–3 products, with the colour in the photo and where each piece sits on it). Prices, sale prices,
  * sizes and stock are never stored here: they come from the live catalogue when the home renders, so a look can never
- * show a price or a size that is not real, and it hides itself when a piece stops selling in Nhanh.
+ * show a price or a size that is not real, and it hides itself when a piece stops selling.
  */
 /**
  * Owner 13/11 ("cho thêm không giới hạn"): staff keep a library of looks, each with its own link to send to customers;
@@ -42,11 +42,11 @@ export const lookSchema = z
 		/** One or two sentences on why this look suits the moment; blank = not shown. Written by staff. */
 		story: text(220),
 		items: z.array(lookItemSchema).min(1).max(MAX_LOOK_ITEMS),
-		/** One of the pieces' Nhanh photos (its URL as the catalogue gives it). */
+		/** One of the pieces' catalogue photos (its URL as the catalogue gives it). */
 		photo: z.string().trim().min(1).max(500),
 		/** Categories for "Thêm lựa chọn cho dịp này"; empty = the pieces' own categories. */
 		categoryIds: z.array(z.string().trim().min(1).max(80)).max(6).default([]),
-		/** Optional line on the photo, "Mẫu 1m62 · size S"; typed by staff, Nhanh has no such field. */
+		/** Optional line on the photo, "Mẫu 1m62 · size S"; typed by staff, the catalogue has no such field. */
 		modelHeight: z.number().int().min(130).max(200).optional(),
 		modelSize: text(6),
 		startsAt: z.iso.datetime().optional(),

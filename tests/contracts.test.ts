@@ -6,6 +6,11 @@ import {
 	parseCommerceResponse,
 	productSchema,
 } from "../src/features/commerce/contracts";
+import {
+	checkoutResultSchema,
+	orderSchema,
+} from "../src/features/checkout/contracts";
+import { LEGACY_SOURCE } from "../src/features/checkout/legacy-source";
 import { createCommerce } from "../src/server/commerce/service";
 
 const api = createCommerce({
@@ -56,5 +61,15 @@ describe("public commerce boundary", () => {
 				catalogSchema,
 			).items,
 		).toEqual([]);
+	});
+});
+
+describe("orders placed before the CRM (Task 222)", () => {
+	it("an order or result stored with the old source still reads on the order page; an unknown source does not", () => {
+		for (const schema of [orderSchema, checkoutResultSchema]) {
+			expect(schema.shape.source.safeParse(LEGACY_SOURCE).success).toBe(true);
+			expect(schema.shape.source.safeParse("crm").success).toBe(true);
+			expect(schema.shape.source.safeParse("other").success).toBe(false);
+		}
 	});
 });

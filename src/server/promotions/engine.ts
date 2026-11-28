@@ -1,7 +1,7 @@
 /**
  * One server-side promotions engine (spec 22/Q03–Q05). Order: flash-sale unit price → voucher → points.
  * Pure: no I/O. Prices come from the server catalog; the browser never sends prices or discounts.
- * Sources (fixture or Nhanh `promotion/*`, `customer/list`) are read elsewhere and passed in.
+ * Sources (the fixture outside crm mode) are read elsewhere and passed in.
  */
 export type PromoFlags = {
 	voucher: boolean;
@@ -24,21 +24,21 @@ export type FlashProgram = {
 	name: string;
 	startsAt: string;
 	endsAt: string;
-	/** Sale unit price by variant id (server-owned, from a Nhanh price list or fixture). */
+	/** Sale unit price by variant id (server-owned, from a price list or fixture). */
 	prices: Record<string, number>;
 };
 export type Coupon = {
 	code: string;
-	/** 1 = money, 2 = percent (Nhanh valueType). */
+	/** 1 = money, 2 = percent. */
 	valueType: 1 | 2;
 	value: number;
 	valueMax?: number;
 	startsAt: string;
 	endsAt: string;
 	active: boolean;
-	/** Uses left according to the source (Nhanh totalCanUsed − totalUsed); Infinity = no limit. */
+	/** Uses left according to the source; Infinity = no limit. */
 	remainingUses: number;
-	/** Uses the source has counted (Nhanh totalUsed); 0 when unknown. */
+	/** Uses the source has counted; 0 when unknown. */
 	usedCount?: number;
 	minOrder?: number;
 	maxOrder?: number;
@@ -89,10 +89,10 @@ export type EngineResult = {
 };
 const t = (iso: string) => Date.parse(iso);
 /**
- * Uses left once the website's own ledger is counted. Nhanh's order/add does not validate a coupon and may or may not
- * count web orders in totalUsed, so neither number alone can be trusted:
- *   allowed = remainingUses + usedCount (Nhanh's limit), used = max(usedCount, localUsed).
- * max, not a sum: if Nhanh does count web orders, each web use is already inside usedCount and adding the ledger would
+ * Uses left once the website's own ledger is counted. The source may or may not count web orders in its used count,
+ * so neither number alone can be trusted:
+ *   allowed = remainingUses + usedCount (the source's limit), used = max(usedCount, localUsed).
+ * max, not a sum: if the source does count web orders, each web use is already inside usedCount and adding the ledger would
  * count it twice; if it does not, the ledger still blocks reuse. Uses made elsewhere (shop counter) arrive through
  * usedCount. Result: remainingUses − max(0, localUsed − usedCount).
  */

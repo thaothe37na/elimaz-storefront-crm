@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
 
 // Operator area: staff sign-in, checkout pause blocks new orders on the storefront. What is on sale comes from
-// Nhanh only (owner 28/10): there is no hide switch here, and the product stays on the website.
+// the shop source only (owner 28/10): there is no hide switch here, and the product stays on the website.
+// Task 222: the source card is "Nguồn dữ liệu" (was "Kết nối Nhanh"); written, not run yet (E2E at the trial server).
 test("staff pause checkout and restore it; products are not managed here", async ({
 	page,
 }) => {
@@ -16,9 +17,9 @@ test("staff pause checkout and restore it; products are not managed here", async
 	await main.getByLabel("Mật khẩu").fill("e2e-admin-password-1");
 	await main.getByRole("button", { name: "Đăng nhập" }).click();
 	await expect(
-		page.getByRole("heading", { name: "Kết nối Nhanh" }),
+		page.getByRole("heading", { name: "Nguồn dữ liệu" }),
 	).toBeVisible();
-	await expect(page.getByText("Dữ liệu thử; chưa nối Nhanh.")).toBeVisible();
+	await expect(page.getByText("Dữ liệu thử; chưa nối CRM.")).toBeVisible();
 	expect(
 		(await new AxeBuilder({ page }).analyze()).violations.filter((v) =>
 			["critical", "serious"].includes(v.impact ?? ""),

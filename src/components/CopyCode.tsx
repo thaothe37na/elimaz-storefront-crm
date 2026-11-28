@@ -4,7 +4,7 @@ import { Icon } from "./lab/Icon";
 
 /**
  * "Mã: ECV26.002" under the product title, SHEIN-style: quiet text with a small copy icon. Shoppers paste the code
- * into Zalo or the search; staff look it up in Nhanh. Without clipboard access the code is selected instead.
+ * into Zalo or the search; staff look it up in the CRM. Without clipboard access the code is selected instead.
  */
 export function CopyCode({ code }: { code: string }) {
 	const [copied, setCopied] = useState(false);

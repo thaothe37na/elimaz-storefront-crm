@@ -41,9 +41,11 @@ describe("voucher preview endpoint", () => {
 		vi.unstubAllEnvs();
 		resetRateLimits();
 	});
-	it("allows 10 previews a minute per client in nhanh mode, then 429 RATE_LIMITED", async () => {
-		// No Nhanh settings here, so each allowed preview answers 503; the limit is checked before any lookup.
-		vi.stubEnv("COMMERCE_MODE", "nhanh");
+	it("allows 10 previews a minute per client in crm mode, then 429 RATE_LIMITED", async () => {
+		// No CRM settings here, so each allowed preview answers 503; the limit is checked before any lookup.
+		vi.stubEnv("COMMERCE_SOURCE", "crm");
+		vi.stubEnv("CRM_API_URL", "");
+		vi.stubEnv("CRM_SERVICE_KEY", "");
 		for (let i = 0; i < 10; i++)
 			expect((await preview(valid)).status).toBe(503);
 		const refused = await preview(valid);

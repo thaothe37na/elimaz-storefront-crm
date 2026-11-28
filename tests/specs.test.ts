@@ -15,7 +15,6 @@ import {
 	specKey,
 	specOptions,
 } from "../src/features/catalog/specs";
-import { specsOf } from "../src/server/catalog/nhanh-projection";
 import { createCommerce } from "../src/server/commerce/service";
 
 const spec = (name: string, ...values: string[]): ProductSpec => ({
@@ -24,53 +23,7 @@ const spec = (name: string, ...values: string[]): ProductSpec => ({
 	values,
 });
 
-describe("specifications from Nhanh attributes", () => {
-	it("takes the parent's attributes, else the SKUs', without colour and size, in Nhanh's order", () => {
-		const parent = {
-			attributes: [
-				{ name: "Kiểu cổ", value: "Cổ đức", order: 4 },
-				{ name: "Màu sắc", value: "BE", order: 1 },
-				{ name: "Chất liệu", value: "Linen", order: 3 },
-			],
-		};
-		expect(specsOf(parent, [])).toEqual([
-			spec("Chất liệu", "Linen"),
-			spec("Kiểu cổ", "Cổ đức"),
-		]);
-		const skus = [
-			{
-				attributes: [
-					{ name: "Kích thước", value: "S" },
-					{ name: "Chất liệu", value: "Linen" },
-				],
-			},
-			{ attributes: [{ name: "Chất liệu", value: "Tơ Hàn" }] },
-			{ attributes: [{ name: "chất liệu", value: "linen" }] },
-		];
-		expect(specsOf({ attributes: [] }, skus)).toEqual([
-			spec("Chất liệu", "Linen", "Tơ Hàn"),
-		]);
-		expect(specsOf({}, [{ attributes: null }])).toEqual([]);
-	});
-	it("orders attributes by their 'Thứ tự' in Nhanh even though product/list sends 0", () => {
-		const fromList = {
-			attributes: [
-				{ name: "Kiểu cổ", value: "Cổ đức", order: 0 },
-				{ name: "Chất liệu", value: "Linen", order: 0 },
-				{ name: "Họa tiết", value: "Trơn màu", order: 0 },
-			],
-		};
-		expect(
-			specsOf(fromList, [], { "chất liệu": 1, "kiểu cổ": 2 }).map(
-				(s) => s.name,
-			),
-		).toEqual(["Chất liệu", "Kiểu cổ", "Họa tiết"]);
-		expect(specsOf(fromList, []).map((s) => s.name)).toEqual([
-			"Kiểu cổ",
-			"Chất liệu",
-			"Họa tiết",
-		]);
-	});
+describe("specifications", () => {
 	it("matches every chosen attribute, any of its chosen values", () => {
 		const p = {
 			specs: [spec("Chất liệu", "Linen", "Tơ Hàn"), spec("Kiểu cổ", "Cổ đức")],
@@ -117,7 +70,7 @@ describe("attribute filters in the URL", () => {
 		});
 		expect(catalogFiltersFromSearch(catalogSearch(f))).toEqual(f);
 	});
-	it("drops filter parameters from before attributes came from Nhanh", () => {
+	it("drops filter parameters from before attributes came from the shop data", () => {
 		const old = new URLSearchParams("form=Cổ sen&categoryId=test-shirts");
 		expect(hasLegacyParams(old)).toBe(true);
 		expect(catalogSearch(catalogFiltersFromSearch(old)).toString()).toBe(

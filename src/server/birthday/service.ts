@@ -12,10 +12,9 @@ import {
 } from "../crm/birthday-settings";
 import { type CrmClient, createCrmClient } from "../crm/client";
 import { commerceMode, crmSettings } from "../crm/settings";
-import { readNhanhSettings } from "../nhanh/config";
 import type { Coupon } from "../promotions/engine";
 import { deliveredPhones } from "./delivered";
-import { fixtureIssuer, type Issuer, nhanhIssuer } from "./issuer";
+import { fixtureIssuer, type Issuer } from "./issuer";
 import { runBirthdayGifts } from "./job";
 import {
 	birthdayIn,
@@ -241,11 +240,6 @@ export function fixtureGiftCoupon(
 }
 
 function issuerFor(store: BirthdayStore): Issuer {
-	if ((process.env.COMMERCE_MODE ?? "fixture") === "nhanh") {
-		const s = readNhanhSettings();
-		if (!s.ok) throw new Error("NHANH_SETTINGS_MISSING");
-		return nhanhIssuer(s.settings);
-	}
 	if (process.env.DEPLOYMENT_STAGE === "live")
 		throw new Error("FIXTURE_ON_LIVE");
 	return fixtureIssuer(store);
@@ -254,7 +248,7 @@ const origin = () => process.env.APP_ORIGIN ?? "http://127.0.0.1:4175";
 export function runGiftsNow(dataDir?: string, now?: number) {
 	const store = birthdays(dataDir);
 	const client = crmBirthdayClient();
-	// crm mode: the CRM picks customers and makes codes; the website only sends them (never Nhanh, never its own).
+	// crm mode: the CRM picks customers and makes codes; the website only sends them (never its own).
 	// Settings missing in crm mode: nothing is given (fail closed), the run says why.
 	const run = client
 		? runCrmGifts(client, store, now ?? Date.now())
