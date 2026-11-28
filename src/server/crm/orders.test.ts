@@ -482,6 +482,27 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 			});
 		});
 
+		it("the shopper's own first send gets 409 request_in_progress → waits Retry-After and resends under the same key, the order lands, no error (Task 533)", async () => {
+			crm.script("webCreateOrder", {
+				kind: "error",
+				status: 409,
+				error: "request_in_progress",
+				retryAfter: 1,
+			});
+			const q = await quote();
+			const first = await checkout(q);
+			expect(first.status).toBe("ACCEPTED");
+			expect(created()).toHaveLength(2);
+			expect(created()[1].headers["idempotency-key"]).toBe(
+				created()[0].headers["idempotency-key"],
+			);
+			expect((created()[1].body as { externalRef: string }).externalRef).toBe(
+				(created()[0].body as { externalRef: string }).externalRef,
+			);
+			expect(crm.state.orders.size).toBe(1);
+			expect(alerts).toHaveLength(0);
+		});
+
 		it("CRM refused it but the answer was lost → the resend gets that refusal back, no order at another price", async () => {
 			const q = await quote();
 			setPrice(480_000);
