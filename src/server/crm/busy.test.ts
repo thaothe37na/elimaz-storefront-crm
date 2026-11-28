@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { BUSY_MAX_RESENDS, resendWhileBusy } from "./busy";
+import {
+	BUSY_MAX_RESENDS,
+	BUSY_TOTAL_BUDGET_MS,
+	resendWhileBusy,
+} from "./busy";
 import type { CrmResult } from "./errors";
 
 const busy = (retryAfterMs: number): CrmResult<string> => ({
@@ -48,6 +52,40 @@ describe("resendWhileBusy (Task 534)", () => {
 			const sleep = vi.fn(async () => {});
 			expect(await resendWhileBusy(send, sleep)).toBe(r);
 			expect(send).toHaveBeenCalledTimes(1);
+		}
+	});
+	it("stops at the total budget (fake clock) and returns the busy answer", async () => {
+		let t = 0;
+		const now = () => t;
+		const send = vi.fn(async () => {
+			t += 1500; // each request takes 1.5 s
+			return busy(3000);
+		});
+		const sleep = vi.fn(async (ms: number) => {
+			t += ms;
+		});
+		const r = await resendWhileBusy(send, sleep, now);
+		// 1.5 send, +3 wait, +1.5 send = 6 s; next wait 3 s would pass 8 s -> stop.
+		expect(send).toHaveBeenCalledTimes(2);
+		expect(t).toBeLessThanOrEqual(BUSY_TOTAL_BUDGET_MS);
+		expect(r).toMatchObject({ kind: "retry", error: "request_in_progress" });
+	});
+	it("abandons a resend that outlives the budget (real timers, tiny wait)", async () => {
+		vi.useFakeTimers();
+		try {
+			const answers = [busy(100)];
+			const send = vi.fn(async () =>
+				answers.length
+					? (answers.shift() as CrmResult<string>)
+					: new Promise<CrmResult<string>>(() => {}),
+			);
+			const p = resendWhileBusy(send);
+			await vi.advanceTimersByTimeAsync(BUSY_TOTAL_BUDGET_MS + 50);
+			const r = await p;
+			expect(send).toHaveBeenCalledTimes(2);
+			expect(r).toMatchObject({ kind: "retry", error: "request_in_progress" });
+		} finally {
+			vi.useRealTimers();
 		}
 	});
 });

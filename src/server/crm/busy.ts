@@ -9,22 +9,44 @@ export const BUSY_MAX_RESENDS = 3;
 /** The shopper is waiting on this request: a Retry-After above this is not waited for here (answer «later»). */
 export const BUSY_MAX_WAIT_MS = 3000;
 
+/** Total budget for the whole resend chain of one click (Task 535). Past it the last busy answer is returned
+ * («try again later»); the key is unchanged, so the next click cannot create a duplicate. */
+export const BUSY_TOTAL_BUDGET_MS = 8000;
+
 export async function resendWhileBusy<T>(
 	send: () => Promise<CrmResult<T>>,
 	sleep: (ms: number) => Promise<void> = (ms) =>
 		new Promise((r) => setTimeout(r, ms)),
+	now: () => number = Date.now,
 ): Promise<CrmResult<T>> {
+	const start = now();
+	const left = () => BUSY_TOTAL_BUDGET_MS - (now() - start);
 	let r = await send();
 	for (let i = 0; i < BUSY_MAX_RESENDS; i++) {
 		if (
 			r.ok ||
 			r.kind !== "retry" ||
 			r.error !== "request_in_progress" ||
-			r.retryAfterMs > BUSY_MAX_WAIT_MS
+			r.retryAfterMs > BUSY_MAX_WAIT_MS ||
+			left() <= r.retryAfterMs
 		)
 			break;
 		await sleep(r.retryAfterMs);
-		r = await send();
+		// A resend that outlives the budget is abandoned (it keeps the same key on the CRM side).
+		const budget = left();
+		if (budget <= 0) break;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const timeout = new Promise<null>((res) => {
+			timer = setTimeout(() => res(null), budget);
+		});
+		let next: CrmResult<T> | null;
+		try {
+			next = await Promise.race([send(), timeout]);
+		} finally {
+			clearTimeout(timer);
+		}
+		if (next === null) break;
+		r = next;
 	}
 	return r;
 }
