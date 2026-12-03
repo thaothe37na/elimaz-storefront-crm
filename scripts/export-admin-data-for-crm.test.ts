@@ -299,12 +299,15 @@ describe("export-admin-data-for-crm", () => {
 		const dir = await dataDir();
 		await expect(exportAdminData({ dataDir: dir, outDir: fileURLToPath(new URL("../.tmp-export", import.meta.url)) })).rejects.toThrow(/outside the repository/);
 		await expect(exportAdminData({ dataDir: dir, outDir: join(dir, "exports") })).rejects.toThrow(/outside the repository/);
-		// The same folder written in the other Unicode form (macOS opens both): still refused.
-		const vn = await mkdtemp(join(tmpdir(), "Thời trang-"));
-		writeFileSync(join(vn, "crm-id-map.json"), JSON.stringify(idMap));
-		seedNhanh(vn);
-		for (const form of ["NFC", "NFD"] as const)
-			await expect(exportAdminData({ dataDir: vn.normalize(form === "NFC" ? "NFD" : "NFC"), outDir: join(vn.normalize(form), "exports") }), form).rejects.toThrow(/outside the repository/);
+		// The same folder written in the other Unicode form (macOS opens both): still refused. Only on macOS: Linux
+		// treats the two forms as two different folders, so the other form simply does not exist there (CI runs Linux).
+		if (process.platform === "darwin") {
+			const vn = await mkdtemp(join(tmpdir(), "Thời trang-"));
+			writeFileSync(join(vn, "crm-id-map.json"), JSON.stringify(idMap));
+			seedNhanh(vn);
+			for (const form of ["NFC", "NFD"] as const)
+				await expect(exportAdminData({ dataDir: vn.normalize(form === "NFC" ? "NFD" : "NFC"), outDir: join(vn.normalize(form), "exports") }), form).rejects.toThrow(/outside the repository/);
+		}
 		await expect(exportAdminData({ dataDir: dir, outDir: await outDir(), mapFile: join(dir, "nope.json") })).rejects.toThrow(/no crm-id-map.json/);
 		writeFileSync(join(dir, "bad-map.json"), JSON.stringify({ ...idMap, products: { "101": "not-a-uuid" } }));
 		await expect(exportAdminData({ dataDir: dir, outDir: await outDir(), mapFile: join(dir, "bad-map.json") })).rejects.toThrow(/not a crm-id-map/);
