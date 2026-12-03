@@ -21,3 +21,21 @@ test("product page shows the shop's size chart and the chosen size's measurement
 		dialog.getByText("Thông số của mẫu đang được cập nhật"),
 	).toHaveCount(0);
 });
+
+for (const width of [360, 390, 1512]) {
+	test(`size chart hint sits on its own line under the heading at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.locator("summary", { hasText: "Bảng size" }).click();
+		const heading = page.locator(".size-chart thead th").nth(1);
+		const hint = heading.locator("small");
+		await expect(hint).toHaveText("đo trên rốn 5 cm");
+		await expect(hint).toHaveCSS("display", "block");
+		// The hint starts below the heading text, never on the same line.
+		const box = await hint.boundingBox();
+		const head = await heading.boundingBox();
+		expect(box && head && box.y - head.y).toBeGreaterThan(8);
+	});
+}

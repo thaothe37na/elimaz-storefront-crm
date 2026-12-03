@@ -10025,3 +10025,12 @@ body:has(.psrch.search-layer) .contact-actions {
 
 /* Phone buy bar while a flash price shows: the single "Mua ngay giá flash" button (behaviour 9). */
 .shop .dock2.fs-one .add-line { display: none !important; }
+
+/* Size chart (owner 28/11): the hint under a column heading ("Vòng eo" / "đo trên rốn 5 cm") sits on its own line,
+   not run into the heading as "Vòng eođo trên rốn 5 cm". */
+.size-chart .stbl thead th small {
+	display: block;
+	font-size: 11px;
+	font-weight: 400;
+	color: var(--s-muted);
+}
