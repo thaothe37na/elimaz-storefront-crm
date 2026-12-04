@@ -17,7 +17,8 @@ on:
     inputs:
       crm_ref:
         description: "CRM commit or branch (quyenld37/elimaz-crm)"
-        default: 94d04f09f86bd8ff536ef956f3317a0791860e67
+        # gop-0412 merge 5c0b1b20 (Task 668 fallbackFee), pushed by merge-test as ci/gop-0412-l6 (same tree).
+        default: ci/gop-0412-l6
       suites:
         description: "Suites to run, comma separated (chromium,promo,webkit)"
         default: chromium,promo,webkit
@@ -45,7 +46,7 @@ jobs:
         suite: [chromium, promo, webkit]
     env:
       SUITE_ENABLED: ${{ contains(format(',{0},', inputs.suites || 'chromium,promo,webkit'), format(',{0},', matrix.suite)) }}
-      CRM_REF: ${{ inputs.crm_ref || '94d04f09f86bd8ff536ef956f3317a0791860e67' }}
+      CRM_REF: ${{ inputs.crm_ref || 'ci/gop-0412-l6' }}
       CRM_REQUIRE_IMAGES: ${{ inputs.require_images || '1' }}
       CRM_E2E_SUITE: ${{ matrix.suite }}
       # Not the CRM's default 4190: 4190 (ManageSieve) is on the Fetch standard's "bad ports" list, so Node's fetch (the
