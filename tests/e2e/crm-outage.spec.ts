@@ -8,6 +8,8 @@ import { crmVariantId } from "../../scripts/fixture-uuid";
 // ("Đang tiếp nhận đơn" / "Kết quả vẫn đang được xác minh", src/components/CheckoutResult.tsx: the intent stays
 // PROCESSING while the CRM does not answer); once the CRM is back the queue sends it by itself, the CRM holds exactly
 // one order under its externalRef within 2 minutes, and the same result page then thanks the shopper.
+// Shipping while the CRM is down: the shop's fallback fee as the CRM last sent it, one option "Giao hàng tiêu chuẩn ·
+// ELIMAZ chọn hãng phù hợp" (src/server/crm/shipping.ts); the queued order carries it and the CRM checks it on arrival.
 // Timing (src/server/crm/orders.ts, nextDelay; queue round every 30 s): resends at about +30 s, +90 s, +210 s after the
 // shopper's send. The test needs the CRM ready again within 80 s of the order, or the next resend can fall later than
 // 2 minutes after it is back; it checks that and says so instead of failing as a website bug.
@@ -163,6 +165,13 @@ test("CRM stops mid-purchase: products still show, the order is taken, then sent
 	await expect(
 		page.getByRole("heading", { name: "Thông tin đặt hàng" }),
 	).toBeVisible();
+	// Shipping as a live site has seen it: asking the services also reads the CRM's carrier list, which carries the
+	// shop's fallback fee (seed-web-fixture --web-carrier-fee). That remembered fee is what checkout offers while the CRM
+	// is down (owner 05/12, option 1); with no fallback fee on, ordering stays blocked as before.
+	await fillRecipient(page);
+	await expect(page.getByRole("radio").first()).toBeVisible({
+		timeout: 30_000,
+	});
 	// Feed mark a minute back (CRM and runner clocks are the same machine; the feed repeats, it never skips).
 	const since = new Date(Date.now() - 60_000).toISOString();
 
@@ -179,8 +188,10 @@ test("CRM stops mid-purchase: products still show, the order is taken, then sent
 		page.getByRole("heading", { name: "Thông tin đặt hàng" }),
 	).toBeVisible();
 	await fillRecipient(page);
+	// The one option is the shop's fallback fee (ticked); no other carrier can be quoted while the CRM is down.
 	const carriers = page.getByRole("radio");
-	if (await carriers.count()) await carriers.first().check();
+	await expect(carriers).toHaveCount(1, { timeout: 30_000 });
+	await expect(carriers.first()).toBeChecked();
 	await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
 	const orderedAt = Date.now();
 	await expect(page).toHaveURL(/ket-qua-dat-hang/, { timeout: 60_000 });

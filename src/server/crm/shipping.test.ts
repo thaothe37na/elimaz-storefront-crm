@@ -281,6 +281,180 @@ describe("shipping through the CRM (createCommerce, crm mode) [WB01]", () => {
 		});
 	});
 
+	describe("the CRM unreachable: the shop's fallback fee the CRM last sent (owner 05/12, option 1) [WB14]", () => {
+		const createdOrders = () =>
+			crm.requests
+				.filter((x) => x.operation === "webCreateOrder")
+				.map((x) => x.body as CrmSchemas["WebOrderRequest"]);
+		const fallbackOption = (fee: number) => ({
+			ref: expect.any(String),
+			carrierName: ESTIMATED_CARRIER,
+			serviceName: ESTIMATED_SERVICE,
+			customerFee: fee,
+			preferred: true,
+			expiresAt: expect.any(String),
+		});
+		/** The CRM tells the fallback fee on webShippingCarriers (asked of the CRM; absent today). */
+		const carriersSay = (fallbackFee: number | null) =>
+			crm.handle("webShippingCarriers", () => ({
+				status: 200,
+				body: {
+					carriers: [SPX, BEST, VTP].map(
+						({ accountId, carrierKey, name, preferred }) => ({
+							accountId,
+							carrierKey,
+							name,
+							preferred,
+						}),
+					),
+					fallbackFee,
+				},
+			}));
+		/** Learns the fee from a quote where only the fallback answered, then the carriers work again. */
+		const learnFromQuote = async (fee: number) => {
+			const carriers = crm.state.shipping.carriers;
+			crm.state.shipping.carriers = carriers.map((c) => ({
+				...c,
+				fails: true,
+			}));
+			crm.state.shipping.fallbackFee = fee;
+			await options();
+			crm.state.shipping.carriers = carriers;
+		};
+
+		it("learnt from the CRM's estimated option, then the CRM down: one ticked option at that fee under the fallback label", async () => {
+			await learnFromQuote(35_000);
+			// Carriers answer again: the CRM's own list, the fallback is not offered.
+			expect((await options()).options.map((o) => o.carrierName)).toEqual([
+				"Viettel Post",
+				"SPX Express",
+				"Best Express",
+			]);
+			crm.down();
+			expect((await options()).options).toEqual([fallbackOption(35_000)]);
+		});
+
+		it("the order at the fallback fee goes queued, is sent exactly once when the CRM is back, and carries the fee as the pick", async () => {
+			await learnFromQuote(35_000);
+			crm.down();
+			const [o] = (await options()).options;
+			const q = await api().quote(OWNER, {
+				lines,
+				recipient,
+				shippingOptionRef: o.ref,
+			});
+			expect(quoteSchema.safeParse(q).success).toBe(true);
+			expect(q.shippingFee).toEqual({ state: "QUOTED", amount: 35_000 });
+			expect(q.payableTotal).toBe(935_000);
+			const first = await api().checkout(OWNER, {
+				quoteId: q.id,
+				quoteVersion: q.version,
+				idempotencyKey: "fallback-key-0001",
+			});
+			expect(first.status).toBe("PROCESSING");
+			expect(crm.state.orders.size).toBe(0);
+			const t0 = Date.now();
+			expect(await api().recoverStuck(t0 + 31_000)).toBe(0);
+			// Only the shipping pick decides priceReview below (the fake flags every queued order it re-prices).
+			crm.state.priceOrders = false;
+			crm.up();
+			for (const at of [100_000, 250_000, 500_000, 1_000_000])
+				await api().recoverStuck(t0 + at);
+			expect(crm.state.orders.size).toBe(1);
+			const sent = createdOrders().at(-1) as CrmSchemas["WebOrderRequest"];
+			expect(sent).toMatchObject({
+				submittedVia: "queued",
+				shippingFee: 35_000,
+				shippingChoice: { fee: 35_000, quote: { provinceCode: "01" } },
+				quoted: { grandTotal: 935_000 },
+			});
+			expect(sent.shippingChoice).not.toHaveProperty("accountId");
+			expect(new Set(createdOrders().map((b) => b.externalRef)).size).toBe(1);
+			// Same fee as the shop's: nothing for staff to check on shipping.
+			expect([...crm.state.orders.values()]).toMatchObject([
+				{ priceReview: false },
+			]);
+			expect(await api().intent(OWNER, first.intentRef)).toMatchObject({
+				status: "ACCEPTED",
+			});
+		});
+
+		it("the shop changed its fallback fee while the website was cut off: the queued order is still created, flagged for staff (priceReview)", async () => {
+			await learnFromQuote(35_000);
+			crm.down();
+			const [o] = (await options()).options;
+			const q = await api().quote(OWNER, {
+				lines,
+				recipient,
+				shippingOptionRef: o.ref,
+			});
+			await api().checkout(OWNER, {
+				quoteId: q.id,
+				quoteVersion: q.version,
+				idempotencyKey: "fallback-key-0002",
+			});
+			crm.state.shipping.fallbackFee = 40_000;
+			crm.state.priceOrders = false;
+			crm.up();
+			const t0 = Date.now();
+			for (const at of [100_000, 250_000, 500_000, 1_000_000])
+				await api().recoverStuck(t0 + at);
+			expect([...crm.state.orders.values()]).toMatchObject([
+				{ priceReview: true },
+			]);
+		});
+
+		it("never told a fallback fee (the shop has none on): the CRM down still blocks, as today (QĐ19)", async () => {
+			await options();
+			crm.down();
+			expect(await errorOf(options())).toEqual({
+				code: "CRM_UNAVAILABLE",
+				status: 503,
+			});
+		});
+
+		it("the CRM answering 503 retry_later (no fallback fee, carriers failing): blocked, the remembered fee is not used", async () => {
+			await learnFromQuote(35_000);
+			crm.state.shipping.carriers = [{ ...VTP, fails: true }];
+			crm.state.shipping.fallbackFee = null;
+			expect(await errorOf(options())).toEqual({
+				code: "CRM_UNAVAILABLE",
+				status: 503,
+			});
+		});
+
+		it("fallbackFee on webShippingCarriers: a number is learnt, null (turned off) forgets it and the CRM down blocks again", async () => {
+			carriersSay(30_000);
+			await api().carrierCatalog();
+			crm.down();
+			expect((await options()).options).toEqual([fallbackOption(30_000)]);
+			crm.up();
+			carriersSay(null);
+			resetCrmRuntimes(); // a fresh process: the carriers list is read again (and the memory comes from crm.sqlite)
+			await api().carrierCatalog();
+			crm.down();
+			expect(await errorOf(options())).toEqual({
+				code: "CRM_UNAVAILABLE",
+				status: 503,
+			});
+		});
+
+		it("kept in crm.sqlite: a restart while the CRM is down still offers the fee", async () => {
+			await learnFromQuote(35_000);
+			resetCrmRuntimes();
+			crm.down();
+			expect((await options()).options).toEqual([fallbackOption(35_000)]);
+		});
+
+		it("free shipping still applies to the fallback fee", async () => {
+			await learnFromQuote(35_000);
+			extra = { freeShipThreshold: 500_000 };
+			crm.down();
+			const [o] = (await options()).options;
+			expect(o).toMatchObject({ customerFee: 0, fullFee: 35_000 });
+		});
+	});
+
 	it("an empty list from the CRM is an empty list (checkout's 'no service for this address')", async () => {
 		crm.handle("webShippingQuote", () => ({
 			status: 200,

@@ -1380,6 +1380,8 @@ export function createCommerce(config: Config) {
 	 * do not apply (the CRM keeps them). Free shipping stays the website's threshold. No answer from the CRM (503
 	 * retry_later when every carrier failed and the shop has no fallback fee, or the CRM down) → 503, which checkout already shows as
 	 * "Chưa tải được dịch vụ và phí giao… Thử lại" (QĐ19); an empty list → "Chưa có dịch vụ giao phù hợp".
+	 * The CRM unreachable but its fallback fee known (crm/shipping.ts, owner 05/12): that one option; the quote is then
+	 * priced from the copy and the order goes queued with it [WB14].
 	 */
 	async function shippingOptionsCrm(
 		owner: string,

@@ -20,7 +20,11 @@ import {
 	mapCrmLocations,
 } from "./mapping";
 import { type CrmIntake, createCrmIntake } from "./intake";
-import { type CrmShipping, createCrmShipping } from "./shipping";
+import {
+	type CrmShipping,
+	createCrmShipping,
+	FALLBACK_FEE_STATE,
+} from "./shipping";
 import { type CrmStore, closeCrmStores, createCrmStore } from "./store";
 
 export class CrmSourceError extends Error {
@@ -103,7 +107,10 @@ function runtime(settings: CrmSourceSettings, client: CrmClient): Runtime {
 				now: settings.now,
 			}),
 			availability: new Map(),
-			shipping: createCrmShipping(() => holder.client, settings.now),
+			shipping: createCrmShipping(() => holder.client, settings.now, {
+				get: () => store.getState(FALLBACK_FEE_STATE),
+				set: (v) => store.setState(FALLBACK_FEE_STATE, v),
+			}),
 			intake: createCrmIntake(() => holder.client, settings.now),
 		};
 		r = holder;

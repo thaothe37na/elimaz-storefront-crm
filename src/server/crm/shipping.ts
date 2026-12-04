@@ -20,6 +20,8 @@ export type CrmShipChoice = {
 		service?: string;
 		/** The shop's fallback fee: no carrier could quote this parcel. */
 		estimated: boolean;
+		/** The fallback fee the CRM last sent, used because the CRM could not be reached (WB14). */
+		offline?: true;
 	};
 };
 
@@ -257,10 +259,71 @@ export const CARRIERS_TTL_MS = 60_000;
 export const ESTIMATES_TTL_MS = 3_600_000;
 const RETRY_MS = 30_000;
 
+/** Where the last fallback fee the CRM sent is kept (crm.sqlite crm_state; survives a restart while the CRM is down). */
+export type FallbackFeeMemory = {
+	get(): string | null;
+	set(value: string): void;
+};
+export const FALLBACK_FEE_STATE = "shipping_fallback_fee";
+type RememberedFallback = { fee: number | null; at: number };
+const validFee = (fee: unknown): fee is number =>
+	Number.isSafeInteger(fee) &&
+	(fee as number) >= 0 &&
+	(fee as number) <= MAX_FEE;
+
+/**
+ * The shop's fallback fee as the CRM last sent it (owner's choice 05/12, WB14): seen as the `estimated` option of a
+ * shipping quote, or as `fallbackFee` on webShippingCarriers (a number = on, null = the shop turned it off; the field
+ * is read only when the CRM sends it). Used only when the CRM cannot be reached at all: never a number the website
+ * makes up, never while the CRM answers (its 503 retry_later = no fallback fee, the order stays blocked as before).
+ */
+export function createFallbackFee(
+	memory: FallbackFeeMemory | undefined,
+	now: () => number,
+) {
+	let mem: RememberedFallback | undefined;
+	const read = (): RememberedFallback | undefined => {
+		if (mem) return mem;
+		try {
+			const raw = memory?.get();
+			if (!raw) return undefined;
+			const v = JSON.parse(raw) as RememberedFallback;
+			if (v && (v.fee === null || validFee(v.fee)) && Number.isFinite(v.at))
+				mem = v;
+		} catch {
+			// A broken row is the same as none: no fallback.
+		}
+		return mem;
+	};
+	return {
+		/** The fee to use while the CRM is unreachable, or null (never set, or the shop turned it off). */
+		current(): number | null {
+			return read()?.fee ?? null;
+		},
+		/** What the CRM just said: a fee (on) or null (off). Unusable values are ignored. */
+		learn(fee: number | null) {
+			if (fee !== null && !validFee(fee)) return;
+			const prev = read();
+			if (prev && prev.fee === fee) return;
+			mem = { fee, at: now() };
+			try {
+				memory?.set(JSON.stringify(mem));
+			} catch (e) {
+				console.error(
+					"[crm] fallback fee not kept",
+					e instanceof Error ? e.name : "error",
+				);
+			}
+		},
+	};
+}
+
 export function createCrmShipping(
 	client: () => Pick<CrmClient, "get" | "post">,
 	now: () => number = () => Date.now(),
+	memory?: FallbackFeeMemory,
 ) {
+	const fallback = createFallbackFee(memory, now);
 	const carriers = cachedRead(
 		async () => {
 			const r = await client().get<CrmSchemas["WebShippingCarriers"]>(
@@ -268,6 +331,14 @@ export function createCrmShipping(
 			);
 			if (!r.ok || !r.data)
 				throw new CrmShippingError(r.ok ? "empty" : failureReason(r));
+			// Not in the contract yet (asked of the CRM, WB14): read only when the CRM sends the field.
+			const data = r.data as CrmSchemas["WebShippingCarriers"] & {
+				fallbackFee?: unknown;
+			};
+			if ("fallbackFee" in data)
+				fallback.learn(
+					data.fallbackFee === null ? null : (data.fallbackFee as number),
+				);
 			return mapCarriers(r.data);
 		},
 		{ ttlMs: CARRIERS_TTL_MS, retryMs: RETRY_MS, now, label: "carriers" },
@@ -289,8 +360,45 @@ export function createCrmShipping(
 		},
 	);
 	return {
-		quote: (body: CrmSchemas["WebShippingQuoteRequest"]) =>
-			requestShippingQuote(client(), body),
+		/**
+		 * Options for one parcel. The CRM's estimated option teaches the website the fallback fee. When the CRM cannot
+		 * be reached at all (down, timeout, 5xx other than 503) and the shop's fallback fee is known, the one option is
+		 * that fee under the fallback label, `offline` (the order then goes queued and the CRM checks the fee on arrival,
+		 * priceReview when it is off, QĐ15) [WB14]. Otherwise the CRM's failure is thrown as before.
+		 */
+		async quote(
+			body: CrmSchemas["WebShippingQuoteRequest"],
+		): Promise<CrmShipChoice[]> {
+			// Keeps the carriers list (and the fallback fee it may carry) fresh while shoppers check out.
+			carriers.peek();
+			try {
+				const out = await requestShippingQuote(client(), body);
+				const est = out.find((o) => o.crm.estimated);
+				if (est) fallback.learn(est.customerFee);
+				return out;
+			} catch (e) {
+				const fee = fallback.current();
+				if (
+					e instanceof CrmShippingError &&
+					e.reason === "unreachable" &&
+					fee !== null
+				) {
+					console.error("[crm] shipping quote unreachable: fallback fee");
+					return [
+						{
+							carrierName: ESTIMATED_CARRIER,
+							serviceName: ESTIMATED_SERVICE,
+							customerFee: fee,
+							preferred: true,
+							crm: { estimated: true, offline: true },
+						},
+					];
+				}
+				throw e;
+			}
+		},
+		/** The fallback fee the website would use while the CRM is unreachable (null: none). */
+		fallbackFee: () => fallback.current(),
 		/** Carriers the CRM shows on the web (60 s); throws when never read and the CRM does not answer. */
 		async carriers(): Promise<CarrierCatalogEntry[]> {
 			const list = await carriers.get();
