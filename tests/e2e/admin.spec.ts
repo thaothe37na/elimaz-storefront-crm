@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
-import { productPath } from "./fixture-ids";
+import { movedToCrm, onCrm, productPath } from "./fixture-ids";
 
 // Operator area: staff sign-in, checkout pause blocks new orders on the storefront. What is on sale comes from
 // the shop source only (owner 28/10): there is no hide switch here, and the product stays on the website.
@@ -9,6 +9,12 @@ import { productPath } from "./fixture-ids";
 test("staff pause checkout and restore it; products are not managed here", async ({
 	page,
 }) => {
+	test.skip(
+		onCrm,
+		movedToCrm(
+			"The web-order pause (and the source card reads the CRM, not the fixture)",
+		),
+	);
 	await page.goto("/quan-tri");
 	const main = page.getByRole("main");
 	await main.getByLabel("Tài khoản").fill("e2e-admin@elimaz.test");

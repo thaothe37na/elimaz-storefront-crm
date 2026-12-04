@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { productPath } from "./fixture-ids";
+import { NO_VARIANT_MODEL, onCrm, productPath } from "./fixture-ids";
 
 // Nhanh "Kích thước" as the garment's measurements (owner 17/11): only the figures entered, never cut inside a pair.
 const cases = [
@@ -10,6 +10,10 @@ const cases = [
 for (const width of [360, 390, 1512])
 	for (const [url, text] of cases)
 		test(`product measurements at ${width}: ${url}`, async ({ page }) => {
+			test.skip(
+				onCrm && url === productPath("bo-do-ngu-cao-cap"),
+				NO_VARIANT_MODEL,
+			);
 			await page.setViewportSize({ width, height: width > 1000 ? 767 : 800 });
 			await page.goto(url);
 			const info = page.locator(".product-information details").first();

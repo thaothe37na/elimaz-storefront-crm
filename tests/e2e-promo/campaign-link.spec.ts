@@ -1,4 +1,8 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
+import { movedToCrm, onCrm } from "../e2e/fixture-ids";
+
+// Web campaigns are made in the CRM console on the CRM source (Task 463).
+test.skip(onCrm, movedToCrm("Web campaigns"));
 
 // Owner 05/11: every discount campaign has its own link for staff to send to customers. It lists the campaign's
 // models with the usual filters; before the start it says when (today's prices); after the end, or when staff pause

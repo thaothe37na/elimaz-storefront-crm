@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { categoryId, productPath } from "./fixture-ids";
+import { categoryId, onCrm, productPath } from "./fixture-ids";
 
 // Owner 28/10: specifications come from Nhanh attributes (Chất liệu, Kiểu cổ…) only, shown in "Thông tin sản phẩm"
 // and offered as filters; a product without any shows none (nothing is guessed from its name). Fixture: EA26.147 has five
@@ -49,9 +49,12 @@ for (const width of [390, 1440]) {
 		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		await expect(row("Kiểu dáng")).toHaveCount(0);
 		await expect(row("Chất liệu")).toHaveCount(0);
-		await page.goto(productPath("bo-do-ngu-cao-cap"));
-		await expect(row("Thương hiệu")).toHaveCount(1);
-		await expect(row("Kiểu dáng")).toHaveCount(0);
+		// The nightwear model has no variant: not on the CRM source (tests/e2e/fixture-ids.ts NO_VARIANT_MODEL).
+		if (!onCrm) {
+			await page.goto(productPath("bo-do-ngu-cao-cap"));
+			await expect(row("Thương hiệu")).toHaveCount(1);
+			await expect(row("Kiểu dáng")).toHaveCount(0);
+		}
 
 		// Filters: an attribute is offered once it has two values; one value narrows nothing.
 		await page.goto("/san-pham");

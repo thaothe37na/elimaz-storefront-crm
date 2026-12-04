@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
-import { variantId } from "./fixture-ids";
+import { movedToCrm, onCrm, variantId } from "./fixture-ids";
 
 test("customer answers a staff request for more information on the case page", async ({
 	page,
 }) => {
+	test.skip(onCrm, movedToCrm("The staff reply to an order request"));
 	const api = page.request;
 	const post = (path: string, data: unknown) =>
 		api.post(path, { headers: { Origin: appOrigin() }, data });

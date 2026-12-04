@@ -23,9 +23,9 @@ on:
         default: chromium,promo,webkit
       require_images:
         description: >-
-          CRM_REQUIRE_IMAGES for the website. 0 by default: crm seed-web-fixture does not seed photos yet (CRM RUNBOOK,
-          "Chưa làm: ảnh sản phẩm"), and with 1 the website hides every product without a photo.
-        default: "0"
+          CRM_REQUIRE_IMAGES for the website. 1 (as live): the fixture photos are attached through the CRM's API by
+          scripts/crm-e2e-photos.mjs (crm seed-web-fixture does not seed photos).
+        default: "1"
 
 permissions:
   contents: read
@@ -46,12 +46,21 @@ jobs:
     env:
       SUITE_ENABLED: ${{ contains(format(',{0},', inputs.suites || 'chromium,promo,webkit'), format(',{0},', matrix.suite)) }}
       CRM_REF: ${{ inputs.crm_ref || '94d04f09f86bd8ff536ef956f3317a0791860e67' }}
-      CRM_REQUIRE_IMAGES: ${{ inputs.require_images || '0' }}
+      CRM_REQUIRE_IMAGES: ${{ inputs.require_images || '1' }}
       CRM_E2E_SUITE: ${{ matrix.suite }}
       # Not the CRM's default 4190: 4190 (ManageSieve) is on the Fetch standard's "bad ports" list, so Node's fetch (the
       # website server and the specs) refuses it with "bad port" before connecting. Measured on this workflow 04/12/2026.
       CRM_API_URL: http://127.0.0.1:4197
       STAFF_EMAIL: e2e-owner@elimaz.test
+      # Photo URLs of the CRM must be https for the website (crm/mapping.ts), and the website allows only that file host
+      # (CRM_FILES_ORIGIN: next/image remotePatterns, CSP img-src). Nothing listens there: next/image does not fetch from
+      # a local address anyway, so photos show the website's placeholder; the e2e check the pages around them.
+      CRM_FILES_ORIGIN: https://127.0.0.1:8336
+      # Specs that set up CRM-owned data act as staff in the console API (tests/e2e/crm-staff.ts), with a token of the
+      # CRM's dev Access token server started below (tools/devaccess, never production).
+      CRM_DEVACCESS_TOKEN_URL: http://127.0.0.1:4195/token
+      E2E_CRM_STAFF_EMAIL: e2e-owner@elimaz.test
+      CRM_CONSOLE_ORIGIN: http://localhost:4192
     steps:
       - name: Suite not selected
         if: env.SUITE_ENABLED != 'true'
@@ -80,10 +89,10 @@ jobs:
           go-version-file: crm/go.mod
           cache-dependency-path: crm/go.sum
 
-      - name: CRM infrastructure (PostgreSQL, SeaweedFS, Valkey) from the CRM's compose.dev.yml
+      - name: CRM infrastructure (PostgreSQL, SeaweedFS, Valkey, imager) from the CRM's compose.dev.yml
         if: env.SUITE_ENABLED == 'true'
         working-directory: crm
-        run: docker compose -f docker/compose.dev.yml --profile valkey up -d --wait
+        run: docker compose -f docker/compose.dev.yml --profile valkey --profile imager up -d --wait
 
       - name: Build crm and fakecarrier
         if: env.SUITE_ENABLED == 'true'
@@ -92,6 +101,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/crm-bin"
           CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/crm-bin/crm" ./cmd/crm
           CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/crm-bin/fakecarrier" ./tools/fakecarrier
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/crm-bin/devaccess" ./tools/devaccess
 
       - name: CRM environment and start/stop scripts
         if: env.SUITE_ENABLED == 'true'
@@ -109,8 +119,11 @@ jobs:
           S3_ENDPOINT=http://127.0.0.1:8333
           S3_ACCESS_KEY_ID=crm-app-dev
           S3_SECRET_ACCESS_KEY=crm-app-dev-only-not-a-secret
-          FILES_PUBLIC_BASE_URL=http://127.0.0.1:8333/crm-public
-          ACCESS_TEAM_DOMAIN=devaccess.invalid:8443
+          FILES_PUBLIC_BASE_URL=$CRM_FILES_ORIGIN/crm-public
+          IMAGER_URL=http://127.0.0.1:4193
+          S3_IMAGER_ENDPOINT=http://s3-imaging:8333
+          ACCESS_TEAM_DOMAIN=localhost:8443
+          SSL_CERT_DIR=$run/devaccess-ca
           ACCESS_AUD=dev-aud
           ACCESS_MFA_CLAIM=amr
           ACCESS_MFA_VALUES=mfa
@@ -191,16 +204,30 @@ jobs:
           echo "::add-mask::$key"
           echo "CRM_SERVICE_KEY=$key" >>"$GITHUB_ENV"
 
-      - name: Start fakecarrier, worker, api
+      - name: Start devaccess, fakecarrier, worker, api
         if: env.SUITE_ENABLED == 'true'
         run: |
           set -euo pipefail
+          # The CRM's dev Access token server (tools/devaccess, never production): staff tokens for the photo step.
+          mkdir -p "$CRM_RUN/devaccess-data" "$CRM_RUN/devaccess-ca"
+          CRM_ENV=dev PORT=4195 TLS_PORT=8443 DEVACCESS_HOST=localhost ACCESS_AUD=dev-aud ACCESS_MFA_CLAIM=amr \
+            DEVACCESS_DATA="$CRM_RUN/devaccess-data" DEVACCESS_CA_DIR="$CRM_RUN/devaccess-ca" \
+            nohup "$RUNNER_TEMP/crm-bin/devaccess" >>"$CRM_RUN/logs/devaccess.log" 2>&1 </dev/null &
+          for _ in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:4195/health 2>/dev/null && break; sleep 0.5; done
+          curl -fsS -o /dev/null http://127.0.0.1:4195/health
           set -a; . "$CRM_RUN/crm.env"; set +a
           FAKECARRIER_QUOTE_FEE=30000 FAKECARRIER_DATA="$CRM_RUN/fakecarrier.json" \
             nohup "$RUNNER_TEMP/crm-bin/fakecarrier" >>"$CRM_RUN/logs/fakecarrier.log" 2>&1 </dev/null &
           "$CRM_RUN/start-role.sh" worker
           "$CRM_RUN/start-api.sh" || { tail -n 50 "$CRM_RUN/logs/api.log"; exit 1; }
           curl -fsS -o /dev/null -w 'api ready: %{http_code}\n' http://127.0.0.1:4197/health/ready
+
+      - name: Fixture photos into the CRM (console API, as staff do)
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: web
+        run: |
+          node scripts/crm-e2e-photos.mjs --file "$CRM_RUN/fixture.json" --api http://127.0.0.1:4197 \
+            --token-url http://127.0.0.1:4195/token --email "$STAFF_EMAIL" --origin http://localhost:4192
 
       - name: Check the website's way to the CRM (Node fetch, as the website and the specs call it)
         if: env.SUITE_ENABLED == 'true'

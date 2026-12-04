@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
+import { movedToCrm, onCrm } from "./fixture-ids";
 
 // Owner 05/11: the promises run in a loop across the top on the taupe band (white text), stop on hover, stand still
 // for "reduce motion", and screen readers read them once. "Tra cứu đơn hàng" stays put on laptops.
@@ -74,6 +75,7 @@ test("running top bar stands still for reduce motion", async ({ page }) => {
 test("looks buttons and trust line fit from 320px to 1512px", async ({
 	page,
 }) => {
+	test.skip(onCrm, movedToCrm("Home looks"));
 	const post = (url: string, data: unknown) =>
 		page.request.post(url, { data, headers: { Origin: appOrigin() } });
 	expect(

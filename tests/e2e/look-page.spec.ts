@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
+import { movedToCrm, onCrm } from "./fixture-ids";
 
 // Owner 13/11 (chốt, mockup "link bộ phối"): every look saved in the admin has its own page, /bo-phoi/<occasion>-<8
 // hex>, for staff to send to customers. It shows the home's look block alone; an old occasion name redirects; a look
@@ -38,6 +39,7 @@ async function admin(page: Page) {
 test("a look's own page: shown, renamed, off the home, ended, unknown", async ({
 	page,
 }) => {
+	test.skip(onCrm, movedToCrm("Looks"));
 	const { data, save } = await admin(page);
 	const usable = data.products.filter(
 		(p) => p.inStock && p.colors.some((c) => c.photos.length),

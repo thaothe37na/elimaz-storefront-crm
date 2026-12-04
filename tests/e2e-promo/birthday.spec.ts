@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import Database from "better-sqlite3";
-import { variantId, variantIds } from "../e2e/fixture-ids";
+import { crmStaff } from "../e2e/crm-staff";
+import { movedToCrm, onCrm, variantId, variantIds } from "../e2e/fixture-ids";
 
 // Birthday gift, end to end (owner 01/11/2026): order → leave the birthday on the result page → the gift run gives a
 // code (fixture campaign) → the gift link applies it at checkout, only for the phone it was given to → staff see it
@@ -75,6 +76,9 @@ async function staff(page: Page) {
 test("birthday saved after an order becomes a gift code that only works for that phone", async ({
 	page,
 }) => {
+	// The gift run, the staff lists and the code's use are the CRM's on that source (CRM birthday module and its
+	// tests; website side: src/server/crm/birthdays.test.ts).
+	test.skip(onCrm, movedToCrm("The birthday gift run and staff lists"));
 	const admin = await staff(page);
 	await admin.post("birthdays/settings", {
 		enabled: true,
@@ -227,15 +231,22 @@ for (const viewport of [
 		page,
 	}) => {
 		await page.setViewportSize(viewport);
-		const admin = await staff(page);
-		await admin.post("birthdays/settings", {
+		const gift = {
 			enabled: true,
 			amount: 50000,
 			daysBefore: 7,
 			validDays: 14,
 			minLeadDays: 30,
 			minOrder: 0,
-		});
+		};
+		if (onCrm) {
+			// On the CRM the gift settings are the CRM's (website admin: 410 moved_to_crm); staff set them there.
+			const { version } = await crmStaff<{ version: number }>(
+				"GET",
+				"/api/v1/birthday-settings",
+			);
+			await crmStaff("PUT", "/api/v1/birthday-settings", { ...gift, version });
+		} else await (await staff(page)).post("birthdays/settings", gift);
 		const phone = viewport.width < 500 ? "0900000011" : "0900000012";
 		await order(page, phone);
 		await page.getByLabel("Email (không bắt buộc)").fill("");

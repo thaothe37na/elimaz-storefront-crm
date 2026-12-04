@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
-import { categoryId } from "./fixture-ids";
+import { categoryId, movedToCrm, onCrm } from "./fixture-ids";
 
 // Owner 28/10: banners chosen in the admin replace the built-in category banners; an empty list brings them back.
 test("home banner follows the admin list, and falls back to the built-in banners", async ({
 	page,
 }) => {
+	test.skip(onCrm, movedToCrm("Home banners"));
 	const post = (url: string, data: unknown) =>
 		page.request.post(url, {
 			data,
@@ -100,6 +101,7 @@ test("home banner moves on by itself, and holds for keyboard users", async ({
 test("an uploaded designer banner shows whole on phones and laptops and links to its target", async ({
 	page,
 }) => {
+	test.skip(onCrm, movedToCrm("Home banners"));
 	const sharp = (await import("sharp")).default;
 	const post = (url: string, data: unknown) =>
 		page.request.post(url, { data, headers: { Origin: appOrigin() } });

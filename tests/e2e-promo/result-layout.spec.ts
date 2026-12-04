@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { variantId } from "../e2e/fixture-ids";
+import { crmStaff } from "../e2e/crm-staff";
+import { onCrm, variantId } from "../e2e/fixture-ids";
 
 // Owner 07/11/2026: on the result page "Gửi mã qua" broke into one word per line (iPhone) and "Đặt hàng có dễ
 // không? Góp ý cho ELIMAZ" sat flush with the screen edge, while every functional test passed. This spec checks how
@@ -13,23 +14,36 @@ async function placeOrder(
 	page: Page,
 	lines = [{ variantId: variantId("test-shirt-pink-m"), quantity: 1 }],
 ) {
-	const login = await page.request.post("/api/admin/login", {
-		headers: { Origin: origin() },
-		data: { email: "e2e-admin@elimaz.test", password: "e2e-admin-password-1" },
-	});
-	expect(login.ok()).toBe(true);
-	const settings = await page.request.post("/api/admin/birthdays/settings", {
-		headers: { Origin: origin() },
-		data: {
-			enabled: true,
-			amount: 50000,
-			daysBefore: 30,
-			validDays: 40,
-			minLeadDays: 0,
-			minOrder: 0,
-		},
-	});
-	expect(settings.ok()).toBe(true);
+	const gift = {
+		enabled: true,
+		amount: 50000,
+		daysBefore: 30,
+		validDays: 40,
+		minLeadDays: 0,
+		minOrder: 0,
+	};
+	if (onCrm) {
+		// On the CRM the birthday gift settings are the CRM's (website admin: 410 moved_to_crm); staff set them there.
+		const { version } = await crmStaff<{ version: number }>(
+			"GET",
+			"/api/v1/birthday-settings",
+		);
+		await crmStaff("PUT", "/api/v1/birthday-settings", { ...gift, version });
+	} else {
+		const login = await page.request.post("/api/admin/login", {
+			headers: { Origin: origin() },
+			data: {
+				email: "e2e-admin@elimaz.test",
+				password: "e2e-admin-password-1",
+			},
+		});
+		expect(login.ok()).toBe(true);
+		const settings = await page.request.post("/api/admin/birthdays/settings", {
+			headers: { Origin: origin() },
+			data: gift,
+		});
+		expect(settings.ok()).toBe(true);
+	}
 	await page.goto("/");
 	await page.evaluate(
 		(lines) =>

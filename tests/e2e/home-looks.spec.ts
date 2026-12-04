@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
+import { movedToCrm, onCrm } from "./fixture-ids";
 
 type AdminProduct = {
 	id: string;
@@ -33,6 +34,7 @@ async function admin(page: Page) {
 test("home looks: from the admin list to the cart, at phone and laptop widths", async ({
 	page,
 }) => {
+	test.skip(onCrm, movedToCrm("Home looks"));
 	const { data, save } = await admin(page);
 	const usable = data.products.filter(
 		(p) => p.inStock && p.colors.some((c) => c.photos.length),

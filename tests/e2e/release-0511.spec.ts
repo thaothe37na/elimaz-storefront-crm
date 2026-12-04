@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
 import { openSearch } from "./search";
-import { categoryId, variantId, variantIds } from "./fixture-ids";
+import { categoryId, movedToCrm, onCrm, variantId, variantIds } from "./fixture-ids";
 
 // Release 05/11 (owner review 04–05/11): the new pieces each get their main path and their edge cases here.
 
 test("feedback: the form needs a topic and real text, sends once, and staff read it in the admin", async ({
 	page,
 }) => {
+	test.skip(onCrm, movedToCrm("Reading feedback as staff"));
 	await page.goto("/");
 	// Reached from the footer's help links. On phones the footer groups are folded, as on the live site: open
 	// "Trợ giúp & hỗ trợ" first.

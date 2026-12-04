@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { openSearch } from "./search";
-import { categoryId } from "./fixture-ids";
+import { categoryId, onCrm } from "./fixture-ids";
 
 test("mobile category menu has image categories and support navigation", async ({
 	page,
@@ -17,7 +17,7 @@ test("mobile category menu has image categories and support navigation", async (
 		menu
 			.getByRole("navigation", { name: "Danh mục sản phẩm" })
 			.getByRole("link"),
-	).toHaveCount(4);
+	).toHaveCount(onCrm ? 3 : 4); // on the CRM the nightwear category is "Sắp ra mắt" (NO_VARIANT_MODEL)
 	await expect(menu.locator(".menu-category-image img")).toHaveCount(3);
 	// Let the sheet's enter motion finish; mid-fade colours are blended and not the real contrast.
 	await menu.evaluate((el) =>

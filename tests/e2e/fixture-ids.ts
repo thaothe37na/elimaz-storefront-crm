@@ -74,3 +74,14 @@ export const line = (key: string, quantity = 1) => ({
 /** { key: website id } of fixture variants, for a browser function that gets it as its argument (`v["test-…"]`). */
 export const variantIds = (...keys: string[]): Record<string, string> =>
 	Object.fromEntries(keys.map((key) => [key, variantId(key)]));
+
+/** Skip reason for a test that sets its data up through the website admin, where on the CRM source that data is the
+ * CRM's (the admin answers 410 moved_to_crm, src/server/admin/http.ts; task-218 table "Chức năng admin đã dời về CRM"). */
+export const movedToCrm = (what: string) =>
+	`${what} is set in the CRM on this source (website admin: 410 moved_to_crm, task-218)`;
+
+/** The fixture model "Bộ đồ ngủ cao cấp" (test-nightwear) has no variant and no photo. The CRM source never shows such
+ * a model (src/server/crm/mapping.ts mapCrmCatalog: nothing on sale; no photo with CRM_REQUIRE_IMAGES, owner decision
+ * 22/10), so its page does not exist there and its category is "Sắp ra mắt". */
+export const NO_VARIANT_MODEL =
+	"the nightwear model has no variant and no photo: the CRM source never shows such a model (crm/mapping.ts)";

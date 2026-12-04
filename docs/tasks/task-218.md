@@ -207,6 +207,28 @@ bằng lời gọi helper, không đổi ý test.
 | Mẫu giá 0 ₫ "Chưa mở bán" | price-review «a cart line without a price yet (0 ₫ in Nhanh)…» | CRM không cho giá 0 (seed từ chối) | Ca này chỉ cho nguồn Nhanh: `skip` ở CRM mode kèm lý do |
 | Mã giảm `ELIMAZTHU10`, flash `TEST-FLASH-*` | promo: promotions, coupon-phone | Mã do seed tạo (giữ nguyên tên); flash là đợt 2 | Mã: chạy được sau seed. Ca flash: `skip` ở CRM mode tới đợt 2 |
 
+## Sửa mã cứng (05/12/2026, sau lượt chạy CI 47365284140: chromium 97 qua / 249 hỏng, promo 5 / 33)
+
+- `tests/e2e/fixture-ids.ts`: `variantId`, `variantIds` (đưa vào hàm trình duyệt làm đối số), `productId`, `categoryId`,
+  `productPath`/`productSlug` (đọc `storefrontSlug` từ tệp `E2E_CRM_FIXTURE_FILE` — workflow đưa tệp đã seed;
+  `playwright.crm.config.ts` tự xuất khi chưa đặt). Mọi spec ở bảng trên đã chuyển sang helper; thêm nhóm
+  `categoryId=test-skirts` (buy-button, release-0511, product-styles, discovery-design, unhappy, shein-learnings,
+  home-banners, layout-matrix) → `crm-cat-<uuid>`.
+- Ảnh: `scripts/crm-e2e-photos.mjs` gắn ảnh fixture vào CRM qua API console (tải lên → imager → gắn theo màu), thẻ nhân
+  viên từ `tools/devaccess` của CRM; workflow bật profile `imager`, `CRM_REQUIRE_IMAGES=1`. Ảnh có URL https giả
+  (`CRM_FILES_ORIGIN=https://127.0.0.1:8336`): next/image không tải ảnh từ địa chỉ máy cục bộ, nên trang hiện ảnh thay thế.
+- `tests/e2e/crm-staff.ts`: test dựng dữ liệu CRM quản (cài đặt quà sinh nhật) bằng API console với thẻ devaccess
+  (result-layout, birthday «card fits»).
+- Bỏ qua chỉ khi `E2E_COMMERCE_SOURCE=crm`, lý do ghi trong test:
+  - flash `TEST-FLASH-*` (đợt 2): promotions.spec 7 test (24 ca theo bề rộng).
+  - dữ liệu do CRM quản, chưa dựng qua API CRM (`movedToCrm`): admin «staff pause checkout…», home-banners «follows the
+    admin list…» và «an uploaded designer banner…», home-looks, look-page, top-bar-run «looks buttons…», support-reply,
+    release-0511 «feedback…», promo: birthday «birthday saved after an order…», carrier-settings (CRM seed chỉ có một
+    hãng giả), campaign-link (cả tệp). Việc còn lại: dựng qua API console bằng `crm-staff.ts`.
+  - mẫu không biến thể `test-nightwear` (`NO_VARIANT_MODEL`): website ở nguồn CRM không hiện mẫu không có gì để bán (và
+    không ảnh) — `mapCrmCatalog`, đúng ý; product-measure (ca đồ ngủ), product-styles (đoạn đồ ngủ), discovery-design
+    đếm 3 danh mục thay 4.
+
 ## E2E viết sẵn, chưa chạy
 
 - `tests/e2e/crm-outage.spec.ts` › «CRM stops mid-purchase: products still show, the order is taken, then sent once when
@@ -218,12 +240,13 @@ bằng lời gọi helper, không đổi ý test.
 Lệnh chạy ở đóng mốc (trên bể, không trên Mac của chủ shop), trên **bản sao** của `apps/storefront-crm`:
 
 ```
-# 0. CRM: docker compose -f apps/crm/docker/compose.dev.yml up -d ; crm ba vai trò (api 4190, 4191) ; migrate
+# 0. CRM: docker compose -f apps/crm/docker/compose.dev.yml up -d ; crm ba vai trò (api 4197, 4191) ; migrate
+#    (không dùng 4190: cổng "bad port" của chuẩn Fetch, fetch của Node từ chối trước khi nối)
 cd <bản sao storefront-crm>
 npx jiti scripts/export-fixture-for-crm.ts --out /tmp/elimaz-fixture.json
 crm seed-web-fixture --file /tmp/elimaz-fixture.json --images-root <bản sao storefront-crm>   # phiên CRM làm lệnh này
 export CRM_SERVICE_KEY=$(crm service-key create --name website-e2e …)   # không in, không ghi vào tệp
-export CRM_API_URL=http://localhost:4190
+export CRM_API_URL=http://127.0.0.1:4197
 export CRM_API_STOP_CMD="docker compose -f <apps/crm>/docker/compose.dev.yml stop api"     # hoặc lệnh dừng tiến trình api
 export CRM_API_START_CMD="docker compose -f <apps/crm>/docker/compose.dev.yml start api"
 # Seed lại trước mỗi bộ (tồn, lượt mã về đầu):
