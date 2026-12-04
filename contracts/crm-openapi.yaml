@@ -710,7 +710,8 @@ paths:
       operationId: webShippingCarriers
       summary: Hãng giao hàng hiện trên website (ưu tiên đứng đầu, còn lại theo thứ tự shop đặt); hạn sống 60 s
       description: |
-        Task 198 (M5-15). Chỉ mã tài khoản, khóa hãng, tên. Bộ đệm 60 s (đổi showOnWeb ở CRM tới website trong ≤ 60 s);
+        Task 198 (M5-15). Chỉ mã tài khoản, khóa hãng, tên; Task 668 (WB14) thêm fallbackFee: phí dự phòng shop đặt ở "Hãng trên website" (đồng), không có khi shop tắt;
+        website nhớ số này để vẫn nhận đơn khi CRM ngừng. Bộ đệm 60 s (đổi showOnWeb ở CRM tới website trong ≤ 60 s);
         lưu cài đặt hãng trên web làm mới sớm hơn (sự kiện carrier.web_settings_changed).
       x-auth: service_key
       x-permission: web.shipping.quote
@@ -1266,6 +1267,10 @@ components:
         - supplier_archived
         - supplier_name_taken
         - supplier_not_for_kind
+        # Xóa mềm 30 ngày (Task 570, HV23)
+        - customer_deleted
+        - product_code_deleted
+        - supplier_in_use
         # Đơn, vận chuyển (M1-30, M1-31)
         - mixed_sellers
         - out_of_stock
@@ -1312,6 +1317,7 @@ components:
         - ward_not_in_province
         # Vận chuyển, tiền (M3, Task M3-04)
         - address_unmapped
+        - item_weight_missing
         - capability_not_supported
         - carrier_account_unavailable
         - cod_locked_by_shipment
@@ -1322,8 +1328,11 @@ components:
         - payment_exceeds_total
         - preview_stale
         - quote_stale
+        - address_fee_not_available
         - refund_exceeds_remaining
         - shipment_not_cancellable
+        - shipment_return_not_allowed
+        - shipment_return_requested
         - statement_changed
         - statement_duplicate
         - tracking_code_conflict
@@ -2541,6 +2550,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WebShippingCarrier"
+        fallbackFee:
+          $ref: "#/components/schemas/Money"
     WebShippingCarrier:
       type: object
       required: [accountId, carrierKey, name, preferred]
