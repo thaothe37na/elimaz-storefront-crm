@@ -1,6 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 async function cart(page: import("@playwright/test").Page) {
 	await page.goto("/");

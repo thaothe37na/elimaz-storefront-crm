@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
-import { variantId, variantIds } from "./fixture-ids";
+import { NO_EXACT_STOCK, onCrm, variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 async function cart(
 	page: Page,
@@ -133,6 +136,7 @@ test("a stale edit cannot overwrite a quantity changed in another tab", async ({
 test("short stock must be corrected or unticked; a line no longer sold waits apart and does not block", async ({
 	page,
 }) => {
+	test.skip(onCrm, NO_EXACT_STOCK);
 	await cart(page, [
 		{ variantId: variantId("test-skirt-navy-xl"), quantity: 4 },
 		{ variantId: "missing-sku", quantity: 1 },

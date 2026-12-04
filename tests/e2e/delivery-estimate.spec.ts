@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { productPath, variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Fixture mode stands in for the CRM delivery times with 3–5 days.
 const dates = /Thứ (Hai|Ba|Tư|Năm|Sáu|Bảy)|Chủ nhật/;

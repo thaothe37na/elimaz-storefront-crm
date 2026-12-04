@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { productPath } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Owner 17/11 (chốt, mockup "thanh mua ở màn hình đầu"): the product buy bar shows whenever the buy row is not fully
 // on screen, on phones too. In the Facebook app the first screen held only the photo, with "Mua ngay" about two

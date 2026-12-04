@@ -4,6 +4,9 @@ import { expect, test } from "@playwright/test";
 import Database from "better-sqlite3";
 import { appOrigin } from "./app-origin";
 import { variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 function testMail(email: string, kind: string) {
 	const db = new Database(

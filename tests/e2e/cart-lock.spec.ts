@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
 import { productPath, variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 async function accepted(page: Page) {
 	const origin = appOrigin();
@@ -100,10 +103,9 @@ test("all cart writers wait for the same origin lock and queued additions preser
 	const lines = await page.evaluate(
 		() => JSON.parse(localStorage.getItem("elimaz-cart-v1")!).lines,
 	);
-	expect(lines.map((l: { variantId: string }) => l.variantId).sort()).toEqual([
-		variantId("test-pants-brown-m"),
-		variantId("test-shirt-pink-m"),
-	]);
+	expect(lines.map((l: { variantId: string }) => l.variantId).sort()).toEqual(
+		[variantId("test-pants-brown-m"), variantId("test-shirt-pink-m")].sort(),
+	);
 	await other.close();
 });
 test("unsupported locking preserves the old cart and reports the failure instead of an unsafe write", async ({

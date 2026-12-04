@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
 import { openSearch } from "./search";
 import { categoryId, movedToCrm, onCrm, variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Release 05/11 (owner review 04–05/11): the new pieces each get their main path and their edge cases here.
 

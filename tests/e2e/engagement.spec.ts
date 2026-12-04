@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { productPath, variantId, variantIds } from "./fixture-ids";
+import {
+	NO_EXACT_STOCK,
+	onCrm,
+	productPath,
+	variantId,
+	variantIds,
+} from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Task 14 (spec 22): engagement flows that are always on, and flagged programmes that stay hidden by default.
 test("guest wishlist: save from product, list on /yeu-thich, remove", async ({
@@ -113,6 +122,7 @@ test("flagged programmes are hidden while switched off", async ({ page }) => {
 test("PDP hints low stock for the chosen size without showing exact stock otherwise", async ({
 	page,
 }) => {
+	test.skip(onCrm, NO_EXACT_STOCK);
 	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	await page.getByRole("button", { name: "Chọn màu Xanh than" }).click();
 	await page.getByRole("button", { name: "Chọn size XL", exact: true }).click();

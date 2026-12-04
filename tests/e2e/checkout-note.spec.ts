@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Owner 07/11: typing Vietnamese in "Thêm ghi chú cho đơn hàng" closed the box. Telex/VNI briefly empty the box
 // while adding a tone mark, and the box used to close whenever it was empty. It now opens and closes only on a tap.

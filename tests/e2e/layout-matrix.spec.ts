@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openSearch } from "./search";
-import { categoryId, variantId } from "./fixture-ids";
+import { categoryId, productPath, variantId } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 /**
  * Layout matrix (owner rule 2026-10-24: "cover hết toàn bộ case"): every cart size, very long names and big
@@ -308,7 +311,7 @@ for (const [width, height] of [
 	}) => {
 		await page.setViewportSize({ width, height });
 		for (const slug of ["chan-vay-chu-a-xoe", "quan-suong-khoa-suon"]) {
-			await page.goto(`/san-pham/${slug}`);
+			await page.goto(productPath(slug));
 			await page.waitForTimeout(500);
 			const layout = await page.evaluate(() => {
 				const gallery =

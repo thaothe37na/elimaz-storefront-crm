@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Task 492: when the CRM no longer stands behind the carrier or fee the shopper picked (shipping_carrier_unavailable,
 // shipping_fee_mismatch), the website answers the quote with 409 SHIPPING_CHANGED. Checkout then loads the services

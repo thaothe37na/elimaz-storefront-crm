@@ -1,5 +1,8 @@
 import { expect, type Request, test } from "@playwright/test";
 import { variantId } from "../e2e/fixture-ids";
+import { restoreFixtureStockOnCrm } from "../e2e/crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Task 213 (M5-30): the voucher box sends the buyer's phone once it is typed (a CRM birthday code is tied to a phone),
 // and nothing about the phone before that. Fixture mode (promo config): the server ignores the phone, so prices and

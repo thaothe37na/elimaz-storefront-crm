@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { onCrm, productPath, variantId, variantIds } from "../e2e/fixture-ids";
+import { restoreFixtureStockOnCrm } from "../e2e/crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Task 218: the fixture programmes TEST-FLASH-* are not exported to the CRM. The flash sale is the second round
 // (owner's decision pending), so playwright.crm.config.ts runs the CRM suites with FLASH_SALE_ENABLED=0

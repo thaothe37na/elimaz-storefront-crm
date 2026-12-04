@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openSearch } from "./search";
 import { categoryId, productPath, variantId } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Approved 2026-10-24 after the SHEIN review: focused cart/checkout, sticky cart total, quick add, search
 // suggestions, "Đã thêm vào giỏ", checkout promises.

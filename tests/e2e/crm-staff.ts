@@ -3,7 +3,10 @@
 // (playwright.crm.config.ts): the staff token comes from the CRM's dev Access token server (tools/devaccess of the CRM,
 // never in production; CRM_DEVACCESS_TOKEN_URL), as the staff E2E_CRM_STAFF_EMAIL; writes carry the console origin
 // (CRM_CONSOLE_ORIGIN) and an Idempotency-Key, as the console sends them. The token is never printed.
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { test } from "@playwright/test";
+import { onCrm } from "./fixture-ids";
 
 let token: string | undefined;
 async function staffToken() {
@@ -48,4 +51,22 @@ export async function crmStaff<T = unknown>(
 			`CRM ${method} ${path} → ${res.status} ${text.slice(0, 300)}`,
 		);
 	return (text ? JSON.parse(text) : null) as T;
+}
+
+/**
+ * On the CRM, orders really take stock (the fixture source never runs out): "Chân váy chữ A xòe" Xanh than XL has 3, and
+ * a few orders later every spec that buys it would meet "Tạm hết hàng". Before each test of a spec that calls this, the
+ * CRM's stock and coupon uses are set back to the fixture by running `crm seed-web-fixture` again (CRM_RESEED_CMD,
+ * written by the workflow; the seed sets stock absolutely and keeps old holds). Nothing happens on the fixture source.
+ */
+export function restoreFixtureStockOnCrm() {
+	test.beforeEach(() => {
+		if (!onCrm) return;
+		const cmd = process.env.CRM_RESEED_CMD?.trim();
+		if (!cmd)
+			throw new Error(
+				"CRM_RESEED_CMD is not set: the CRM suite needs it to put the fixture stock back",
+			);
+		execFileSync(cmd, { stdio: "ignore", timeout: 60_000 });
+	});
 }

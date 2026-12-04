@@ -1,6 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { productPath, variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 for (const width of [320, 375, 390, 414, 768, 1440])
 	test("no horizontal overflow at " + width, async ({ page }) => {

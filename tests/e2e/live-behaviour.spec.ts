@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { productPath } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Owner 04/11 (list of 153 differences, items 25–28, 47, 64 and the drawer answers): these work exactly as on the
 // live site. Keep them that way unless the owner approves a change.

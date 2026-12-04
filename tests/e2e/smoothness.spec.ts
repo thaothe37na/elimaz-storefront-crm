@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Audit 2026-10-24: things that made the site feel "giật" on desktop.
 test("opening a panel keeps the sticky header and the page width where they were", async ({

@@ -85,3 +85,8 @@ export const movedToCrm = (what: string) =>
  * 22/10), so its page does not exist there and its category is "Sắp ra mắt". */
 export const NO_VARIANT_MODEL =
 	"the nightwear model has no variant and no photo: the CRM source never shows such a model (crm/mapping.ts)";
+
+/** The CRM tells the website "in stock" or not for the catalogue (and "low" only at checkout), never a count: the
+ * product page and the cart show no "Chỉ còn N" on that source (src/server/crm/mapping.ts AVAILABLE_UNITS). */
+export const NO_EXACT_STOCK =
+	'the CRM source gives no stock count to the catalogue, so the product page and the cart never show "Chỉ còn N" (crm/mapping.ts)';

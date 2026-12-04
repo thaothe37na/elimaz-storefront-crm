@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
-import { crmStaff } from "../e2e/crm-staff";
+import { crmStaff, restoreFixtureStockOnCrm } from "../e2e/crm-staff";
 import { onCrm, variantId } from "../e2e/fixture-ids";
+
+restoreFixtureStockOnCrm();
 
 // Owner 07/11/2026: on the result page "Gửi mã qua" broke into one word per line (iPhone) and "Đặt hàng có dễ
 // không? Góp ý cho ELIMAZ" sat flush with the screen edge, while every functional test passed. This spec checks how

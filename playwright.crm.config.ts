@@ -59,8 +59,12 @@ if (!server) throw new Error(`suite ${suiteName} has no webServer`);
 const { COMMERCE_MODE: _legacyMode, ...suiteEnv } = server.env ?? {};
 const nextCommand = process.env.PLAYWRIGHT_PRODUCTION === "1" ? "start" : "dev";
 
+process.env.E2E_CRM_ORIGIN = origin;
+
 export default defineConfig({
 	...suite,
+	// Compile the main routes of the fresh `next dev` once before the first test (tests/e2e/crm-warmup.ts).
+	globalSetup: "./tests/e2e/crm-warmup.ts",
 	use: { ...suite.use, baseURL: origin },
 	webServer: {
 		...server,

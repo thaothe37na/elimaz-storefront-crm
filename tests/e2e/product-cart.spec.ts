@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { productPath, variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 test("color changes clear incompatible size; adding keeps exact SKU through reload", async ({
 	page,

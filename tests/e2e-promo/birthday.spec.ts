@@ -1,8 +1,10 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import Database from "better-sqlite3";
-import { crmStaff } from "../e2e/crm-staff";
+import { crmStaff, restoreFixtureStockOnCrm } from "../e2e/crm-staff";
 import { movedToCrm, onCrm, variantId, variantIds } from "../e2e/fixture-ids";
+
+restoreFixtureStockOnCrm();
 
 // Birthday gift, end to end (owner 01/11/2026): order → leave the birthday on the result page → the gift run gives a
 // code (fixture campaign) → the gift link applies it at checkout, only for the phone it was given to → staff see it

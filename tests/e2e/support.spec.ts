@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 import { appOrigin } from "./app-origin";
 import { variantId } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 async function order(page: import("@playwright/test").Page) {
 	const origin = appOrigin();

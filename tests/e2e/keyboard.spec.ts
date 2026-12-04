@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openSearch } from "./search";
 import { variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Owner 2026-10-25: on iPhone the ward list slid under the on-screen keyboard while searching. Desktop browsers
 // have no soft keyboard, so the test stands in for iOS: a visual viewport that shrinks by the keyboard height while

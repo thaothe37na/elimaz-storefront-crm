@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { productPath, variantId } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // 06/11 slop audit, fixes with no visual change: guests get no 401 from the wishlist on any page, and the product
 // list never skips a heading level (h1 → h3) at phone or laptop width.

@@ -15,6 +15,9 @@ for (const width of [390, 1440]) {
 
 		// Several specifications, in Nhanh's order, after Danh mục.
 		await page.goto(productPath("so-mi-co-duc-ea26-147"));
+		// "In the source's order": the fixture keeps each model's own order; the CRM keeps one shop-wide order of
+		// attributes (catalog attribute position: the seed numbers them as it first meets them, "Họa tiết" before
+		// "Kiểu tay"), and the website shows the CRM's order (crm/mapping.ts attributesOf).
 		await expect(info.locator("dt")).toContainText([
 			"Thương hiệu",
 			"Mã sản phẩm",
@@ -22,8 +25,7 @@ for (const width of [390, 1440]) {
 			"Chất liệu",
 			"Form dáng",
 			"Kiểu cổ",
-			"Kiểu tay",
-			"Họa tiết",
+			...(onCrm ? ["Họa tiết", "Kiểu tay"] : ["Kiểu tay", "Họa tiết"]),
 		]);
 		await expect(row("Kiểu tay").locator("dd")).toHaveText(
 			"Tay dài măng-sét cài cúc",
@@ -114,8 +116,6 @@ for (const width of [390, 1440]) {
 		await expect(
 			skirtMaterials.getByText("Chéo Hàn nhập", { exact: false }),
 		).toBeVisible();
-		await expect(
-			skirtBox.getByRole(role, { name: "Họa tiết" }),
-		).toHaveCount(0);
+		await expect(skirtBox.getByRole(role, { name: "Họa tiết" })).toHaveCount(0);
 	});
 }

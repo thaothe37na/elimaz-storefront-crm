@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { productPath, variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Owner 06/11 ("A, cả giỏ", mockup "nút Đặt hàng"): on phones "Đặt hàng" in the bottom bar takes the right half of the
 // checkout bar, and of the cart bar beside "Tất cả" and the total — 50px tall, 15px bold (it was ~99px wide, 14px).

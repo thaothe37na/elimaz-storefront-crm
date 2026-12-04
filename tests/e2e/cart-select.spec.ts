@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { variantId } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Owner 29/10 (approved mockup docs/storefront/gio-hang-banner-2026-10-29): tick which lines to buy, confirm before
 // removing, move to the wishlist instead; checkout and the order take only the ticked lines, the rest stays in the cart.

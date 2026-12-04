@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { productPath } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Owner 17/11 (chốt, mockup "khối mua hàng"):
 // 1. Phones: quantity and both buy buttons use the whole width (the 52px kept for the floating Zalo button is gone).

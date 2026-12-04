@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { openSearch } from "./search";
 import { productPath, variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Task 13: behaviours taken from the approved prototype (design-v2/prototype); since 28/10 (owner) the banner
 // moves on by itself every 3.5 s and still follows a swipe or a dot.

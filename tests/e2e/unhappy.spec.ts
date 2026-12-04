@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { categoryId, productPath, variantId, variantIds } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
 
 // Unhappy paths found in the 2026-10-24 coverage audit: what the shopper sees when something outside the page fails.
 async function cart(page: Page) {
