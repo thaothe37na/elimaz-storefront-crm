@@ -243,19 +243,14 @@ jobs:
           tls="$CRM_RUN/files-tls"; mkdir -p "$tls"
           openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=127.0.0.1" \
             -addext "subjectAltName=IP:127.0.0.1" -keyout "$tls/key.pem" -out "$tls/cert.pem" 2>/dev/null
-          TLS_DIR="$tls" nohup node -e '
-            const fs = require("node:fs"), http = require("node:http"), https = require("node:https");
-            const d = process.env.TLS_DIR;
-            https.createServer({ key: fs.readFileSync(d + "/key.pem"), cert: fs.readFileSync(d + "/cert.pem") }, (req, res) => {
-              if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405); return res.end(); }
-              const up = http.request({ host: "127.0.0.1", port: 8333, path: req.url, method: req.method,
-                headers: { ...req.headers, host: "127.0.0.1:8333" } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
-              up.on("error", () => { res.writeHead(502); res.end(); });
-              up.end();
-            }).listen(8336, "127.0.0.1");
-          ' >>"$CRM_RUN/logs/files-tls.log" 2>&1 </dev/null &
+          # SeaweedFS of the CRM's dev compose has no anonymous read: the proxy signs its reads as the read-only
+          # crm-filesync identity (dev-only keys of the CRM's docker/seaweedfs/s3.json).
+          FILES_PROXY_TLS_DIR="$tls" FILES_PROXY_PORT=8336 FILES_PROXY_UPSTREAM=http://127.0.0.1:8333 \
+            FILES_PROXY_ACCESS_KEY=crm-filesync-dev FILES_PROXY_SECRET_KEY=crm-filesync-dev-only-not-a-secret \
+            nohup node web/scripts/crm-e2e-files-proxy.mjs >>"$CRM_RUN/logs/files-tls.log" 2>&1 </dev/null &
           echo "NODE_EXTRA_CA_CERTS=$tls/cert.pem" >>"$GITHUB_ENV"
-          for _ in $(seq 1 20); do curl -fsS -o /dev/null --cacert "$tls/cert.pem" https://127.0.0.1:8336/ 2>/dev/null && break; curl -sS -o /dev/null --cacert "$tls/cert.pem" -w '%{http_code}\n' https://127.0.0.1:8336/ 2>/dev/null | grep -qv '^000' && break; sleep 0.5; done
+          for _ in $(seq 1 40); do grep -q "crm-e2e-files-proxy: https" "$CRM_RUN/logs/files-tls.log" 2>/dev/null && break; sleep 0.25; done
+          cat "$CRM_RUN/logs/files-tls.log"
 
       - name: Fixture photos into the CRM (console API, as staff do)
         # Writes carry the console Origin and Content-Type: application/json (the CRM's CSRF guard, httpapi/origin.go).
@@ -281,6 +276,10 @@ jobs:
               const h = { Accept: "application/json", Authorization: "Bearer " + process.env.CRM_SERVICE_KEY };
               for (const p of ["/api/v1/web/catalog/products", "/api/v1/web/catalog/taxonomy", "/api/v1/web/locations"])
                 await go(p, "http://127.0.0.1:4197" + p, { headers: h, redirect: "error", cache: "no-store" });
+              // One photo as next/image will fetch it (https proxy, NODE_EXTRA_CA_CERTS).
+              const body = await (await fetch("http://127.0.0.1:4197/api/v1/web/catalog/products", { headers: h })).json();
+              const url = (body.items ?? []).flatMap((p) => p.images ?? []).flatMap((i) => i.variants ?? [])[0]?.url;
+              if (url) await go("photo", url, {}); else { console.log("photo: no photo URL in the catalogue"); process.exitCode = 1; }
             })();
           '
 

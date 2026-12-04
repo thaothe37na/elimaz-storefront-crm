@@ -229,6 +229,27 @@ bằng lời gọi helper, không đổi ý test.
     không ảnh) — `mapCrmCatalog`, đúng ý; product-measure (ca đồ ngủ), product-styles (đoạn đồ ngủ), discovery-design
     đếm 3 danh mục thay 4.
 
+### Thêm sau các lượt chạy 05/12
+
+- Tồn thật: ở CRM đơn trừ tồn thật (fixture không bao giờ hết), "Chân váy chữ A xòe" Xanh than XL chỉ có 3 → sau vài
+  spec giỏ không còn món để đặt. Spec có mua gọi `restoreFixtureStockOnCrm()` (`tests/e2e/crm-staff.ts`): trước mỗi test
+  ở nguồn CRM chạy lại `crm seed-web-fixture` (`CRM_RESEED_CMD`, workflow viết `reseed.sh`; seed đặt tồn tuyệt đối,
+  lượt mã về 0).
+- Ảnh tải thật trong CI: proxy HTTPS trên runner (127.0.0.1:8336 → SeaweedFS, chứng chỉ tạo tại chỗ,
+  `NODE_EXTRA_CA_CERTS`) và `next.config.ts` `images.dangerouslyAllowLocalIP` chỉ khi `E2E_IMAGES_ALLOW_LOCAL_IP=1` và
+  không phải bản build production.
+- `tests/e2e/crm-warmup.ts` (globalSetup chỉ của `playwright.crm.config.ts`): gọi một lần các trang và route API chính
+  trước test đầu (next dev biên dịch lần đầu 10 s+).
+- Quà sinh nhật đặt qua CRM: website đọc cài đặt của CRM tối đa mỗi phút (`BIRTHDAY_SETTINGS_TTL_MS`) → `setCrmBirthdayGift`
+  chỉ đổi khi khác và chờ hết phút đó.
+- Bỏ qua thêm, chỉ ở CRM, lý do trong test: cart-design «short stock…», engagement «PDP hints low stock…», release-0511
+  «checkout shows "Chỉ còn N"…» (`NO_EXACT_STOCK`: danh mục CRM không có số tồn, website không hiện "Chỉ còn N"); price-review
+  «updated quote price…» (`ONE_CARRIER`: seed chỉ bật một hãng); support «cancel request…» (CRM hủy ngay đơn chưa giao hãng).
+- Kỳ vọng theo nguồn: product-styles — thứ tự thuộc tính và giá trị là thứ tự chung của shop ở CRM; shipping-changed — cú
+  bấm cuối `force` (một hãng: nút đã khóa, đằng nào cũng không gửi).
+- Đỏ không do CRM: result-layout (promo) 2 test và visual-baseline 8 ca so ảnh chụp chuẩn; ảnh chuẩn chỉ có bản
+  `*-darwin.png`, chạy trên Linux thì "snapshot doesn't exist". Thêm bản Linux cần OK của chủ shop.
+
 ## E2E viết sẵn, chưa chạy
 
 - `tests/e2e/crm-outage.spec.ts` › «CRM stops mid-purchase: products still show, the order is taken, then sent once when
