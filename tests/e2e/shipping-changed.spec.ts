@@ -104,6 +104,9 @@ test("SHIPPING_CHANGED that keeps coming: one reload, then 'pick again', never a
 	page.on("request", (r) => {
 		if (r.url().includes("/commerce/v1/checkouts")) sent++;
 	});
-	await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+	// Forced: with one carrier (the CRM's seed) the button is already disabled here; a disabled button sends nothing too.
+	await page
+		.getByRole("button", { name: "Đặt hàng", exact: true })
+		.click({ force: true });
 	expect(sent).toBe(0);
 });

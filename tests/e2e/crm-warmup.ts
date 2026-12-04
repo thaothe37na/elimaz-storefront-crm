@@ -20,6 +20,11 @@ export default async function warmUp() {
 		"/yeu-thich",
 		"/uu-dai",
 		"/gop-y",
+		// API routes (each compiles on its first call too; a GET is enough, any status will do).
+		"/api/auth/session",
+		"/api/engagement/promotions",
+		"/api/health",
+		"/commerce/v1/categories",
 	])
 		await fetch(origin + path, { signal: AbortSignal.timeout(120_000) }).catch(
 			() => undefined,

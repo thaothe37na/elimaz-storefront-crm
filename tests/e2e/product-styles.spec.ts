@@ -43,8 +43,9 @@ for (const width of [390, 1440]) {
 
 		// SKUs that differ: both values.
 		await page.goto(productPath("chan-vay-dang-dai-cap-cao"));
+		// The CRM numbers attribute values shop-wide too (Tơ Hàn met first), and the page keeps that order.
 		await expect(row("Chất liệu").locator("dd")).toHaveText(
-			"Chéo Hàn nhập, Tơ Hàn",
+			onCrm ? "Tơ Hàn, Chéo Hàn nhập" : "Chéo Hàn nhập, Tơ Hàn",
 		);
 
 		// No Nhanh specification: no rows, even when the name says "chữ A".

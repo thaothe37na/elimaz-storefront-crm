@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
 import { openSearch } from "./search";
-import { categoryId, movedToCrm, onCrm, variantId, variantIds } from "./fixture-ids";
+import { NO_EXACT_STOCK, categoryId, movedToCrm, onCrm, variantId, variantIds } from "./fixture-ids";
 import { restoreFixtureStockOnCrm } from "./crm-staff";
 
 restoreFixtureStockOnCrm();
@@ -214,6 +214,7 @@ for (const width of [390, 1366])
 	test(`checkout shows "Chỉ còn N" only for low stock, and the result page links to feedback at ${width}`, async ({
 		page,
 	}) => {
+		test.skip(onCrm, NO_EXACT_STOCK);
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/");
 		await page.evaluate((v: Record<string, string>) =>

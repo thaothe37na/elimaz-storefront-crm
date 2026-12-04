@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 import { appOrigin } from "./app-origin";
-import { variantId } from "./fixture-ids";
+import { onCrm, variantId } from "./fixture-ids";
 import { restoreFixtureStockOnCrm } from "./crm-staff";
 
 restoreFixtureStockOnCrm();
@@ -116,6 +116,13 @@ test("a refused human check says so instead of 'order not found'", async ({
 test("customer sends cancel request with a private image; receipt is not cancellation", async ({
 	page,
 }) => {
+	// On the CRM an order not yet handed to a carrier is cancelled at once (src/server/crm/orders.ts cancel; vitest
+	// orders.test «cancel: at once, or a request for staff…»), so the case page reads "đã hoàn tất"; this test follows
+	// the fixture's staff-request path ("receipt is not cancellation").
+	test.skip(
+		onCrm,
+		"the CRM cancels a not-yet-shipped order at once instead of opening a staff request",
+	);
 	const ref = await order(page);
 	await page.goto("/don-hang/" + ref);
 	await page

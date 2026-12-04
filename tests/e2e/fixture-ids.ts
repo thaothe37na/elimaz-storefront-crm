@@ -90,3 +90,7 @@ export const NO_VARIANT_MODEL =
  * product page and the cart show no "Chỉ còn N" on that source (src/server/crm/mapping.ts AVAILABLE_UNITS). */
 export const NO_EXACT_STOCK =
 	'the CRM source gives no stock count to the catalogue, so the product page and the cart never show "Chỉ còn N" (crm/mapping.ts)';
+
+/** The CRM seed turns on one test carrier ("Hãng giao hàng A", `--web-carrier`); the fixture has two (A and B). */
+export const ONE_CARRIER =
+	"the CRM seed turns on one test carrier (Hãng giao hàng A); this test needs the fixture's second carrier B (task-218)";

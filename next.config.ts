@@ -38,6 +38,11 @@ const config: NextConfig = {
 		deviceSizes,
 		imageSizes,
 		minimumCacheTTL: 2592000,
+		// E2E only (crm-integration-e2e: the CRM's file host is on the runner itself): next/image refuses upstreams on a
+		// local address unless told. Never in a production build (NODE_ENV=production), whatever the environment says.
+		...(process.env.E2E_IMAGES_ALLOW_LOCAL_IP === "1" && process.env.NODE_ENV !== "production"
+			? { dangerouslyAllowLocalIP: true }
+			: {}),
 		remotePatterns: [
 			{ protocol: "https", hostname: "pos.nvncdn.com" },
 			{ protocol: "https", hostname: "**.nvncdn.com" },

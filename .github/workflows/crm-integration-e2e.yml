@@ -54,9 +54,11 @@ jobs:
       CRM_API_URL: http://127.0.0.1:4197
       STAFF_EMAIL: e2e-owner@elimaz.test
       # Photo URLs of the CRM must be https for the website (crm/mapping.ts), and the website allows only that file host
-      # (CRM_FILES_ORIGIN: next/image remotePatterns, CSP img-src). Nothing listens there: next/image does not fetch from
-      # a local address anyway, so photos show the website's placeholder; the e2e check the pages around them.
+      # (CRM_FILES_ORIGIN: next/image remotePatterns, CSP img-src). The step "HTTPS in front of the CRM's public files"
+      # serves SeaweedFS there with a certificate made on the runner (NODE_EXTRA_CA_CERTS for the website), and
+      # E2E_IMAGES_ALLOW_LOCAL_IP lets next/image (dev server only) fetch from this local address.
       CRM_FILES_ORIGIN: https://127.0.0.1:8336
+      E2E_IMAGES_ALLOW_LOCAL_IP: "1"
       # Specs that set up CRM-owned data act as staff in the console API (tests/e2e/crm-staff.ts), with a token of the
       # CRM's dev Access token server started below (tools/devaccess, never production).
       CRM_DEVACCESS_TOKEN_URL: http://127.0.0.1:4195/token
@@ -233,6 +235,27 @@ jobs:
           "$CRM_RUN/start-role.sh" worker
           "$CRM_RUN/start-api.sh" || { tail -n 50 "$CRM_RUN/logs/api.log"; exit 1; }
           curl -fsS -o /dev/null -w 'api ready: %{http_code}\n' http://127.0.0.1:4197/health/ready
+
+      - name: HTTPS in front of the CRM's public files (127.0.0.1:8336 → SeaweedFS 8333)
+        if: env.SUITE_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          tls="$CRM_RUN/files-tls"; mkdir -p "$tls"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=127.0.0.1" \
+            -addext "subjectAltName=IP:127.0.0.1" -keyout "$tls/key.pem" -out "$tls/cert.pem" 2>/dev/null
+          TLS_DIR="$tls" nohup node -e '
+            const fs = require("node:fs"), http = require("node:http"), https = require("node:https");
+            const d = process.env.TLS_DIR;
+            https.createServer({ key: fs.readFileSync(d + "/key.pem"), cert: fs.readFileSync(d + "/cert.pem") }, (req, res) => {
+              if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405); return res.end(); }
+              const up = http.request({ host: "127.0.0.1", port: 8333, path: req.url, method: req.method,
+                headers: { ...req.headers, host: "127.0.0.1:8333" } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+              up.on("error", () => { res.writeHead(502); res.end(); });
+              up.end();
+            }).listen(8336, "127.0.0.1");
+          ' >>"$CRM_RUN/logs/files-tls.log" 2>&1 </dev/null &
+          echo "NODE_EXTRA_CA_CERTS=$tls/cert.pem" >>"$GITHUB_ENV"
+          for _ in $(seq 1 20); do curl -fsS -o /dev/null --cacert "$tls/cert.pem" https://127.0.0.1:8336/ 2>/dev/null && break; curl -sS -o /dev/null --cacert "$tls/cert.pem" -w '%{http_code}\n' https://127.0.0.1:8336/ 2>/dev/null | grep -qv '^000' && break; sleep 0.5; done
 
       - name: Fixture photos into the CRM (console API, as staff do)
         # Writes carry the console Origin and Content-Type: application/json (the CRM's CSRF guard, httpapi/origin.go).
