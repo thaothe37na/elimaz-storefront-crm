@@ -48,7 +48,9 @@ jobs:
       CRM_REF: ${{ inputs.crm_ref || '94d04f09f86bd8ff536ef956f3317a0791860e67' }}
       CRM_REQUIRE_IMAGES: ${{ inputs.require_images || '0' }}
       CRM_E2E_SUITE: ${{ matrix.suite }}
-      CRM_API_URL: http://127.0.0.1:4190
+      # Not the CRM's default 4190: 4190 (ManageSieve) is on the Fetch standard's "bad ports" list, so Node's fetch (the
+      # website server and the specs) refuses it with "bad port" before connecting. Measured on this workflow 04/12/2026.
+      CRM_API_URL: http://127.0.0.1:4197
       STAFF_EMAIL: e2e-owner@elimaz.test
     steps:
       - name: Suite not selected
@@ -146,9 +148,9 @@ jobs:
           #!/usr/bin/env bash
           set -euo pipefail
           run="$(dirname "$0")"
-          "$run/start-role.sh" api 4190
+          "$run/start-role.sh" api 4197
           for _ in $(seq 1 60); do
-            curl -fsS -o /dev/null http://127.0.0.1:4190/health/ready 2>/dev/null && exit 0
+            curl -fsS -o /dev/null http://127.0.0.1:4197/health/ready 2>/dev/null && exit 0
             kill -0 "$(cat "$run/api.pid")" 2>/dev/null || exit 1
             sleep 0.5
           done
@@ -196,24 +198,24 @@ jobs:
             nohup "$RUNNER_TEMP/crm-bin/fakecarrier" >>"$CRM_RUN/logs/fakecarrier.log" 2>&1 </dev/null &
           "$CRM_RUN/start-role.sh" worker
           "$CRM_RUN/start-api.sh" || { tail -n 50 "$CRM_RUN/logs/api.log"; exit 1; }
-          curl -fsS -o /dev/null -w 'api ready: %{http_code}\n' http://127.0.0.1:4190/health/ready
+          curl -fsS -o /dev/null -w 'api ready: %{http_code}\n' http://127.0.0.1:4197/health/ready
 
       - name: Check the website's way to the CRM (Node fetch, as the website and the specs call it)
         if: env.SUITE_ENABLED == 'true'
         working-directory: web
         run: |
-          ss -ltnp | grep -E ':(4190|4194) ' || true
+          ss -ltnp | grep -E ':(4197|4194) ' || true
           node -e '
             const show = (e) => ({ name: e?.name, message: e?.message, cause: e?.cause && { name: e.cause.name, code: e.cause.code, message: e.cause.message } });
             const go = async (label, url, init) => {
               try { const r = await fetch(url, init); console.log(label, r.status, r.headers.get("content-type")); }
-              catch (e) { console.log(label, "THREW", JSON.stringify(show(e))); }
+              catch (e) { console.log(label, "THREW", JSON.stringify(show(e))); process.exitCode = 1; }
             };
             (async () => {
-              await go("health/ready", "http://127.0.0.1:4190/health/ready", { signal: AbortSignal.timeout(2000) });
+              await go("health/ready", "http://127.0.0.1:4197/health/ready", { signal: AbortSignal.timeout(2000) });
               const h = { Accept: "application/json", Authorization: "Bearer " + process.env.CRM_SERVICE_KEY };
               for (const p of ["/api/v1/web/catalog/products", "/api/v1/web/catalog/taxonomy", "/api/v1/web/locations"])
-                await go(p, "http://127.0.0.1:4190" + p, { headers: h, redirect: "error", cache: "no-store" });
+                await go(p, "http://127.0.0.1:4197" + p, { headers: h, redirect: "error", cache: "no-store" });
             })();
           '
 
