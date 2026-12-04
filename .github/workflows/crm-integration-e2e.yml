@@ -1,0 +1,216 @@
+# Task 218 (M5-35), M5 acceptance #1: the website's own e2e suites against a real CRM (COMMERCE_SOURCE=crm), on GitHub
+# instead of the owner's Mac (owner rule 26/11, confirmed for the website 03/12/2026). No image is built, nothing is
+# deployed, no server is touched: each job checks out the CRM (public repo) at the given ref, starts its dev
+# infrastructure (PostgreSQL, SeaweedFS, Valkey) from the CRM's own docker/compose.dev.yml, builds the crm binary,
+# migrates, seeds the website fixture (scripts/export-fixture-for-crm.ts → crm seed-web-fixture), creates a service key
+# (masked, never printed) and runs one suite of playwright.crm.config.ts. One job per suite, each on a fresh database,
+# so every suite starts from freshly seeded stock and coupon uses. Steps: docs/tasks/task-218.md, "E2E viết sẵn".
+name: crm-integration-e2e
+
+on:
+  # Push trigger only for this file: GitHub dispatches a workflow by hand only once it is on the default branch, and
+  # this one stays on crm/* (never main). Other pushes to crm/* do not run it.
+  push:
+    branches: ["crm/**"]
+    paths: [".github/workflows/crm-integration-e2e.yml"]
+  workflow_dispatch:
+    inputs:
+      crm_ref:
+        description: "CRM commit or branch (quyenld37/elimaz-crm)"
+        default: 94d04f09f86bd8ff536ef956f3317a0791860e67
+      suites:
+        description: "Suites to run, comma separated (chromium,promo,webkit)"
+        default: chromium,promo,webkit
+      require_images:
+        description: >-
+          CRM_REQUIRE_IMAGES for the website. 0 by default: crm seed-web-fixture does not seed photos yet (CRM RUNBOOK,
+          "Chưa làm: ảnh sản phẩm"), and with 1 the website hides every product without a photo.
+        default: "0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crm-integration-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: e2e (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [chromium, promo, webkit]
+    env:
+      SUITE_ENABLED: ${{ contains(format(',{0},', inputs.suites || 'chromium,promo,webkit'), format(',{0},', matrix.suite)) }}
+      CRM_REF: ${{ inputs.crm_ref || '94d04f09f86bd8ff536ef956f3317a0791860e67' }}
+      CRM_REQUIRE_IMAGES: ${{ inputs.require_images || '0' }}
+      CRM_E2E_SUITE: ${{ matrix.suite }}
+      CRM_API_URL: http://127.0.0.1:4190
+      STAFF_EMAIL: e2e-owner@elimaz.test
+    steps:
+      - name: Suite not selected
+        if: env.SUITE_ENABLED != 'true'
+        run: echo "suite ${{ matrix.suite }} not in inputs.suites, skipped"
+
+      - if: env.SUITE_ENABLED == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: web
+      - if: env.SUITE_ENABLED == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: quyenld37/elimaz-crm
+          ref: ${{ env.CRM_REF }}
+          path: crm
+          persist-credentials: false
+      - if: env.SUITE_ENABLED == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - if: env.SUITE_ENABLED == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: crm/go.mod
+          cache-dependency-path: crm/go.sum
+
+      - name: CRM infrastructure (PostgreSQL, SeaweedFS, Valkey) from the CRM's compose.dev.yml
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: crm
+        run: docker compose -f docker/compose.dev.yml --profile valkey up -d --wait
+
+      - name: Build crm and fakecarrier
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: crm
+        run: |
+          mkdir -p "$RUNNER_TEMP/crm-bin"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/crm-bin/crm" ./cmd/crm
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/crm-bin/fakecarrier" ./tools/fakecarrier
+
+      - name: CRM environment and start/stop scripts
+        if: env.SUITE_ENABLED == 'true'
+        run: |
+          rand() { openssl rand -hex 24; }
+          health=$(rand); cache=$(rand); fake=$(rand)
+          for s in "$health" "$cache" "$fake"; do echo "::add-mask::$s"; done
+          run="$RUNNER_TEMP/crm-run"; mkdir -p "$run/logs"
+          # Dev-only values of the CRM's docker/compose.dev.yml (roles, S3 keys, Valkey users), plus secrets made here.
+          cat > "$run/crm.env" <<EOF
+          CRM_ENV=dev
+          OTEL_ENABLED=false
+          DATABASE_URL=postgres://crm_app:crm_app_dev@127.0.0.1:5442/crm?sslmode=disable
+          DATABASE_OWNER_URL=postgres://crm_owner:crm_owner_dev@127.0.0.1:5442/crm?sslmode=disable
+          S3_ENDPOINT=http://127.0.0.1:8333
+          S3_ACCESS_KEY_ID=crm-app-dev
+          S3_SECRET_ACCESS_KEY=crm-app-dev-only-not-a-secret
+          FILES_PUBLIC_BASE_URL=http://127.0.0.1:8333/crm-public
+          ACCESS_TEAM_DOMAIN=devaccess.invalid:8443
+          ACCESS_AUD=dev-aud
+          ACCESS_MFA_CLAIM=amr
+          ACCESS_MFA_VALUES=mfa
+          HEALTH_TOKEN=$health
+          WEBSITE_ORIGIN=http://127.0.0.1:4185
+          VALKEY_CACHE_URL=valkey://crm_cache:crm-cache-dev-0123456789abcdef@127.0.0.1:6390/0
+          VALKEY_GATE_URL=valkey://crm_gate:crm-gate-dev-0123456789abcdef@127.0.0.1:6391/0
+          CACHE_KEY_SECRET=$cache
+          FAKECARRIER_URL=http://127.0.0.1:4194
+          FAKECARRIER_WEBHOOK_SECRET=$fake
+          EOF
+          chmod 600 "$run/crm.env"
+          # start-role.sh <role> [port]: one crm role in the background, pid in $run/<role>.pid, log in $run/logs.
+          cat > "$run/start-role.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          run="$(dirname "$0")"
+          set -a; . "$run/crm.env"; set +a
+          export CRM_ROLE="$1"
+          [ -n "${2:-}" ] && export PORT="$2"
+          nohup "$run/../crm-bin/crm" >>"$run/logs/$1.log" 2>&1 </dev/null &
+          echo $! >"$run/$1.pid"
+          EOF
+          # crm-outage.spec.ts stops and starts the api with these (CRM_API_STOP_CMD / CRM_API_START_CMD).
+          cat > "$run/stop-api.sh" <<'EOF'
+          #!/usr/bin/env bash
+          run="$(dirname "$0")"
+          pid=$(cat "$run/api.pid" 2>/dev/null) || exit 0
+          kill "$pid" 2>/dev/null || exit 0
+          for _ in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || exit 0; sleep 0.5; done
+          kill -9 "$pid" 2>/dev/null || true
+          EOF
+          cat > "$run/start-api.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          run="$(dirname "$0")"
+          "$run/start-role.sh" api 4190
+          for _ in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:4190/health/ready && exit 0; sleep 0.5; done
+          exit 1
+          EOF
+          chmod +x "$run"/*.sh
+          {
+            echo "CRM_RUN=$run"
+            echo "CRM_API_STOP_CMD=$run/stop-api.sh"
+            echo "CRM_API_START_CMD=$run/start-api.sh"
+          } >>"$GITHUB_ENV"
+
+      - name: Website dependencies
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: web
+        run: |
+          npm ci
+          if [ "$CRM_E2E_SUITE" = webkit ]; then npx playwright install --with-deps webkit; else npx playwright install --with-deps chromium; fi
+
+      - name: Migrate, seed the website fixture, create the service key
+        if: env.SUITE_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          set -a; . "$CRM_RUN/crm.env"; set +a
+          crm="$RUNNER_TEMP/crm-bin/crm"
+          CRM_ROLE=migrate "$crm"
+          CRM_ROLE=migrate "$crm" seed-dev "$STAFF_EMAIL" >/dev/null
+          (cd web && npx jiti scripts/export-fixture-for-crm.ts --out "$CRM_RUN/fixture.json")
+          CRM_ROLE=migrate "$crm" seed-web-fixture --file "$CRM_RUN/fixture.json" --staff-email "$STAFF_EMAIL" \
+            --web-carrier "Hãng giao hàng A" --web-carrier-fee 30000 | grep '^seed-web-fixture:'
+          perms=web.catalog.read,web.orders.create,web.orders.read,web.orders.cancel,web.requests.write,web.coupons.issue,web.birthdays.write,web.feedback.write,web.shipping.quote,web.flash.buy
+          out=$(CRM_ROLE=migrate "$crm" service-key create --staff-email "$STAFF_EMAIL" --name website-e2e-ci --perm "$perms")
+          key=$(grep -oE 'ek_[a-z2-7]{12}_[a-z2-7]{52}' <<<"$out" | head -n1 || true)
+          unset out
+          if [ -z "$key" ]; then echo "::error::crm service-key create printed no ek_ key"; exit 1; fi
+          echo "::add-mask::$key"
+          echo "CRM_SERVICE_KEY=$key" >>"$GITHUB_ENV"
+
+      - name: Start fakecarrier, worker, api
+        if: env.SUITE_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          set -a; . "$CRM_RUN/crm.env"; set +a
+          FAKECARRIER_QUOTE_FEE=30000 FAKECARRIER_DATA="$CRM_RUN/fakecarrier.json" \
+            nohup "$RUNNER_TEMP/crm-bin/fakecarrier" >>"$CRM_RUN/logs/fakecarrier.log" 2>&1 </dev/null &
+          "$CRM_RUN/start-role.sh" worker
+          "$CRM_RUN/start-api.sh" || { tail -n 50 "$CRM_RUN/logs/api.log"; exit 1; }
+          curl -fsS -o /dev/null -w 'api ready: %{http_code}\n' http://127.0.0.1:4190/health/ready
+
+      - name: Run suite ${{ matrix.suite }} (playwright.crm.config.ts)
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: web
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
+        run: npx playwright test -c playwright.crm.config.ts --reporter=list,json
+
+      - name: CRM logs (tail)
+        if: always() && env.SUITE_ENABLED == 'true'
+        run: |
+          for f in "$CRM_RUN"/logs/*.log; do echo "== $f"; tail -n 80 "$f"; done || true
+
+      - if: always() && env.SUITE_ENABLED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-e2e-${{ matrix.suite }}
+          path: |
+            web/test-results/
+            ${{ runner.temp }}/crm-run/logs/
+          retention-days: 7
+          if-no-files-found: ignore
