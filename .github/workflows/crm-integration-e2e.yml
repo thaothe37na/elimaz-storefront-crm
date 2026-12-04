@@ -198,6 +198,25 @@ jobs:
           "$CRM_RUN/start-api.sh" || { tail -n 50 "$CRM_RUN/logs/api.log"; exit 1; }
           curl -fsS -o /dev/null -w 'api ready: %{http_code}\n' http://127.0.0.1:4190/health/ready
 
+      - name: Check the website's way to the CRM (Node fetch, as the website and the specs call it)
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: web
+        run: |
+          ss -ltnp | grep -E ':(4190|4194) ' || true
+          node -e '
+            const show = (e) => ({ name: e?.name, message: e?.message, cause: e?.cause && { name: e.cause.name, code: e.cause.code, message: e.cause.message } });
+            const go = async (label, url, init) => {
+              try { const r = await fetch(url, init); console.log(label, r.status, r.headers.get("content-type")); }
+              catch (e) { console.log(label, "THREW", JSON.stringify(show(e))); }
+            };
+            (async () => {
+              await go("health/ready", "http://127.0.0.1:4190/health/ready", { signal: AbortSignal.timeout(2000) });
+              const h = { Accept: "application/json", Authorization: "Bearer " + process.env.CRM_SERVICE_KEY };
+              for (const p of ["/api/v1/web/catalog/products", "/api/v1/web/catalog/taxonomy", "/api/v1/web/locations"])
+                await go(p, "http://127.0.0.1:4190" + p, { headers: h, redirect: "error", cache: "no-store" });
+            })();
+          '
+
       - name: Run suite ${{ matrix.suite }} (playwright.crm.config.ts)
         if: env.SUITE_ENABLED == 'true'
         working-directory: web
