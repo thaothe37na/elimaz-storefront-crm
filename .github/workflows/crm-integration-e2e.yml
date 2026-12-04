@@ -224,6 +224,7 @@ jobs:
           curl -fsS -o /dev/null -w 'api ready: %{http_code}\n' http://127.0.0.1:4197/health/ready
 
       - name: Fixture photos into the CRM (console API, as staff do)
+        # Writes carry the console Origin and Content-Type: application/json (the CRM's CSRF guard, httpapi/origin.go).
         if: env.SUITE_ENABLED == 'true'
         working-directory: web
         run: |

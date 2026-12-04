@@ -34,8 +34,9 @@ export async function crmStaff<T = unknown>(
 	if (method !== "GET") {
 		headers.Origin = process.env.CRM_CONSOLE_ORIGIN ?? "http://localhost:4192";
 		headers["Idempotency-Key"] = randomUUID().replaceAll("-", "");
+		// The CRM's CSRF guard wants a JSON content type on every write, with or without a body.
+		headers["Content-Type"] = "application/json";
 	}
-	if (body !== undefined) headers["Content-Type"] = "application/json";
 	const res = await fetch(api + path, {
 		method,
 		headers,

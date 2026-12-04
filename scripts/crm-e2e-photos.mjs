@@ -32,10 +32,11 @@ const token = (await tokenRes.text()).trim();
 async function call(method, path, body) {
 	const headers = { "Cf-Access-Jwt-Assertion": token, Accept: "application/json" };
 	if (method !== "GET") {
+		// The CRM's CSRF guard: every write carries the console Origin and a JSON content type, even without a body.
 		headers.Origin = args.origin;
 		headers["Idempotency-Key"] = randomUUID().replaceAll("-", "");
+		headers["Content-Type"] = "application/json";
 	}
-	if (body !== undefined) headers["Content-Type"] = "application/json";
 	const res = await fetch(api + path, {
 		method,
 		headers,
