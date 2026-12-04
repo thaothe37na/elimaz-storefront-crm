@@ -283,6 +283,7 @@ jobs:
             })();
           '
 
+      # tests/e2e/crm-warmup.ts opens the main pages once before the first test (playwright.crm.config.ts globalSetup).
       - name: Run suite ${{ matrix.suite }} (playwright.crm.config.ts)
         if: env.SUITE_ENABLED == 'true'
         working-directory: web

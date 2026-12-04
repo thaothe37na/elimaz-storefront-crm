@@ -1,7 +1,10 @@
 // Global setup of playwright.crm.config.ts only: the CRM suites start a fresh `next dev`, which compiles each route on
-// its first request (11 s for the home page on GitHub's runner). The first test that crosses several cold routes in a
-// row (register → verify → sign in → /tai-khoan) then runs out of its 5 s waits. Asking every route once here, before
-// any test, leaves the timing of the tests themselves as on a warm server. Reads only; any answer is fine.
+// its first request (11 s for the home page on GitHub's runner) and each page's browser code on its first visit. The
+// first test that crosses several cold routes in a row (register → verify → sign in → /tai-khoan) then runs out of its
+// 5 s waits. Opening every route once here, in the suite's own browser engine, before any test, leaves the timing of
+// the tests themselves as on a warm server. Reads only; any answer is fine.
+import { chromium, webkit } from "@playwright/test";
+
 export default async function warmUp() {
 	const origin = process.env.E2E_CRM_ORIGIN;
 	if (!origin) return;
@@ -39,4 +42,33 @@ export default async function warmUp() {
 		await fetch(origin + path, { signal: AbortSignal.timeout(120_000) }).catch(
 			() => undefined,
 		);
+	// The browser code of the pages shoppers walk through (compiled on the first visit by a browser).
+	const engine = process.env.CRM_E2E_SUITE === "webkit" ? webkit : chromium;
+	const browser = await engine.launch();
+	try {
+		const page = await browser.newPage();
+		for (const path of [
+			"/",
+			"/san-pham",
+			"/gio-hang",
+			"/dat-hang",
+			"/tai-khoan/dang-ky",
+			"/tai-khoan/dang-nhap",
+			"/tai-khoan/xac-minh",
+			"/tai-khoan",
+			"/don-hang/ELIMAZ-khong-co",
+			"/don-hang/ELIMAZ-khong-co/ho-tro",
+			"/yeu-cau/khong-co",
+			"/tra-cuu",
+			"/thong-tin/giao-hang",
+			"/cam-nang",
+			"/yeu-thich",
+			"/gop-y",
+		])
+			await page
+				.goto(origin + path, { waitUntil: "load", timeout: 120_000 })
+				.catch(() => undefined);
+	} finally {
+		await browser.close();
+	}
 }
