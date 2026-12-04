@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 import { appOrigin } from "./app-origin";
+import { variantId } from "./fixture-ids";
 
 async function order(page: import("@playwright/test").Page) {
 	const origin = appOrigin();
 	await page.request.get("/commerce/v1/catalog");
 	const data = {
-		lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+		lines: [{ variantId: variantId("test-skirt-navy-xl"), quantity: 1 }],
 		recipient: {
 			name: "Khách thử hồ sơ",
 			mobile: "0900000000",

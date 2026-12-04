@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openSearch } from "./search";
+import { variantId, variantIds } from "./fixture-ids";
 
 // Owner 2026-10-25: on iPhone the ward list slid under the on-screen keyboard while searching. Desktop browsers
 // have no soft keyboard, so the test stands in for iOS: a visual viewport that shrinks by the keyboard height while
@@ -44,14 +45,16 @@ for (const [width, height] of [
 		await page.setViewportSize({ width, height });
 		await fakeKeyboard(page);
 		await page.goto("/");
-		await page.evaluate(() =>
-			localStorage.setItem(
-				"elimaz-cart-v1",
-				JSON.stringify({
-					version: 1,
-					lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-				}),
-			),
+		await page.evaluate(
+			(v: Record<string, string>) =>
+				localStorage.setItem(
+					"elimaz-cart-v1",
+					JSON.stringify({
+						version: 1,
+						lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+					}),
+				),
+			variantIds("test-skirt-navy-xl"),
 		);
 		await page.goto("/dat-hang");
 		await page

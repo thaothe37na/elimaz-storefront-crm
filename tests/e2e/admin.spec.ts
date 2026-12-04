@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
+import { productPath } from "./fixture-ids";
 
 // Operator area: staff sign-in, checkout pause blocks new orders on the storefront. What is on sale comes from
 // the shop source only (owner 28/10): there is no hide switch here, and the product stays on the website.
@@ -43,7 +44,7 @@ test("staff pause checkout and restore it; products are not managed here", async
 
 	await expect(page.getByRole("button", { name: "Ẩn" })).toHaveCount(0);
 	const shopper = await page.context().newPage();
-	await shopper.goto("/san-pham/chan-vay-chu-a-xoe");
+	await shopper.goto(productPath("chan-vay-chu-a-xoe"));
 	await expect(
 		shopper.getByRole("heading", { level: 1, name: "Chân váy chữ A xòe" }),
 	).toBeVisible();

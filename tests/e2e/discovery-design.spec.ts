@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { openSearch } from "./search";
+import { categoryId } from "./fixture-ids";
 
 test("mobile category menu has image categories and support navigation", async ({
 	page,
@@ -42,7 +43,9 @@ test("mobile category menu has image categories and support navigation", async (
 		path: "docs/release/screenshots/menu-design-390.png",
 	});
 	await menu.getByRole("link", { name: "Chân váy nữ", exact: true }).click();
-	await expect(page).toHaveURL(/categoryId=test-skirts/);
+	await expect(page).toHaveURL(
+		new RegExp(`categoryId=${categoryId("test-skirts")}`),
+	);
 	await expect(menu).not.toBeVisible();
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 		"Chân váy nữ",

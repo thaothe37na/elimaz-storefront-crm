@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { productPath, variantId, variantIds } from "./fixture-ids";
 
 // Task 14 (spec 22): engagement flows that are always on, and flagged programmes that stay hidden by default.
 test("guest wishlist: save from product, list on /yeu-thich, remove", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	const name = (await page.locator("h1").first().textContent())?.trim() ?? "";
 	await page
 		.locator(".product-quantity")
@@ -25,7 +26,7 @@ test("guest wishlist: save from product, list on /yeu-thich, remove", async ({
 	await expect(page.locator(".product-grid .product-card")).toHaveCount(0);
 });
 test("reviews: empty state and sign-in prompt for guests", async ({ page }) => {
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	await expect(
 		page.getByText("Chưa có đánh giá cho sản phẩm này."),
 	).toBeVisible();
@@ -94,14 +95,16 @@ test("flagged programmes are hidden while switched off", async ({ page }) => {
 		loyalty: false,
 	});
 	expect(flags.data.programs).toEqual([]);
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-skirt-navy-xl"),
 	);
 	await page.goto("/dat-hang");
 	await expect(page.getByText("Thêm ghi chú cho đơn hàng")).toBeVisible();
@@ -110,7 +113,7 @@ test("flagged programmes are hidden while switched off", async ({ page }) => {
 test("PDP hints low stock for the chosen size without showing exact stock otherwise", async ({
 	page,
 }) => {
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	await page.getByRole("button", { name: "Chọn màu Xanh than" }).click();
 	await page.getByRole("button", { name: "Chọn size XL", exact: true }).click();
 	await expect(page.locator(".low-stock")).toHaveText("Chỉ còn 3 sản phẩm");

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { productPath, variantId, variantIds } from "./fixture-ids";
 
 for (const width of [320, 375, 390, 414, 768, 1440])
 	test("no horizontal overflow at " + width, async ({ page }) => {
@@ -7,7 +8,7 @@ for (const width of [320, 375, 390, 414, 768, 1440])
 		for (const route of [
 			"/",
 			"/san-pham",
-			"/san-pham/chan-vay-chu-a-xoe",
+			productPath("chan-vay-chu-a-xoe"),
 			"/gio-hang",
 			"/thong-tin/doi-san-pham",
 			"/tai-khoan/dang-nhap",
@@ -16,14 +17,16 @@ for (const width of [320, 375, 390, 414, 768, 1440])
 			"/dat-hang",
 		]) {
 			if (route === "/gio-hang")
-				await page.evaluate(() =>
-					localStorage.setItem(
-						"elimaz-cart-v1",
-						JSON.stringify({
-							version: 1,
-							lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-						}),
-					),
+				await page.evaluate(
+					(v: Record<string, string>) =>
+						localStorage.setItem(
+							"elimaz-cart-v1",
+							JSON.stringify({
+								version: 1,
+								lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+							}),
+						),
+					variantIds("test-skirt-navy-xl"),
 				);
 			await page.goto(route);
 			await expect(page.locator("h1")).toBeVisible();
@@ -58,7 +61,7 @@ test("core shell and product page have no critical/serious automated accessibili
 	test.setTimeout(180_000); // 13 pages, each compiled on first visit in dev mode
 	for (const route of [
 		"/",
-		"/san-pham/chan-vay-chu-a-xoe",
+		productPath("chan-vay-chu-a-xoe"),
 		"/tai-khoan/dang-nhap",
 		"/tai-khoan/dang-ky",
 		"/tai-khoan/quen-mat-khau",
@@ -71,14 +74,16 @@ test("core shell and product page have no critical/serious automated accessibili
 		"/dat-hang",
 	]) {
 		if (route === "/gio-hang")
-			await page.evaluate(() =>
-				localStorage.setItem(
-					"elimaz-cart-v1",
-					JSON.stringify({
-						version: 1,
-						lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-					}),
-				),
+			await page.evaluate(
+				(v: Record<string, string>) =>
+					localStorage.setItem(
+						"elimaz-cart-v1",
+						JSON.stringify({
+							version: 1,
+							lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+						}),
+					),
+				variantIds("test-skirt-navy-xl"),
 			);
 		await page.goto(route);
 		const report = await new AxeBuilder({ page })
@@ -101,14 +106,16 @@ for (const width of [393, 1440])
 		test.setTimeout(120_000);
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/");
-		await page.evaluate(() =>
-			localStorage.setItem(
-				"elimaz-cart-v1",
-				JSON.stringify({
-					version: 1,
-					lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-				}),
-			),
+		await page.evaluate(
+			(v: Record<string, string>) =>
+				localStorage.setItem(
+					"elimaz-cart-v1",
+					JSON.stringify({
+						version: 1,
+						lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+					}),
+				),
+			variantIds("test-skirt-navy-xl"),
 		);
 		for (const route of [
 			"/dat-hang",

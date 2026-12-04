@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { variantId } from "./fixture-ids";
 
 // Owner 29/10 (approved mockup docs/storefront/gio-hang-banner-2026-10-29): tick which lines to buy, confirm before
 // removing, move to the wishlist instead; checkout and the order take only the ticked lines, the rest stays in the cart.
@@ -29,8 +30,8 @@ test("only the ticked lines go to checkout and into the order; the rest stays in
 	page,
 }) => {
 	await cart(page, [
-		{ variantId: "test-skirt-navy-xl", quantity: 1 },
-		{ variantId: "test-shirt-pink-m", quantity: 1 },
+		{ variantId: variantId("test-skirt-navy-xl"), quantity: 1 },
+		{ variantId: variantId("test-shirt-pink-m"), quantity: 1 },
 	]);
 	await expect(
 		orderArea(page).getByRole("link", { name: /^Đặt hàng \(2\)/ }),
@@ -95,7 +96,7 @@ test("only the ticked lines go to checkout and into the order; the rest stays in
 				() => JSON.parse(localStorage.getItem("elimaz-cart-v1")!).lines,
 			),
 		)
-		.toEqual([{ variantId: "test-shirt-pink-m", quantity: 1 }]);
+		.toEqual([{ variantId: variantId("test-shirt-pink-m"), quantity: 1 }]);
 	await page.goto("/gio-hang");
 	await expect(page.locator(".cart-item")).toHaveCount(1);
 	await expect(page.locator(".cart-item h3")).toContainText(
@@ -106,7 +107,9 @@ test("only the ticked lines go to checkout and into the order; the rest stays in
 test("nothing ticked: checkout says so instead of an empty order", async ({
 	page,
 }) => {
-	await cart(page, [{ variantId: "test-shirt-pink-m", quantity: 1 }]);
+	await cart(page, [
+		{ variantId: variantId("test-shirt-pink-m"), quantity: 1 },
+	]);
 	await page.locator(".cart-select-row").getByText("Chọn tất cả (1)").click();
 	await expect(
 		orderArea(page).getByRole("button", { name: /^Chọn món/ }),
@@ -126,9 +129,9 @@ test("remove the ticked lines at once, undo, and move one to the wishlist", asyn
 	page,
 }) => {
 	await cart(page, [
-		{ variantId: "test-skirt-navy-xl", quantity: 1 },
-		{ variantId: "test-shirt-pink-m", quantity: 1 },
-		{ variantId: "test-pants-brown-m", quantity: 1 },
+		{ variantId: variantId("test-skirt-navy-xl"), quantity: 1 },
+		{ variantId: variantId("test-shirt-pink-m"), quantity: 1 },
+		{ variantId: variantId("test-pants-brown-m"), quantity: 1 },
 	]);
 	await tick(page, "Chân váy chữ A xòe").uncheck();
 	await page.getByRole("button", { name: "Xóa đã chọn (2)" }).click();
@@ -164,7 +167,7 @@ test("remove the ticked lines at once, undo, and move one to the wishlist", asyn
 				(w: { variantId: string }) => w.variantId,
 			),
 		),
-	).toContain("test-shirt-pink-m");
+	).toContain(variantId("test-shirt-pink-m"));
 });
 
 for (const [width, height] of [
@@ -176,9 +179,9 @@ for (const [width, height] of [
 	}) => {
 		await page.setViewportSize({ width, height });
 		await cart(page, [
-			{ variantId: "test-shirt-pink-m", quantity: 1 },
-			{ variantId: "test-skirt-black-m", quantity: 2 },
-			{ variantId: "test-skirt-navy-l", quantity: 1 },
+			{ variantId: variantId("test-shirt-pink-m"), quantity: 1 },
+			{ variantId: variantId("test-skirt-black-m"), quantity: 2 },
+			{ variantId: variantId("test-skirt-navy-l"), quantity: 1 },
 		]);
 		// navy L has none left: it waits under "Tạm hết hàng" and offers another colour/size.
 		await expect(page.getByText("Tạm hết hàng (1)")).toBeVisible();

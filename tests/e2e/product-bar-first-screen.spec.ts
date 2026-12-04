@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { productPath } from "./fixture-ids";
 
 // Owner 17/11 (chốt, mockup "thanh mua ở màn hình đầu"): the product buy bar shows whenever the buy row is not fully
 // on screen, on phones too. In the Facebook app the first screen held only the photo, with "Mua ngay" about two
@@ -36,7 +37,7 @@ for (const { width, height } of sizes) {
 		page,
 	}) => {
 		await page.setViewportSize({ width, height });
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		await expect(page.locator(".buy-row")).toBeVisible();
 		const dock = page.locator(".product-sticky-buy");
 
@@ -82,7 +83,7 @@ test("phone first screen: Mua ngay in the bar without a size leads to the sizes"
 	page,
 }) => {
 	await page.setViewportSize({ width: 390, height: 664 });
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	const dock = page.locator(".product-sticky-buy");
 	await expectBar(page, true);
 	await dock.getByRole("button", { name: "Mua ngay" }).click();

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { variantId } from "./fixture-ids";
 
 // Owner 06/11 (mockup "bộ phối + mua thêm", option A): the cart's "Mua thêm để được miễn phí giao" block is a plain
 // heading with the gap in a small line and compact row cards — photo, one-line name, price and one "Thêm" (the old
@@ -17,7 +18,7 @@ async function cartUnderThreshold(page: Page) {
 					lines: [{ variantId, quantity: 1 }],
 				}),
 			),
-		process.env.E2E_CART_VARIANT ?? "test-skirt-navy-xl",
+		process.env.E2E_CART_VARIANT ?? variantId("test-skirt-navy-xl"),
 	);
 	await page.goto("/gio-hang");
 	await expect(page.locator(".cart-items")).toBeVisible();

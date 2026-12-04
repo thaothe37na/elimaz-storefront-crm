@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { categoryId, productPath } from "./fixture-ids";
 
 // Owner 29/10: every add-to-cart and order button is the site red (#c0392b), white text (palette A), from the product
 // page through the toast and the cart to "Đặt hàng" on the checkout page.
@@ -17,7 +18,7 @@ for (const width of [390, 1440]) {
 
 		// Product page: "Mua ngay" filled red and "Thêm vào giỏ" outlined red (owner 02/11), in the buy row and, on a
 		// phone, in the bottom bar.
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		const outlined = [TEXT, RED];
 		expect(await colours(page.locator(".buy-row .buy-now"))).toEqual([
 			RED,
@@ -34,7 +35,7 @@ for (const width of [390, 1440]) {
 
 		// Quick add from the list: a round bag on the photo (lab "Thanh lịch tối giản": a 36px circle inside a 44px
 		// tap area), then light red until a size is chosen (07/11: pale red fill with red text, readable), then red.
-		await page.goto("/san-pham?categoryId=test-skirts");
+		await page.goto(`/san-pham?categoryId=${categoryId("test-skirts")}`);
 		const bag = page
 			.locator(".product-card")
 			.first()

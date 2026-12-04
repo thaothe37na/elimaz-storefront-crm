@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { openSearch } from "./search";
+import { productPath, variantId, variantIds } from "./fixture-ids";
 
 // Task 13: behaviours taken from the approved prototype (design-v2/prototype); since 28/10 (owner) the banner
 // moves on by itself every 3.5 s and still follows a swipe or a dot.
@@ -69,14 +70,16 @@ test("search clear uses one custom control and keeps focus in the field", async 
 });
 async function checkout(page: import("@playwright/test").Page) {
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-skirt-navy-xl"),
 	);
 	await page.goto("/dat-hang");
 }
@@ -385,7 +388,7 @@ test("careers page shows values, the open roles and how to apply", async ({
 	).toHaveAttribute("href", "https://zalo.me/266922216953909495");
 });
 test("product page remembers recently viewed models", async ({ page }) => {
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	// No "Phối cùng" since collections were removed (owner 28/10).
 	await expect(page.getByRole("region", { name: "Phối cùng" })).toHaveCount(0);
 	// Owner 05/11: "Bạn vừa xem" shows only once two other models were seen, as small tiles.
@@ -396,7 +399,7 @@ test("product page remembers recently viewed models", async ({ page }) => {
 	await expect
 		.poll(() => page.evaluate(() => localStorage.getItem("elimaz-recent-v1")))
 		.toContain("chan-vay-chu-a-xoe");
-	await page.goto("/san-pham/quan-suong-khoa-suon");
+	await page.goto(productPath("quan-suong-khoa-suon"));
 	await expect
 		.poll(() => page.evaluate(() => localStorage.getItem("elimaz-recent-v1")))
 		.toContain("quan-suong-khoa-suon");
@@ -404,7 +407,7 @@ test("product page remembers recently viewed models", async ({ page }) => {
 	await expect(page.getByRole("region", { name: "Bạn vừa xem" })).toHaveCount(
 		0,
 	);
-	await page.goto("/san-pham/so-mi-co-duc-dai-tay");
+	await page.goto(productPath("so-mi-co-duc-dai-tay"));
 	const recent = page.getByRole("region", { name: "Bạn vừa xem" });
 	await expect(recent.locator(".rv")).toHaveCount(2);
 	await expect(recent).toContainText("Chân váy chữ A xòe");
@@ -419,14 +422,16 @@ test("cart shows free-shipping progress and checkout applies the same threshold"
 	page,
 }) => {
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-skirt-navy-xl"),
 	);
 	await page.goto("/gio-hang");
 	const progress = page.locator(".freeship-progress");

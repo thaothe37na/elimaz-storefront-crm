@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
+import { variantId } from "./fixture-ids";
 
 test("customer answers a staff request for more information on the case page", async ({
 	page,
@@ -9,7 +10,7 @@ test("customer answers a staff request for more information on the case page", a
 		api.post(path, { headers: { Origin: appOrigin() }, data });
 	await api.get("/commerce/v1/categories");
 	const data = {
-		lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+		lines: [{ variantId: variantId("test-skirt-navy-xl"), quantity: 1 }],
 		recipient: {
 			name: "Khách thử",
 			mobile: "0900000000",

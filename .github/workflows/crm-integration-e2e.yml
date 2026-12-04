@@ -161,6 +161,8 @@ jobs:
             echo "CRM_RUN=$run"
             echo "CRM_API_STOP_CMD=$run/stop-api.sh"
             echo "CRM_API_START_CMD=$run/start-api.sh"
+            # The file the CRM is seeded from; the specs read the CRM-mode product paths from it (tests/e2e/fixture-ids.ts).
+            echo "E2E_CRM_FIXTURE_FILE=$run/fixture.json"
           } >>"$GITHUB_ENV"
 
       - name: Website dependencies

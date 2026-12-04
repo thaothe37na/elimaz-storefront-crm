@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import Database from "better-sqlite3";
+import { variantId, variantIds } from "../e2e/fixture-ids";
 
 // Birthday gift, end to end (owner 01/11/2026): order → leave the birthday on the result page → the gift run gives a
 // code (fixture campaign) → the gift link applies it at checkout, only for the phone it was given to → staff see it
@@ -18,14 +19,16 @@ const DAY = tomorrow.getUTCDate(),
 
 async function order(page: Page, mobile: string, expectGift?: string) {
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-shirt-pink-m", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-shirt-pink-m"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-shirt-pink-m"),
 	);
 	await page.goto("/dat-hang");
 	if (expectGift)
@@ -196,14 +199,16 @@ test("birthday saved after an order becomes a gift code that only works for that
 		"a used code is not waiting to be messaged",
 	).toBe(0);
 	// The gift link is still kept in this browser: the next checkout tries it and says it is used.
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-shirt-pink-m", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-shirt-pink-m"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-shirt-pink-m"),
 	);
 	await page.goto("/dat-hang");
 	await expect(page.locator(".checkout-coupon [role=alert]")).toHaveText(

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { variantId, variantIds } from "./fixture-ids";
 
 async function cart(
 	page: Page,
@@ -20,8 +21,8 @@ test("editing color/size merges the target SKU and retains only IDs and quantiti
 	page,
 }) => {
 	await cart(page, [
-		{ variantId: "test-skirt-navy-xl", quantity: 1 },
-		{ variantId: "test-skirt-black-m", quantity: 2 },
+		{ variantId: variantId("test-skirt-navy-xl"), quantity: 1 },
+		{ variantId: variantId("test-skirt-black-m"), quantity: 2 },
 	]);
 	await page
 		.locator(".cart-item")
@@ -45,7 +46,7 @@ test("editing color/size merges the target SKU and retains only IDs and quantiti
 		await page.evaluate(
 			() => JSON.parse(localStorage.getItem("elimaz-cart-v1")!).lines,
 		),
-	).toEqual([{ variantId: "test-skirt-black-m", quantity: 3 }]);
+	).toEqual([{ variantId: variantId("test-skirt-black-m"), quantity: 3 }]);
 	await expect(page.locator(".cart-focus-anchor")).toBeFocused();
 	await page.reload();
 	await expect(page.getByText("Đen · Size M", { exact: true })).toBeVisible();
@@ -54,8 +55,8 @@ test("removal asks first, can be undone in place, and keeps the cart on screen",
 	page,
 }) => {
 	await cart(page, [
-		{ variantId: "test-shirt-pink-m", quantity: 1 },
-		{ variantId: "test-skirt-black-m", quantity: 1 },
+		{ variantId: variantId("test-shirt-pink-m"), quantity: 1 },
+		{ variantId: variantId("test-skirt-black-m"), quantity: 1 },
 	]);
 	const removeShirt = page.getByRole("button", {
 		name: "Bỏ Sơ mi cổ đức dài tay",
@@ -104,7 +105,9 @@ test("a stale edit cannot overwrite a quantity changed in another tab", async ({
 	page,
 	context,
 }) => {
-	await cart(page, [{ variantId: "test-skirt-navy-xl", quantity: 1 }]);
+	await cart(page, [
+		{ variantId: variantId("test-skirt-navy-xl"), quantity: 1 },
+	]);
 	await page.getByRole("button", { name: /Đổi màu\/size/ }).click();
 	const other = await context.newPage();
 	await other.goto("/gio-hang");
@@ -131,7 +134,7 @@ test("short stock must be corrected or unticked; a line no longer sold waits apa
 	page,
 }) => {
 	await cart(page, [
-		{ variantId: "test-skirt-navy-xl", quantity: 4 },
+		{ variantId: variantId("test-skirt-navy-xl"), quantity: 4 },
 		{ variantId: "missing-sku", quantity: 1 },
 	]);
 	await expect(
@@ -171,8 +174,8 @@ for (const width of [390, 1440])
 	test(`cart and variant editor layout at ${width}`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
 		await cart(page, [
-			{ variantId: "test-shirt-pink-m", quantity: 1 },
-			{ variantId: "test-skirt-black-m", quantity: 2 },
+			{ variantId: variantId("test-shirt-pink-m"), quantity: 1 },
+			{ variantId: variantId("test-skirt-black-m"), quantity: 2 },
 		]);
 		await expect(
 			page.getByRole("complementary", { name: "Liên hệ ELIMAZ" }),
@@ -213,14 +216,16 @@ test("failed SKU lookup preserves the cart and retry restores the same selection
 	page,
 }) => {
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-shirt-pink-m", quantity: 2 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-shirt-pink-m"], quantity: 2 }],
+				}),
+			),
+		variantIds("test-shirt-pink-m"),
 	);
 	await page.route("**/commerce/v1/cart-products?*", (route) =>
 		route.fulfill({

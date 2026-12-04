@@ -1,9 +1,10 @@
 import { expect, type Request, test } from "@playwright/test";
+import { variantId } from "../e2e/fixture-ids";
 
 // Task 213 (M5-30): the voucher box sends the buyer's phone once it is typed (a CRM birthday code is tied to a phone),
 // and nothing about the phone before that. Fixture mode (promo config): the server ignores the phone, so prices and
 // wording stay exactly as in promotions.spec.ts. WRITTEN, NOT RUN YET (owner 24/11: e2e at milestone close).
-const cart = [{ variantId: "test-shirt-pink-m", quantity: 1 }];
+const cart = [{ variantId: variantId("test-shirt-pink-m"), quantity: 1 }];
 
 for (const width of [390, 1512]) {
 	test(`voucher preview carries the phone only once it is a phone (${width}px)`, async ({

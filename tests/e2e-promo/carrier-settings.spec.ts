@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { variantId, variantIds } from "../e2e/fixture-ids";
 
 // Owner 11/11/2026 (mockup "Hãng giao hàng trên web", chốt): staff turn carriers on or off in the admin and choose the
 // one ticked first; checkout follows at once. Fixture carriers: A (9001, 30.000 ₫) and B (9002, 45.000 ₫).
@@ -37,14 +38,16 @@ async function staff(page: Page) {
 
 async function toShipping(page: Page) {
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-shirt-pink-m", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-shirt-pink-m"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-shirt-pink-m"),
 	);
 	await page.goto("/dat-hang");
 	await page

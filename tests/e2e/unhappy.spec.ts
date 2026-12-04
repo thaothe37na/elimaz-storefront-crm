@@ -1,16 +1,19 @@
 import { expect, type Page, test } from "@playwright/test";
+import { categoryId, productPath, variantId, variantIds } from "./fixture-ids";
 
 // Unhappy paths found in the 2026-10-24 coverage audit: what the shopper sees when something outside the page fails.
 async function cart(page: Page) {
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-skirt-navy-xl"),
 	);
 	await page.goto("/dat-hang");
 }
@@ -150,7 +153,7 @@ test("a broken saved cart does not block adding to the cart", async ({
 }) => {
 	await page.goto("/");
 	await page.evaluate(() => localStorage.setItem("elimaz-cart-v1", "{bad"));
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	await page.getByRole("button", { name: "Chọn size XL" }).click();
 	await page.getByRole("button", { name: "Thêm vào giỏ hàng" }).first().click();
 	await expect(
@@ -158,7 +161,7 @@ test("a broken saved cart does not block adding to the cart", async ({
 	).toContainText("Đã thêm vào giỏ");
 	expect(
 		await page.evaluate(() => localStorage.getItem("elimaz-cart-v1")),
-	).toContain("test-skirt-navy-xl");
+	).toContain(variantId("test-skirt-navy-xl"));
 });
 
 test("a product photo that fails to load shows the placeholder", async ({
@@ -168,7 +171,7 @@ test("a product photo that fails to load shows the placeholder", async ({
 	await page.route("**/*.{jpg,jpeg,png,webp,avif}", (route) =>
 		route.abort("failed"),
 	);
-	await page.goto("/san-pham?categoryId=test-skirts");
+	await page.goto(`/san-pham?categoryId=${categoryId("test-skirts")}`);
 	const card = page.locator(".product-card").first();
 	await expect(card.locator(".no-image")).toBeVisible();
 	await expect(card.locator(".product-picture img")).toHaveCount(0);
@@ -209,9 +212,9 @@ test("broken photos outside the product list fall back to the ELIMAZ placeholder
 				),
 			)
 			.toEqual([]);
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	await allPhotosShown();
-	await page.goto("/san-pham?categoryId=test-skirts");
+	await page.goto(`/san-pham?categoryId=${categoryId("test-skirts")}`);
 	await page
 		.locator(".product-card")
 		.first()

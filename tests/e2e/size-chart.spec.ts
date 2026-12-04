@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { productPath } from "./fixture-ids";
 
 test("product page shows the shop's size chart and the chosen size's measurement", async ({
 	page,
 }) => {
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	await page.getByRole("button", { name: "Chọn màu Đen", exact: true }).click();
 	await page.getByRole("button", { name: "Chọn size M", exact: true }).click();
 	await expect(page.locator(".size-hint")).toHaveText("· Vòng eo 70–74 cm");
@@ -27,7 +28,7 @@ for (const width of [360, 390, 1512]) {
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		await page.locator("summary", { hasText: "Bảng size" }).click();
 		const heading = page.locator(".size-chart thead th").nth(1);
 		const hint = heading.locator("small");

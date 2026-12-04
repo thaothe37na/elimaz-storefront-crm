@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import Database from "better-sqlite3";
 import { appOrigin } from "./app-origin";
+import { variantId, variantIds } from "./fixture-ids";
 
 function testMail(email: string, kind: string) {
 	const db = new Database(
@@ -25,14 +26,16 @@ test("register, verify, login, edit profile and logout without losing guest cart
 	page,
 }) => {
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-skirt-navy-xl"),
 	);
 	const email = "browser-" + randomUUID() + "@example.invalid",
 		password = "TestBrowserOnly!2026";
@@ -92,7 +95,7 @@ test("register, verify, login, edit profile and logout without losing guest cart
 		await page.evaluate(
 			() => JSON.parse(localStorage.getItem("elimaz-cart-v1") ?? "{}").lines,
 		),
-	).toEqual([{ variantId: "test-skirt-navy-xl", quantity: 1 }]);
+	).toEqual([{ variantId: variantId("test-skirt-navy-xl"), quantity: 1 }]);
 });
 test("account pages require a verified session and hide unconfigured social providers", async ({
 	page,

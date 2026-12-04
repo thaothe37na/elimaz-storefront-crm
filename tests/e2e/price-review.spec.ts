@@ -1,16 +1,19 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { variantId, variantIds } from "./fixture-ids";
 
 async function cart(page: import("@playwright/test").Page) {
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-skirt-navy-xl"),
 	);
 	await page.goto("/dat-hang");
 }
@@ -43,7 +46,7 @@ for (const width of [390, 1440])
 				body = await response.json();
 			for (const p of body.data.items)
 				for (const v of p.variants)
-					if (v.id === "test-skirt-navy-xl") v.unitPrice = 479000;
+					if (v.id === variantId("test-skirt-navy-xl")) v.unitPrice = 479000;
 			await route.fulfill({ response, json: body });
 		});
 		await cart(page);
@@ -186,18 +189,20 @@ test("a cart line without a price yet (0 ₫ in Nhanh) waits under Chưa mở b�
 			body = await response.json();
 		for (const p of body.data.items)
 			for (const v of p.variants)
-				if (v.id === "test-skirt-navy-xl") v.unitPrice = 0;
+				if (v.id === variantId("test-skirt-navy-xl")) v.unitPrice = 0;
 		await route.fulfill({ response, json: body });
 	});
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-skirt-navy-xl"),
 	);
 	await page.goto("/gio-hang");
 	await expect(page.getByText("Chưa mở bán (1)")).toBeVisible();

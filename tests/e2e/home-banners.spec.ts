@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
+import { categoryId } from "./fixture-ids";
 
 // Owner 28/10: banners chosen in the admin replace the built-in category banners; an empty list brings them back.
 test("home banner follows the admin list, and falls back to the built-in banners", async ({
@@ -185,7 +186,7 @@ test("an uploaded designer banner shows whole on phones and laptops and links to
 		).toContain(width < 1000 ? phone.id : laptop.id);
 		await expect(hero.locator(".home-hero-picture")).toHaveAttribute(
 			"href",
-			"/san-pham?categoryId=test-skirts",
+			`/san-pham?categoryId=${categoryId("test-skirts")}`,
 		);
 		// Same frame as the other slides: the carousel does not change height.
 		expect(

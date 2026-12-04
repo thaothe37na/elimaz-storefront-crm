@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { variantId } from "./fixture-ids";
 
 // Packet 07: public tracking states from the Nhanh projection (spec 08/K07), rendered from the order contract.
 const base = {
@@ -7,7 +8,7 @@ const base = {
 	paymentStatus: "NOT_COLLECTED",
 	lines: [
 		{
-			variantId: "test-skirt-navy-xl",
+			variantId: variantId("test-skirt-navy-xl"),
 			quantity: 1,
 			unitPrice: 499000,
 			lineTotal: 499000,
@@ -42,7 +43,7 @@ async function show(
 						windowDays: 7,
 						lines: [
 							{
-								variantId: "test-skirt-navy-xl",
+								variantId: variantId("test-skirt-navy-xl"),
 								purchased: 1,
 								requested: 0,
 								remaining: 1,

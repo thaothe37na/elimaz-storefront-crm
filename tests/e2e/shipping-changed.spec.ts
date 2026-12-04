@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { variantId, variantIds } from "./fixture-ids";
 
 // Task 492: when the CRM no longer stands behind the carrier or fee the shopper picked (shipping_carrier_unavailable,
 // shipping_fee_mismatch), the website answers the quote with 409 SHIPPING_CHANGED. Checkout then loads the services
@@ -7,14 +8,16 @@ import { expect, type Page, test } from "@playwright/test";
 // The CRM side itself is covered by vitest against the fake CRM (src/server/crm/shipping.test.ts).
 async function cart(page: Page) {
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-skirt-navy-xl"),
 	);
 	await page.goto("/dat-hang");
 }

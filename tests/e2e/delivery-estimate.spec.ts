@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { productPath, variantId, variantIds } from "./fixture-ids";
 
 // Fixture mode stands in for the CRM delivery times with 3–5 days.
 const dates = /Thứ (Hai|Ba|Tư|Năm|Sáu|Bảy)|Chủ nhật/;
@@ -6,7 +7,7 @@ const dates = /Thứ (Hai|Ba|Tư|Năm|Sáu|Bảy)|Chủ nhật/;
 test("product page shows the expected delivery dates merged with the delivery row", async ({
 	page,
 }) => {
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	const block = page.locator(".delivery-estimate");
 	await expect(block).toContainText("Dự kiến nhận hàng:");
 	await expect(block.locator("strong")).toContainText(dates);
@@ -27,15 +28,14 @@ test("checkout shows the expected delivery dates for the chosen province", async
 	page,
 }) => {
 	await page.goto("/");
-	await page.evaluate(() =>
+	await page.evaluate((v: Record<string, string>) =>
 		localStorage.setItem(
 			"elimaz-cart-v1",
 			JSON.stringify({
 				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+				lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
 			}),
-		),
-	);
+		), variantIds("test-skirt-navy-xl"));
 	await page.goto("/dat-hang");
 	await page
 		.getByRole("button", { name: "Tỉnh / thành phố", exact: true })
@@ -61,7 +61,7 @@ for (const width of [360, 390, 430, 768, 1024, 1512])
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		const block = page.locator(".delivery-estimate");
 		await expect(block.locator("strong")).toContainText(dates);
 		const d = await block.evaluate((el) => {

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { variantId, variantIds } from "./fixture-ids";
 
 // Audit 2026-10-24: things that made the site feel "giật" on desktop.
 test("opening a panel keeps the sticky header and the page width where they were", async ({
@@ -41,14 +42,16 @@ test("checkout keeps what was typed after a trip back to the cart", async ({
 	page,
 }) => {
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-black-m", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-black-m"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-skirt-black-m"),
 	);
 	await page.goto("/dat-hang");
 	await page.getByLabel("Họ và tên", { exact: true }).fill("Nguyễn Thị Lan");

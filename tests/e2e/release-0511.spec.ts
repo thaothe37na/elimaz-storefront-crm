@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
 import { openSearch } from "./search";
+import { categoryId, variantId, variantIds } from "./fixture-ids";
 
 // Release 05/11 (owner review 04–05/11): the new pieces each get their main path and their edge cases here.
 
@@ -171,7 +172,7 @@ test("laptop filter column: type picker opens on tap, searches, applies and keep
 		.getByRole("radiogroup", { name: "Loại sản phẩm" })
 		.getByText("Chân váy nữ", { exact: true })
 		.click();
-	await expect(page).toHaveURL(/categoryId=test-skirts/);
+	await expect(page).toHaveURL(new RegExp(`categoryId=${categoryId("test-skirts")}`));
 	await expect(
 		side.getByRole("button", { name: /Chân váy nữ/ }),
 	).toHaveAttribute("aria-expanded", "false");
@@ -211,18 +212,17 @@ for (const width of [390, 1366])
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/");
-		await page.evaluate(() =>
+		await page.evaluate((v: Record<string, string>) =>
 			localStorage.setItem(
 				"elimaz-cart-v1",
 				JSON.stringify({
 					version: 1,
 					lines: [
-						{ variantId: "test-skirt-navy-xl", quantity: 1 },
-						{ variantId: "test-skirt-black-m", quantity: 1 },
+						{ variantId: v["test-skirt-navy-xl"], quantity: 1 },
+						{ variantId: v["test-skirt-black-m"], quantity: 1 },
 					],
 				}),
-			),
-		);
+			), variantIds("test-skirt-navy-xl", "test-skirt-black-m"));
 		await page.goto("/dat-hang");
 		const lines = page.locator(".checkout-summary article.oi");
 		await expect(lines).toHaveCount(2);

@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type PlaywrightTestConfig } from "@playwright/test";
 import chromium from "./playwright.config";
@@ -10,8 +12,12 @@ import webkit from "./playwright.webkit.config";
 //
 //   CRM_SERVICE_KEY=ek_… CRM_E2E_SUITE=chromium|promo|webkit npx playwright test -c playwright.crm.config.ts
 //
-// The CRM must already run (api on CRM_API_URL, default http://localhost:4190) with the website fixture seeded by
+// The CRM must already run (api on CRM_API_URL, default http://127.0.0.1:4197) with the website fixture seeded by
 // `crm seed-web-fixture --file <scripts/export-fixture-for-crm.ts output>`; docs/tasks/task-218.md has the steps.
+// Not the CRM's own default 4190: 4190 is on the Fetch standard's "bad ports" list, so Node's fetch (the website server
+// and the specs) refuses it with "bad port" before connecting (measured on crm-integration-e2e 04/12/2026).
+// E2E_CRM_FIXTURE_FILE: the file the CRM was seeded from; the specs read the product paths of the CRM mode from it
+// (tests/e2e/fixture-ids.ts). Unset, this config writes it (same bytes as the seed's file: the export is stable).
 // CRM_SERVICE_KEY comes from the environment only: never written in this file, never sent to the browser (the
 // website reads it server side; the test workers use it only for API checks such as crm-outage.spec.ts).
 const suites = { chromium, promo, webkit } as const;
@@ -24,7 +30,7 @@ const serviceKey = process.env.CRM_SERVICE_KEY?.trim() ?? "";
 // Same shape the website checks (src/server/crm/settings.ts): a wrong key would only show as every page failing.
 if (!/^ek_[a-z2-7]{12}_[a-z2-7]{52}$/.test(serviceKey))
 	throw new Error("CRM_SERVICE_KEY is missing or not an ek_… key (crm service-key create)");
-const crmApiUrl = (process.env.CRM_API_URL ?? "http://localhost:4190").trim().replace(/\/+$/, "");
+const crmApiUrl = (process.env.CRM_API_URL ?? "http://127.0.0.1:4197").trim().replace(/\/+$/, "");
 const port = 4185;
 const origin = `http://127.0.0.1:${port}`;
 // Kept in the environment so the test workers (which load this file again) see the same values.
@@ -34,6 +40,16 @@ const dataDir = (process.env.E2E_CRM_DATA_DIR ??= resolve(
 	".test-browser-data",
 	`crm-${suiteName}-${randomUUID()}`,
 ));
+if (!process.env.E2E_CRM_FIXTURE_FILE) {
+	const file = resolve(".test-browser-data", `crm-fixture-${randomUUID()}.json`);
+	mkdirSync(resolve(".test-browser-data"), { recursive: true });
+	execFileSync("npx", ["jiti", "scripts/export-fixture-for-crm.ts", "--out", file], {
+		stdio: "ignore",
+	});
+	process.env.E2E_CRM_FIXTURE_FILE = file;
+}
+if (!existsSync(process.env.E2E_CRM_FIXTURE_FILE))
+	throw new Error(`E2E_CRM_FIXTURE_FILE ${process.env.E2E_CRM_FIXTURE_FILE} does not exist`);
 // Specs read the website's data folder under the name their own suite uses.
 process.env.E2E_DATA_DIR = dataDir;
 process.env.E2E_PROMO_DATA_DIR = dataDir;

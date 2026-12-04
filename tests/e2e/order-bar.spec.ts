@@ -1,18 +1,21 @@
 import { expect, type Page, test } from "@playwright/test";
+import { productPath, variantId, variantIds } from "./fixture-ids";
 
 // Owner 06/11 ("A, cả giỏ", mockup "nút Đặt hàng"): on phones "Đặt hàng" in the bottom bar takes the right half of the
 // checkout bar, and of the cart bar beside "Tất cả" and the total — 50px tall, 15px bold (it was ~99px wide, 14px).
 // Laptops keep their own bar (the button column stays 332px wide, as before).
 async function seed(page: Page) {
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 4 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 4 }],
+				}),
+			),
+		variantIds("test-skirt-navy-xl"),
 	);
 }
 
@@ -86,7 +89,7 @@ for (const width of [360, 390]) {
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: 844 });
-			await page.goto("/san-pham/chan-vay-chu-a-xoe");
+			await page.goto(productPath("chan-vay-chu-a-xoe"));
 			if (picked)
 				await page
 					.locator(".pinfo .sizes button:not([disabled])")

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { variantId } from "../e2e/fixture-ids";
 
 // Owner 07/11/2026: on the result page "Gửi mã qua" broke into one word per line (iPhone) and "Đặt hàng có dễ
 // không? Góp ý cho ELIMAZ" sat flush with the screen edge, while every functional test passed. This spec checks how
@@ -10,7 +11,7 @@ const origin = () =>
 
 async function placeOrder(
 	page: Page,
-	lines = [{ variantId: "test-shirt-pink-m", quantity: 1 }],
+	lines = [{ variantId: variantId("test-shirt-pink-m"), quantity: 1 }],
 ) {
 	const login = await page.request.post("/api/admin/login", {
 		headers: { Origin: origin() },
@@ -177,8 +178,8 @@ test("result page items: photo and quantity, long name on two lines at most, pri
 }) => {
 	await page.setViewportSize({ width: 390, height: 900 });
 	await placeOrder(page, [
-		{ variantId: "test-shirt-pink-m", quantity: 1 },
-		{ variantId: "test-skirt-navy-xl", quantity: 2 },
+		{ variantId: variantId("test-shirt-pink-m"), quantity: 1 },
+		{ variantId: variantId("test-skirt-navy-xl"), quantity: 2 },
 	]);
 	// The catalogue answers with the first product's name made as long as the longest live names.
 	await page.route(/\/commerce\/v1\/cart-products/, async (route) => {
@@ -189,7 +190,7 @@ test("result page items: photo and quantity, long name on two lines at most, pri
 			variants: { id: string }[];
 		}[];
 		for (const item of items)
-			if (item.variants.some((v) => v.id === "test-shirt-pink-m"))
+			if (item.variants.some((v) => v.id === variantId("test-shirt-pink-m")))
 				item.name = LONG_NAME;
 		await route.fulfill({ response, json: body });
 	});

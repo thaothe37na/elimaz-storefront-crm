@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { productPath } from "./fixture-ids";
 
 // Owner 17/11 (chốt, mockup "khối mua hàng"):
 // 1. Phones: quantity and both buy buttons use the whole width (the 52px kept for the floating Zalo button is gone).
@@ -13,7 +14,7 @@ const outline = (page: Page, size: string) =>
 for (const width of [360, 390, 1512])
 	test(`buy box and missing size at ${width}`, async ({ page }) => {
 		await page.setViewportSize({ width, height: width > 1000 ? 767 : 800 });
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		await page
 			.getByRole("button", { name: "Chọn màu Đen", exact: true })
 			.click();
@@ -56,7 +57,7 @@ test("the phone buy bar outlines the sizes too, and a new colour clears it", asy
 	page,
 }) => {
 	await page.setViewportSize({ width: 390, height: 664 });
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	const dock = page.locator(".product-sticky-buy");
 	await expect(dock).toHaveClass(/\bshow\b/);
 	// In dev runs the Next.js tools badge sits over this button, so the click is sent to the button itself.

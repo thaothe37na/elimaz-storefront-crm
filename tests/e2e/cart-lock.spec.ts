@@ -1,10 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
+import { productPath, variantId, variantIds } from "./fixture-ids";
 
 async function accepted(page: Page) {
 	const origin = appOrigin();
 	const data = {
-		lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+		lines: [{ variantId: variantId("test-skirt-navy-xl"), quantity: 1 }],
 		recipient: {
 			name: "Khách thử khóa giỏ",
 			mobile: "0900000000",
@@ -62,10 +63,10 @@ test("all cart writers wait for the same origin lock and queued additions preser
 	page,
 	context,
 }) => {
-	await page.goto("/san-pham/so-mi-co-duc-dai-tay");
+	await page.goto(productPath("so-mi-co-duc-dai-tay"));
 	await page.getByRole("button", { name: "Chọn size M", exact: true }).click();
 	const other = await context.newPage();
-	await other.goto("/san-pham/quan-suong-khoa-suon");
+	await other.goto(productPath("quan-suong-khoa-suon"));
 	await other.getByRole("button", { name: "Chọn size M", exact: true }).click();
 	await hold(page);
 	try {
@@ -100,8 +101,8 @@ test("all cart writers wait for the same origin lock and queued additions preser
 		() => JSON.parse(localStorage.getItem("elimaz-cart-v1")!).lines,
 	);
 	expect(lines.map((l: { variantId: string }) => l.variantId).sort()).toEqual([
-		"test-pants-brown-m",
-		"test-shirt-pink-m",
+		variantId("test-pants-brown-m"),
+		variantId("test-shirt-pink-m"),
 	]);
 	await other.close();
 });
@@ -114,7 +115,7 @@ test("unsupported locking preserves the old cart and reports the failure instead
 			configurable: true,
 		}),
 	);
-	await page.goto("/san-pham/so-mi-co-duc-dai-tay");
+	await page.goto(productPath("so-mi-co-duc-dai-tay"));
 	await page.getByRole("button", { name: "Chọn size M", exact: true }).click();
 	await page
 		.getByRole("button", { name: "Thêm vào giỏ hàng", exact: true })
@@ -133,14 +134,16 @@ test("two result tabs apply one purchase once and keep items added after submiss
 	await page.goto("/");
 	const result = await accepted(page);
 	expect(result.data.status).toBe("ACCEPTED");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 3 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 3 }],
+				}),
+			),
+		variantIds("test-skirt-navy-xl"),
 	);
 	// Hold the lock from a third tab, so the two result pages cannot bypass it.
 	const keeper = await context.newPage();
@@ -199,14 +202,16 @@ test("storage failure after acceptance preserves cart and receipt, then retry ap
 }) => {
 	await page.goto("/");
 	const result = await accepted(page);
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 3 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 3 }],
+				}),
+			),
+		variantIds("test-skirt-navy-xl"),
 	);
 	await page.addInitScript(() => {
 		const original = Storage.prototype.setItem;
@@ -254,7 +259,7 @@ test("a blocked lock times out without a late cart write, and the next attempt s
 	page,
 	context,
 }) => {
-	await page.goto("/san-pham/so-mi-co-duc-dai-tay");
+	await page.goto(productPath("so-mi-co-duc-dai-tay"));
 	await page.getByRole("button", { name: "Chọn size M", exact: true }).click();
 	const keeper = await context.newPage();
 	await keeper.goto("/");

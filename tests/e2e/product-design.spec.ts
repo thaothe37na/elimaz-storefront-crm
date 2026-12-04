@@ -1,11 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { productPath } from "./fixture-ids";
 
 test("mobile product dock returns missing-size focus and cannot add an unavailable size", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	const dock = page.getByRole("complementary", {
 		name: "Mua sản phẩm đang xem",
 	});
@@ -50,7 +51,7 @@ for (const width of [390, 1440])
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		// Owner 04/11: the care section shows only when the model has real material or care lines
 		// (this fixture model has none), never an "đang cập nhật" filler.
 		await expect(page.locator(".product-care-disclosure")).toHaveCount(0);
@@ -122,7 +123,7 @@ for (const width of [390, 1440])
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/san-pham/so-mi-co-duc-ea26-147");
+		await page.goto(productPath("so-mi-co-duc-ea26-147"));
 		const slides = page.locator(".gallery-slide");
 		const dots = page.locator(".gallery-dots i");
 		const track = page.locator(".product-gallery-track");
@@ -196,7 +197,7 @@ for (const [width, height] of [
 		page,
 	}) => {
 		await page.setViewportSize({ width, height });
-		await page.goto("/san-pham/so-mi-co-duc-ea26-147");
+		await page.goto(productPath("so-mi-co-duc-ea26-147"));
 		const box = (selector: string) =>
 			page
 				.locator(selector)
@@ -237,7 +238,7 @@ for (const [width, height] of [
 		page,
 	}) => {
 		await page.setViewportSize({ width, height });
-		await page.goto("/san-pham/so-mi-co-duc-ea26-147");
+		await page.goto(productPath("so-mi-co-duc-ea26-147"));
 		const header = page.locator(".site-header");
 		const bag = header.getByRole("link", { name: "Giỏ hàng", exact: true });
 		await expect(bag).toHaveCount(1);
@@ -301,7 +302,7 @@ for (const [width, height] of [
 		page,
 	}) => {
 		await page.setViewportSize({ width, height });
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		// Lab top bar, word for word (owner 04/11 "theo thiết kế").
 		const top = page.locator(".top.announcement");
 		await expect(top).toContainText("Miễn phí giao từ 500.000 ₫");

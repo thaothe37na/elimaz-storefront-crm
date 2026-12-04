@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { watchCsp } from "../csp-watch";
+import { productPath } from "./fixture-ids";
 
 // Default CSP_MODE=report: the nonce policy is sent report-only, and the main shopping path triggers no report
 // (a report here would become a blocked feature the day CSP_MODE=enforce is set).
@@ -22,7 +23,7 @@ test("report-only policy on pages, and no violation on the shopping path", async
 	await csp.collect();
 	for (const path of [
 		"/san-pham",
-		"/san-pham/chan-vay-chu-a-xoe",
+		productPath("chan-vay-chu-a-xoe"),
 		"/gio-hang",
 		"/dat-hang",
 		"/tra-cuu",

@@ -1,17 +1,20 @@
 import { expect, type Page, test } from "@playwright/test";
+import { variantId, variantIds } from "./fixture-ids";
 
 // Owner 07/11: typing Vietnamese in "Thêm ghi chú cho đơn hàng" closed the box. Telex/VNI briefly empty the box
 // while adding a tone mark, and the box used to close whenever it was empty. It now opens and closes only on a tap.
 async function openCheckout(page: Page) {
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [{ variantId: v["test-skirt-navy-xl"], quantity: 1 }],
+				}),
+			),
+		variantIds("test-skirt-navy-xl"),
 	);
 	await page.goto("/dat-hang");
 	const box = page.locator("details.checkout-note:not(.checkout-coupon)");

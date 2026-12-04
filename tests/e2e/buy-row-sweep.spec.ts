@@ -1,10 +1,11 @@
 import { devices, expect, test } from "@playwright/test";
+import { productPath } from "./fixture-ids";
 
 // Owner 08/11/2026 (Galaxy Z Flip 4, 360px): "Thêm vào giỏ" ran over its border, and on iPhone 12–15 and iPad it was
 // 13px beside a 15px "Mua ngay", while every test passed. One rule now (chốt): the two buttons share their row with
 // the same type size at every width, the heart sits beside "Số lượng" below 1200px, narrow phones drop the bag icon.
 // This sweeps every width from 320 to 1240 px, at the default text size and with Android's larger text (130%).
-const PRODUCT = "/san-pham/chan-vay-chu-a-xoe";
+const PRODUCT = productPath("chan-vay-chu-a-xoe");
 
 for (const textSize of [100, 130]) {
 	test(`buy buttons: same type size, nothing runs over, heart beside the quantity, ${textSize}% text (320–1240px at 100%, phones at 130%)`, async ({

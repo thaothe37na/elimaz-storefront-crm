@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { productPath } from "./fixture-ids";
 
 // Nhanh "Kích thước" as the garment's measurements (owner 17/11): only the figures entered, never cut inside a pair.
 const cases = [
-	["/san-pham/quan-suong-khoa-suon", "Dài 88 cm · Rộng 20 cm"],
-	["/san-pham/bo-do-ngu-cao-cap", "Dài 30 cm · Rộng 25 cm · Cao 3 cm"],
-	["/san-pham/chan-vay-chu-a-xoe", null],
+	[productPath("quan-suong-khoa-suon"), "Dài 88 cm · Rộng 20 cm"],
+	[productPath("bo-do-ngu-cao-cap"), "Dài 30 cm · Rộng 25 cm · Cao 3 cm"],
+	[productPath("chan-vay-chu-a-xoe"), null],
 ] as const;
 for (const width of [360, 390, 1512])
 	for (const [url, text] of cases)

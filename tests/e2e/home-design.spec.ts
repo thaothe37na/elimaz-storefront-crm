@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { productPath } from "./fixture-ids";
 
 for (const width of [390, 1440])
 	test(`home follows the approved layout at ${width}`, async ({ page }) => {
@@ -64,7 +65,7 @@ for (const width of [390, 1440])
 test("checkout shows what is still missing for free shipping; the homepage only states the rule", async ({
 	page,
 }) => {
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	await page.getByRole("button", { name: "Chọn màu Đen", exact: true }).click();
 	await page.getByRole("button", { name: "Chọn size M", exact: true }).click();
 	await page
@@ -86,7 +87,7 @@ test("checkout shows what is still missing for free shipping; the homepage only 
 test("Có thể bạn thích starts with the category the shopper viewed", async ({
 	page,
 }) => {
-	await page.goto("/san-pham/quan-suong-khoa-suon");
+	await page.goto(productPath("quan-suong-khoa-suon"));
 	await page.waitForFunction(() =>
 		localStorage.getItem("elimaz-recent-v1")?.includes("quan-suong"),
 	);

@@ -1,9 +1,17 @@
 import { expect, test } from "@playwright/test";
+import { onCrm, productPath, variantId, variantIds } from "../e2e/fixture-ids";
+
+// Task 218: the fixture programmes TEST-FLASH-* are not exported to the CRM. The flash sale is the second round
+// (owner's decision pending), so playwright.crm.config.ts runs the CRM suites with FLASH_SALE_ENABLED=0
+// (docs/tasks/task-218.md, "Không xuất (cố ý)" and the row "Mã giảm ELIMAZTHU10, flash TEST-FLASH-*").
+const FLASH_ON_CRM =
+	"flash sale = second round: no TEST-FLASH-* programme in the CRM, FLASH_SALE_ENABLED=0 (task-218)";
 
 // Spec 22 with flags ON. Fixture programmes: TEST-FLASH-1 (skirt 449.000, running), TEST-FLASH-2 (upcoming), ELIMAZTHU10.
 test("offers page shows the running programme with a countdown and its products", async ({
 	page,
 }) => {
+	test.skip(onCrm, FLASH_ON_CRM);
 	await page.goto("/uu-dai");
 	await expect(page.locator(".offers-hero .eyebrow")).toHaveText(
 		"Ưu đãi thử nghiệm",
@@ -19,7 +27,8 @@ test("offers page shows the running programme with a countdown and its products"
 test("PDP shows the flash price, the struck list price and the end time", async ({
 	page,
 }) => {
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	test.skip(onCrm, FLASH_ON_CRM);
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	await expect(page.locator(".discount-pill").first()).toBeVisible();
 	await expect(page.locator(".pdp-sale-band")).toBeVisible();
 	await expect(page.locator("main")).toContainText("449.000");
@@ -27,18 +36,21 @@ test("PDP shows the flash price, the struck list price and the end time", async 
 test("checkout: flash price is charged, voucher skips the sale item and freeship follows the threshold", async ({
 	page,
 }) => {
+	test.skip(onCrm, FLASH_ON_CRM);
 	await page.goto("/");
-	await page.evaluate(() =>
-		localStorage.setItem(
-			"elimaz-cart-v1",
-			JSON.stringify({
-				version: 1,
-				lines: [
-					{ variantId: "test-skirt-navy-xl", quantity: 1 },
-					{ variantId: "test-shirt-pink-m", quantity: 1 },
-				],
-			}),
-		),
+	await page.evaluate(
+		(v: Record<string, string>) =>
+			localStorage.setItem(
+				"elimaz-cart-v1",
+				JSON.stringify({
+					version: 1,
+					lines: [
+						{ variantId: v["test-skirt-navy-xl"], quantity: 1 },
+						{ variantId: v["test-shirt-pink-m"], quantity: 1 },
+					],
+				}),
+			),
+		variantIds("test-skirt-navy-xl", "test-shirt-pink-m"),
 	);
 	// Cart already charges the flash price (lab cart line: the discount tag and "Thành tiền" in red).
 	await page.goto("/gio-hang");
@@ -160,6 +172,7 @@ for (const width of [360, 390, 430, 1512])
 	test(`home flash sale strip at ${width}px: whole prices, quick add on the photo`, async ({
 		page,
 	}) => {
+		test.skip(onCrm, FLASH_ON_CRM);
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/");
 		const strip = page.locator(".home-flash-strip");
@@ -198,6 +211,7 @@ for (const width of [390, 760, 1000, 1512, 1920])
 	test(`home flash sale lines up with the sections below at ${width}px`, async ({
 		page,
 	}) => {
+		test.skip(onCrm, FLASH_ON_CRM);
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/");
 		const edges = (selector: string) =>
@@ -229,8 +243,9 @@ for (const width of [360, 390, 768, 1024, 1512, 1920])
 	test(`PDP sale price is option B (no card, one offer line) at ${width}px`, async ({
 		page,
 	}) => {
+		test.skip(onCrm, FLASH_ON_CRM);
 		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		const price = page.locator(".pinfo > .product-price.sale-price");
 		const line = price.locator(".sale-line");
 		await expect(line).toBeVisible();
@@ -291,10 +306,11 @@ for (const width of [360, 390, 430, 768, 1024, 1512])
 	test(`PDP sale price on the last day and with a long price at ${width}px`, async ({
 		page,
 	}) => {
+		test.skip(onCrm, FLASH_ON_CRM);
 		// The fixture flash sale ends 48h after the hour; 46h17m later less than a day is left.
 		await page.clock.setFixedTime(Date.now() + 46 * 3600_000 + 17 * 60_000);
 		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		const price = page.locator(".pinfo > .product-price.sale-price");
 		await expect(price.locator(".sale-line .t")).toHaveText(
 			/^Flash sale kết thúc sau \d\d : \d\d : \d\d$/,

@@ -1,11 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openSearch } from "./search";
+import { categoryId, productPath, variantId } from "./fixture-ids";
 
 // Approved 2026-10-24 after the SHEIN review: focused cart/checkout, sticky cart total, quick add, search
 // suggestions, "Đã thêm vào giỏ", checkout promises.
 async function cart(
 	page: Page,
-	lines = [{ variantId: "test-skirt-navy-xl", quantity: 1 }],
+	lines = [{ variantId: variantId("test-skirt-navy-xl"), quantity: 1 }],
 ) {
 	await page.goto("/");
 	await page.evaluate(
@@ -98,7 +99,7 @@ for (const width of [390, 1440])
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/san-pham?categoryId=test-skirts");
+		await page.goto(`/san-pham?categoryId=${categoryId("test-skirts")}`);
 		const card = page
 			.locator(".product-card")
 			.filter({ hasText: "Chân váy chữ A xòe" });
@@ -124,10 +125,12 @@ for (const width of [390, 1440])
 		await expect(
 			page.getByRole("status", { name: "Đã thêm vào giỏ hàng" }),
 		).toBeVisible();
-		await expect(page).toHaveURL(/\/san-pham\?categoryId=test-skirts$/);
+		await expect(page).toHaveURL(
+			new RegExp(`/san-pham\\?categoryId=${categoryId("test-skirts")}$`),
+		);
 		expect(
 			await page.evaluate(() => localStorage.getItem("elimaz-cart-v1")),
-		).toContain("test-skirt-navy-xl");
+		).toContain(variantId("test-skirt-navy-xl"));
 	});
 
 test("the search panel offers keywords before typing and searches the shown hint", async ({
@@ -162,7 +165,7 @@ test("product page says “Đã thêm vào giỏ” for a moment and shows size 
 	page,
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	const xl = page.getByRole("button", { name: "Chọn size XL" });
 	await expect(xl).toHaveAttribute("data-hint", /Size XL: Vòng eo 78–83 cm/);
 	await xl.click();
@@ -232,7 +235,7 @@ for (const [width, height, top] of [
 			await expect(toast).toBeHidden();
 		};
 		for (const scrolled of [false, true]) {
-			await page.goto("/san-pham?categoryId=test-skirts");
+			await page.goto(`/san-pham?categoryId=${categoryId("test-skirts")}`);
 			if (scrolled) await page.evaluate(() => scrollBy(0, 450)); // touch WebKit has no mouse wheel
 			await page
 				.locator(".product-card")
@@ -248,7 +251,7 @@ for (const [width, height, top] of [
 			await sheet.getByRole("button", { name: "Thêm vào giỏ hàng" }).click();
 			await spot();
 		}
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		await page.getByRole("button", { name: "Chọn size XL" }).click();
 		const buy = page.getByRole("button", { name: "Thêm vào giỏ hàng" }).first();
 		await buy.click();
@@ -268,7 +271,7 @@ for (const [width, height, top] of [
 test("the chosen colour photo has a thin brand-colour frame", async ({
 	page,
 }) => {
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	const chosen = page.locator('.colors button[aria-pressed="true"]');
 	await expect(chosen).toHaveCount(1);
 	// Owner 04/11: the frame sits on the photo, the name under it turns dark and bold.

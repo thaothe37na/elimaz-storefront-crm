@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { categoryId, productPath } from "./fixture-ids";
 
 // Owner 28/10: specifications come from Nhanh attributes (Chất liệu, Kiểu cổ…) only, shown in "Thông tin sản phẩm"
 // and offered as filters; a product without any shows none (nothing is guessed from its name). Fixture: EA26.147 has five
@@ -13,7 +14,7 @@ for (const width of [390, 1440]) {
 			info.locator("div", { has: page.locator("dt", { hasText: name }) });
 
 		// Several specifications, in Nhanh's order, after Danh mục.
-		await page.goto("/san-pham/so-mi-co-duc-ea26-147");
+		await page.goto(productPath("so-mi-co-duc-ea26-147"));
 		await expect(info.locator("dt")).toContainText([
 			"Thương hiệu",
 			"Mã sản phẩm",
@@ -32,23 +33,23 @@ for (const width of [390, 1440]) {
 		expect(await fits()).toBe(true);
 
 		// A long value wraps inside the table.
-		await page.goto("/san-pham/so-mi-co-duc-mau-nau");
+		await page.goto(productPath("so-mi-co-duc-mau-nau"));
 		await expect(row("Chất liệu").locator("dd")).toContainText(
 			"ít nhăn khi mặc cả ngày ở văn phòng",
 		);
 		expect(await fits()).toBe(true);
 
 		// SKUs that differ: both values.
-		await page.goto("/san-pham/chan-vay-dang-dai-cap-cao");
+		await page.goto(productPath("chan-vay-dang-dai-cap-cao"));
 		await expect(row("Chất liệu").locator("dd")).toHaveText(
 			"Chéo Hàn nhập, Tơ Hàn",
 		);
 
 		// No Nhanh specification: no rows, even when the name says "chữ A".
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		await expect(row("Kiểu dáng")).toHaveCount(0);
 		await expect(row("Chất liệu")).toHaveCount(0);
-		await page.goto("/san-pham/bo-do-ngu-cao-cap");
+		await page.goto(productPath("bo-do-ngu-cao-cap"));
 		await expect(row("Thương hiệu")).toHaveCount(1);
 		await expect(row("Kiểu dáng")).toHaveCount(0);
 
@@ -96,7 +97,7 @@ for (const width of [390, 1440]) {
 		await expect(page).toHaveURL(/\/san-pham$/);
 
 		// Inside one category only that category's values are offered.
-		await page.goto("/san-pham?categoryId=test-skirts");
+		await page.goto(`/san-pham?categoryId=${categoryId("test-skirts")}`);
 		const skirtBox =
 			width >= 1000
 				? page.getByRole("complementary", { name: "Bộ lọc sản phẩm" })

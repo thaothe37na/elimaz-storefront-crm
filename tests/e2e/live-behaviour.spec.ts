@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { productPath } from "./fixture-ids";
 
 // Owner 04/11 (list of 153 differences, items 25–28, 47, 64 and the drawer answers): these work exactly as on the
 // live site. Keep them that way unless the owner approves a change.
@@ -31,7 +32,7 @@ test("Zalo button: the Zalo logo with a hover label, hidden while a dialog is op
 	await expect(page.locator(".contact-actions")).toBeHidden();
 	// The product page keeps it too (the live site shows it there).
 	await page.keyboard.press("Escape");
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	await expect(page.locator(".contact-actions img")).toBeVisible();
 });
 

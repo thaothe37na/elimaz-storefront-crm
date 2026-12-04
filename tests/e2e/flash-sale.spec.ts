@@ -1,5 +1,6 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { crmVariantId } from "../../scripts/fixture-uuid";
+import { productPath } from "./fixture-ids";
 
 // Task 217 (M5-34): the flash sale on the storefront, every state of the approved mockup (Task 216 direction A,
 // docs/design/lab/mockups/flash-sale-216) at 390, 1512 and 360. WRITTEN AHEAD, NOT RUN (owner 24/11: no Playwright
@@ -17,7 +18,7 @@ test.skip(
 
 const LONG =
 	"Set Bộ Nữ Công Sở Áo Tay Ngắn Cổ Sơ Mi Phối Trắng Kết Hợp Chân Váy Xếp Ly Dài Màu Ghi Cao Cấp";
-const SKIRT = "/san-pham/chan-vay-chu-a-xoe";
+const SKIRT = productPath("chan-vay-chu-a-xoe");
 const VARIANTS = [
 	"test-skirt-navy-xl",
 	"test-shirt-pink-m",

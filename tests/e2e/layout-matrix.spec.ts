@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openSearch } from "./search";
+import { categoryId, variantId } from "./fixture-ids";
 
 /**
  * Layout matrix (owner rule 2026-10-24: "cover hết toàn bộ case"): every cart size, very long names and big
@@ -20,14 +21,14 @@ const widths = [
 	[1920, 1080],
 ] as const;
 const variants = [
-	"test-shirt-147-0-m",
-	"test-shirt-147-1-m",
-	"test-shirt-147-2-m",
-	"test-pants-plain-0-m",
-	"test-pants-plain-1-m",
-	"test-pants-plain-2-m",
-	"test-skirt-long-0-m",
-	"test-shirt-collar-0-s",
+	variantId("test-shirt-147-0-m"),
+	variantId("test-shirt-147-1-m"),
+	variantId("test-shirt-147-2-m"),
+	variantId("test-pants-plain-0-m"),
+	variantId("test-pants-plain-1-m"),
+	variantId("test-pants-plain-2-m"),
+	variantId("test-skirt-long-0-m"),
+	variantId("test-shirt-collar-0-s"),
 ];
 const LONG =
 	"Sơ mi lụa cổ đức tay dài phối nơ cổ chất liệu cao cấp mềm mại thoáng mát dành cho dân văn phòng và giáo viên phiên bản giới hạn";
@@ -247,7 +248,7 @@ for (const [width, height] of widths)
 			);
 			await expect(page.locator(".filter-empty")).toBeVisible();
 			await noSidewaysOverflow(page, label + " empty result");
-			await page.goto("/san-pham?categoryId=test-skirts");
+			await page.goto(`/san-pham?categoryId=${categoryId("test-skirts")}`);
 			await page
 				.locator(".product-card")
 				.first()
@@ -285,7 +286,7 @@ test("reduced motion: cart, checkout and quick add still work and fit", async ({
 	await expect(
 		page.locator(".order-dock").getByRole("button", { name: "Đặt hàng" }),
 	).toBeInViewport();
-	await page.goto("/san-pham?categoryId=test-skirts");
+	await page.goto(`/san-pham?categoryId=${categoryId("test-skirts")}`);
 	await page
 		.locator(".product-card")
 		.first()

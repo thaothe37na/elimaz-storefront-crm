@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { productPath, variantId, variantIds } from "./fixture-ids";
 
 test("color changes clear incompatible size; adding keeps exact SKU through reload", async ({
 	page,
 }) => {
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	await page.getByRole("button", { name: "Chọn size XL", exact: true }).click();
 	await page.getByRole("button", { name: "Chọn màu Đen", exact: true }).click();
 	await expect(
@@ -35,7 +36,7 @@ test("color changes clear incompatible size; adding keeps exact SKU through relo
 test("product policy dialog returns keyboard focus to the button that opened it", async ({
 	page,
 }) => {
-	await page.goto("/san-pham/chan-vay-chu-a-xoe");
+	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	// The "Dự kiến nhận hàng" block opens the shipping information.
 	const trigger = page.locator(".delivery-estimate-open");
 	await trigger.click();
@@ -52,16 +53,18 @@ for (const width of [390, 1440])
 		await page.setViewportSize({ width, height: 900 });
 		// Something already in the cart, ticked.
 		await page.goto("/");
-		await page.evaluate(() =>
-			localStorage.setItem(
-				"elimaz-cart-v1",
-				JSON.stringify({
-					version: 1,
-					lines: [{ variantId: "test-shirt-pink-m", quantity: 1 }],
-				}),
-			),
+		await page.evaluate(
+			(v: Record<string, string>) =>
+				localStorage.setItem(
+					"elimaz-cart-v1",
+					JSON.stringify({
+						version: 1,
+						lines: [{ variantId: v["test-shirt-pink-m"], quantity: 1 }],
+					}),
+				),
+			variantIds("test-shirt-pink-m"),
 		);
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		await page
 			.getByRole("button", { name: "Chọn màu Đen", exact: true })
 			.click();
@@ -88,12 +91,12 @@ for (const width of [390, 1440])
 			skip: JSON.parse(localStorage.getItem("elimaz-cart-skip-v1") ?? "[]"),
 		}));
 		expect(stored.cart).toEqual([
-			{ variantId: "test-shirt-pink-m", quantity: 1 },
-			{ variantId: "test-skirt-black-m", quantity: 1 },
+			{ variantId: variantId("test-shirt-pink-m"), quantity: 1 },
+			{ variantId: variantId("test-skirt-black-m"), quantity: 1 },
 		]);
-		expect(stored.skip).toEqual(["test-shirt-pink-m"]);
+		expect(stored.skip).toEqual([variantId("test-shirt-pink-m")]);
 		// Buying it again does not double the quantity.
-		await page.goto("/san-pham/chan-vay-chu-a-xoe");
+		await page.goto(productPath("chan-vay-chu-a-xoe"));
 		await page
 			.getByRole("button", { name: "Chọn màu Đen", exact: true })
 			.click();
@@ -109,10 +112,13 @@ for (const width of [390, 1440])
 			await page.evaluate(
 				() => JSON.parse(localStorage.getItem("elimaz-cart-v1") ?? "{}").lines,
 			),
-		).toContainEqual({ variantId: "test-skirt-black-m", quantity: 1 });
+		).toContainEqual({
+			variantId: variantId("test-skirt-black-m"),
+			quantity: 1,
+		});
 		if (width < 1000) {
 			// The phone bar carries both buttons and the chat, nothing spills over.
-			await page.goto("/san-pham/chan-vay-chu-a-xoe");
+			await page.goto(productPath("chan-vay-chu-a-xoe"));
 			await page.evaluate(() => scrollBy(0, 1600));
 			const dock = page.locator(".product-sticky-buy");
 			await expect(

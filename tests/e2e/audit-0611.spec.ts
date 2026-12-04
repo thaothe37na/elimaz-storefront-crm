@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { productPath, variantId } from "./fixture-ids";
 
 // 06/11 slop audit, fixes with no visual change: guests get no 401 from the wishlist on any page, and the product
 // list never skips a heading level (h1 → h3) at phone or laptop width.
@@ -17,7 +18,7 @@ for (const width of WIDTHS) {
 		for (const path of [
 			"/",
 			"/san-pham",
-			"/san-pham/chan-vay-chu-a-xoe",
+			productPath("chan-vay-chu-a-xoe"),
 			"/yeu-thich",
 		]) {
 			await page.goto(path);
@@ -57,15 +58,15 @@ async function checkoutWith(
 ) {
 	await page.goto("/");
 	await page.evaluate(
-		(q) =>
+		({ id, q }) =>
 			localStorage.setItem(
 				"elimaz-cart-v1",
 				JSON.stringify({
 					version: 1,
-					lines: [{ variantId: "test-skirt-navy-xl", quantity: q }],
+					lines: [{ variantId: id, quantity: q }],
 				}),
 			),
-		quantity,
+		{ id: variantId("test-skirt-navy-xl"), q: quantity },
 	);
 	await page.goto("/dat-hang");
 	return page.locator(".line-pair").filter({ hasText: "Phí giao hàng" });
