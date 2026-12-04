@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { crmStaff, restoreFixtureStockOnCrm } from "../e2e/crm-staff";
+import { restoreFixtureStockOnCrm, setCrmBirthdayGift } from "../e2e/crm-staff";
 import { onCrm, variantId } from "../e2e/fixture-ids";
 
 restoreFixtureStockOnCrm();
@@ -26,11 +26,7 @@ async function placeOrder(
 	};
 	if (onCrm) {
 		// On the CRM the birthday gift settings are the CRM's (website admin: 410 moved_to_crm); staff set them there.
-		const { version } = await crmStaff<{ version: number }>(
-			"GET",
-			"/api/v1/birthday-settings",
-		);
-		await crmStaff("PUT", "/api/v1/birthday-settings", { ...gift, version });
+		await setCrmBirthdayGift(gift);
 	} else {
 		const login = await page.request.post("/api/admin/login", {
 			headers: { Origin: origin() },

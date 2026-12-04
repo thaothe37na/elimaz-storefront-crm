@@ -70,3 +70,33 @@ export function restoreFixtureStockOnCrm() {
 		execFileSync(cmd, { stdio: "ignore", timeout: 60_000 });
 	});
 }
+
+type GiftSettings = {
+	enabled: boolean;
+	amount: number;
+	daysBefore: number;
+	validDays: number;
+	minLeadDays: number;
+	minOrder: number;
+};
+/**
+ * Sets the birthday gift in the CRM as staff (the website admin answers 410 on the CRM source). The website reads the
+ * CRM's settings at most once a minute (src/server/crm/birthday-settings.ts BIRTHDAY_SETTINGS_TTL_MS), as a shop sees
+ * a change made in the console: when the settings change, the test waits that minute out (and gets the time for it).
+ */
+export async function setCrmBirthdayGift(gift: GiftSettings) {
+	const current = await crmStaff<GiftSettings & { version: number }>(
+		"GET",
+		"/api/v1/birthday-settings",
+	);
+	const same = (Object.keys(gift) as (keyof GiftSettings)[]).every(
+		(k) => current[k] === gift[k],
+	);
+	if (same) return;
+	await crmStaff("PUT", "/api/v1/birthday-settings", {
+		...gift,
+		version: current.version,
+	});
+	test.setTimeout(test.info().timeout + 75_000);
+	await new Promise((r) => setTimeout(r, 62_000));
+}

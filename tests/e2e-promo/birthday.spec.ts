@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import Database from "better-sqlite3";
-import { crmStaff, restoreFixtureStockOnCrm } from "../e2e/crm-staff";
+import { restoreFixtureStockOnCrm, setCrmBirthdayGift } from "../e2e/crm-staff";
 import { movedToCrm, onCrm, variantId, variantIds } from "../e2e/fixture-ids";
 
 restoreFixtureStockOnCrm();
@@ -243,11 +243,7 @@ for (const viewport of [
 		};
 		if (onCrm) {
 			// On the CRM the gift settings are the CRM's (website admin: 410 moved_to_crm); staff set them there.
-			const { version } = await crmStaff<{ version: number }>(
-				"GET",
-				"/api/v1/birthday-settings",
-			);
-			await crmStaff("PUT", "/api/v1/birthday-settings", { ...gift, version });
+			await setCrmBirthdayGift(gift);
 		} else await (await staff(page)).post("birthdays/settings", gift);
 		const phone = viewport.width < 500 ? "0900000011" : "0900000012";
 		await order(page, phone);
