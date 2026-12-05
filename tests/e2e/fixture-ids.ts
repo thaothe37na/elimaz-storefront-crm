@@ -75,11 +75,6 @@ export const line = (key: string, quantity = 1) => ({
 export const variantIds = (...keys: string[]): Record<string, string> =>
 	Object.fromEntries(keys.map((key) => [key, variantId(key)]));
 
-/** Skip reason for a test that sets its data up through the website admin, where on the CRM source that data is the
- * CRM's (the admin answers 410 moved_to_crm, src/server/admin/http.ts; task-218 table "Chức năng admin đã dời về CRM"). */
-export const movedToCrm = (what: string) =>
-	`${what} is set in the CRM on this source (website admin: 410 moved_to_crm, task-218)`;
-
 /** The fixture model "Bộ đồ ngủ cao cấp" (test-nightwear) has no variant and no photo. The CRM source never shows such
  * a model (src/server/crm/mapping.ts mapCrmCatalog: nothing on sale; no photo with CRM_REQUIRE_IMAGES, owner decision
  * 22/10), so its page does not exist there and its category is "Sắp ra mắt". */
@@ -93,4 +88,4 @@ export const NO_EXACT_STOCK =
 
 /** The CRM seed turns on one test carrier ("Hãng giao hàng A", `--web-carrier`); the fixture has two (A and B). */
 export const ONE_CARRIER =
-	"the CRM seed turns on one test carrier (Hãng giao hàng A); this test needs the fixture's second carrier B (task-218)";
+	"the CRM seed turns on one test carrier (Hãng giao hàng A) until CRM Task 669; this test needs a second carrier B";

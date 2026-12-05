@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { movedToCrm, onCrm, variantId, variantIds } from "../e2e/fixture-ids";
+import { ONE_CARRIER, onCrm, variantId, variantIds } from "../e2e/fixture-ids";
 
 // Owner 11/11/2026 (mockup "Hãng giao hàng trên web", chốt): staff turn carriers on or off in the admin and choose the
 // one ticked first; checkout follows at once. Fixture carriers: A (9001, 30.000 ₫) and B (9002, 45.000 ₫).
@@ -66,10 +66,8 @@ const radios = (page: Page) =>
 test("checkout offers only the carriers turned on, the chosen one ticked first; the admin refuses none", async ({
 	page,
 }) => {
-	test.skip(
-		onCrm,
-		movedToCrm("Carriers on the web (the CRM seeds one test carrier)"),
-	);
+	// Needs the fixture's two carriers; on the CRM the seed turns on one until CRM Task 669 (a second test carrier).
+	test.skip(onCrm, ONE_CARRIER);
 	const { read, save } = await staff(page);
 	const list = await read();
 	expect(list.carriers.map((c) => c.carrierId)).toEqual([A, B]);
