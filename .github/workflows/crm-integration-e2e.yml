@@ -303,7 +303,23 @@ jobs:
         env:
           PLAYWRIGHT_PRODUCTION: "1"
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
-        run: npx playwright test -c playwright.crm.config.ts --reporter=list,json
+          # Only these specs when set (a check run of the affected cases, owner rule "run the affected cases"); empty =
+          # the whole suite. Paths are relative to the website.
+          SPECS_chromium: >-
+            tests/e2e/design-sync.spec.ts tests/e2e/engagement.spec.ts tests/e2e/look-page.spec.ts
+            tests/e2e/price-review.spec.ts tests/e2e/shein-layout.spec.ts tests/e2e/release-0511.spec.ts
+            tests/e2e/cart-design.spec.ts
+          SPECS_promo: tests/e2e-promo/birthday.spec.ts
+          SPECS_webkit: >-
+            tests/e2e/crm-outage.spec.ts tests/e2e/design-sync.spec.ts tests/e2e/discovery-design.spec.ts
+            tests/e2e/engagement.spec.ts tests/e2e/layout-matrix.spec.ts tests/e2e/look-page.spec.ts
+            tests/e2e/price-review.spec.ts tests/e2e/product-cart.spec.ts tests/e2e/product-design.spec.ts
+            tests/e2e/home-banners.spec.ts tests/e2e/home-looks.spec.ts tests/e2e/release-0511.spec.ts
+            tests/e2e/shein-layout.spec.ts tests/e2e/smoothness.spec.ts
+        run: |
+          specs_var="SPECS_${CRM_E2E_SUITE}"
+          # shellcheck disable=SC2086
+          npx playwright test -c playwright.crm.config.ts --reporter=list,json ${!specs_var:-}
 
       - name: CRM logs (tail)
         if: always() && env.SUITE_ENABLED == 'true'

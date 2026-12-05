@@ -90,10 +90,18 @@ function DesktopNav({
 	useEffect(() => setOpen(null), [path, current?.categoryId]);
 	useEffect(() => {
 		if (!open) return;
+		// A hover still waiting to open (the pointer rests on the band after a chevron click) must not reopen what
+		// Escape or a click outside just closed.
 		const away = (e: PointerEvent) => {
-			if (!nav.current?.contains(e.target as Node)) setOpen(null);
+			if (nav.current?.contains(e.target as Node)) return;
+			clearTimeout(timer.current);
+			setOpen(null);
 		};
-		const escape = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+		const escape = (e: KeyboardEvent) => {
+			if (e.key !== "Escape") return;
+			clearTimeout(timer.current);
+			setOpen(null);
+		};
 		document.addEventListener("pointerdown", away);
 		document.addEventListener("keydown", escape);
 		return () => {
@@ -222,7 +230,10 @@ function DesktopNav({
 								aria-label={"Mở danh mục " + e.name}
 								aria-expanded={open === e.key}
 								aria-controls="desktop-nav-panel"
-								onClick={() => setOpen(open === e.key ? null : e.key)}
+								onClick={() => {
+									clearTimeout(timer.current);
+									setOpen(open === e.key ? null : e.key);
+								}}
 							>
 								<Icon name="down" />
 							</button>

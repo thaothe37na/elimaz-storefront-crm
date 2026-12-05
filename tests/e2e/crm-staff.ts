@@ -6,9 +6,9 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { fixtureUuid } from "../../scripts/fixture-uuid";
-import { onCrm } from "./fixture-ids";
+import { onCrm, variantId } from "./fixture-ids";
 
 let token: string | undefined;
 async function staffToken() {
@@ -62,7 +62,7 @@ export async function crmStaff<T = unknown>(
  * written by the workflow; the seed sets stock absolutely and keeps old holds). Nothing happens on the fixture source.
  */
 export function restoreFixtureStockOnCrm() {
-	test.beforeEach(() => {
+	test.beforeEach(async ({ request }) => {
 		if (!onCrm) return;
 		const cmd = process.env.CRM_RESEED_CMD?.trim();
 		if (!cmd)
@@ -70,7 +70,52 @@ export function restoreFixtureStockOnCrm() {
 				"CRM_RESEED_CMD is not set: the CRM suite needs it to put the fixture stock back",
 			);
 		execFileSync(cmd, { stdio: "ignore", timeout: 60_000 });
+		// The website shows stock from its copy of the CRM's catalogue (the CRM caches it 60 s, the copy follows the
+		// change feed every 15 s): when an earlier test took stock, wait until the copy shows the fixture again, so this
+		// test starts from what the fixture says ("Chỉ còn 3" for Xanh than XL, the rest plenty), not from a stale count.
+		const want = fixtureStockAsShown();
+		const ids = Object.keys(want);
+		const shown = async () => {
+			const r = await request.get(
+				`/commerce/v1/cart-products?variantIds=${encodeURIComponent(JSON.stringify(ids))}`,
+			);
+			const body = (await r.json()) as {
+				data?: { items?: { variants: { id: string; available: number }[] }[] };
+			};
+			const got = new Map(
+				(body.data?.items ?? []).flatMap((p) =>
+					p.variants.map((v) => [v.id, v.available] as const),
+				),
+			);
+			return ids.every((id) => got.get(id) === want[id]);
+		};
+		if (await shown()) return;
+		test.setTimeout(test.info().timeout + 150_000);
+		await expect
+			.poll(shown, { timeout: 140_000, intervals: [2_000] })
+			.toBe(true);
 	});
+}
+
+/** The stock the website shows for the fixture variants the e2e buy, as seeded: the count when 1–3 are left
+ * (lowStockQuantity), the per-line maximum (20) above, 0 when none. */
+function fixtureStockAsShown(): Record<string, number> {
+	const keys = [
+		"test-skirt-navy-xl",
+		"test-skirt-black-m",
+		"test-shirt-pink-m",
+		"test-pants-brown-m",
+	];
+	const file = process.env.E2E_CRM_FIXTURE_FILE ?? "";
+	const fixture = JSON.parse(readFileSync(file, "utf8")) as {
+		products: { variants: { key: string; stock: number }[] }[];
+	};
+	const out: Record<string, number> = {};
+	for (const p of fixture.products)
+		for (const v of p.variants)
+			if (keys.includes(v.key))
+				out[variantId(v.key)] = v.stock <= 0 ? 0 : v.stock <= 3 ? v.stock : 20;
+	return out;
 }
 
 type GiftSettings = {

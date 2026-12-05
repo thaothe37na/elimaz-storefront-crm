@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { variantId, variantIds } from "./fixture-ids";
+import { onCrm, variantId, variantIds } from "./fixture-ids";
 import { restoreFixtureStockOnCrm } from "./crm-staff";
 
 restoreFixtureStockOnCrm();
@@ -114,7 +114,9 @@ for (const width of [390, 1440])
 			)
 		).json();
 		expect(order.data.lines[0].unitPrice).toBe(499000);
-		expect(order.data.payableTotal).toBe(544000);
+		// The skirt 499.000 + carrier B: 45.000 in the fixture; on the CRM the test carrier quotes one fee (30.000) for
+		// both accounts (fakecarrier FAKECARRIER_QUOTE_FEE).
+		expect(order.data.payableTotal).toBe(499000 + (onCrm ? 30000 : 45000));
 	});
 test("a definitive re-quote rejection preserves recipient and waits for a new service selection", async ({
 	page,

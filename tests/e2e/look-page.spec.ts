@@ -154,7 +154,8 @@ test("a look's own page: shown, renamed, off the home, ended, unknown", async ({
 		// Owner 13/11: any number of looks, at most six switched on for the home.
 		const extra = Array.from({ length: 9 }, (_, i) => ({
 			...look,
-			id: `6e3d2c1b-9e8f-4a7b-8c6d-${String(i + 1).padStart(12, "0")}`,
+			// Each look its own link key (the first 8 hex): the CRM refuses two looks with one link.
+			id: `6e3d2c${(16 + i).toString(16)}-9e8f-4a7b-8c6d-${String(i + 1).padStart(12, "0")}`,
 			name: "Đi làm",
 			enabled: i < 6,
 			endsAt: undefined,

@@ -6,17 +6,20 @@ import { type ReactNode, useEffect, ViewTransition } from "react";
 export const TRANSITION_LIMIT_MS = 1000;
 
 type TransitionLike = { finished: Promise<unknown>; skipTransition(): void };
+type UpdateCallback = () => unknown;
+type StartArg = UpdateCallback | { update?: UpdateCallback } | undefined;
 type DocumentLike = {
-	startViewTransition?: (...args: never[]) => TransitionLike;
+	startViewTransition?: (arg?: never) => TransitionLike;
 };
 
 /**
  * Safety cut for the View Transitions API (owner 05/12): on WebKit a page change could fetch the next page and then
- * stay on the old one while a transition never finished (Linux WebKit, about 4 page changes in 100 with transitions
- * on, none with them off). Every transition started on `doc` (React's <ViewTransition> starts them) that has not
- * finished after `limitMs` is skipped with skipTransition(), which shows the new page as it is. A normal page change
- * (~300 ms, see .page-fade in globals.css) finishes long before and looks exactly as before. Installed once per
- * document; returns a function that removes it.
+ * stay on the old one (Linux WebKit, about 4 page changes in 100 with transitions on, none with them off; in some of
+ * them the browser had not even run the update that puts the new page in). For every transition React's
+ * <ViewTransition> starts on `doc`: if after `limitMs` the browser has not run the update, it is run here (once: a
+ * late call from the browser does nothing); a transition not finished by then is skipped with skipTransition(), so the
+ * new page shows as it is. A normal page change (~300 ms, see .page-fade in globals.css) finishes long before and looks
+ * exactly as before. Installed once per document; returns a function that removes it.
  */
 export function guardViewTransitions(
 	doc: DocumentLike,
@@ -24,11 +27,30 @@ export function guardViewTransitions(
 ): () => void {
 	const original = doc.startViewTransition;
 	if (typeof original !== "function") return () => undefined;
-	const guarded = function (this: unknown, ...args: never[]) {
-		const transition = original.apply(this ?? doc, args);
+	const guarded = function (this: unknown, arg?: never) {
+		const given = arg as StartArg;
+		const update = typeof given === "function" ? given : given?.update;
+		let ran = false;
+		let result: unknown;
+		const once = () => {
+			if (!ran) {
+				ran = true;
+				result = update?.();
+			}
+			return result;
+		};
+		const wrapped =
+			typeof given === "function"
+				? once
+				: given && typeof given === "object"
+					? { ...given, update: once }
+					: given;
+		const transition = original.call(this ?? doc, wrapped as never);
 		let done = false;
 		const timer = setTimeout(() => {
-			if (!done) transition.skipTransition();
+			if (done) return;
+			if (!ran) void Promise.resolve(once()).catch(() => undefined);
+			transition.skipTransition();
 		}, limitMs);
 		const settle = () => {
 			done = true;

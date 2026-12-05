@@ -1,7 +1,7 @@
 # Task 218 diagnostic: does a client page change on Linux WebKit stall because of the View Transitions API? Runs
 # tests/e2e-diag/page-change.spec.ts (fixture source, production build) on webkit-iphone and webkit-desktop, with view
 # transitions on and off, and prints the counts (lines starting with DIAG). Runs when this file changes on crm/*.
-# 05/12 second run: with the 1 s safety cut in PageTransition (guardViewTransitions), "on" must show 0 stuck of 100.
+# 05/12 third run: the 1 s safety cut also runs an update the browser never ran; "on" must show 0 stuck of 100.
 name: webkit-page-change-diag
 
 on:
