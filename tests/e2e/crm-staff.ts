@@ -368,3 +368,70 @@ export async function crmBannersAdmin() {
 		},
 	};
 }
+
+/**
+ * Delivers, in the CRM, every not-yet-shipped order to `phone`, the way it happens for real: staff confirm it and
+ * send it with the test carrier; the carrier (the CRM's fakecarrier, CRM_FAKECARRIER_URL: its own admin page moves a
+ * parcel on) reports it picked up and delivered, and staff ask the CRM to check the carrier now (shipments/{id}/sync).
+ * Waits until the CRM has the order delivered.
+ */
+export async function crmDeliverOrders(phone: string) {
+	const carrier = (process.env.CRM_FAKECARRIER_URL ?? "").replace(/\/+$/, "");
+	if (!carrier)
+		throw new Error("CRM_FAKECARRIER_URL is needed to deliver an order");
+	test.setTimeout(test.info().timeout + 180_000);
+	type Order = { id: string; status: string; version: number };
+	const page = await crmStaff<{ items: { id: string }[] }>(
+		"GET",
+		`/api/v1/orders?q=${encodeURIComponent(phone)}`,
+	);
+	for (const { id } of page.items) {
+		let order = await crmStaff<Order>("GET", `/api/v1/orders/${id}`);
+		if (order.status === "new")
+			order = await crmStaff<Order>("POST", `/api/v1/orders/${id}/confirm`, {
+				version: order.version,
+			});
+		if (order.status !== "confirmed") continue;
+		const accounts = await crmStaff<{ items: { id: string }[] }>(
+			"GET",
+			`/api/v1/orders/${id}/shipping-accounts`,
+		);
+		await crmStaff("POST", `/api/v1/orders/${id}/shipments`, {
+			carrierAccountId: accounts.items[0].id,
+		});
+		let shipment: { id: string; trackingCode?: string } | undefined;
+		for (const deadline = Date.now() + 60_000; Date.now() < deadline; ) {
+			const list = await crmStaff<{
+				items: { id: string; trackingCode?: string; status: string }[];
+			}>("GET", `/api/v1/orders/${id}/shipments`);
+			shipment = list.items.find((s) => s.status !== "cancelled");
+			if (shipment?.trackingCode) break;
+			await new Promise((r) => setTimeout(r, 1000));
+		}
+		if (!shipment?.trackingCode)
+			throw new Error(`order ${id}: the carrier gave no tracking code`);
+		for (const to of ["picked_up", "in_transit", "delivered"]) {
+			const r = await fetch(
+				`${carrier}/admin/parcels/${encodeURIComponent(shipment.trackingCode)}/advance`,
+				{
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ to }),
+				},
+			);
+			if (!r.ok) throw new Error(`fakecarrier advance ${to} → ${r.status}`);
+		}
+		for (const deadline = Date.now() + 90_000; ; ) {
+			await crmStaff("POST", `/api/v1/shipments/${shipment.id}/sync`).catch(
+				() => undefined,
+			);
+			await new Promise((r) => setTimeout(r, 3000));
+			order = await crmStaff<Order>("GET", `/api/v1/orders/${id}`);
+			if (order.status === "delivered") break;
+			if (Date.now() > deadline)
+				throw new Error(
+					`order ${id} not delivered in the CRM (${order.status})`,
+				);
+		}
+	}
+}

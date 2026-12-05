@@ -1,8 +1,13 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import Database from "better-sqlite3";
-import { restoreFixtureStockOnCrm, setCrmBirthdayGift } from "../e2e/crm-staff";
-import { movedToCrm, onCrm, variantId, variantIds } from "../e2e/fixture-ids";
+import {
+	crmDeliverOrders,
+	crmStaff,
+	restoreFixtureStockOnCrm,
+	setCrmBirthdayGift,
+} from "../e2e/crm-staff";
+import { onCrm, variantId, variantIds } from "../e2e/fixture-ids";
 
 restoreFixtureStockOnCrm();
 
@@ -78,18 +83,31 @@ async function staff(page: Page) {
 test("birthday saved after an order becomes a gift code that only works for that phone", async ({
 	page,
 }) => {
-	// The gift run, the staff lists and the code's use are the CRM's on that source (CRM birthday module and its
-	// tests; website side: src/server/crm/birthdays.test.ts).
-	test.skip(onCrm, movedToCrm("The birthday gift run and staff lists"));
-	const admin = await staff(page);
-	await admin.post("birthdays/settings", {
+	// On the CRM source the gift settings, the gift run and the staff lists are the CRM's (website admin: 410
+	// moved_to_crm): staff use the console, through crm-staff.ts.
+	const gift = {
 		enabled: true,
 		amount: 50000,
 		daysBefore: 30,
 		validDays: 40,
 		minLeadDays: 0,
 		minOrder: 0,
-	});
+	};
+	const admin = onCrm ? null : await staff(page);
+	if (admin) await admin.post("birthdays/settings", gift);
+	else await setCrmBirthdayGift(gift);
+	type CrmCustomer = { state: string; code?: string; usedOrderCode?: string };
+	const crmCustomers = async (query: string) =>
+		crmStaff<{
+			items: CrmCustomer[];
+			total: number;
+			stateCounts: Record<string, number>;
+		}>("GET", `/api/v1/birthday-customers?${query}`);
+	const crmRun = () =>
+		crmStaff<{ given: number; failed: number }>(
+			"POST",
+			"/api/v1/birthday-runs",
+		);
 
 	// 1. Order, then the card on the result page.
 	await order(page, PHONE);
@@ -131,56 +149,81 @@ test("birthday saved after an order becomes a gift code that only works for that
 	);
 
 	// 2. The gift run (normally 9:00–21:00 by itself). The order is not delivered yet: no gift, staff see why.
-	expect(await admin.post("birthdays/run", {})).toMatchObject({
-		due: 0,
-		given: 0,
-		waitingDelivery: 1,
-	});
-	expect(
-		await admin.get("birthdays/customers?q=0900000007&page=1&pageSize=50"),
-	).toMatchObject({ rows: [{ state: "unconfirmed" }] });
-	// The order arrives (in Nhanh mode the delivered status comes from Nhanh; a fixture order carries it itself).
-	const db = new Database(
-		join(process.env.E2E_PROMO_DATA_DIR!, "commerce.sqlite"),
-	);
-	db.prepare(
-		"UPDATE orders SET payload=json_set(payload,'$.order.status','Delivered') WHERE json_extract(payload,'$.order.recipient.mobile')=?",
-	).run(PHONE);
-	db.close();
-	// No Zalo/email here, so the code waits for staff to message it.
-	const run = await admin.post("birthdays/run", {});
-	expect(run).toMatchObject({ due: 1, given: 1 });
-	// The admin tabs: the gift waits in "Cần nhắn" with its message, and the customer list says so too.
-	const todo = await admin.get(
-		"birthdays/todo?q=0900000007&page=1&pageSize=20",
-	);
-	expect(todo.total).toBe(1);
-	const gift = todo.rows[0];
-	expect(gift).toMatchObject({ fullPhone: PHONE, zalo: true, mail: true });
-	expect(gift.message).toContain(`/?qua=${gift.code}`);
-	expect(await admin.get("birthdays")).toMatchObject({
-		summary: { saved: 1, todo: 1 },
-	});
-	const listed = await admin.get(
-		"birthdays/customers?state=manual&page=1&pageSize=50",
-	);
-	expect(listed).toMatchObject({ total: 1, states: { manual: 1 } });
-	expect(listed.rows[0]).toMatchObject({ code: gift.code, state: "manual" });
-	expect(
-		(await admin.post("birthdays/run", {})).given,
-		"a second run gives nothing new",
-	).toBe(0);
+	let giftCode: string;
+	if (!admin) {
+		expect(await crmRun()).toMatchObject({ given: 0 });
+		expect((await crmCustomers("q=0900000007&state=all")).items).toMatchObject([
+			{ state: "unconfirmed" },
+		]);
+		// The order arrives: staff send it with the test carrier and the carrier delivers it.
+		await crmDeliverOrders(PHONE);
+		// No Zalo/email here, so the code waits for staff to message it.
+		expect(await crmRun()).toMatchObject({ given: 1 });
+		const todo = (
+			await crmStaff<{
+				items: { code: string; phone: string; zalo: boolean; mail: boolean }[];
+			}>("GET", "/api/v1/birthday-gifts/todo")
+		).items.filter((g) => g.phone.endsWith(PHONE.slice(1)));
+		expect(todo).toHaveLength(1);
+		expect(todo[0]).toMatchObject({ zalo: true, mail: true });
+		giftCode = todo[0].code;
+		const listed = await crmCustomers("state=manual");
+		expect(listed).toMatchObject({ total: 1, stateCounts: { manual: 1 } });
+		expect(listed.items[0]).toMatchObject({ code: giftCode, state: "manual" });
+		expect((await crmRun()).given, "a second run gives nothing new").toBe(0);
+	} else {
+		expect(await admin.post("birthdays/run", {})).toMatchObject({
+			due: 0,
+			given: 0,
+			waitingDelivery: 1,
+		});
+		expect(
+			await admin.get("birthdays/customers?q=0900000007&page=1&pageSize=50"),
+		).toMatchObject({ rows: [{ state: "unconfirmed" }] });
+		// The order arrives (in Nhanh mode the delivered status comes from Nhanh; a fixture order carries it itself).
+		const db = new Database(
+			join(process.env.E2E_PROMO_DATA_DIR!, "commerce.sqlite"),
+		);
+		db.prepare(
+			"UPDATE orders SET payload=json_set(payload,'$.order.status','Delivered') WHERE json_extract(payload,'$.order.recipient.mobile')=?",
+		).run(PHONE);
+		db.close();
+		// No Zalo/email here, so the code waits for staff to message it.
+		const run = await admin.post("birthdays/run", {});
+		expect(run).toMatchObject({ due: 1, given: 1 });
+		// The admin tabs: the gift waits in "Cần nhắn" with its message, and the customer list says so too.
+		const todo = await admin.get(
+			"birthdays/todo?q=0900000007&page=1&pageSize=20",
+		);
+		expect(todo.total).toBe(1);
+		const gift = todo.rows[0];
+		expect(gift).toMatchObject({ fullPhone: PHONE, zalo: true, mail: true });
+		expect(gift.message).toContain(`/?qua=${gift.code}`);
+		expect(await admin.get("birthdays")).toMatchObject({
+			summary: { saved: 1, todo: 1 },
+		});
+		const listed = await admin.get(
+			"birthdays/customers?state=manual&page=1&pageSize=50",
+		);
+		expect(listed).toMatchObject({ total: 1, states: { manual: 1 } });
+		expect(listed.rows[0]).toMatchObject({ code: gift.code, state: "manual" });
+		expect(
+			(await admin.post("birthdays/run", {})).given,
+			"a second run gives nothing new",
+		).toBe(0);
+		giftCode = gift.code;
+	}
 
 	// 3. The gift link: the code is applied at checkout by itself; another phone cannot use it.
-	await page.goto(`/?qua=${gift.code}`);
+	await page.goto(`/?qua=${giftCode}`);
 	await expect(page).toHaveURL(/\/$/);
-	await order(page, "0900000008", gift.code);
+	await order(page, "0900000008", giftCode);
 	await expect(page.locator(".checkout-coupon [role=alert]")).toHaveText(
 		"Mã quà sinh nhật chỉ dùng cho đơn giao tới số điện thoại được tặng mã.",
 	);
 	// The right phone first, then the code again (the box is still open).
 	await page.getByLabel("Số điện thoại", { exact: true }).fill(PHONE);
-	await page.getByLabel("Mã ưu đãi").fill(gift.code);
+	await page.getByLabel("Mã ưu đãi").fill(giftCode);
 	await page.getByRole("button", { name: "Áp dụng" }).click();
 	await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
 	const summary = page.locator(".checkout-summary");
@@ -191,19 +234,44 @@ test("birthday saved after an order becomes a gift code that only works for that
 	).toBeVisible();
 
 	// 4. Staff see the code used on that order; it cannot be used again.
-	const after = await admin.get(
-		"birthdays/customers?q=0900000007&page=1&pageSize=50",
-	);
-	const used = after.rows[0];
-	expect(used).toMatchObject({ code: gift.code, state: "used" });
-	expect(used.usedOrder).toBeTruthy();
-	await expect(page.locator(".order-result")).toContainText(
-		`Đơn ${used.usedOrder} đã được tiếp nhận`,
-	);
-	expect(
-		(await admin.get("birthdays/todo?page=1&pageSize=20")).total,
-		"a used code is not waiting to be messaged",
-	).toBe(0);
+	if (!admin) {
+		// The CRM marks the code used once it has the order (the website's order queue): staff see it in the list.
+		let used: CrmCustomer | undefined;
+		await expect
+			.poll(
+				async () => {
+					used = (await crmCustomers("q=0900000007&state=all")).items[0];
+					return used?.state;
+				},
+				{ timeout: 60_000 },
+			)
+			.toBe("used");
+		expect(used).toMatchObject({ code: giftCode });
+		expect(used?.usedOrderCode).toBeTruthy();
+		expect(
+			(
+				await crmStaff<{ items: { phone: string }[] }>(
+					"GET",
+					"/api/v1/birthday-gifts/todo",
+				)
+			).items.filter((g) => g.phone.endsWith(PHONE.slice(1))),
+			"a used code is not waiting to be messaged",
+		).toHaveLength(0);
+	} else {
+		const after = await admin.get(
+			"birthdays/customers?q=0900000007&page=1&pageSize=50",
+		);
+		const used = after.rows[0];
+		expect(used).toMatchObject({ code: giftCode, state: "used" });
+		expect(used.usedOrder).toBeTruthy();
+		await expect(page.locator(".order-result")).toContainText(
+			`Đơn ${used.usedOrder} đã được tiếp nhận`,
+		);
+		expect(
+			(await admin.get("birthdays/todo?page=1&pageSize=20")).total,
+			"a used code is not waiting to be messaged",
+		).toBe(0);
+	}
 	// The gift link is still kept in this browser: the next checkout tries it and says it is used.
 	await page.evaluate(
 		(v: Record<string, string>) =>
