@@ -81,11 +81,6 @@ export const variantIds = (...keys: string[]): Record<string, string> =>
 export const NO_VARIANT_MODEL =
 	"the nightwear model has no variant and no photo: the CRM source never shows such a model (crm/mapping.ts)";
 
-/** The CRM tells the website "in stock" or not for the catalogue (and "low" only at checkout), never a count: the
- * product page and the cart show no "Chỉ còn N" on that source (src/server/crm/mapping.ts AVAILABLE_UNITS). */
-export const NO_EXACT_STOCK =
-	'the CRM source gives no stock count to the catalogue, so the product page and the cart never show "Chỉ còn N" (crm/mapping.ts)';
-
 /** The CRM seed turns on one test carrier ("Hãng giao hàng A", `--web-carrier`); the fixture has two (A and B). */
 export const ONE_CARRIER =
 	"the CRM seed turns on one test carrier (Hãng giao hàng A) until CRM Task 669; this test needs a second carrier B";

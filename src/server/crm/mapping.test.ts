@@ -118,6 +118,25 @@ describe("mapCrmCatalog: one product", () => {
 		]);
 	});
 
+	it("few left: the CRM's count (lowStockQuantity 1–3, Task 676) is the variant's stock; absent, null or out of range is no count", () => {
+		const catalog = build([
+			crmProduct(1, {
+				variants: [
+					crmVariant(1, 0, { lowStockQuantity: 2 }),
+					crmVariant(1, 1, { lowStockQuantity: null }),
+					crmVariant(1, 2, { lowStockQuantity: 7 }),
+					crmVariant(1, 3, { available: false, lowStockQuantity: 1 }),
+				],
+			}),
+		]);
+		expect(catalog.products[0].variants.map((v) => v.available)).toEqual([
+			2,
+			AVAILABLE_UNITS,
+			AVAILABLE_UNITS,
+			0,
+		]);
+	});
+
 	it("photos: largest width of each image, colour photos first for their colour, shared photos for the others", () => {
 		const catalog = build([
 			crmProduct(1, {

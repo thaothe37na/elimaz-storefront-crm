@@ -16,6 +16,7 @@ import {
 	type CrmCatalog,
 	crmVariantView,
 	LOW_UNITS,
+	lowStockOf,
 	mapCrmCatalog,
 	mapCrmLocations,
 } from "./mapping";
@@ -252,7 +253,7 @@ export function createCrmSource(
 				const units = !item?.available
 					? 0
 					: item.low
-						? LOW_UNITS
+						? (lowStockOf(item.lowStockQuantity) ?? LOW_UNITS)
 						: AVAILABLE_UNITS;
 				rt.availability.set(crmId, { at, units });
 				result.set(CRM_VARIANT_PREFIX + crmId, units);

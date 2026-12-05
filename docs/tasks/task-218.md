@@ -270,7 +270,9 @@ WB14 `crm-outage` qua ở chromium; ở webkit đỏ (trang sản phẩm không 
   (`PUT /content/banners`, ảnh `web_banner`), campaign-link (`/web-campaigns`), birthday «saved…» (cài đặt, lượt phát,
   danh sách qua console; đơn giao xong qua hãng giả: xác nhận, gửi hãng, `fakecarrier /admin/parcels/{tracking}/advance`,
   `shipments/{id}/sync`). support «cancel request…» theo hợp đồng webCancelOrder (QĐ18): ở CRM đơn chưa gửi hãng bị hủy ngay.
-- Còn skip: flash (đợt 2); "Chỉ còn N" (`NO_EXACT_STOCK`, chờ chủ shop); price-review «updated quote price…» và
+- "Chỉ còn N" ở nguồn CRM: website đọc `lowStockQuantity` (CRM Task 676, 1–3) ở danh mục và `/web/availability`;
+  3 test không còn skip.
+- Còn skip: flash (đợt 2); price-review «updated quote price…» và
   carrier-settings (`ONE_CARRIER`, chờ CRM Task 669 bật hãng B).
 
 ## E2E viết sẵn, chưa chạy

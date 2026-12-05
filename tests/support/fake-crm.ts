@@ -71,6 +71,8 @@ export type FakeCrm = {
 		locations: CrmSchemas["WebLocations"];
 		/** Variant ids with 1–3 sellable units (webAvailability `low`); `available` follows the product state. */
 		lowStock: Set<string>;
+		/** The count webAvailability gives for a low variant (lowStockQuantity, CRM Task 676); absent = no count sent. */
+		lowStockQuantity: Map<string, number>;
 		/** Orders by externalRef (one per externalRef, as the CRM does). */
 		orders: Map<
 			string,
@@ -599,6 +601,9 @@ const defaults: Record<string, FakeHandler> = {
 					variantId: id,
 					available: variants.get(id)!.available,
 					low: crm.state.lowStock.has(id),
+					...(crm.state.lowStockQuantity.has(id)
+						? { lowStockQuantity: crm.state.lowStockQuantity.get(id) }
+						: {}),
 				})),
 			ttlS: 5,
 		};
@@ -1315,6 +1320,7 @@ export async function startFakeCrm(
 			sold: [],
 			locations: { provinces: [] },
 			lowStock: new Set(),
+			lowStockQuantity: new Map(),
 			orders: new Map(),
 			priceOrders: false,
 			campaigns: new Map(),

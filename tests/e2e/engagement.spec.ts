@@ -1,11 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-	NO_EXACT_STOCK,
-	onCrm,
-	productPath,
-	variantId,
-	variantIds,
-} from "./fixture-ids";
+import { productPath, variantId, variantIds } from "./fixture-ids";
 import { restoreFixtureStockOnCrm } from "./crm-staff";
 
 restoreFixtureStockOnCrm();
@@ -122,7 +116,6 @@ test("flagged programmes are hidden while switched off", async ({ page }) => {
 test("PDP hints low stock for the chosen size without showing exact stock otherwise", async ({
 	page,
 }) => {
-	test.skip(onCrm, NO_EXACT_STOCK);
 	await page.goto(productPath("chan-vay-chu-a-xoe"));
 	await page.getByRole("button", { name: "Chọn màu Xanh than" }).click();
 	await page.getByRole("button", { name: "Chọn size XL", exact: true }).click();

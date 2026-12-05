@@ -421,6 +421,18 @@ describe("createCrmSource: what checkout reads", () => {
 		expect(s.sourceVariant(CRM_VARIANT_PREFIX + "not-a-uuid")).toBeNull();
 	});
 
+	it("liveAvailable: the CRM's count when few are left (lowStockQuantity, Task 676), else 3 for low", async () => {
+		crm.state.lowStock.add(variantId(1, 0));
+		crm.state.lowStockQuantity.set(variantId(1, 0), 2);
+		const s = source();
+		const id = CRM_VARIANT_PREFIX + variantId(1, 0);
+		expect((await s.liveAvailable([id])).get(id)).toBe(2);
+		// An answer without the count (a CRM before Task 676): the upper bound of low.
+		crm.state.lowStockQuantity.clear();
+		clock += 6_000;
+		expect((await s.liveAvailable([id])).get(id)).toBe(3);
+	});
+
 	it("liveAvailable asks the CRM and remembers the answer 5 s", async () => {
 		crm.state.lowStock.add(variantId(1, 0));
 		const s = source();

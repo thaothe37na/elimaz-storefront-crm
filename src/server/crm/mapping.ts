@@ -25,12 +25,21 @@ export const CRM_VARIANT_PREFIX = "crm-";
 export const CRM_MODEL_PREFIX = "crm-model-";
 export const CRM_CATEGORY_PREFIX = "crm-cat-";
 /**
- * The CRM only says in stock or not (webAvailability adds "low" = 1–3). In stock reads as the most one cart line may
- * hold (20), so the website never invents a "Chỉ còn N"; the CRM checks the real stock when the order is placed.
+ * The CRM says in stock or not, and the count only when few are left (lowStockQuantity, 1–3, CRM Task 676). In stock
+ * without a count reads as the most one cart line may hold (20), so the website never invents a "Chỉ còn N"; the CRM
+ * checks the real stock when the order is placed.
  */
 export const AVAILABLE_UNITS = 20;
-/** Units assumed when the CRM says low (1–3): the upper bound, the order itself is checked by the CRM. */
+/** Units assumed when the CRM says low (1–3) without the count (a copy from before Task 676): the upper bound. */
 export const LOW_UNITS = 3;
+/** The count the CRM gives when 1–3 are left; anything else (absent, null, out of range) is no count. */
+export const lowStockOf = (n: number | null | undefined) =>
+	typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= LOW_UNITS
+		? n
+		: undefined;
+/** Units a sellable CRM variant shows: the low-stock count when the CRM gives one, else AVAILABLE_UNITS. */
+const unitsOf = (v: WebVariant) =>
+	v.available ? (lowStockOf(v.lowStockQuantity) ?? AVAILABLE_UNITS) : 0;
 
 export type CrmCatalog = SourceCatalog & {
 	products: (PublicProduct & { sourceModelId: string })[];
@@ -114,7 +123,7 @@ export function crmVariantView(
 		color: v.color.trim(),
 		size: v.size.trim(),
 		unitPrice: v.price,
-		available: v.available ? AVAILABLE_UNITS : 0,
+		available: unitsOf(v),
 		publication: "SELLABLE",
 		weightGrams: v.weightGrams ?? null,
 	};
@@ -286,7 +295,7 @@ export function mapCrmCatalog(
 				color: v.color.trim(),
 				size: v.size.trim(),
 				unitPrice: v.price,
-				available: v.available ? AVAILABLE_UNITS : 0,
+				available: unitsOf(v),
 				...(v.sku.trim() ? { sku: v.sku.trim().slice(0, 100) } : {}),
 			})),
 		});
