@@ -250,6 +250,16 @@ bằng lời gọi helper, không đổi ý test.
 - Đỏ không do CRM: result-layout (promo) 2 test và visual-baseline 8 ca so ảnh chụp chuẩn; ảnh chuẩn chỉ có bản
   `*-darwin.png`, chạy trên Linux thì "snapshot doesn't exist". Thêm bản Linux cần OK của chủ shop.
 
+### Kết quả lượt 47435837423 (04/12, CRM 48e8c9b = gop-0412 5c0b1b20, Task 668)
+
+| Bộ | Qua | Hỏng | Bỏ qua | Ghi chú hỏng |
+|---|---|---|---|---|
+| chromium | 319 | 9 | 52 | 8 visual-baseline (ảnh chuẩn chỉ có bản darwin), touch-prefetch (cũng đỏ ở nguồn fixture với `next dev`) |
+| promo | 9 | 2 | 39 | result-layout 2 test: ảnh chuẩn chỉ có bản darwin |
+| webkit | 588 | 64 | 106 | 16 visual-baseline; ~48 còn lại phần lớn là điều hướng phía trình duyệt không xong trong 5 s, hết giờ 30 s (WebKit trên runner Linux 4 lõi, `next dev`); chưa có lượt webkit nguồn fixture trên cùng runner để đối chiếu |
+
+WB14 `crm-outage` qua ở chromium; ở webkit đỏ (trang sản phẩm không hiện trong 5 s lúc CRM ngừng).
+
 ## E2E viết sẵn, chưa chạy
 
 - `tests/e2e/crm-outage.spec.ts` › «CRM stops mid-purchase: products still show, the order is taken, then sent once when
