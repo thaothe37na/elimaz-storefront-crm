@@ -1,0 +1,49 @@
+# Task 218 baseline: the website's own e2e suites on the FIXTURE source, on the same GitHub runner type as
+# crm-integration-e2e.yml, so a test that fails against the CRM can be compared with the same test without the CRM
+# (webkit had never run on a Linux runner). Same server mode as the CRM suites (`next dev`), same browsers. No image is
+# built, nothing is deployed. Runs when this file changes on crm/* (GitHub dispatches by hand only from main).
+name: fixture-e2e-baseline
+
+on:
+  push:
+    branches: ["crm/**"]
+    paths: [".github/workflows/fixture-e2e-baseline.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fixture-e2e-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: fixture (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.suite }}
+      - name: Run suite ${{ matrix.suite }} (fixture source)
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
+        run: |
+          if [ "${{ matrix.suite }}" = webkit ]; then cfg=playwright.webkit.config.ts; else cfg=playwright.config.ts; fi
+          npx playwright test -c "$cfg" --reporter=list,json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fixture-e2e-${{ matrix.suite }}
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
