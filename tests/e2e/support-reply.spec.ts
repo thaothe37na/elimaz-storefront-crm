@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
-import { movedToCrm, onCrm, variantId } from "./fixture-ids";
+import { crmStaff, restoreFixtureStockOnCrm } from "./crm-staff";
+import { onCrm, variantId } from "./fixture-ids";
+
+restoreFixtureStockOnCrm();
 
 test("customer answers a staff request for more information on the case page", async ({
 	page,
 }) => {
-	test.skip(onCrm, movedToCrm("The staff reply to an order request"));
 	const api = page.request;
 	const post = (path: string, data: unknown) =>
 		api.post(path, { headers: { Origin: appOrigin() }, data });
@@ -45,23 +47,41 @@ test("customer answers a staff request for more information on the case page", a
 			message: "Cho tôi hỏi về thời gian giao",
 		})
 	).json();
-	expect(
-		(
-			await post("/api/admin/login", {
-				email: "e2e-admin@elimaz.test",
-				password: "e2e-admin-password-1",
-			})
-		).status(),
-	).toBe(200);
-	expect(
-		(
-			await post("/api/admin/support-case", {
-				ref: created.data.ref,
-				state: "NEEDS_INFO",
-				message: "Bạn cần nhận hàng trước ngày nào?",
-			})
-		).status(),
-	).toBe(200);
+	if (onCrm) {
+		// On the CRM source the case is the CRM's order request (same ref, YC-…); staff ask for more in the console
+		// (website admin: 410 moved_to_crm).
+		const found = await crmStaff<{
+			items: { id: string; ref: string; version: number }[];
+		}>(
+			"GET",
+			`/api/v1/order-requests?q=${encodeURIComponent(created.data.ref)}`,
+		);
+		const request = found.items.find((r) => r.ref === created.data.ref);
+		expect(request, "the CRM has the website's request").toBeTruthy();
+		await crmStaff("POST", `/api/v1/order-requests/${request!.id}/status`, {
+			status: "needs_info",
+			version: request!.version,
+			message: "Bạn cần nhận hàng trước ngày nào?",
+		});
+	} else {
+		expect(
+			(
+				await post("/api/admin/login", {
+					email: "e2e-admin@elimaz.test",
+					password: "e2e-admin-password-1",
+				})
+			).status(),
+		).toBe(200);
+		expect(
+			(
+				await post("/api/admin/support-case", {
+					ref: created.data.ref,
+					state: "NEEDS_INFO",
+					message: "Bạn cần nhận hàng trước ngày nào?",
+				})
+			).status(),
+		).toBe(200);
+	}
 
 	await page.goto(`/yeu-cau/${created.data.ref}`);
 	const talk = page.getByRole("region", { name: "Trao đổi với ELIMAZ" });

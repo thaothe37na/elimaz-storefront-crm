@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
-import { movedToCrm, onCrm } from "./fixture-ids";
+import { crmLooksAdmin } from "./crm-staff";
+import { onCrm } from "./fixture-ids";
 
 // Owner 05/11: the promises run in a loop across the top on the taupe band (white text), stop on hover, stand still
 // for "reduce motion", and screen readers read them once. "Tra cứu đơn hàng" stays put on laptops.
@@ -75,25 +76,42 @@ test("running top bar stands still for reduce motion", async ({ page }) => {
 test("looks buttons and trust line fit from 320px to 1512px", async ({
 	page,
 }) => {
-	test.skip(onCrm, movedToCrm("Home looks"));
-	const post = (url: string, data: unknown) =>
-		page.request.post(url, { data, headers: { Origin: appOrigin() } });
-	expect(
-		(
-			await post("/api/admin/login", {
-				email: "e2e-admin@elimaz.test",
-				password: "e2e-admin-password-1",
-			})
-		).status(),
-	).toBe(200);
 	type P = {
 		id: string;
 		categoryId: string;
 		inStock: boolean;
 		colors: { name: string; photos: { url: string }[] }[];
 	};
-	const data = (await (await page.request.get("/api/admin/looks")).json())
-		.data as { revision: number; products: P[] };
+	const post = (url: string, data: unknown) =>
+		page.request.post(url, { data, headers: { Origin: appOrigin() } });
+	// On the CRM source looks are the CRM's (website admin: 410 moved_to_crm): staff save them in the console, and the
+	// website shows them once its copy is refreshed (crmLooksAdmin waits for that).
+	const crm = onCrm ? await crmLooksAdmin() : null;
+	if (!crm)
+		expect(
+			(
+				await post("/api/admin/login", {
+					email: "e2e-admin@elimaz.test",
+					password: "e2e-admin-password-1",
+				})
+			).status(),
+		).toBe(200);
+	const data = crm
+		? (crm.data as { revision: number; products: P[] })
+		: ((await (await page.request.get("/api/admin/looks")).json()).data as {
+				revision: number;
+				products: P[];
+			});
+	const save = async (revision: number, looks: unknown[]) => {
+		if (crm) return crm.save(revision, looks);
+		const res = await post("/api/admin/looks/save", { revision, looks });
+		return {
+			status: res.status(),
+			revision: res.ok()
+				? ((await res.json()).data.revision as number)
+				: revision,
+		};
+	};
 	const usable = data.products.filter(
 		(p) => p.inStock && p.colors.some((c) => c.photos.length),
 	);
@@ -102,28 +120,25 @@ test("looks buttons and trust line fit from 320px to 1512px", async ({
 		usable.find((p) => p.categoryId !== top.categoryId) ?? usable[1];
 	const color = (p: P) =>
 		p.colors.find((c) => c.photos.length) as P["colors"][number];
-	const saved = await post("/api/admin/looks/save", {
-		revision: data.revision,
-		looks: [
-			{
-				id: "5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
-				enabled: true,
-				name: "Đi làm",
-				// No title: the panel names the set from its pieces, which is long (owner 05/11: two lines at most).
-				title: "",
-				items: [
-					{ productId: top.id, color: color(top).name, x: 50, y: 32 },
-					{ productId: bottom.id, color: color(bottom).name, x: 48, y: 66 },
-				],
-				photo: color(bottom).photos[0].url,
-				categoryIds: [],
-				modelHeight: 162,
-				modelSize: "S",
-			},
-		],
-	});
-	expect(saved.status()).toBe(200);
-	const { revision } = (await saved.json()).data as { revision: number };
+	const saved = await save(data.revision, [
+		{
+			id: "5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+			enabled: true,
+			name: "Đi làm",
+			// No title: the panel names the set from its pieces, which is long (owner 05/11: two lines at most).
+			title: "",
+			items: [
+				{ productId: top.id, color: color(top).name, x: 50, y: 32 },
+				{ productId: bottom.id, color: color(bottom).name, x: 48, y: 66 },
+			],
+			photo: color(bottom).photos[0].url,
+			categoryIds: [],
+			modelHeight: 162,
+			modelSize: "S",
+		},
+	]);
+	expect(saved.status).toBe(200);
+	const { revision } = saved;
 	try {
 		for (const width of [320, 360, 390, 430, 820, 1024, 1512]) {
 			await page.setViewportSize({ width, height: 900 });
@@ -180,6 +195,6 @@ test("looks buttons and trust line fit from 320px to 1512px", async ({
 		}
 	} finally {
 		// Other specs expect the home without looks: empty the list again.
-		await post("/api/admin/looks/save", { revision, looks: [] });
+		await save(revision, []);
 	}
 });

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
-import { movedToCrm, onCrm } from "./fixture-ids";
+import { crmLooksAdmin } from "./crm-staff";
+import { onCrm } from "./fixture-ids";
 
 type AdminProduct = {
 	id: string;
@@ -10,6 +11,21 @@ type AdminProduct = {
 	colors: { name: string; photos: { url: string; src: string }[] }[];
 };
 async function admin(page: Page) {
+	if (onCrm) {
+		// On the CRM source looks are the CRM's (website admin: 410 moved_to_crm): staff save them in the console, and
+		// the website shows them once its copy is refreshed (crmLooksAdmin waits for that).
+		const crm = await crmLooksAdmin();
+		return {
+			data: crm.data as { revision: number; products: AdminProduct[] },
+			save: async (revision: number, looks: unknown[]) => {
+				const r = await crm.save(revision, looks);
+				return {
+					status: () => r.status,
+					json: async () => ({ data: { revision: r.revision } }),
+				};
+			},
+		};
+	}
 	const post = (url: string, data: unknown) =>
 		page.request.post(url, { data, headers: { Origin: appOrigin() } });
 	expect(
@@ -34,7 +50,6 @@ async function admin(page: Page) {
 test("home looks: from the admin list to the cart, at phone and laptop widths", async ({
 	page,
 }) => {
-	test.skip(onCrm, movedToCrm("Home looks"));
 	const { data, save } = await admin(page);
 	const usable = data.products.filter(
 		(p) => p.inStock && p.colors.some((c) => c.photos.length),

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
-import { movedToCrm, onCrm } from "./fixture-ids";
+import { crmLooksAdmin } from "./crm-staff";
+import { onCrm } from "./fixture-ids";
 
 // Owner 13/11 (chốt, mockup "link bộ phối"): every look saved in the admin has its own page, /bo-phoi/<occasion>-<8
 // hex>, for staff to send to customers. It shows the home's look block alone; an old occasion name redirects; a look
@@ -14,6 +15,26 @@ type AdminProduct = {
 const ID = "5d2c1b0a-9e8f-4a7b-8c6d-5e4f3a2b1c0d";
 const KEY = "5d2c1b0a";
 async function admin(page: Page) {
+	if (onCrm) {
+		// On the CRM source looks are the CRM's (website admin: 410 moved_to_crm): staff save them in the console, and
+		// the website shows them once its copy is refreshed (crmLooksAdmin waits for that).
+		const crm = await crmLooksAdmin();
+		return {
+			data: crm.data as {
+				revision: number;
+				looks: unknown[];
+				products: AdminProduct[];
+			},
+			save: async (revision: number, looks: unknown[]) => {
+				const r = await crm.save(revision, looks);
+				expect(r.status).toBe(200);
+				return r.revision;
+			},
+			/** A save the rules refuse: the CRM answers 422 (the website admin 400). */
+			refused: async (revision: number, looks: unknown[]) =>
+				(await crm.save(revision, looks)).status,
+		};
+	}
 	const post = (url: string, data: unknown) =>
 		page.request.post(url, { data, headers: { Origin: appOrigin() } });
 	expect(
@@ -33,14 +54,20 @@ async function admin(page: Page) {
 			expect(res.status(), await res.text()).toBe(200);
 			return (await res.json()).data.revision as number;
 		},
+		refused: async (revision: number, looks: unknown[]) =>
+			(
+				await page.request.post("/api/admin/looks/save", {
+					data: { revision, looks },
+					headers: { Origin: appOrigin() },
+				})
+			).status(),
 	};
 }
 
 test("a look's own page: shown, renamed, off the home, ended, unknown", async ({
 	page,
 }) => {
-	test.skip(onCrm, movedToCrm("Looks"));
-	const { data, save } = await admin(page);
+	const { data, save, refused } = await admin(page);
 	const usable = data.products.filter(
 		(p) => p.inStock && p.colors.some((c) => c.photos.length),
 	);
@@ -133,16 +160,15 @@ test("a look's own page: shown, renamed, off the home, ended, unknown", async ({
 			endsAt: undefined,
 		}));
 		revision = await save(revision, [{ ...look, enabled: false }, ...extra]);
-		const refused = await page.request.post("/api/admin/looks/save", {
-			data: {
+		// Seven on the home: refused (website admin 400, CRM 422), nothing saved.
+		expect(
+			await refused(
 				revision,
-				looks: [{ ...look, enabled: false }, ...extra].map((l, i) =>
+				[{ ...look, enabled: false }, ...extra].map((l, i) =>
 					i === 7 ? { ...l, enabled: true } : l,
 				),
-			},
-			headers: { Origin: appOrigin() },
-		});
-		expect(refused.status()).toBe(400);
+			),
+		).toBe(onCrm ? 422 : 400);
 		// A link no look matches is not found (streamed pages answer 200 with the not-found screen).
 		for (const missing of [
 			"/bo-phoi/khong-co-12345678",

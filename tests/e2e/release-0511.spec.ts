@@ -1,8 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
 import { openSearch } from "./search";
-import { NO_EXACT_STOCK, categoryId, movedToCrm, onCrm, variantId, variantIds } from "./fixture-ids";
-import { restoreFixtureStockOnCrm } from "./crm-staff";
+import {
+	NO_EXACT_STOCK,
+	categoryId,
+	onCrm,
+	variantId,
+	variantIds,
+} from "./fixture-ids";
+import { crmStaff, restoreFixtureStockOnCrm } from "./crm-staff";
 
 restoreFixtureStockOnCrm();
 
@@ -11,14 +17,16 @@ restoreFixtureStockOnCrm();
 test("feedback: the form needs a topic and real text, sends once, and staff read it in the admin", async ({
 	page,
 }) => {
-	test.skip(onCrm, movedToCrm("Reading feedback as staff"));
 	await page.goto("/");
 	// Reached from the footer's help links. On phones the footer groups are folded, as on the live site: open
 	// "Trợ giúp & hỗ trợ" first.
 	const help = page
 		.getByRole("contentinfo")
 		.locator("details", { hasText: "Trợ giúp & hỗ trợ" });
-	if ((await help.count()) && !(await help.evaluate((d) => (d as HTMLDetailsElement).open)))
+	if (
+		(await help.count()) &&
+		!(await help.evaluate((d) => (d as HTMLDetailsElement).open))
+	)
 		await help.locator("summary").click();
 	await page
 		.getByRole("contentinfo")
@@ -53,7 +61,9 @@ test("feedback: the form needs a topic and real text, sends once, and staff read
 	await body.fill("              ");
 	await page.getByRole("button", { name: "Gửi góp ý" }).click();
 	expect(sent).toBe(0);
-	await body.fill("[Test] Đơn giao chậm hơn dự kiến 2 ngày, mong shop báo trước.");
+	await body.fill(
+		"[Test] Đơn giao chậm hơn dự kiến 2 ngày, mong shop báo trước.",
+	);
 	await page.getByLabel(/SĐT hoặc email/).fill("0900000000");
 	await page.getByRole("button", { name: "Gửi góp ý" }).click();
 	await expect(
@@ -62,6 +72,56 @@ test("feedback: the form needs a topic and real text, sends once, and staff read
 	expect(sent).toBe(1);
 
 	// Staff side: listed as new, then marked answered with a note.
+	if (onCrm) {
+		// On the CRM source the feedback goes to the CRM (src/server/crm/feedback.ts, through the website's own queue)
+		// and staff read and answer it in the console (website admin: 410 moved_to_crm).
+		type Feedback = {
+			id: string;
+			body: string;
+			version: number;
+			topic: string;
+			mood?: number;
+			contact?: string;
+			state: string;
+			note?: string;
+		};
+		let mine: Feedback | undefined;
+		await expect
+			.poll(
+				async () => {
+					const list = await crmStaff<{ items: Feedback[] }>(
+						"GET",
+						"/api/v1/feedback?state=new",
+					);
+					mine = list.items.find((f) =>
+						f.body.startsWith("[Test] Đơn giao chậm"),
+					);
+					return !!mine;
+				},
+				{ timeout: 60_000 },
+			)
+			.toBe(true);
+		expect(mine).toMatchObject({
+			topic: "delivery",
+			mood: 2,
+			contact: "0900000000",
+		});
+		expect(
+			await crmStaff<Feedback>("PATCH", `/api/v1/feedback/${mine!.id}`, {
+				version: mine!.version,
+				state: "answered",
+				note: "Đã gọi lại khách",
+			}),
+		).toMatchObject({ state: "answered", note: "Đã gọi lại khách" });
+		// An unknown id is refused.
+		await expect(
+			crmStaff("PATCH", `/api/v1/feedback/${crypto.randomUUID()}`, {
+				version: 1,
+				state: "seen",
+			}),
+		).rejects.toThrow(/→ 404/);
+		return;
+	}
 	const post = (url: string, data: unknown) =>
 		page.request.post(url, { data, headers: { Origin: appOrigin() } });
 	expect(
@@ -72,12 +132,17 @@ test("feedback: the form needs a topic and real text, sends once, and staff read
 			})
 		).status(),
 	).toBe(200);
-	const list = (await (await page.request.get("/api/admin/feedback?state=new")).json())
-		.data;
+	const list = (
+		await (await page.request.get("/api/admin/feedback?state=new")).json()
+	).data;
 	const mine = list.items.find((f: { body: string }) =>
 		f.body.startsWith("[Test] Đơn giao chậm"),
 	);
-	expect(mine).toMatchObject({ topic: "delivery", mood: 2, contact: "0900000000" });
+	expect(mine).toMatchObject({
+		topic: "delivery",
+		mood: 2,
+		contact: "0900000000",
+	});
 	const updated = await post("/api/admin/feedback/update", {
 		id: mine.id,
 		state: "answered",
@@ -151,7 +216,9 @@ test("header search: one box on laptops — type in the header, see results, Esc
 	expect(Math.round(f!.x)).toBe(Math.round(at!.x));
 	expect(Math.round(f!.y)).toBe(Math.round(at!.y));
 	await field.fill("chân váy");
-	await expect(page.locator(".search-layer")).toContainText("Chân váy chữ A xòe");
+	await expect(page.locator(".search-layer")).toContainText(
+		"Chân váy chữ A xòe",
+	);
 	await page.keyboard.press("Escape");
 	await expect(page.locator(".search-layer")).toHaveCount(0);
 	// Enter opens the result page.
@@ -176,7 +243,9 @@ test("laptop filter column: type picker opens on tap, searches, applies and keep
 		.getByRole("radiogroup", { name: "Loại sản phẩm" })
 		.getByText("Chân váy nữ", { exact: true })
 		.click();
-	await expect(page).toHaveURL(new RegExp(`categoryId=${categoryId("test-skirts")}`));
+	await expect(page).toHaveURL(
+		new RegExp(`categoryId=${categoryId("test-skirts")}`),
+	);
 	await expect(
 		side.getByRole("button", { name: /Chân váy nữ/ }),
 	).toHaveAttribute("aria-expanded", "false");
@@ -185,11 +254,11 @@ test("laptop filter column: type picker opens on tap, searches, applies and keep
 	await page.evaluate(() => scrollTo(0, 1200));
 	await side.getByRole("checkbox", { name: /^S\b/ }).check();
 	await expect(page).toHaveURL(/variantSize=S/);
-	await expect
-		.poll(() => page.evaluate(() => scrollY))
-		.toBeGreaterThan(100);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
 	expect(
-		await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+		await page.evaluate(
+			() => document.documentElement.scrollWidth <= innerWidth,
+		),
 	).toBe(true);
 });
 
@@ -217,17 +286,20 @@ for (const width of [390, 1366])
 		test.skip(onCrm, NO_EXACT_STOCK);
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/");
-		await page.evaluate((v: Record<string, string>) =>
-			localStorage.setItem(
-				"elimaz-cart-v1",
-				JSON.stringify({
-					version: 1,
-					lines: [
-						{ variantId: v["test-skirt-navy-xl"], quantity: 1 },
-						{ variantId: v["test-skirt-black-m"], quantity: 1 },
-					],
-				}),
-			), variantIds("test-skirt-navy-xl", "test-skirt-black-m"));
+		await page.evaluate(
+			(v: Record<string, string>) =>
+				localStorage.setItem(
+					"elimaz-cart-v1",
+					JSON.stringify({
+						version: 1,
+						lines: [
+							{ variantId: v["test-skirt-navy-xl"], quantity: 1 },
+							{ variantId: v["test-skirt-black-m"], quantity: 1 },
+						],
+					}),
+				),
+			variantIds("test-skirt-navy-xl", "test-skirt-black-m"),
+		);
 		await page.goto("/dat-hang");
 		const lines = page.locator(".checkout-summary article.oi");
 		await expect(lines).toHaveCount(2);
@@ -245,10 +317,14 @@ for (const width of [390, 1366])
 		const row = (await low.boundingBox())!;
 		expect(tag.x + tag.width).toBeLessThanOrEqual(row.x + row.width);
 		expect(
-			await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
 		).toBe(true);
 
-		await page.getByLabel("Họ và tên", { exact: true }).fill("[Test] Khách góp ý");
+		await page
+			.getByLabel("Họ và tên", { exact: true })
+			.fill("[Test] Khách góp ý");
 		await page.getByLabel("Số điện thoại", { exact: true }).fill("0900000000");
 		await page
 			.getByLabel("Số nhà, tên đường", { exact: true })
@@ -324,7 +400,8 @@ for (const width of [320, 390, 430, 700, 820])
 						const r = bar.getBoundingClientRect();
 						return {
 							gap: Math.round(r.top - header.bottom),
-							opaque: getComputedStyle(bar).backgroundColor !== "rgba(0, 0, 0, 0)",
+							opaque:
+								getComputedStyle(bar).backgroundColor !== "rgba(0, 0, 0, 0)",
 						};
 					}),
 				)
@@ -338,7 +415,9 @@ test("the search panel with nothing found offers feedback on the product topic",
 }) => {
 	await page.goto("/");
 	await openSearch(page);
-	await page.getByRole("searchbox", { name: "Tìm sản phẩm" }).fill("zzzkhongcomau");
+	await page
+		.getByRole("searchbox", { name: "Tìm sản phẩm" })
+		.fill("zzzkhongcomau");
 	const link = page
 		.locator(".search-layer")
 		.getByRole("link", { name: "Góp ý để ELIMAZ nhập về" });
@@ -353,17 +432,23 @@ test("the search panel with nothing found offers feedback on the product topic",
 // Found by the 05/11 Android run: an empty search pushed phones sideways (the feedback line sat beside the button,
 // the search header grew with a long word). Every phone width stays inside the screen.
 for (const width of [320, 360, 390, 412])
-	test(`empty and long searches stay inside a ${width}px phone`, async ({ page }) => {
+	test(`empty and long searches stay inside a ${width}px phone`, async ({
+		page,
+	}) => {
 		await page.setViewportSize({ width, height: 800 });
 		for (const q of ["zzzkhongcomau", "a".repeat(60)]) {
 			await page.goto("/tim-kiem?q=" + q);
-			await expect(page.getByRole("heading", { name: "Chưa tìm thấy sản phẩm" })).toBeVisible();
+			await expect(
+				page.getByRole("heading", { name: "Chưa tìm thấy sản phẩm" }),
+			).toBeVisible();
 			const link = page.getByRole("link", { name: "Góp ý để ELIMAZ nhập về" });
 			await expect(link).toBeInViewport();
 			const box = (await link.boundingBox())!;
 			expect(box.x + box.width).toBeLessThanOrEqual(width);
 			expect(
-				await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+				await page.evaluate(
+					() => document.documentElement.scrollWidth <= innerWidth,
+				),
 			).toBe(true);
 		}
 	});
