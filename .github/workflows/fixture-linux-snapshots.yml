@@ -1,0 +1,58 @@
+# Linux screenshot baselines (owner 05/12: "Cho chụp thêm"): visual-baseline.spec.ts (chromium, webkit-iphone,
+# webkit-desktop) and result-layout.spec.ts (promo) only had *-darwin.png, so on GitHub's Linux runners they could not
+# compare. This takes them on the same runner type and server mode as the e2e workflows (fixture source, production
+# build) with --update-snapshots and uploads the new *-linux.png files as an artifact. Nothing is committed here: the
+# owner looks at them first. Runs when this file changes on crm/*.
+name: fixture-linux-snapshots
+
+on:
+  push:
+    branches: ["crm/**"]
+    paths: [".github/workflows/fixture-linux-snapshots.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fixture-linux-snapshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  snapshots:
+    name: snapshots (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [chromium, promo, webkit]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.suite == 'webkit' && 'webkit' || 'chromium' }}
+      - name: Build the website (next build)
+        env:
+          APP_ORIGIN: http://127.0.0.1:4176
+        run: npx next build
+      - name: Take the Linux baselines (${{ matrix.suite }})
+        env:
+          PLAYWRIGHT_PRODUCTION: "1"
+        run: |
+          case "${{ matrix.suite }}" in
+            webkit) npx playwright test -c playwright.webkit.config.ts tests/e2e/visual-baseline.spec.ts --update-snapshots ;;
+            promo) npx playwright test -c playwright.promo.config.ts tests/e2e-promo/result-layout.spec.ts --update-snapshots ;;
+            *) npx playwright test -c playwright.config.ts tests/e2e/visual-baseline.spec.ts --update-snapshots ;;
+          esac
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-snapshots-${{ matrix.suite }}
+          path: |
+            tests/e2e/visual-baseline.spec.ts-snapshots/*-linux.png
+            tests/e2e-promo/result-layout.spec.ts-snapshots/*-linux.png
+          retention-days: 7
+          if-no-files-found: warn
