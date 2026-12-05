@@ -1,8 +1,11 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
-import { movedToCrm, onCrm } from "../e2e/fixture-ids";
-
-// Web campaigns are made in the CRM console on the CRM source (Task 463).
-test.skip(onCrm, movedToCrm("Web campaigns"));
+import { fixtureUuid } from "../../scripts/fixture-uuid";
+import {
+	crmBannersAdmin,
+	crmStaff,
+	waitForCrmContentCopy,
+} from "../e2e/crm-staff";
+import { onCrm } from "../e2e/fixture-ids";
 
 // Owner 05/11: every discount campaign has its own link for staff to send to customers. It lists the campaign's
 // models with the usual filters; before the start it says when (today's prices); after the end, or when staff pause
@@ -35,6 +38,55 @@ async function post<T>(
 	expect(res.status(), `${path}: ${await res.text()}`).toBe(200);
 	return (await res.json()).data as T;
 }
+// On the CRM source web campaigns are the CRM's (Task 463; website admin: 410 moved_to_crm): staff make them in the
+// console. Same steps as the admin: a draft, a preview of its prices, then switched on (and paused).
+const crmTargets = (ids: string[]) =>
+	ids.map((key) => fixtureUuid("product", key));
+async function crmCampaign(
+	input: {
+		name: string;
+		startsAt: string;
+		endsAt: string;
+		targetIds?: string[];
+	},
+	state?: "enabled" | "paused",
+) {
+	let c = await crmStaff<Saved>("POST", "/api/v1/web-campaigns", {
+		scope: "products",
+		percent: 15,
+		allowCoupon: false,
+		...input,
+		targetIds: crmTargets(input.targetIds ?? ["test-pants", "test-skirt-long"]),
+	});
+	made.push(c);
+	if (state) {
+		const preview = await crmStaff<{
+			revision: number;
+			modelCount: number;
+			variantCount: number;
+		}>("POST", `/api/v1/web-campaigns/${c.id}/preview`, {
+			revision: c.revision,
+		});
+		c = await crmStaff<Saved>("POST", `/api/v1/web-campaigns/${c.id}/state`, {
+			revision: c.revision,
+			state: "enabled",
+			reason: "e2e campaign link",
+			preview: {
+				revision: preview.revision,
+				modelCount: preview.modelCount,
+				variantCount: preview.variantCount,
+			},
+		});
+		if (state === "paused")
+			c = await crmStaff<Saved>("POST", `/api/v1/web-campaigns/${c.id}/state`, {
+				revision: c.revision,
+				state: "paused",
+				reason: "e2e campaign link",
+			});
+		made[made.length - 1] = c;
+	}
+	return c;
+}
 async function campaign(
 	request: APIRequestContext,
 	input: {
@@ -45,6 +97,7 @@ async function campaign(
 	},
 	state?: "enabled" | "paused",
 ) {
+	if (onCrm) return crmCampaign(input, state);
 	const body = {
 		scope: "products",
 		targetIds: ["test-pants", "test-skirt-long"],
@@ -85,7 +138,7 @@ async function campaign(
 let running: Saved, upcoming: Saved, ended: Saved, paused: Saved, draft: Saved;
 test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ request }) => {
-	await admin(request);
+	if (!onCrm) await admin(request);
 	running = await campaign(
 		request,
 		{
@@ -124,8 +177,30 @@ test.beforeAll(async ({ request }) => {
 		startsAt: iso(-hour),
 		endsAt: iso(24 * hour),
 	});
+	// The website reads the CRM's campaigns at most once a minute (crm/campaigns.ts).
+	if (onCrm) await waitForCrmContentCopy();
 });
 test.afterAll(async ({ request }) => {
+	if (onCrm) {
+		for (const m of made) {
+			let c = await crmStaff<Saved & { state: string }>(
+				"GET",
+				`/api/v1/web-campaigns/${m.id}`,
+			).catch(() => null);
+			if (!c) continue;
+			if (c.state === "enabled")
+				c = await crmStaff<Saved & { state: string }>(
+					"POST",
+					`/api/v1/web-campaigns/${c.id}/state`,
+					{ revision: c.revision, state: "paused", reason: "e2e cleanup" },
+				);
+			await crmStaff("POST", `/api/v1/web-campaigns/${c.id}/delete`, {
+				revision: c.revision,
+				reason: "e2e cleanup",
+			});
+		}
+		return;
+	}
 	await admin(request);
 	for (const m of made) {
 		const res = await request.get("/api/admin/campaigns/detail?id=" + m.id);
@@ -317,23 +392,37 @@ test("home campaign banner button opens the campaign page", async ({
 	page,
 	request,
 }) => {
-	await admin(request);
-	const before = (await (await request.get("/api/admin/banners")).json())
-		.data as { revision: number; banners: unknown[] };
-	const saved = await post<{ revision: number }>(request, "banners/save", {
-		revision: before.revision,
-		banners: [
-			{
-				id: "7b2e3d4c-5f60-4b7c-9d8e-0f1a2b3c4d5e",
-				enabled: true,
-				kind: "campaign",
-				campaignId: running.id,
-				kicker: "",
-				title: "",
-				cta: "",
-			},
-		],
-	});
+	// On the CRM source banners are the CRM's too: saved in the console, shown once the website's copy is refreshed.
+	const crm = onCrm ? await crmBannersAdmin() : null;
+	if (!crm) await admin(request);
+	const before = crm
+		? crm.data
+		: ((await (await request.get("/api/admin/banners")).json()).data as {
+				revision: number;
+				banners: unknown[];
+			});
+	const saveBanners = async (revision: number, banners: unknown[]) => {
+		if (crm) {
+			const r = await crm.save(revision, banners);
+			expect(r.status).toBe(200);
+			return { revision: r.revision };
+		}
+		return post<{ revision: number }>(request, "banners/save", {
+			revision,
+			banners,
+		});
+	};
+	const saved = await saveBanners(before.revision, [
+		{
+			id: "7b2e3d4c-5f60-4b7c-9d8e-0f1a2b3c4d5e",
+			enabled: true,
+			kind: "campaign",
+			campaignId: running.id,
+			kicker: "",
+			title: "",
+			cta: "",
+		},
+	]);
 	try {
 		for (const width of [390, 1512]) {
 			await page.setViewportSize({ width, height: width < 760 ? 844 : 767 });
@@ -350,9 +439,6 @@ test("home campaign banner button opens the campaign page", async ({
 			await expect(page.locator(".product-grid .money.sale")).toHaveCount(2);
 		}
 	} finally {
-		await post(request, "banners/save", {
-			revision: saved.revision,
-			banners: before.banners,
-		});
+		await saveBanners(saved.revision, before.banners);
 	}
 });

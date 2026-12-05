@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "@playwright/test";
+import { fixtureUuid } from "../../scripts/fixture-uuid";
 import { onCrm } from "./fixture-ids";
 
 let token: string | undefined;
@@ -232,6 +233,138 @@ export async function crmLooksAdmin() {
 				if (!status) throw e;
 				return { status, revision };
 			}
+		},
+	};
+}
+
+/** Uploads an image to the CRM as staff (as the console does: upload URL, PUT, complete) and waits for the imager;
+ * returns the file id and its final status (ready, or rejected for a file that is not a picture). */
+export async function crmUploadImage(
+	bytes: Buffer,
+	purpose: "web_banner" | "product_image",
+	contentType = "image/png",
+): Promise<{ fileId: string; status: string }> {
+	const up = await crmStaff<{
+		fileId: string;
+		putUrl: string;
+		headers?: Record<string, string>;
+	}>("POST", "/api/v1/files/uploads", {
+		purpose,
+		fileName: `e2e.${contentType.split("/")[1]}`,
+		contentType,
+		sizeBytes: bytes.length,
+	});
+	const put = await fetch(up.putUrl, {
+		method: "PUT",
+		headers: up.headers ?? {},
+		body: new Uint8Array(bytes),
+	});
+	if (!put.ok) throw new Error(`upload PUT → ${put.status}`);
+	await crmStaff("POST", `/api/v1/files/${up.fileId}/complete`);
+	for (const deadline = Date.now() + 120_000; Date.now() < deadline; ) {
+		const f = await crmStaff<{ status: string }>(
+			"GET",
+			`/api/v1/files/${up.fileId}`,
+		);
+		if (["ready", "rejected", "lost"].includes(f.status))
+			return { fileId: up.fileId, status: f.status };
+		await new Promise((r) => setTimeout(r, 1000));
+	}
+	throw new Error(`file ${up.fileId} not processed after 120 s`);
+}
+
+/** The website admin's home banner as the e2e write it (src/server/banners). */
+type AdminBanner = {
+	id: string;
+	enabled: boolean;
+	kind: string;
+	kicker?: string;
+	title?: string;
+	cta?: string;
+	theme?: string;
+	alt?: string;
+	image?: { desktop: string; mobile?: string };
+	link?: { kind: string; id?: string };
+};
+const UUID_RE =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The same banner as the CRM keeps it (contract HomeBanner); fixture category keys become their CRM ids. */
+const crmBanner = (b: AdminBanner | Record<string, unknown>) => {
+	// Already in the CRM's shape (read back from the CRM): as it is.
+	if (
+		"imageDesktop" in b ||
+		"linkKind" in b ||
+		!("kicker" in b || "image" in b || "link" in b)
+	)
+		return b;
+	const a = b as AdminBanner;
+	const linkId =
+		a.link?.id && a.link.kind === "category" && !UUID_RE.test(a.link.id)
+			? fixtureUuid("category", a.link.id)
+			: a.link?.id;
+	const extra = b as { campaignId?: string; categoryId?: string };
+	return {
+		id: a.id,
+		enabled: a.enabled,
+		kind: a.kind,
+		...(extra.campaignId ? { campaignId: extra.campaignId } : {}),
+		...(extra.categoryId
+			? {
+					categoryId: UUID_RE.test(extra.categoryId)
+						? extra.categoryId
+						: fixtureUuid("category", extra.categoryId),
+				}
+			: {}),
+		...(a.kicker ? { kicker: a.kicker } : {}),
+		...(a.title ? { title: a.title } : {}),
+		...(a.cta ? { cta: a.cta } : {}),
+		...(a.theme ? { theme: a.theme } : {}),
+		...(a.alt ? { alt: a.alt } : {}),
+		...(a.image ? { imageDesktop: a.image.desktop } : {}),
+		...(a.image?.mobile ? { imageMobile: a.image.mobile } : {}),
+		...(a.link ? { linkKind: a.link.kind } : {}),
+		...(linkId ? { linkId } : {}),
+	};
+};
+
+/**
+ * The home banner list in the CRM console, for the specs that set banners up as staff (website admin: 410
+ * moved_to_crm on the CRM source). `save` replaces the list when the revision still matches and, once saved, waits
+ * for the website's copy (waitForCrmContentCopy). `imagePath` is the path part a picture's public URL keeps
+ * (/img/<hash>/), to find which file the browser loaded.
+ */
+export async function crmBannersAdmin() {
+	const read = () =>
+		crmStaff<{
+			revision: number;
+			banners: unknown[];
+			images: { fileId: string; desktop?: string; desktopSmall?: string }[];
+		}>("GET", "/api/v1/content/banners");
+	const list = await read();
+	return {
+		data: { revision: list.revision, banners: list.banners },
+		async save(revision: number, banners: unknown[]) {
+			try {
+				const saved = await crmStaff<{ revision: number }>(
+					"PUT",
+					"/api/v1/content/banners",
+					{
+						revision,
+						banners: banners.map((b) => crmBanner(b as AdminBanner)),
+					},
+				);
+				await waitForCrmContentCopy();
+				return { status: 200, revision: saved.revision };
+			} catch (e) {
+				const status = Number(/→ (\d{3})/.exec(String(e))?.[1] ?? 0);
+				if (!status) throw e;
+				return { status, revision };
+			}
+		},
+		async imagePath(fileId: string) {
+			const img = (await read()).images.find((i) => i.fileId === fileId);
+			const url = img?.desktopSmall ?? img?.desktop ?? "";
+			return /\/img\/[^/]+\//.exec(url)?.[0] ?? `missing:${fileId}`;
 		},
 	};
 }

@@ -1,29 +1,40 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
-import { categoryId, movedToCrm, onCrm } from "./fixture-ids";
+import { crmBannersAdmin, crmUploadImage } from "./crm-staff";
+import { categoryId, onCrm } from "./fixture-ids";
 
 // Owner 28/10: banners chosen in the admin replace the built-in category banners; an empty list brings them back.
 test("home banner follows the admin list, and falls back to the built-in banners", async ({
 	page,
 }) => {
-	test.skip(onCrm, movedToCrm("Home banners"));
 	const post = (url: string, data: unknown) =>
 		page.request.post(url, {
 			data,
 			headers: { Origin: appOrigin() },
 		});
-	expect(
-		(
-			await post("/api/admin/login", {
-				email: "e2e-admin@elimaz.test",
-				password: "e2e-admin-password-1",
-			})
-		).status(),
-	).toBe(200);
-	const current = (await (await page.request.get("/api/admin/banners")).json())
-		.data;
-	const save = (revision: number, banners: unknown[]) =>
-		post("/api/admin/banners/save", { revision, banners });
+	// On the CRM source banners are the CRM's (website admin: 410 moved_to_crm): staff save them in the console, and
+	// the website shows them once its copy is refreshed (crmBannersAdmin waits for that).
+	const crm = onCrm ? await crmBannersAdmin() : null;
+	if (!crm)
+		expect(
+			(
+				await post("/api/admin/login", {
+					email: "e2e-admin@elimaz.test",
+					password: "e2e-admin-password-1",
+				})
+			).status(),
+		).toBe(200);
+	const current = crm
+		? crm.data
+		: (await (await page.request.get("/api/admin/banners")).json()).data;
+	const save = async (revision: number, banners: unknown[]) => {
+		if (crm) return crm.save(revision, banners);
+		const r = await post("/api/admin/banners/save", { revision, banners });
+		return {
+			status: r.status(),
+			revision: r.ok() ? (await r.json()).data.revision : revision,
+		};
+	};
 	const saved = await save(current.revision, [
 		{
 			id: "6a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
@@ -34,10 +45,10 @@ test("home banner follows the admin list, and falls back to the built-in banners
 			cta: "Xem bộ mới",
 		},
 	]);
-	expect(saved.status()).toBe(200);
-	const revision = (await saved.json()).data.revision;
+	expect(saved.status).toBe(200);
+	const revision = saved.revision;
 	// A stale revision is refused, not silently overwritten.
-	expect((await save(current.revision, [])).status()).toBe(409);
+	expect((await save(current.revision, [])).status).toBe(409);
 	for (const width of [390, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/");
@@ -57,7 +68,7 @@ test("home banner follows the admin list, and falls back to the built-in banners
 				/₫/,
 			);
 	}
-	expect((await save(revision, [])).status()).toBe(200);
+	expect((await save(revision, [])).status).toBe(200);
 	await page.goto("/");
 	await expect(
 		page
@@ -101,7 +112,6 @@ test("home banner moves on by itself, and holds for keyboard users", async ({
 test("an uploaded designer banner shows whole on phones and laptops and links to its target", async ({
 	page,
 }) => {
-	test.skip(onCrm, movedToCrm("Home banners"));
 	const sharp = (await import("sharp")).default;
 	const post = (url: string, data: unknown) =>
 		page.request.post(url, { data, headers: { Origin: appOrigin() } });
@@ -113,59 +123,89 @@ test("an uploaded designer banner shows whole on phones and laptops and links to
 			})
 		).status(),
 	).toBe(200);
+	// On the CRM source banners and their pictures are the CRM's (website admin: 410 moved_to_crm): staff upload the
+	// pictures and save the list in the console; the browser loads the pictures from the CRM's file host.
+	const crm = onCrm ? await crmBannersAdmin() : null;
+	const png = async (width: number, height: number) =>
+		sharp({ create: { width, height, channels: 3, background: "#111111" } })
+			.png()
+			.toBuffer();
 	const upload = async (width: number, height: number) => {
+		if (crm) {
+			const f = await crmUploadImage(await png(width, height), "web_banner");
+			expect(f.status).toBe("ready");
+			return { id: f.fileId, width };
+		}
 		const r = await page.request.post("/api/admin/banners/upload", {
-			data: await sharp({
-				create: { width, height, channels: 3, background: "#111111" },
-			})
-				.png()
-				.toBuffer(),
+			data: await png(width, height),
 			headers: { Origin: appOrigin(), "content-type": "image/png" },
 		});
 		expect(r.status()).toBe(200);
 		return (await r.json()).data as { id: string; width: number };
 	};
-	// Not a picture: refused.
-	expect(
-		(
-			await page.request.post("/api/admin/banners/upload", {
-				data: Buffer.from("<svg/>"),
-				headers: { Origin: appOrigin(), "content-type": "image/png" },
-			})
-		).status(),
-	).toBe(400);
+	// Not a picture: refused (website admin 400; the CRM's imager rejects the file).
+	if (crm)
+		expect(
+			(await crmUploadImage(Buffer.from("<svg/>"), "web_banner")).status,
+		).toBe("rejected");
+	else
+		expect(
+			(
+				await page.request.post("/api/admin/banners/upload", {
+					data: Buffer.from("<svg/>"),
+					headers: { Origin: appOrigin(), "content-type": "image/png" },
+				})
+			).status(),
+		).toBe(400);
 	const laptop = await upload(2368, 600),
 		phone = await upload(1080, 640);
-	const file = await page.request.get(`/anh-banner/${laptop.id}.webp`);
-	expect(file.headers()["content-type"]).toBe("image/webp");
-	expect(file.headers()["cache-control"]).toContain("immutable");
-	const current = (await (await page.request.get("/api/admin/banners")).json())
-		.data;
-	const saved = await post("/api/admin/banners/save", {
-		revision: current.revision,
-		banners: [
-			{
-				id: "7b2e3d4c-5f60-4b7c-9d8e-0f1a2b3c4d5e",
-				enabled: true,
-				kind: "image",
-				kicker: "",
-				title: "",
-				cta: "",
-				alt: "Flash sale 11.11, giảm đến 50%",
-				image: { desktop: laptop.id, mobile: phone.id },
-				link: { kind: "category", id: "test-skirts" },
-			},
-			{
-				id: "6a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
-				enabled: true,
-				kind: "new",
-				kicker: "Bộ mới",
-				title: "Công sở, thanh lịch mỗi ngày",
-				cta: "Xem bộ mới",
-			},
-		],
-	});
-	expect(saved.status()).toBe(200);
+	if (!crm) {
+		// The website's own banner files (fixture source; on the CRM the CRM's file host serves them).
+		const file = await page.request.get(`/anh-banner/${laptop.id}.webp`);
+		expect(file.headers()["content-type"]).toBe("image/webp");
+		expect(file.headers()["cache-control"]).toContain("immutable");
+	}
+	const current = crm
+		? crm.data
+		: (await (await page.request.get("/api/admin/banners")).json()).data;
+	const banners = [
+		{
+			id: "7b2e3d4c-5f60-4b7c-9d8e-0f1a2b3c4d5e",
+			enabled: true,
+			kind: "image",
+			kicker: "",
+			title: "",
+			cta: "",
+			alt: "Flash sale 11.11, giảm đến 50%",
+			image: { desktop: laptop.id, mobile: phone.id },
+			link: { kind: "category", id: "test-skirts" },
+		},
+		{
+			id: "6a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+			enabled: true,
+			kind: "new",
+			kicker: "Bộ mới",
+			title: "Công sở, thanh lịch mỗi ngày",
+			cta: "Xem bộ mới",
+		},
+	];
+	const saved = crm
+		? await crm.save(current.revision, banners)
+		: await (async () => {
+				const r = await post("/api/admin/banners/save", {
+					revision: current.revision,
+					banners,
+				});
+				return { status: r.status() };
+			})();
+	// Where each picture is served from: the file id on the website's own route, the CRM's public path on the CRM.
+	const src = crm
+		? {
+				laptop: await crm.imagePath(laptop.id),
+				phone: await crm.imagePath(phone.id),
+			}
+		: { laptop: laptop.id, phone: phone.id };
+	expect(saved.status).toBe(200);
 	for (const [width, height, frame] of [
 		[390, 844, 236],
 		[1512, 767, 300],
@@ -185,7 +225,7 @@ test("an uploaded designer banner shows whole on phones and laptops and links to
 		// Phones load the phone picture, laptops the laptop one.
 		expect(
 			await picture.evaluate((el) => (el as HTMLImageElement).currentSrc),
-		).toContain(width < 1000 ? phone.id : laptop.id);
+		).toContain(width < 1000 ? src.phone : src.laptop);
 		await expect(hero.locator(".home-hero-picture")).toHaveAttribute(
 			"href",
 			`/san-pham?categoryId=${categoryId("test-skirts")}`,
@@ -202,6 +242,11 @@ test("an uploaded designer banner shows whole on phones and laptops and links to
 		await page.screenshot({
 			path: `docs/release/screenshots/image-banner-${width}.png`,
 		});
+	}
+	if (crm) {
+		const latest = await crmBannersAdmin();
+		expect((await latest.save(latest.data.revision, [])).status).toBe(200);
+		return;
 	}
 	const latest = (await (await page.request.get("/api/admin/banners")).json())
 		.data;

@@ -65,7 +65,10 @@ export default defineConfig({
 	...suite,
 	// Compile the main routes of the fresh `next dev` once before the first test (tests/e2e/crm-warmup.ts).
 	globalSetup: "./tests/e2e/crm-warmup.ts",
-	use: { ...suite.use, baseURL: origin },
+	// ignoreHTTPSErrors: the CRM's photos and banner pictures come from the HTTPS file host the CI runner makes with
+	// its own certificate (crm-integration-e2e.yml, scripts/crm-e2e-files-proxy.mjs); banner pictures load straight in
+	// the browser. The website itself is served over http on 127.0.0.1, so nothing else is affected.
+	use: { ...suite.use, baseURL: origin, ignoreHTTPSErrors: true },
 	webServer: {
 		...server,
 		command: `npx next ${nextCommand} --hostname 127.0.0.1 --port ${port}`,
