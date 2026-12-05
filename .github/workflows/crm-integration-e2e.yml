@@ -283,11 +283,22 @@ jobs:
             })();
           '
 
+      # A production build, served by `next start` (PLAYWRIGHT_PRODUCTION=1), as shoppers get it: `next dev` compiles
+      # each page on its first visit (seconds on this runner) and never prefetches links (touch-prefetch.spec.ts).
+      - name: Build the website (next build)
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: web
+        env:
+          APP_ORIGIN: http://127.0.0.1:4185
+          COMMERCE_SOURCE: crm
+        run: npx next build
+
       # tests/e2e/crm-warmup.ts opens the main pages once before the first test (playwright.crm.config.ts globalSetup).
       - name: Run suite ${{ matrix.suite }} (playwright.crm.config.ts)
         if: env.SUITE_ENABLED == 'true'
         working-directory: web
         env:
+          PLAYWRIGHT_PRODUCTION: "1"
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
         run: npx playwright test -c playwright.crm.config.ts --reporter=list,json
 

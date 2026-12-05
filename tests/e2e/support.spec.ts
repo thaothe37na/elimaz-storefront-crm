@@ -116,13 +116,6 @@ test("a refused human check says so instead of 'order not found'", async ({
 test("customer sends cancel request with a private image; receipt is not cancellation", async ({
 	page,
 }) => {
-	// On the CRM an order not yet handed to a carrier is cancelled at once (src/server/crm/orders.ts cancel; vitest
-	// orders.test «cancel: at once, or a request for staff…»), so the case page reads "đã hoàn tất"; this test follows
-	// the fixture's staff-request path ("receipt is not cancellation").
-	test.skip(
-		onCrm,
-		"the CRM cancels a not-yet-shipped order at once instead of opening a staff request",
-	);
 	const ref = await order(page);
 	await page.goto("/don-hang/" + ref);
 	await page
@@ -150,6 +143,21 @@ test("customer sends cancel request with a private image; receipt is not cancell
 	await expect(page.getByRole("img", { name: "Ảnh đính kèm 1" })).toBeVisible();
 	await page.getByRole("button", { name: "Gửi yêu cầu", exact: true }).click();
 	await expect(page).toHaveURL(/yeu-cau/);
+	if (onCrm) {
+		// The CRM (contract webCancelOrder, QĐ18): an order not yet handed to a carrier is cancelled at once, so the case
+		// is done and the order is cancelled; a staff request is opened only once a shipment exists.
+		await expect(
+			page.getByText("ELIMAZ đã hoàn tất xử lý hồ sơ này."),
+		).toBeVisible();
+		await expect
+			.poll(
+				async () =>
+					(await (await page.request.get("/commerce/v1/orders/" + ref)).json())
+						.data.status,
+			)
+			.toBe("Cancelled");
+		return;
+	}
 	await expect(
 		page.getByRole("heading", { name: "Đã tiếp nhận yêu cầu" }),
 	).toBeVisible();

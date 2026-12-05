@@ -39,8 +39,10 @@ const config: NextConfig = {
 		imageSizes,
 		minimumCacheTTL: 2592000,
 		// E2E only (crm-integration-e2e: the CRM's file host is on the runner itself): next/image refuses upstreams on a
-		// local address unless told. Never in a production build (NODE_ENV=production), whatever the environment says.
-		...(process.env.E2E_IMAGES_ALLOW_LOCAL_IP === "1" && process.env.NODE_ENV !== "production"
+		// local address unless told. Only for a site that itself runs on this machine (APP_ORIGIN on 127.0.0.1 or
+		// localhost), so the live site (APP_ORIGIN https://elimaz.com.vn) never gets it, whatever its environment says.
+		...(process.env.E2E_IMAGES_ALLOW_LOCAL_IP === "1" &&
+		/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(process.env.APP_ORIGIN ?? "")
 			? { dangerouslyAllowLocalIP: true }
 			: {}),
 		remotePatterns: [
