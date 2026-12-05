@@ -1,0 +1,33 @@
+# Task 218 diagnostic: does a client page change on Linux WebKit stall because of the View Transitions API? Runs
+# tests/e2e-diag/page-change.spec.ts (fixture source, production build) on webkit-iphone and webkit-desktop, with view
+# transitions on and off, and prints the counts (lines starting with DIAG). Runs when this file changes on crm/*.
+name: webkit-page-change-diag
+
+on:
+  push:
+    branches: ["crm/**"]
+    paths: [".github/workflows/webkit-page-change-diag.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - name: Build the website (next build)
+        env:
+          APP_ORIGIN: http://127.0.0.1:4176
+        run: npx next build
+      - name: Page changes with view transitions on and off
+        env:
+          PLAYWRIGHT_PRODUCTION: "1"
+        run: npx playwright test -c playwright.diag.config.ts --reporter=list 2>&1 | grep -E "DIAG|passed|failed|Error" || true
