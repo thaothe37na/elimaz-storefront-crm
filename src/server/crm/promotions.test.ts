@@ -159,8 +159,35 @@ describe("coupons through the CRM (crm mode)", () => {
 			).toBe("OTHER_PHONE");
 		});
 
-		it("before the phone is known: a gift this website sent shows its amount; any other bound code says whose", async () => {
-			expect((await preview("SNAB12CD")).couponError).toBe("OTHER_PHONE");
+		it("before the phone is known: never another phone's code; the shop's gift amount while the gift is on", async () => {
+			// Gift off in the CRM and nothing this website sent: not checked yet (the gift link stays), not "whose".
+			expect((await preview("SNAB12CD")).couponError).toBe("UNAVAILABLE");
+			// Gift on (a code staff messaged themselves): the shop's gift amount, like the fixture's voucher box.
+			crm.state.birthdaySettings = {
+				...crm.state.birthdaySettings,
+				enabled: true,
+				amount: 50_000,
+				minOrder: 0,
+			};
+			resetCrmRuntimes();
+			expect(
+				await api().previewPromotion({
+					couponCode: "SNAB12CD",
+					lines: [{ variantId: W1, quantity: 2 }],
+				}),
+			).toEqual({
+				coupon: { code: "SNAB12CD", amount: 50_000 },
+				merchandiseTotal: 900_000,
+			});
+		});
+
+		it("a phone typed that is not the one the code was given to: says whose (only then)", async () => {
+			expect(
+				(await preview("SNAB12CD", { mobile: "0987654321" })).couponError,
+			).toBe("OTHER_PHONE");
+		});
+
+		it("before the phone is known: a gift this website sent shows its amount", async () => {
 			birthdays(dir).setKv(
 				`${GIFT_PREFIX}SNAB12CD`,
 				JSON.stringify({

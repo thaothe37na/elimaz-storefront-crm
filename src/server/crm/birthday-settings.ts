@@ -75,3 +75,19 @@ export function createCrmBirthdaySettings(o: {
 		},
 	};
 }
+
+const readers = new WeakMap<object, CrmBirthdaySettings>();
+/**
+ * The shop's birthday gift as the CRM gives it now (amount, minimum order), or undefined while the gift is off or the
+ * CRM never answered. For the voucher box before the phone is known, when the code is a birthday gift this website
+ * did not send itself (staff messaged it): one settings copy per CRM client, with the cache rules above.
+ */
+export async function crmBirthdayGiftNow(client: Pick<CrmClient, "get">) {
+	let reader = readers.get(client);
+	if (!reader) {
+		reader = createCrmBirthdaySettings({ client });
+		readers.set(client, reader);
+	}
+	const s = await reader.get();
+	return s?.enabled ? { amount: s.amount, minOrder: s.minOrder } : undefined;
+}

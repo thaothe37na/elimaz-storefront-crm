@@ -31,6 +31,7 @@ import { bannerImageExists } from "../banners/images";
 import { resolveBanners } from "../banners/rules";
 import { bannerSnapshot } from "../banners/store";
 import { crmGiftHint, giftOwner, markGiftUsed } from "../birthday/service";
+import { crmBirthdayGiftNow } from "../crm/birthday-settings";
 import {
 	campaignCovers,
 	campaignPrograms,
@@ -1522,7 +1523,12 @@ export function createCommerce(config: Config) {
 			};
 		const reason = a.quote.coupon?.reason;
 		if (reason === "bound_other" && !input.mobile) {
-			const gift = crmGiftHint(code, config.dataDir, Date.now());
+			// No phone yet: a code tied to a phone is not "another phone's" until one is typed (the quote with the phone
+			// decides). Shown from the gift this website sent, else from the shop's birthday gift as the CRM gives it now
+			// (a code staff messaged themselves); with neither, "not checked yet" keeps the gift link.
+			const gift =
+				crmGiftHint(code, config.dataDir, Date.now()) ??
+				(await crmBirthdayGiftNow(c.client));
 			const before = m.merchandiseTotal;
 			if (gift)
 				return before >= gift.minOrder
@@ -1531,6 +1537,7 @@ export function createCommerce(config: Config) {
 							merchandiseTotal: before,
 						}
 					: { couponError: "MIN_ORDER", merchandiseTotal: before };
+			return { couponError: "UNAVAILABLE", merchandiseTotal: before };
 		}
 		return {
 			couponError: couponErrorOf(reason),
