@@ -295,7 +295,8 @@ jobs:
           COMMERCE_SOURCE: crm
         run: npx next build
 
-      # tests/e2e/crm-warmup.ts opens the main pages once before the first test (playwright.crm.config.ts globalSetup).
+      # tests/e2e/crm-warmup.ts opens the main pages once before the first test (playwright.crm.config.ts globalSetup);
+      # CRM-owned data (looks, banners, campaigns, birthdays, requests, feedback) is set up by the specs as staff.
       - name: Run suite ${{ matrix.suite }} (playwright.crm.config.ts)
         if: env.SUITE_ENABLED == 'true'
         working-directory: web

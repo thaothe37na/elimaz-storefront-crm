@@ -260,6 +260,19 @@ bằng lời gọi helper, không đổi ý test.
 
 WB14 `crm-outage` qua ở chromium; ở webkit đỏ (trang sản phẩm không hiện trong 5 s lúc CRM ngừng).
 
+### Vòng 05/12 (theo điều phối): bản build production, dữ liệu CRM dựng qua API console, mốc fixture
+
+- Cả hai workflow (crm-integration-e2e, fixture-e2e-baseline mới) chạy `next build` + `next start`
+  (`PLAYWRIGHT_PRODUCTION=1`): `next dev` không bao giờ prefetch link (touch-prefetch đỏ cả ở fixture vì vậy) và dịch
+  lạnh từng trang. Ảnh của CRM vẫn tải được nhờ `images.dangerouslyAllowLocalIP` chỉ khi `APP_ORIGIN` là 127.0.0.1/localhost.
+- Bỏ hết skip `movedToCrm`: admin (tạm dừng nhận đơn qua `PUT /web-intake`), support-reply (`order-requests/{id}/status`),
+  release-0511 feedback (`GET/PATCH /feedback`), home-looks, look-page, top-bar-run (`PUT /content/looks`), home-banners
+  (`PUT /content/banners`, ảnh `web_banner`), campaign-link (`/web-campaigns`), birthday «saved…» (cài đặt, lượt phát,
+  danh sách qua console; đơn giao xong qua hãng giả: xác nhận, gửi hãng, `fakecarrier /admin/parcels/{tracking}/advance`,
+  `shipments/{id}/sync`). support «cancel request…» theo hợp đồng webCancelOrder (QĐ18): ở CRM đơn chưa gửi hãng bị hủy ngay.
+- Còn skip: flash (đợt 2); "Chỉ còn N" (`NO_EXACT_STOCK`, chờ chủ shop); price-review «updated quote price…» và
+  carrier-settings (`ONE_CARRIER`, chờ CRM Task 669 bật hãng B).
+
 ## E2E viết sẵn, chưa chạy
 
 - `tests/e2e/crm-outage.spec.ts` › «CRM stops mid-purchase: products still show, the order is taken, then sent once when
