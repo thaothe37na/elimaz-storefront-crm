@@ -80,7 +80,3 @@ export const variantIds = (...keys: string[]): Record<string, string> =>
  * 22/10), so its page does not exist there and its category is "Sắp ra mắt". */
 export const NO_VARIANT_MODEL =
 	"the nightwear model has no variant and no photo: the CRM source never shows such a model (crm/mapping.ts)";
-
-/** The CRM seed turns on one test carrier ("Hãng giao hàng A", `--web-carrier`); the fixture has two (A and B). */
-export const ONE_CARRIER =
-	"the CRM seed turns on one test carrier (Hãng giao hàng A) until CRM Task 669; this test needs a second carrier B";
