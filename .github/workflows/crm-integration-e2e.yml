@@ -64,6 +64,8 @@ jobs:
       CRM_DEVACCESS_TOKEN_URL: http://127.0.0.1:4195/token
       E2E_CRM_STAFF_EMAIL: e2e-owner@elimaz.test
       CRM_CONSOLE_ORIGIN: http://localhost:4192
+      # The CRM's test carrier (tools/fakecarrier): its admin page moves a parcel on (tests/e2e/crm-staff.ts crmDeliverOrders).
+      CRM_FAKECARRIER_URL: http://127.0.0.1:4194
     steps:
       - name: Suite not selected
         if: env.SUITE_ENABLED != 'true'
