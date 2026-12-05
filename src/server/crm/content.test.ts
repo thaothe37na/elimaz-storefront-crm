@@ -482,6 +482,43 @@ describe("home banners and looks from the CRM (crm mode)", () => {
 		expect(requests("webLook")).toHaveLength(2);
 	});
 
+	it("a saved look the CRM hides (Task 678: webLook 200 with hidden) opens by its link and says it is not shown", async () => {
+		crm.state.webLooks = [
+			look(1, {
+				onHome: false,
+				story: "Câu chuyện bộ chưa mở",
+				endsAt: new Date(Date.now() - 3_600_000).toISOString(),
+			}),
+		];
+		await round();
+		const a = api();
+		const key = lookId(1).slice(0, 8);
+		const saved = await a.lookByLink(`di-lam-1-${key}`);
+		expect(saved?.id).toBe(lookId(1));
+		const { products, categories } = shop();
+		const explained = a.lookById(lookId(1), products, categories);
+		expect(explained?.shown).toBeUndefined();
+		expect(explained?.hidden).toBe("expired");
+		// Only the name and the reason are kept: no pieces, photo, title, headline or story to print anywhere.
+		expect(saved).toMatchObject({
+			name: "Đi làm 1",
+			hidden: "expired",
+			items: [],
+			photo: "",
+			title: "",
+			headline: "",
+			story: "",
+			categoryIds: [],
+		});
+		const text = JSON.stringify(saved);
+		expect(text).not.toContain("Váy công sở");
+		expect(text).not.toContain("p1-1200");
+		expect(text).not.toContain("Sáng thứ Hai");
+		expect(text).not.toContain("Câu chuyện bộ chưa mở");
+		expect(text).not.toContain(productId(1));
+		expect(text).not.toContain("Mẫu 1m62");
+	});
+
 	it("the CRM down: the copies keep serving; a look not in the copy → CRM_UNAVAILABLE", async () => {
 		crm.state.webBanners = [banner(1)];
 		crm.state.webLooks = [look(1), look(2, { onHome: false })];

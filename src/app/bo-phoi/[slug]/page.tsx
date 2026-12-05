@@ -91,7 +91,8 @@ export async function generateMetadata({
 			title: `${title} · ELIMAZ`,
 			description,
 			url: lookPath(look),
-			images: [{ url: look.photo, alt: title }],
+			// A look the CRM hides keeps no photo (crm/content.ts hiddenLook): no share picture then.
+			...(look.photo ? { images: [{ url: look.photo, alt: title }] } : {}),
 		},
 	};
 }

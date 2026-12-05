@@ -569,9 +569,22 @@ const defaults: Record<string, FakeHandler> = {
 		return withEtag(req, fakeLookList(crm, req.query.home === "true"));
 	},
 	webLook(req, crm) {
+		// Task 678: a saved look the CRM hides is 200 with its reason (out of its hours, or the tests' `hidden`); only an
+		// unknown key is 404.
 		const key = req.params.linkKey.toLowerCase();
-		const l = fakeLookList(crm, false).items.find((x) => x.linkKey === key);
-		return l ? { status: 200, body: l } : errorReply(404, "not_found");
+		const shown = fakeLookList(crm, false).items.find((x) => x.linkKey === key);
+		if (shown) return { status: 200, body: shown };
+		const saved = crm.state.webLooks.find((x) => x.linkKey === key);
+		if (!saved) return errorReply(404, "not_found");
+		const { hidden, productName: _p, hiddenProductId: _h, ...l } = saved;
+		const now = Date.now();
+		const reason: CrmSchemas["LookHidden"] =
+			l.startsAt && now < Date.parse(l.startsAt)
+				? "scheduled"
+				: l.endsAt && now >= Date.parse(l.endsAt)
+					? "expired"
+					: (hidden ?? "disabled");
+		return { status: 200, body: { ...l, hidden: reason } };
 	},
 	webCatalogTaxonomy(req, crm) {
 		return withEtag(req, crm.state.taxonomy);

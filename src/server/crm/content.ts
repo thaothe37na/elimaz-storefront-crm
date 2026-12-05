@@ -151,7 +151,8 @@ export function toWebsiteBanner(
 }
 
 /** A look from the CRM: the website's look plus the CRM's ready model line ("Mẫu 1m62 · size S"). */
-export type CrmLook = Look & { model?: string };
+/** hidden: the CRM's reason a saved look does not show right now (webLook, Task 678); absent = it shows. */
+export type CrmLook = Look & { model?: string; hidden?: LookHidden };
 
 /** One CRM look as the website's look (`enabled` = on the home), or null when the website cannot use it safely. */
 export function toWebsiteLook(l: WebLook, enabled: boolean): CrmLook | null {
@@ -206,6 +207,10 @@ export function explainCrmLooks(
 	opts?: Parameters<typeof explainLooks>[2],
 ): LookExplained[] {
 	return explainLooks(looks, ctx, opts).map((e, i) => {
+		// A look the CRM says is hidden (out of its dates, a piece gone or sold out, its photo gone) opens by its link
+		// with "tạm hết", as with the website's own looks, whatever the website's copy of the catalogue says.
+		const crmHidden = looks[i].hidden;
+		if (crmHidden) return { id: e.id, hidden: crmHidden };
 		if (!e.shown) return e;
 		const { model: _drop, ...shown } = e.shown;
 		const model = looks[i].model;
@@ -213,6 +218,36 @@ export function explainCrmLooks(
 	});
 }
 
+/**
+ * A look the CRM hides, as the website keeps it: its id, name and reason only. The CRM still sends the pieces, photo
+ * and story (a look not open yet may hold products not launched); the page shows the name and "tạm hết", so nothing
+ * else is kept for it to print, in the page, its metadata or its share card.
+ */
+export function hiddenLook(look: CrmLook, hidden: LookHidden): CrmLook {
+	return {
+		id: look.id,
+		enabled: look.enabled,
+		name: look.name,
+		title: "",
+		headline: "",
+		story: "",
+		items: [],
+		photo: "",
+		categoryIds: [],
+		modelSize: "",
+		hidden,
+	};
+}
+
+/** The reasons webLook may give for a saved look that does not show (contract LookHidden). */
+const LOOK_HIDDEN: ReadonlySet<string> = new Set<LookHidden>([
+	"disabled",
+	"scheduled",
+	"expired",
+	"product-missing",
+	"sold-out",
+	"photo-missing",
+]);
 const WATCHED: ReadonlySet<string> = new Set<LookHidden>([
 	"product-missing",
 	"sold-out",
@@ -417,6 +452,10 @@ export function createCrmContent(o: {
 		if (r.ok && r.data) {
 			look = toWebsiteLook(r.data, r.data.onHome === true);
 			if (look && lookKey(look.id) !== k) look = null;
+			// Task 678: a saved look the CRM hides comes with its reason (only webLook carries it).
+			const hidden = (r.data as { hidden?: unknown }).hidden;
+			if (look && typeof hidden === "string" && LOOK_HIDDEN.has(hidden))
+				look = hiddenLook(look, hidden as LookHidden);
 		} else if (!r.ok && r.kind === "final" && r.status === 404) look = null;
 		else throw new CrmContentError(r.ok ? "empty" : `look page ${r.kind}`);
 		// Full: drop the oldest answer only, so a scan of random keys does not wipe the others.
