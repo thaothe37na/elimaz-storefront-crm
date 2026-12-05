@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { ONE_CARRIER, onCrm, variantId, variantIds } from "./fixture-ids";
+import { variantId, variantIds } from "./fixture-ids";
 import { restoreFixtureStockOnCrm } from "./crm-staff";
 
 restoreFixtureStockOnCrm();
@@ -42,7 +42,6 @@ for (const width of [390, 1440])
 	test(`updated quote price requires explicit review at ${width}`, async ({
 		page,
 	}) => {
-		test.skip(onCrm, ONE_CARRIER);
 		await page.setViewportSize({ width, height: 900 });
 		// This response models a previously displayed catalog price. Quote/order stay real fixture server responses.
 		await page.route("**/commerce/v1/cart-products?*", async (route) => {

@@ -17,8 +17,8 @@ on:
     inputs:
       crm_ref:
         description: "CRM commit or branch (quyenld37/elimaz-crm)"
-        # Same tree as gop-0412 5c0b1b20 (Task 668 fallbackFee): merge-test commit of the deleted branch ci/gop-0412-l6.
-        default: 48e8c9b876315925d831a25420e23ca46e76c52d
+        # Same tree as gop-0412 6650393b (Tasks 668, 669 carrier B, 676 lowStockQuantity, 677, 678 hidden looks; CRM run 47473273294).
+        default: eb6f73b7f0138c8868d76276ec1e074ad35b757b
       suites:
         description: "Suites to run, comma separated (chromium,promo,webkit)"
         default: chromium,promo,webkit
@@ -46,7 +46,7 @@ jobs:
         suite: [chromium, promo, webkit]
     env:
       SUITE_ENABLED: ${{ contains(format(',{0},', inputs.suites || 'chromium,promo,webkit'), format(',{0},', matrix.suite)) }}
-      CRM_REF: ${{ inputs.crm_ref || '48e8c9b876315925d831a25420e23ca46e76c52d' }}
+      CRM_REF: ${{ inputs.crm_ref || 'eb6f73b7f0138c8868d76276ec1e074ad35b757b' }}
       CRM_REQUIRE_IMAGES: ${{ inputs.require_images || '1' }}
       CRM_E2E_SUITE: ${{ matrix.suite }}
       # Not the CRM's default 4190: 4190 (ManageSieve) is on the Fetch standard's "bad ports" list, so Node's fetch (the
@@ -182,7 +182,7 @@ jobs:
           run="$(dirname "$0")"
           set -a; . "$run/crm.env"; set +a
           CRM_ROLE=migrate "$run/../crm-bin/crm" seed-web-fixture --file "$run/fixture.json" --staff-email "$STAFF_EMAIL" \
-            --web-carrier "Hãng giao hàng A" --web-carrier-fee 30000 >>"$run/logs/reseed.log" 2>&1
+            --web-carrier "Hãng giao hàng A" --web-carrier "Hãng giao hàng B" --web-carrier-fee 30000 >>"$run/logs/reseed.log" 2>&1
           EOF
           chmod +x "$run"/*.sh
           {
@@ -211,7 +211,7 @@ jobs:
           CRM_ROLE=migrate "$crm" seed-dev "$STAFF_EMAIL" >/dev/null
           (cd web && npx jiti scripts/export-fixture-for-crm.ts --out "$CRM_RUN/fixture.json")
           CRM_ROLE=migrate "$crm" seed-web-fixture --file "$CRM_RUN/fixture.json" --staff-email "$STAFF_EMAIL" \
-            --web-carrier "Hãng giao hàng A" --web-carrier-fee 30000 | grep '^seed-web-fixture:'
+            --web-carrier "Hãng giao hàng A" --web-carrier "Hãng giao hàng B" --web-carrier-fee 30000 | grep '^seed-web-fixture:'
           perms=web.catalog.read,web.orders.create,web.orders.read,web.orders.cancel,web.requests.write,web.coupons.issue,web.birthdays.write,web.feedback.write,web.shipping.quote,web.flash.buy
           out=$(CRM_ROLE=migrate "$crm" service-key create --staff-email "$STAFF_EMAIL" --name website-e2e-ci --perm "$perms")
           key=$(grep -oE 'ek_[a-z2-7]{12}_[a-z2-7]{52}' <<<"$out" | head -n1 || true)
