@@ -124,6 +124,7 @@ export type LookAdminProduct = {
 };
 type FixtureProduct = {
 	id: string;
+	position: number;
 	name: string;
 	categoryIds: string[];
 	variants: { stock: number }[];
@@ -193,7 +194,10 @@ export async function crmLooksAdmin() {
 		products: FixtureProduct[];
 	};
 	const products: LookAdminProduct[] = [];
-	for (const p of fixture.products) {
+	// Newest first, as the website admin lists the catalogue for looks (the seed dates models by their fixture
+	// position: createdAt = base + position seconds).
+	const newest = [...fixture.products].sort((a, b) => b.position - a.position);
+	for (const p of newest) {
 		if (!p.variants.length || !p.images.length) continue;
 		const crm = await crmStaff<{
 			images: { fileId: string; color?: string; status: string }[];
