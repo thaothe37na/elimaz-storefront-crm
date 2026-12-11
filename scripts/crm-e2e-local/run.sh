@@ -11,7 +11,8 @@ set -euo pipefail
 SUITE="${1:?suite: chromium|promo|webkit}"; shift || true
 WEB="$(cd "$(dirname "$0")/../.." && pwd)"
 CRM="${CRM_DIR:-$(cd "$WEB/../crm" && pwd)}"
-RUN="${E2E_RUN_DIR:-/tmp/crm-e2e-run}/$SUITE"; rm -rf "$RUN"; mkdir -p "$RUN/logs"
+umask 077 # generated scripts, TLS key and env.sh are for this user only
+RUN="${E2E_RUN_DIR:-$HOME/.crm-e2e-run}/$SUITE"; rm -rf "$RUN"; mkdir -p "$RUN/logs"
 P="${E2E_PROJECT:-crme2e}"
 export CRM_PG_PORT=5742 CRM_S3_PORT=8733 CRM_S3_OFFSITE_PORT=8734 CRM_VALKEY_CACHE_PORT=6790 CRM_VALKEY_GATE_PORT=6791
 export CRM_IMAGER_PORT=4793 CRM_JAEGER_UI_PORT=16786 CRM_OTLP_PORT=4718 CRM_API_PORT=4797 CRM_INGEST_PORT=4791
