@@ -144,10 +144,17 @@ test("a look's own page: shown, renamed, off the home, ended, unknown", async ({
 				endsAt: new Date(Date.now() - 3600000).toISOString(),
 			},
 		]);
-		await page.goto(path);
-		await expect(page.getByRole("heading", { level: 1 })).toContainText(
-			"tạm hết",
-		);
+		// On the CRM source the website's copy of the looks follows the CRM with a delay (cache + change feed), so reload
+		// until the page says the look is out of its dates.
+		await expect
+			.poll(
+				async () => {
+					await page.goto(path);
+					return await page.getByRole("heading", { level: 1 }).innerText();
+				},
+				{ timeout: 150_000, intervals: [3_000] },
+			)
+			.toContain("tạm hết");
 		await expect(
 			page.getByRole("link", { name: "Xem bộ phối khác" }),
 		).toHaveAttribute("href", "/#hom-nay-mac-gi");
