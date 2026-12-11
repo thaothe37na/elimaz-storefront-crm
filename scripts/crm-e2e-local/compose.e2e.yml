@@ -1,0 +1,25 @@
+# Overlay for crm/docker/compose.dev.yml used by scripts/crm-e2e-local/run.sh: the CRM roles hand out photo URLs on the
+# https files proxy (https://127.0.0.1:$FILES_PROXY_PORT), the only file host the website allows, and get the Valkey
+# cache/gate, website origin and cache key the CI workflow's crm.env gives them (dev-only values of compose.dev.yml).
+x-extra: &extra
+  FILES_PUBLIC_BASE_URL: https://127.0.0.1:${FILES_PROXY_PORT:-8736}/crm-public
+  VALKEY_CACHE_URL: valkey://crm_cache:crm-cache-dev-0123456789abcdef@valkey-cache:6379/0
+  VALKEY_GATE_URL: valkey://crm_gate:crm-gate-dev-0123456789abcdef@valkey-gate:6379/0
+  CACHE_KEY_SECRET: e2e-local-cache-key-0123456789abcdef0123456789abcdef
+  WEBSITE_ORIGIN: http://127.0.0.1:4185
+  OTEL_ENABLED: "false"
+  FAKECARRIER_URL: http://fakecarrier:4194
+  FAKECARRIER_WEBHOOK_SECRET: ${CRM_FAKECARRIER_SECRET}
+services:
+  crm-api:
+    environment: *extra
+  crm-worker:
+    environment: *extra
+  crm-ingest:
+    environment: *extra
+  fakecarrier:
+    environment:
+      FAKECARRIER_QUOTE_FEE: "30000"
+      FAKECARRIER_WEBHOOK_URL: http://crm-ingest:4191/hooks/fake
+      FAKECARRIER_WEBHOOK_SECRET: ${CRM_FAKECARRIER_SECRET}
+      FAKECARRIER_DATA: /data/fakecarrier.json

@@ -426,12 +426,18 @@ test("home campaign banner button opens the campaign page", async ({
 	try {
 		for (const width of [390, 1512]) {
 			await page.setViewportSize({ width, height: width < 760 ? 844 : 767 });
-			await page.goto("/");
 			const button = page.locator(".hero2-cta").first();
-			await expect(button).toHaveAttribute(
-				"href",
-				`/uu-dai/sale-cong-so-11-11-${key(running.id)}`,
-			);
+			// On the CRM source the website's copy of the banners follows the CRM's change feed (up to ~15 s), so the home
+			// shows the built-in banners until then: reload until the campaign banner is in.
+			await expect
+				.poll(
+					async () => {
+						await page.goto("/");
+						return await button.getAttribute("href");
+					},
+					{ timeout: 60_000, intervals: [2_000] },
+				)
+				.toBe(`/uu-dai/sale-cong-so-11-11-${key(running.id)}`);
 			await button.click();
 			await expect(page).toHaveURL(
 				new RegExp(`/uu-dai/sale-cong-so-11-11-${key(running.id)}$`),

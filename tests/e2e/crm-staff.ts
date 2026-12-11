@@ -69,7 +69,10 @@ export function restoreFixtureStockOnCrm() {
 			throw new Error(
 				"CRM_RESEED_CMD is not set: the CRM suite needs it to put the fixture stock back",
 			);
-		execFileSync(cmd, { stdio: "ignore", timeout: 60_000 });
+		execFileSync(cmd, {
+			stdio: "ignore",
+			timeout: Number(process.env.E2E_RESEED_TIMEOUT_MS) || 60_000,
+		});
 		// The website shows stock from its copy of the CRM's catalogue (the CRM caches it 60 s, the copy follows the
 		// change feed every 15 s): when an earlier test took stock, wait until the copy shows the fixture again, so this
 		// test starts from what the fixture says ("Chỉ còn 3" for Xanh than XL, the rest plenty), not from a stale count.
@@ -286,6 +289,44 @@ export async function crmLooksAdmin() {
 	};
 }
 
+/**
+ * PUT to a presigned storage URL. E2E_S3_CONNECT_TO="seaweedfs:8333=127.0.0.1:8733" (scripts/crm-e2e-local: the CRM runs in
+ * docker, so its presigned URLs name the compose host): connect to the published port but keep that Host, which the
+ * signature covers. Unset (GitHub workflow, CRM on the runner): a plain fetch.
+ */
+async function putToStorage(
+	url: string,
+	headers: Record<string, string>,
+	bytes: Buffer,
+): Promise<number> {
+	const map = process.env.E2E_S3_CONNECT_TO?.trim();
+	const u = new URL(url);
+	const [from, to] = (map ?? "").split("=");
+	if (!map || !to || u.host !== from)
+		return (
+			await fetch(url, { method: "PUT", headers, body: new Uint8Array(bytes) })
+		).status;
+	const { request } = await import("node:http");
+	const [host, port] = to.split(":");
+	return await new Promise<number>((resolve, reject) => {
+		const req = request(
+			{
+				host,
+				port: Number(port),
+				path: u.pathname + u.search,
+				method: "PUT",
+				headers: { ...headers, Host: u.host, "Content-Length": bytes.length },
+			},
+			(res) => {
+				res.resume();
+				res.on("end", () => resolve(res.statusCode ?? 0));
+			},
+		);
+		req.on("error", reject);
+		req.end(bytes);
+	});
+}
+
 /** Uploads an image to the CRM as staff (as the console does: upload URL, PUT, complete) and waits for the imager;
  * returns the file id and its final status (ready, or rejected for a file that is not a picture). */
 export async function crmUploadImage(
@@ -303,12 +344,9 @@ export async function crmUploadImage(
 		contentType,
 		sizeBytes: bytes.length,
 	});
-	const put = await fetch(up.putUrl, {
-		method: "PUT",
-		headers: up.headers ?? {},
-		body: new Uint8Array(bytes),
-	});
-	if (!put.ok) throw new Error(`upload PUT → ${put.status}`);
+	const putStatus = await putToStorage(up.putUrl, up.headers ?? {}, bytes);
+	if (putStatus < 200 || putStatus > 299)
+		throw new Error(`upload PUT → ${putStatus}`);
 	await crmStaff("POST", `/api/v1/files/${up.fileId}/complete`);
 	for (const deadline = Date.now() + 120_000; Date.now() < deadline; ) {
 		const f = await crmStaff<{ status: string }>(

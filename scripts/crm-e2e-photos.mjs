@@ -47,6 +47,27 @@ async function call(method, path, body) {
 	return text ? JSON.parse(text) : null;
 }
 
+// E2E_S3_CONNECT_TO="seaweedfs:8333=127.0.0.1:8733": the CRM runs in docker (scripts/crm-e2e-local), so its presigned
+// upload URLs name the compose host `seaweedfs`; connect to the published port but keep that Host (the signature covers it).
+const connectTo = (process.env.E2E_S3_CONNECT_TO ?? "").trim();
+async function putBytes(url, headers, bytes) {
+	if (!connectTo) return (await fetch(url, { method: "PUT", headers, body: bytes })).status;
+	const [from, to] = connectTo.split("=");
+	const u = new URL(url);
+	if (u.host !== from) return (await fetch(url, { method: "PUT", headers, body: bytes })).status;
+	const { request } = await import("node:http");
+	const [host, port] = to.split(":");
+	return await new Promise((resolveStatus, reject) => {
+		const req = request(
+			{ host, port: Number(port), path: u.pathname + u.search, method: "PUT",
+				headers: { ...headers, Host: u.host, "Content-Length": bytes.length } },
+			(res) => { res.resume(); res.on("end", () => resolveStatus(res.statusCode ?? 0)); },
+		);
+		req.on("error", reject);
+		req.end(bytes);
+	});
+}
+
 const types = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
 async function upload(image) {
 	const bytes = readFileSync(resolve(root, image.file));
@@ -59,8 +80,8 @@ async function upload(image) {
 		contentType: types[ext],
 		sizeBytes: bytes.length,
 	});
-	const put = await fetch(up.putUrl, { method: "PUT", headers: up.headers ?? {}, body: bytes });
-	if (!put.ok) throw new Error(`crm-e2e-photos: PUT ${image.file} → ${put.status}`);
+	const putStatus = await putBytes(up.putUrl, up.headers ?? {}, bytes);
+	if (putStatus < 200 || putStatus > 299) throw new Error(`crm-e2e-photos: PUT ${image.file} → ${putStatus}`);
 	await call("POST", `/api/v1/files/${up.fileId}/complete`);
 	for (const deadline = Date.now() + 180_000; Date.now() < deadline; ) {
 		const f = await call("GET", `/api/v1/files/${up.fileId}`);
