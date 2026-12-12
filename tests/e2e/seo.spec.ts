@@ -40,6 +40,8 @@ test("product page: canonical without ?mau=, Product data matching the page, bre
 		if (m.type() === "error" && /hydrat/i.test(m.text())) errors.push(m.text());
 	});
 	await page.goto("/san-pham");
+	// WebKit reports a fetch cancelled by the next navigation as a page error; let the list page finish first.
+	await page.waitForLoadState("networkidle");
 	const href = await page
 		.locator('a[href^="/san-pham/"]')
 		.first()
