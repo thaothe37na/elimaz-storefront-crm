@@ -2,7 +2,7 @@
 # Built on GitHub Actions (.github/workflows/docker.yml) and pulled by Coolify, so the shared VPS never builds.
 # better-sqlite3 may have no prebuilt binary for this Node: compile it here (GitHub runner); the runtime stage
 # stays slim and only receives the traced files.
-FROM node:22-bookworm-slim AS deps
+FROM node:25-bookworm-slim AS deps
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
@@ -16,7 +16,7 @@ ARG APP_ORIGIN=
 ENV NEXT_TELEMETRY_DISABLED=1 APP_ORIGIN=$APP_ORIGIN
 RUN NODE_OPTIONS=--max-old-space-size=3072 npx next build --webpack
 
-FROM node:22-bookworm-slim AS run
+FROM node:25-bookworm-slim AS run
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=4175 \
 	FIXTURE_DATA_DIR=/data AUTH_DATA_DIR=/data
