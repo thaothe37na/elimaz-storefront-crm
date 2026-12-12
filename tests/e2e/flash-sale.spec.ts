@@ -202,7 +202,9 @@ for (const size of WIDTHS) {
 			await expect(
 				block.getByText(/Mở bán lúc \d\d:\d\d/).first(),
 			).toBeVisible();
-			await expect(block.getByText("30 suất").first()).toBeVisible();
+			await expect(
+				block.getByText("30 suất").filter({ visible: true }).first(),
+			).toBeVisible();
 
 			s = paused();
 			await page.reload();
