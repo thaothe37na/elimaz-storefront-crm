@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { onCrm } from "./fixture-ids";
 
 // Screenshot baselines of the owner-approved pages (DESIGN.md §6, roadmap step 6, 06/11/2026). They catch unplanned
 // visual drift: a change that moves, resizes or recolours an approved page fails here. When the owner has approved
@@ -13,6 +14,9 @@ const VIEWPORTS = [
 ];
 
 test.use({ reducedMotion: "reduce" });
+// The baselines are shots of the fixture data (its photos, names, carriers). On the CRM source the same pages show the
+// CRM's own photos and carriers, so a pixel comparison against them is meaningless there; they run on the fixture source.
+test.skip(onCrm, "baselines are of the fixture data, not of the CRM source");
 
 async function settle(page: Page) {
 	await page.evaluate(() => document.fonts.ready);
@@ -40,7 +44,11 @@ async function settle(page: Page) {
 
 // Strict: a corner-radius change on the cards is ~0.1% of the screen, so a ratio would miss it; allow 40 pixels of
 // anti-aliasing noise only.
-const shot = { animations: "disabled", caret: "hide", maxDiffPixels: 40 } as const;
+const shot = {
+	animations: "disabled",
+	caret: "hide",
+	maxDiffPixels: 40,
+} as const;
 
 for (const vp of VIEWPORTS) {
 	test.describe(`approved pages at ${vp.width}x${vp.height}`, () => {
@@ -86,7 +94,10 @@ for (const vp of VIEWPORTS) {
 
 		test("search panel", async ({ page }) => {
 			await page.goto("/");
-			await page.getByRole("button", { name: /Tìm kiếm/ }).first().click();
+			await page
+				.getByRole("button", { name: /Tìm kiếm/ })
+				.first()
+				.click();
 			await settle(page);
 			await expect(page).toHaveScreenshot(`search-${vp.name}.png`, shot);
 		});
