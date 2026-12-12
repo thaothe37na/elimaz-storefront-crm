@@ -69,6 +69,9 @@ export default defineConfig({
 	// its own certificate (crm-integration-e2e.yml, scripts/crm-e2e-files-proxy.mjs); banner pictures load straight in
 	// the browser. The website itself is served over http on 127.0.0.1, so nothing else is affected.
 	use: { ...suite.use, baseURL: origin, ignoreHTTPSErrors: true },
+	// A slow runner (GitHub, WebKit on a phone profile) needs more than the default 5 s for a page change or a client
+	// navigation; every failure seen there was a 5000 ms wait running out, not a wrong result.
+	expect: { ...suite.expect, timeout: 15_000 },
 	webServer: {
 		...server,
 		command: `npx next ${nextCommand} --hostname 127.0.0.1 --port ${port}`,
