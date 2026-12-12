@@ -140,6 +140,20 @@ test("looks buttons and trust line fit from 320px to 1512px", async ({
 	expect(saved.status).toBe(200);
 	const { revision } = saved;
 	try {
+		if (onCrm) {
+			// The home page shows the looks from the website's copy, which follows the CRM in about 1–2.5 minutes:
+			// reload until the look is there before the width checks.
+			test.setTimeout(test.info().timeout + 150_000);
+			await expect
+				.poll(
+					async () => {
+						await page.goto("/");
+						return (await page.locator(".looks-cta").count()) > 0;
+					},
+					{ timeout: 150_000, intervals: [3_000] },
+				)
+				.toBe(true);
+		}
 		for (const width of [320, 360, 390, 430, 820, 1024, 1512]) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto("/");

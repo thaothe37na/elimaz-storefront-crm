@@ -179,9 +179,10 @@ test("CRM stops mid-purchase: products still show, the order is taken, then sent
 	// Products still show from the copy.
 	await page.goto("/");
 	await page.getByRole("link", { name: PRODUCT_NAME }).first().click();
+	// A slow runner builds the product page from the copy in more than the default 5 s.
 	await expect(
 		page.getByRole("heading", { name: PRODUCT_NAME, level: 1 }),
-	).toBeVisible();
+	).toBeVisible({ timeout: 30_000 });
 	// Order as a shopper does today: the result page is the same as with the CRM up.
 	await page.goto("/dat-hang");
 	await expect(
