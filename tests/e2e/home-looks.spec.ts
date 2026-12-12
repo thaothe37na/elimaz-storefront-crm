@@ -45,6 +45,26 @@ async function admin(page: Page) {
 	};
 }
 
+/**
+ * On the CRM source the home page shows the looks from the website's copy, which follows the CRM with a delay (cache +
+ * change feed, about 1–2.5 minutes): reload until the section is shown (or gone) before asserting on it.
+ */
+async function homeShowsLooks(page: Page, shown: boolean) {
+	if (!onCrm) return;
+	test.setTimeout(test.info().timeout + 150_000);
+	await expect
+		.poll(
+			async () => {
+				await page.goto("/");
+				return await page
+					.getByRole("region", { name: "Hôm nay mặc gì?" })
+					.isVisible();
+			},
+			{ timeout: 150_000, intervals: [3_000] },
+		)
+		.toBe(shown);
+}
+
 // Owner 29/10 (mockup A): "Hôm nay mặc gì?" replaces the category circles once staff save looks in the admin; each
 // look buys as a whole (a size per piece, pieces can be left out) or piece by piece, in one popup.
 test("home looks: from the admin list to the cart, at phone and laptop widths", async ({
@@ -88,6 +108,7 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 	// A stale revision is refused, not silently overwritten.
 	expect((await save(data.revision, [])).status()).toBe(409);
 
+	await homeShowsLooks(page, true);
 	for (const [width, height] of [
 		[390, 844],
 		[1512, 767],
@@ -261,6 +282,7 @@ test("home looks: from the admin list to the cart, at phone and laptop widths", 
 
 	// An empty list brings the category circles back.
 	expect((await save(revision, [])).status()).toBe(200);
+	await homeShowsLooks(page, false);
 	await page.goto("/");
 	await expect(
 		page.getByRole("navigation", { name: "Danh mục" }),
