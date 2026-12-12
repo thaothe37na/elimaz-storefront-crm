@@ -1,7 +1,29 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
 import { crmBannersAdmin, crmUploadImage } from "./crm-staff";
 import { categoryId, onCrm } from "./fixture-ids";
+
+/**
+ * On the CRM source the home page shows the banners from the website's copy, which follows the CRM with a delay (cache +
+ * refresh, about 1–2.5 minutes): reload the home page until the probe says it shows what the CRM has now.
+ */
+async function homeUntil(page: Page, probe: () => Promise<boolean>) {
+	if (!onCrm) return;
+	test.setTimeout(test.info().timeout + 150_000);
+	await expect
+		.poll(
+			async () => {
+				await page.goto("/");
+				return await probe();
+			},
+			{ timeout: 150_000, intervals: [3_000] },
+		)
+		.toBe(true);
+}
+const heroOf = (page: Page) =>
+	page.getByRole("region", { name: "Nổi bật tại ELIMAZ" });
+const builtInShown = (page: Page) => () =>
+	heroOf(page).getByRole("button", { name: "Xem banner 2" }).isVisible();
 
 // Owner 28/10: banners chosen in the admin replace the built-in category banners; an empty list brings them back.
 test("home banner follows the admin list, and falls back to the built-in banners", async ({
@@ -49,6 +71,11 @@ test("home banner follows the admin list, and falls back to the built-in banners
 	const revision = saved.revision;
 	// A stale revision is refused, not silently overwritten.
 	expect((await save(current.revision, [])).status).toBe(409);
+	await homeUntil(page, () =>
+		heroOf(page)
+			.getByRole("heading", { name: "Công sở, thanh lịch mỗi ngày" })
+			.isVisible(),
+	);
 	for (const width of [390, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/");
@@ -69,6 +96,7 @@ test("home banner follows the admin list, and falls back to the built-in banners
 			);
 	}
 	expect((await save(revision, [])).status).toBe(200);
+	await homeUntil(page, builtInShown(page));
 	await page.goto("/");
 	await expect(
 		page
@@ -84,6 +112,7 @@ test("home banner moves on by itself, and holds for keyboard users", async ({
 	browserName,
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
+	await homeUntil(page, builtInShown(page));
 	await page.goto("/");
 	const hero = page.getByRole("region", { name: "Nổi bật tại ELIMAZ" });
 	const box = await hero.boundingBox();
