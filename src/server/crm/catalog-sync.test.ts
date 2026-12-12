@@ -18,12 +18,12 @@ import {
 	startFakeCrm,
 	times,
 } from "../../../tests/support/fake-crm";
+import { LEGACY_SOURCE } from "../../features/checkout/legacy-source";
 import { createCatalogSync } from "./catalog-sync";
 import { createCrmClient } from "./client";
 import { CRM_VARIANT_PREFIX } from "./mapping";
-import { createCrmSource, CrmSourceError, resetCrmRuntimes } from "./source";
+import { CrmSourceError, createCrmSource, resetCrmRuntimes } from "./source";
 import { createCrmStore } from "./store";
-import { LEGACY_SOURCE } from "../../features/checkout/legacy-source";
 
 let crm: FakeCrm;
 let dir: string;
@@ -118,8 +118,8 @@ describe("change feed every 15 s", () => {
 		await s.tick();
 		const changes = ops("webCatalogChanges");
 		expect(changes).toHaveLength(1);
-		// since = first copy time − 30 s (clock skew margin); later rounds use the CRM's until − 30 s.
-		expect(changes[0].query.since).toBe(new Date(T0 - 30_000).toISOString());
+		// since = first copy time − 90 s (clock skew margin); later rounds use the CRM's until − 90 s.
+		expect(changes[0].query.since).toBe(new Date(T0 - 90_000).toISOString());
 		const byIds = ops("webCatalogProducts").filter((r) => r.query.ids);
 		expect(byIds.map((r) => r.query.ids)).toEqual([productId(2)]);
 		const after = source()
@@ -155,7 +155,7 @@ describe("change feed every 15 s", () => {
 		expect(read()).not.toHaveProperty("measureCm");
 	});
 
-	it("next round asks from the CRM's until − 30 s, and not before 15 s", async () => {
+	it("next round asks from the CRM's until − 90 s, and not before 15 s", async () => {
 		crm.state.products = seed(1);
 		const s = sync();
 		await s.tick();
@@ -174,8 +174,8 @@ describe("change feed every 15 s", () => {
 		clock += 10_000;
 		await s.tick();
 		expect(ops("webCatalogChanges").map((r) => r.query.since)).toEqual([
-			new Date(T0 - 30_000).toISOString(),
-			"2026-11-25T02:59:40.000Z",
+			new Date(T0 - 90_000).toISOString(),
+			"2026-11-25T02:58:40.000Z",
 		]);
 	});
 
@@ -210,14 +210,14 @@ describe("change feed every 15 s", () => {
 		]);
 	});
 
-	it("hasMore → asks again from until − 30 s in the same round", async () => {
+	it("hasMore → asks again from until − 90 s in the same round", async () => {
 		crm.state.products = seed(2);
 		const s = sync();
 		await s.tick();
 		crm.handle("webCatalogChanges", (req) => ({
 			status: 200,
 			body:
-				req.query.since === new Date(T0 - 30_000).toISOString()
+				req.query.since === new Date(T0 - 90_000).toISOString()
 					? {
 							productIds: [productId(1)],
 							until: "2026-11-25T03:00:05.000Z",
@@ -232,8 +232,8 @@ describe("change feed every 15 s", () => {
 		clock += 15_000;
 		await s.tick();
 		expect(ops("webCatalogChanges").map((r) => r.query.since)).toEqual([
-			new Date(T0 - 30_000).toISOString(),
-			"2026-11-25T02:59:35.000Z",
+			new Date(T0 - 90_000).toISOString(),
+			"2026-11-25T02:58:35.000Z",
 		]);
 	});
 

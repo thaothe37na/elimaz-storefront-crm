@@ -93,9 +93,11 @@ export function restoreFixtureStockOnCrm() {
 			return ids.every((id) => got.get(id) === want[id]);
 		};
 		if (await shown()) return;
-		test.setTimeout(test.info().timeout + 150_000);
+		// Worst case about 150 s: the CRM caches the product 60 s and the reseed (a command-line process, so no event clears
+		// that cache), then the copy follows every 15 s and asks the CRM again (cached 60 s once more).
+		test.setTimeout(test.info().timeout + 250_000);
 		await expect
-			.poll(shown, { timeout: 140_000, intervals: [2_000] })
+			.poll(shown, { timeout: 240_000, intervals: [2_000] })
 			.toBe(true);
 	});
 }

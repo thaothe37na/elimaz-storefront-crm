@@ -1,6 +1,6 @@
 // Keeps the local CRM catalogue copy (store.ts) current (Task 211, M5-28):
 // - empty copy → the whole catalogue page by page (≤ 200), written in one transaction;
-// - every 15 s → webCatalogChanges(since = until − 30 s) → webCatalogProducts?ids= (≤ 100 per call) → overwrite;
+// - every 15 s → webCatalogChanges(since = until − 90 s) → webCatalogProducts?ids= (≤ 100 per call) → overwrite;
 //   ids the CRM no longer returns leave the copy; hasMore → ask again; hasMore with until stuck → reload everything;
 // - taxonomy every 5 min and locations every day (both with ETag), units sold over 30 days every 10 min;
 // - CRM not answering → the copy keeps serving; after 10 minutes without a good catalogue sync, staff get one
@@ -17,7 +17,13 @@ export const SYNC_EVERY = {
 	locations: 24 * 3600_000,
 } as const;
 export const DOWN_ALERT_AFTER_MS = 10 * 60_000;
-const OVERLAP_MS = 30_000;
+/**
+ * How far back each round asks again. It must outlast the CRM's own 60 s cache of a product: a product fetched while
+ * that cache still held an older copy would otherwise never be asked for again (the next round starts after its change)
+ * and the website would keep the old stock or price until the product changes once more. 60 s + 30 s of margin for
+ * pages read slowly and clock skew.
+ */
+const OVERLAP_MS = 90_000;
 const PAGE = 200;
 const IDS_PER_CALL = 100;
 const CHANGES_LIMIT = 1000;
@@ -88,7 +94,7 @@ export function createCatalogSync(o: CatalogSyncOptions) {
 		}
 		store.replaceAll(items, {
 			[STATE.syncedAt]: String(now()),
-			// Our clock, not the CRM's: 30 s earlier covers changes made while the pages were read and small skew.
+			// Our clock, not the CRM's: OVERLAP_MS earlier covers the CRM's cache and changes made while the pages were read.
 			[STATE.since]: new Date(startedAt - OVERLAP_MS).toISOString(),
 		});
 	}
