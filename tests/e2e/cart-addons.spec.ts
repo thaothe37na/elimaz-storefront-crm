@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { variantId } from "./fixture-ids";
+import { crmStaff } from "./crm-staff";
+import { onCrm, variantId } from "./fixture-ids";
 
 // Owner 06/11 (mockup "bộ phối + mua thêm", option A): the cart's "Mua thêm để được miễn phí giao" block is a plain
 // heading with the gap in a small line and compact row cards — photo, one-line name, price and one "Thêm" (the old
@@ -22,6 +23,28 @@ async function cartUnderThreshold(page: Page) {
 	);
 	await page.goto("/gio-hang");
 	await expect(page.locator(".cart-items")).toBeVisible();
+	// On the CRM source the sales figures are the CRM's orders of the last 30 days, copied by the web every 10 min:
+	// place one (drafts do not count) and wait for the copy.
+	if (onCrm && !(await page.locator("#mua-them").count())) {
+		test.setTimeout(test.info().timeout + 12 * 60_000);
+		await crmStaff("POST", "/api/v1/orders", {
+			intent: "new",
+			customer: { fullName: "E2E ban chay" },
+			items: [
+				{ variantId: variantId("test-shirt-pink-m").replace(/^crm-/, ""), qty: 1 },
+			],
+			shippingFee: 0,
+		});
+		for (
+			let waited = 0;
+			!(await page.locator("#mua-them").count()) && waited < 660;
+			waited += 20
+		) {
+			await page.waitForTimeout(20_000);
+			await page.reload();
+			await expect(page.locator(".cart-items")).toBeVisible();
+		}
+	}
 	test.skip(
 		!(await page.locator("#mua-them").count()),
 		"no best sellers in this catalogue (fixture data has no sales figures)",
