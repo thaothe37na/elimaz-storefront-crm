@@ -1,0 +1,25 @@
+{
+  "date": "2026-10-20",
+  "goal_complete": false,
+  "stage": "website-first staging development",
+  "unit_tests": 24,
+  "browser_tests": 14,
+  "typecheck": "PASS",
+  "lint": "PASS (configured Biome subset)",
+  "build": "PASS",
+  "live_CRM_calls": 0,
+  "tasks": {
+    "1": "PARTIAL",
+    "2": "PARTIAL",
+    "3": "PARTIAL",
+    "4": "PARTIAL",
+    "5": "NOT_STARTED",
+    "6": "NOT_STARTED",
+    "7": "NOT_STARTED",
+    "8": "PARTIAL_QA",
+    "9": "NOT_STARTED_GATED",
+    "10": "NOT_STARTED_GATED"
+  },
+  "runtime_preview": "http://127.0.0.1:4175",
+  "remaining": "See progress.md; full objective remains active"
+}

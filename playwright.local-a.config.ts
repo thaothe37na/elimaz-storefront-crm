@@ -1,0 +1,5 @@
+import { defineConfig, devices } from '@playwright/test';
+import {randomUUID} from 'node:crypto';
+import {resolve} from 'node:path';
+process.env.E2E_DATA_DIR ??= resolve('.test-browser-data',randomUUID());
+export default defineConfig({testDir:'./tests/e2e',fullyParallel:false,workers:1,use:{baseURL:'http://127.0.0.1:4234',trace:'retain-on-failure'},projects:[{name:'chromium',use:{...devices['Desktop Chrome']}}],webServer:{stdout:'pipe',command:process.env.PLAYWRIGHT_PRODUCTION==='1'?'npx next start --hostname 127.0.0.1 --port 4234':'npx next dev --hostname 127.0.0.1 --port 4234',url:'http://127.0.0.1:4234',reuseExistingServer:false,env:{APP_ORIGIN:'http://127.0.0.1:4234',FIXTURE_DATA_DIR:process.env.E2E_DATA_DIR,SITE_FREE_SHIP_THRESHOLD:'500000',ADMIN_ACCOUNTS:'e2e-admin@elimaz.test:0123456789abcdef0123456789abcdef:69b0d4717b204b86f4a4ec1919ac7aaaa1359ae90d527b7818c017033299db81a1e6e2b1f1182aa87fd081ff2ae33c300f0c17ea9c51a104ab084bcdd897c9ad',PROMO_VOUCHER_ENABLED:'0',PROMO_FLASH_ENABLED:'0',LOYALTY_ENABLED:'0'},timeout:120000}});

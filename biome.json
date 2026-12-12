@@ -1,0 +1,24 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
+	"files": {
+		"includes": ["src/**", "tests/**", "!src/server/crm/contracts.gen.ts", "!src/server/crm/__golden__"]
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"recommended": false,
+			"suspicious": {
+				"noDebugger": "error",
+				"noDuplicateJsxProps": "error"
+			},
+			"correctness": {
+				"noChildrenProp": "error"
+			}
+		}
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	}
+}

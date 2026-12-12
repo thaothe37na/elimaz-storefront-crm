@@ -1,0 +1,15 @@
+{
+  "date": "2026-10-21",
+  "kind": "lab (not field p75)",
+  "setup": "next start production build, Chromium, 390x844 DPR2, CPU 4x slowdown, 150 ms latency, 1.6 Mbps down / 750 kbps up, fixture data",
+  "target": "spec 02/D08: LCP <= 2.5 s, CLS <= 0.1",
+  "before_fix": [{"page":"catalog","lcp_ms":2876,"cls":0.001}],
+  "fix": "First two listing images use next/image priority (CatalogGrid → ProductCard priority)",
+  "results": [
+    {"page":"home","lcp_ms":1068,"cls":0.002,"ttfb_ms":86},
+    {"page":"catalog","lcp_ms":1080,"cls":0.001,"ttfb_ms":13},
+    {"page":"pdp","lcp_ms":1104,"cls":0.003,"ttfb_ms":11},
+    {"page":"cart","lcp_ms":764,"cls":0.003,"ttfb_ms":7}
+  ],
+  "not_measured": ["INP on real devices", "real network / CDN images from Nhanh", "field data"]
+}

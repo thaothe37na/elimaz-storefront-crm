@@ -1,0 +1,2954 @@
+@import "tailwindcss";
+@import "./tokens.css";
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	/* Only body clips sideways overflow. Clipping html as well stops body overflow from reaching the window, so the
+	   dialog scroll lock (overflow: hidden on body) turned body into a scroll box: every sticky element (header,
+	   product panel) lost its stuck position and the page shifted by the scrollbar width while a dialog was open. */
+	overflow-x: clip;
+}
+body {
+	background: var(--paper);
+	color: var(--ink);
+	font: 14px / 1.7 var(--font-body);
+}
+button,
+input,
+textarea,
+select {
+	font: inherit;
+}
+button,
+a,
+input,
+textarea,
+select {
+	-webkit-tap-highlight-color: transparent;
+}
+button,
+a {
+	touch-action: manipulation;
+}
+button {
+	cursor: pointer;
+}
+/* Headings, paragraphs and images inside the shop keep the browser defaults the lab was drawn on (lab "Thanh lịch tối
+   giản"): page titles carry .h-disp, other headings are the body font in bold, paragraphs keep their margins. */
+a {
+	color: inherit;
+	text-decoration: none;
+}
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+	outline: 2px solid var(--brand);
+	outline-offset: 3px;
+}
+input:focus,
+textarea:focus {
+	border-color: var(--brand);
+}
+input:focus-visible,
+textarea:focus-visible {
+	outline: 1px solid var(--brand);
+	outline-offset: 0;
+}
+.shell-container {
+	width: min(1280px, 100%);
+	margin: auto;
+	padding: 32px 16px 48px;
+}
+.button:not(.btn) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	min-height: 48px;
+	padding: 12px 24px;
+	background: var(--band);
+	border: 1px solid var(--band);
+	color: var(--paper);
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+.button:not(.btn).secondary {
+	background: transparent;
+	border-color: var(--brand);
+	color: var(--brand);
+}
+.button:not(.btn).buy,
+.button:not(.btn).buy.is-added {
+	background: var(--buy);
+	border-color: var(--buy);
+	color: var(--paper);
+}
+@media (hover: hover) {
+	.button:not(.btn).buy:not(:disabled):hover {
+		background: var(--buy-hover);
+		border-color: var(--buy-hover);
+	}
+}
+.icon-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 10px;
+	background: transparent;
+	border: 0;
+}
+.icon-button svg {
+	width: 20px;
+	height: 20px;
+}
+.text-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 36px;
+	font-size: 12px;
+	color: var(--brand);
+	text-decoration: underline;
+	text-underline-offset: 4px;
+	white-space: nowrap;
+}
+.text-link svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+}
+@media (hover: hover) {
+	.text-link:hover {
+		text-decoration-thickness: 2px;
+	}
+}
+.muted {
+	color: var(--muted);
+}
+.kicker {
+	font-size: 9px;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--brand);
+}
+.section-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 16px;
+}
+.section-head a {
+	font-size: 12px;
+	white-space: nowrap;
+}
+.full,
+.button:not(.btn).full {
+	width: 100%;
+}
+/* Approved empty/state page (design.js empty()): icon, heading, text, one action. */
+.state-page {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	max-width: 680px;
+	min-height: 55vh;
+	margin: auto;
+	padding-top: 28px;
+}
+.state-page > p {
+	color: var(--muted);
+	line-height: 1.65;
+}
+.state-icon {
+	width: 48px;
+	height: 48px;
+	color: var(--brand);
+	margin-bottom: 8px;
+	stroke-width: 1.5;
+}
+.state-icon.success {
+	color: var(--success);
+}
+.stage-banner {
+	background: var(--ink);
+	color: var(--paper);
+	font-size: 10px;
+	text-align: center;
+	padding: 6px 12px;
+}
+.skip-link {
+	position: fixed;
+	top: 0;
+	left: 0;
+	z-index: 100;
+	padding: 12px;
+	background: var(--paper);
+	transform: translateY(-120%);
+}
+.skip-link:focus {
+	transform: translateY(0);
+}
+.page-heading {
+	padding-bottom: 24px;
+}
+.loading-line {
+	min-height: 160px;
+	display: grid;
+	place-items: center;
+	color: var(--muted);
+}
+@media (min-width: 1000px) {
+	.shell-container {
+		padding: 48px;
+	}
+	.page-heading {
+		padding-bottom: 32px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*:before,
+	*:after {
+		animation: none !important;
+		scroll-behavior: auto !important;
+		transition: none !important;
+	}
+}
+/* Shared shell */
+/* Running announcement (owner 2026-10-28): the sale red, moving right to left, paused while pointed at. Reduced
+   motion stops it (global rule above) and the first lines simply stay in place. */
+@keyframes announcement-run {
+	to {
+		transform: translateX(-25%);
+	}
+}
+/* Brand identity (owner 2026-10-27/28): a wide-set ELIMAZ wordmark, black on white, text only. */
+/* The trailing letter-space would push the word off-centre against the tagline. */
+.desktop-search {
+	display: none;
+}
+/* Approved prototype: mobile bottom sheet (max 90dvh); Menu/Search/Gallery full screen; desktop ≥1000px right drawer. */
+/* On-screen keyboard (KeyboardInset publishes the visible area): sheets sit on top of the keyboard and full-screen
+   panels shrink to what is visible, so lists under a search box (address picker, search) stay reachable on iOS. */
+@keyframes dialog-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes dialog-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes sheet-enter {
+	from {
+		transform: translateY(25px);
+		opacity: 0;
+	}
+}
+@keyframes sheet-exit {
+	to {
+		transform: translateY(25px);
+		opacity: 0;
+	}
+}
+@keyframes drawer-enter {
+	from {
+		transform: translateX(25px);
+		opacity: 0;
+	}
+}
+@keyframes drawer-exit {
+	to {
+		transform: translateX(25px);
+		opacity: 0;
+	}
+}
+@media (min-width: 1000px) {
+	.mobile-menu-trigger {
+		display: none;
+	}
+	.desktop-search {
+		display: flex;
+		align-items: center;
+	}
+	.desktop-search a {
+		font-size: 12px;
+		white-space: nowrap;
+		margin-right: 16px;
+	}
+}
+/* Product and discovery */
+/* One product grid for every list (home, catalog, search, collections, wishlist, related), SHEIN-style (owner 28/10):
+   2 columns on phones, 3 on small tablets, 4 on tablets/small laptops, 5 from 1200px; 3:4 photos. */
+/* Shop photos are 2:3; the 3:4 crop takes a little more from the top, which also hides the product code printed
+   in that corner. */
+/* Phones: names take two lines at most and always reserve two, so codes and prices line up across a row. */
+/* Wider screens: one line, the rest behind an ellipsis (the full name is on the product page). */
+.color-pink {
+	background: #d9a8af;
+}
+.color-orange {
+	background: #cc7b46;
+}
+.color-brown {
+	background: #6b4f3f;
+}
+.color-navy {
+	background: #263342;
+}
+.color-black {
+	background: #222;
+}
+.color-other {
+	background: #d9c7c1;
+}
+/* Phones: one scrollable row instead of wrapping chips onto a second line. */
+/* Hover shows the photo in the main view (ProductGallery peek); mark which thumbnail is being shown. */
+/* Inside the layout grid (24px gap) on phones: same 36px as before the desktop change. */
+/* Shop-entered description from the CRM (plain text paragraphs) above the facts table, as in the design. */
+/* Policy bottom sheet / drawer (ShippingInfo, ReturnInfo). */
+.dialog-actions {
+	position: sticky;
+	bottom: -28px;
+	display: flex;
+	gap: 12px;
+	padding-block: 16px;
+	background: var(--paper);
+}
+.dialog-actions .button:not(.btn) {
+	flex: 1;
+}
+main:focus {
+	outline: none;
+}
+@media (max-width: 639px) {
+	.hero-copy h1 {
+		font-size: 34px;
+		letter-spacing: -0.5px;
+	}
+}
+/* Customer account: same compact ELIMAZ form system, no provider theme. */
+.auth-layout {
+	display: grid;
+	gap: 32px;
+	max-width: 1150px;
+}
+.auth-story {
+	display: none;
+}
+.account-content {
+	display: grid;
+	gap: 22px;
+	align-content: start;
+	min-width: 0;
+}
+.account-content h1 {
+	font-size: 30px;
+}
+.account-form {
+	display: grid;
+	gap: 16px;
+}
+.account-form p {
+	margin: 0;
+}
+.password-field {
+	position: relative;
+	display: flex;
+}
+.password-field button {
+	position: absolute;
+	right: 0;
+	top: 0;
+	min-height: 46px;
+	min-width: 58px;
+	font-size: 11px;
+	color: var(--brand);
+	background: none;
+	border: 0;
+}
+.account-consent {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	font-size: 11px;
+	line-height: 1.8;
+}
+.account-consent input {
+	width: 18px;
+	height: 18px;
+	flex: none;
+	margin-top: 3px;
+	accent-color: var(--brand);
+}
+.account-consent span {
+	min-width: 0;
+}
+.account-consent a {
+	display: inline;
+}
+.account-forgot {
+	font-size: 12px;
+	justify-self: end;
+}
+.account-switch {
+	font-size: 12px;
+	text-align: center;
+}
+.account-switch a {
+	margin-left: 8px;
+}
+.account-status {
+	font-size: 12px;
+	color: var(--success);
+	background: var(--surface);
+	padding: 14px;
+}
+.account-social {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+.account-layout {
+	display: grid;
+	gap: 28px;
+}
+.account-nav {
+	display: flex;
+	gap: 4px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	border-bottom: 1px solid var(--rule);
+}
+.account-nav a,
+.account-nav > button {
+	flex: none;
+	min-height: 44px;
+	padding: 12px 10px;
+	font-size: 11px;
+	white-space: nowrap;
+	background: none;
+	border: 0;
+}
+.account-nav [aria-current="page"] {
+	border-bottom: 2px solid var(--brand);
+	color: var(--brand);
+	font-weight: 600;
+}
+.account-content input[readonly] {
+	background: var(--surface);
+	color: var(--muted);
+}
+@media (min-width: 1000px) {
+	.auth-layout {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 64px;
+		padding-block: 48px;
+		align-items: start;
+	}
+	.auth-story {
+		display: block;
+		position: relative;
+		min-width: 0;
+	}
+	.auth-story img {
+		width: 100%;
+		height: 360px;
+		object-fit: cover;
+		object-position: center 35%;
+	}
+	.auth-story > div {
+		background: var(--surface);
+		padding: 28px;
+		display: grid;
+		gap: 14px;
+	}
+	.auth-story h2 {
+		font: 32px / 1.35 var(--font-display);
+	}
+	.auth-story p:not(.kicker) {
+		font-size: 12px;
+		line-height: 1.9;
+	}
+	.account-content {
+		max-width: 480px;
+		width: 100%;
+		margin: auto;
+	}
+	.account-layout {
+		grid-template-columns: 220px minmax(0, 1fr);
+		gap: 64px;
+		max-width: 1100px;
+	}
+	.account-layout .account-content {
+		max-width: none;
+		margin: 0;
+	}
+	.account-nav {
+		display: grid;
+		align-content: start;
+		overflow: visible;
+		border: 0;
+		gap: 4px;
+	}
+	.account-nav a,
+	.account-nav > button {
+		text-align: left;
+		min-height: 48px;
+		font-size: 12px;
+	}
+	.account-nav [aria-current="page"] {
+		border: 0;
+		background: var(--surface);
+	}
+}
+/* Checkout: approved compact layout, shared ELIMAZ type and controls. */
+/* Address8: trigger (u-address-button) */
+/* Desktop ≥1000px: anchored searchable dropdown. */
+@keyframes popover-enter {
+	from {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+}
+/* Mobile <1000px: bottom sheet, province → ward in the same sheet (Address/AddressWard). */
+.loading-mark {
+	display: block;
+	width: 32px;
+	height: 32px;
+	border: 2px solid var(--rule);
+	border-top-color: var(--brand);
+	border-radius: 50%;
+	animation: spin 1s linear infinite;
+}
+@keyframes spin {
+	to {
+		transform: rotate(1turn);
+	}
+}
+@media (max-width: 999px) {
+	.account-form input:not([type="checkbox"]) {
+		font-size: 16px;
+	}
+}
+.support-upload {
+	display: grid;
+	gap: 10px;
+	font-size: 12px;
+}
+.support-upload > button {
+	justify-self: start;
+}
+.support-upload small {
+	font-size: 11px;
+}
+.support-thumbnails {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-top: 8px;
+}
+.support-thumbnails > div {
+	display: grid;
+	gap: 8px;
+}
+.support-thumbnails img {
+	width: 88px;
+	height: 88px;
+	object-fit: cover;
+	border: 1px solid var(--rule);
+}
+.support-thumbnails button:not(.support-photo) {
+	font-size: 11px;
+	min-height: 36px;
+}
+.support-photo {
+	border: 0;
+	background: transparent;
+	padding: 0;
+}
+.support-full-photo {
+	width: 100%;
+	height: auto;
+}
+.support-history {
+	border: 1px solid var(--rule);
+	padding: 14px;
+	font-size: 12px;
+}
+.support-history summary {
+	cursor: pointer;
+}
+.support-history a {
+	display: block;
+	overflow-wrap: anywhere;
+	text-decoration: underline;
+	padding-top: 12px;
+}
+.support-message {
+	white-space: pre-wrap;
+	font-size: 13px;
+	margin-top: 24px;
+	overflow-wrap: anywhere;
+}
+.color-beige {
+	background: #d9cbb8;
+}
+.color-blue {
+	background: #718a94;
+}
+.color-yellow {
+	background: #e0c46d;
+}
+.color-gray {
+	background: #8a8986;
+}
+.color-cream {
+	background: #e9e4d7;
+}
+/* Approved searchbar / Search sheet / Menu (design.css + approved-updates u-search-*). */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-results-button {
+	-webkit-appearance: none;
+	appearance: none;
+	display: none;
+}
+.search-sheet {
+	display: flex;
+	flex-direction: column;
+	gap: 22px;
+}
+/* Navigation composition from the approved Menu screen. */
+/* Phone category menu (approved 29/10): one row per top-level category with a round photo, its CRM
+   sub-categories as chips under it. */
+.collection-entry {
+	display: grid;
+	background: var(--surface);
+}
+.collection-artwork {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 4px;
+	min-width: 0;
+}
+.collection-artwork > div {
+	position: relative;
+	aspect-ratio: 3 / 4;
+	overflow: hidden;
+	background: var(--surface);
+	display: grid;
+	place-items: center;
+}
+.collection-artwork img {
+	object-fit: cover;
+}
+.collection-entry-copy {
+	padding: 28px 24px;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 16px;
+}
+.collection-entry-copy h1,
+.collection-entry-copy h2 {
+	font-size: 32px;
+	color: var(--brand);
+}
+.collection-entry-copy > p:not(.kicker) {
+	color: var(--muted);
+	font-size: 13px;
+}
+.collection-entry-copy .button:not(.btn) {
+	font-size: 11px;
+}
+.collections-page .page-heading {
+	display: grid;
+	gap: 18px;
+}
+.collections-page .page-heading > p:not(.kicker) {
+	font-size: 14px;
+}
+.collection-editorial-note {
+	padding: var(--space-xl) 0 var(--space-lg);
+	max-width: 750px;
+}
+.collection-editorial-note h2 {
+	margin-bottom: 15px;
+}
+.collection-editorial-note p {
+	font-size: 13px;
+	line-height: 1.9;
+	color: var(--muted);
+}
+@media (min-width: 1000px) {
+	.collection-editorial-note {
+		padding: 56px 0 var(--space-xl);
+	}
+}
+.collection-pricing-note {
+	margin-top: 20px;
+	font-size: 12px;
+	color: var(--muted);
+}
+.collection-other-links {
+	padding: 35px 0;
+}
+.collection-other-links h2 {
+	margin-bottom: 20px;
+}
+.collection-other-links a {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 22px;
+	gap: 5px 20px;
+	padding: 20px 0;
+	border-bottom: 1px solid var(--rule);
+}
+.collection-other-links strong {
+	font-size: 14px;
+	font-weight: 500;
+}
+.collection-other-links span {
+	font-size: 12px;
+	color: var(--muted);
+	grid-column: 1;
+}
+.collection-other-links svg {
+	grid-column: 2;
+	grid-row: 1 / 3;
+	align-self: center;
+}
+@media (min-width: 768px) {
+	.collection-entry {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: center;
+	}
+	.collection-entry-copy {
+		padding: 32px;
+	}
+	.collection-entry-copy h2 {
+		font-size: 38px;
+	}
+	.collection-entry-copy h1 {
+		font-size: 44px;
+	}
+}
+/* PDP size/policy/dock composition from the approved product and density layers. */
+/* Meta line under the product title: "Mã: ECV26.002 ⧉ · ★ 4,8 (12 đánh giá)" (SHEIN-style, 2026-10-24). */
+/* Form fields (design.css .form-field). */
+/* Hints are one size everywhere (owner 2026-10-24): 13px like the labels' scale, even on phones where typed text is
+   16px so iOS does not zoom the page on focus. The address pickers use the same size and colour for "Chọn …". */
+/* Checkout "Thông tin đặt hàng" — checkout-compact composition. */
+.dock-total {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.dock-total span {
+	font-size: 10px;
+	color: var(--muted);
+}
+.dock-total strong {
+	font-size: 17px;
+	font-weight: 600;
+}
+.invoice-toggle > summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 44px;
+	font-size: 12px;
+	line-height: 1.5;
+	list-style: none;
+	cursor: pointer;
+}
+@media (min-width: 1000px) {
+	.dock-total {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.dock-total span {
+		font-size: 12px;
+	}
+}
+/* Order detail (AwaitingConfirmation) and lookup. */
+.lookup-lead {
+	color: var(--muted);
+}
+/* Requests: CancelRequest / SupportCase (approved-updates u-case-*). */
+.support-form-shell,
+.support-case {
+	max-width: 720px;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding-block: 28px 64px;
+}
+.support-form-shell > .text-link {
+	align-self: flex-start;
+}
+.support-ref {
+	font-size: 10px;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.support-case h1 {
+	margin-top: -8px;
+}
+.support-order {
+	font-size: 12px;
+}
+.support-order p {
+	margin-top: 8px;
+}
+.support-order-ref {
+	margin-top: -12px;
+	font-size: 12px;
+	color: var(--muted);
+}
+.support-form {
+	display: flex;
+	flex-direction: column;
+	gap: 22px;
+}
+.status-card {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 18px 24px 24px;
+	background: var(--surface);
+	border-left: 3px solid var(--brand);
+}
+.status-card .kicker {
+	font-size: 9px;
+	font-weight: 600;
+}
+.status-card h2 {
+	font: 500 22px / 1.5 var(--font-body);
+}
+.status-card > p:last-child {
+	font-size: 12px;
+	color: var(--muted);
+}
+.support-detail {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding-bottom: 20px;
+}
+.support-progress {
+	padding-block: 14px 22px;
+	border-bottom: 1px solid var(--rule);
+}
+.support-progress h2 {
+	font: 500 20px / 1.4 var(--font-body);
+	margin-bottom: 22px;
+}
+.timeline {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.timeline li {
+	position: relative;
+	padding: 0 0 28px 36px;
+	font-size: 12px;
+	color: var(--muted);
+}
+.timeline li::before {
+	content: "";
+	position: absolute;
+	left: 9px;
+	top: 22px;
+	bottom: 0;
+	width: 1px;
+	background: var(--rule);
+}
+.timeline li:last-child::before {
+	display: none;
+}
+.timeline li > svg {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 20px;
+	height: 20px;
+	background: var(--paper);
+	color: var(--muted);
+}
+.timeline strong {
+	display: block;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--muted);
+}
+.timeline .done strong,
+.timeline .done > svg {
+	color: var(--brand);
+}
+.timeline p {
+	margin-top: 6px;
+	font-size: 11px;
+}
+.support-help {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 13px;
+	padding: 22px;
+	margin-top: 12px;
+	background: var(--surface);
+}
+.support-help h2 {
+	font: 500 17px / 1.5 var(--font-body);
+}
+.support-help p {
+	font-size: 12px;
+	line-height: 1.9;
+	color: var(--muted);
+}
+/* Content & policy pages (approved-updates u-policy/u-faq/u-about, design .reading). */
+.help-panel {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 13px;
+	padding: 22px;
+	margin-top: 20px;
+	background: var(--surface);
+	min-width: 0;
+}
+.help-panel h3 {
+	font: 500 17px / 1.5 var(--font-body);
+}
+.help-panel p {
+	font-size: 12px;
+	line-height: 1.9;
+	color: var(--muted);
+}
+.policy-page > h1 {
+	font-size: 34px;
+}
+.policy-layout {
+	display: grid;
+	gap: 25px;
+	margin-top: 30px;
+}
+.policy-layout > nav {
+	display: flex;
+	gap: 8px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	border-block: 1px solid var(--rule);
+}
+.policy-layout > nav a {
+	flex: none;
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 14px 10px;
+	font-size: 11px;
+	white-space: nowrap;
+	color: var(--brand);
+}
+.policy-layout article {
+	min-width: 0;
+}
+.policy-layout article > section {
+	padding: 18px 0 22px;
+	border-bottom: 1px solid var(--rule);
+	scroll-margin-top: 25px;
+}
+.policy-layout article > section h2 {
+	font-size: 25px;
+	margin-bottom: 16px;
+}
+.policy-layout article p {
+	font-size: 13px;
+	line-height: 1.95;
+	color: var(--muted);
+}
+@media (min-width: 1000px) {
+	.policy-layout {
+		grid-template-columns: 230px minmax(0, 1fr);
+		gap: 55px;
+	}
+	.policy-layout > nav {
+		position: sticky;
+		top: 25px;
+		align-self: start;
+		flex-direction: column;
+		gap: 0;
+		overflow: visible;
+		border: 0;
+	}
+	.policy-layout > nav a {
+		white-space: normal;
+		font-size: 12px;
+		border-bottom: 1px solid var(--rule);
+	}
+}
+.reading-page {
+	max-width: 800px;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+.reading-page > .kicker {
+	font-size: 10px;
+	font-weight: 600;
+	margin-bottom: -12px;
+}
+.reading-page > h1 {
+	font-size: 34px;
+	margin-bottom: var(--space-sm);
+}
+.reading-section {
+	padding-block: 20px;
+	border-bottom: 1px solid var(--rule);
+}
+.reading-section h2 {
+	font-size: 24px;
+	margin-bottom: 10px;
+}
+.reading-section p {
+	color: var(--muted);
+}
+.reading-page > .button:not(.btn),
+.reading-page .help-panel .button:not(.btn) {
+	align-self: flex-start;
+}
+.contact-options {
+	display: grid;
+	gap: 12px;
+}
+.contact-options a {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 20px;
+	background: var(--surface);
+}
+.contact-options strong {
+	font-weight: 500;
+}
+.contact-options span {
+	font-size: 12px;
+	color: var(--muted);
+}
+.contact-options small {
+	font-size: 11px;
+	color: var(--muted);
+}
+@media (min-width: 1000px) {
+	.contact-options {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+.about-page {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+.about-page > .kicker {
+	font-size: 10px;
+	font-weight: 600;
+}
+.about-hero {
+	display: flex;
+	flex-direction: column-reverse;
+	background: var(--surface);
+}
+.about-hero > div:first-child {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 20px;
+	padding: 30px 24px;
+}
+.about-hero h1 {
+	font-size: 36px;
+	color: var(--brand);
+}
+.about-hero p {
+	font-size: 13px;
+	line-height: 1.9;
+	color: var(--muted);
+}
+.about-hero-image {
+	position: relative;
+	aspect-ratio: 4 / 3;
+	overflow: hidden;
+}
+.about-hero-image img {
+	object-fit: cover;
+	object-position: center 35%;
+}
+.about-statement {
+	padding: 35px 0;
+	max-width: 850px;
+}
+.about-statement h2 {
+	font-size: 31px;
+	color: var(--brand);
+	margin-bottom: 20px;
+}
+.about-statement p,
+.about-values p {
+	font-size: 13px;
+	line-height: 1.9;
+	color: var(--muted);
+}
+.about-values {
+	display: grid;
+	gap: 25px;
+	padding: 10px 0 30px;
+}
+.about-values section {
+	padding-top: 20px;
+	border-top: 1px solid var(--rule);
+}
+.about-values h3 {
+	font-size: 25px;
+	color: var(--brand);
+	margin-bottom: 12px;
+}
+@media (min-width: 768px) {
+	.about-hero {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: center;
+	}
+	/* Fill the whole right half (a 3:4 box capped at 650px left an empty strip beside the photo). */
+	.about-hero-image {
+		aspect-ratio: auto;
+		height: clamp(480px, 46vw, 650px);
+	}
+	.about-hero > div:first-child {
+		padding: 40px;
+	}
+	.about-hero h1 {
+		font-size: 46px;
+	}
+	.about-statement {
+		padding-block: 55px;
+	}
+	.about-statement h2 {
+		font-size: 42px;
+	}
+	.about-values {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 30px;
+	}
+}
+/* CatalogLoading / DataLoading skeleton. */
+.loading-page {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+.loading-title {
+	font: 400 clamp(26px, 3vw, 36px) / 1.2 var(--font-display);
+}
+.skeleton-card {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.skeleton-card span {
+	display: block;
+	height: 12px;
+	width: 80%;
+	background: var(--surface);
+}
+.skeleton-card span:first-child {
+	width: 100%;
+	height: auto;
+	aspect-ratio: 2 / 3;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.skeleton-card span {
+		animation: skeleton-pulse 1.4s ease-in-out infinite;
+	}
+}
+@keyframes skeleton-pulse {
+	50% {
+		opacity: 0.55;
+	}
+}
+/* Account (account-ui a-* + ux-auth-compact). */
+.social-glyph {
+	width: 20px;
+	font: 600 18px var(--font-body);
+	text-align: center;
+}
+.account-social .button:not(.btn) {
+	gap: 12px;
+	min-height: 46px;
+	font-size: 12px;
+	padding-inline: 12px;
+}
+.account-divider {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	font-size: 10px;
+	color: var(--muted);
+}
+.account-divider::before,
+.account-divider::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background: var(--rule);
+}
+.account-guest {
+	padding-top: 14px;
+	border-top: 1px solid var(--rule);
+}
+.account-guest .text-link {
+	font-size: 11px;
+}
+.account-guest p {
+	margin-top: 10px;
+	font-size: 11px;
+	line-height: 1.8;
+	color: var(--muted);
+}
+.account-cards {
+	display: grid;
+	gap: 20px;
+}
+.account-cards a {
+	padding: 20px;
+	border: 1px solid var(--rule);
+}
+.account-cards h2 {
+	font: 24px var(--font-display);
+	margin-bottom: 12px;
+}
+.account-cards p {
+	font-size: 12px;
+	line-height: 1.9;
+	color: var(--muted);
+	margin-bottom: 20px;
+}
+.account-cards span {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	font-size: 12px;
+}
+.account-cards svg {
+	width: 16px;
+	height: 16px;
+}
+.account-content .help-panel h2 {
+	font: 500 17px / 1.5 var(--font-body);
+}
+.account-note {
+	font-size: 12px;
+}
+.account-order-list {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+.account-order-card {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	padding: 18px;
+	border: 1px solid var(--rule);
+}
+.account-order-card > div {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+.account-order-card > div > a {
+	font-size: 12px;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+	min-width: 0;
+}
+.account-order-card .button:not(.btn) {
+	align-self: flex-end;
+	font-size: 12px;
+}
+.account-order-status {
+	flex: none;
+	padding: 6px 10px;
+	background: var(--surface);
+	color: var(--brand);
+	font-size: 11px;
+	white-space: nowrap;
+}
+@media (min-width: 768px) {
+	.account-cards {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.account-cards a {
+		padding: 24px;
+	}
+	.account-order-card {
+		padding: 22px;
+	}
+}
+/* Floating contact (design.css #floating-contact): halo, breathe, ring; paused on hover; off for reduced motion. */
+/* Hide only while a dialog is open; a closing dialog may stay mounted during its exit animation. */
+@keyframes contact-halo {
+	0% {
+		transform: scale(0.95);
+		opacity: 0;
+	}
+	4% {
+		opacity: 0.35;
+	}
+	22%,
+	100% {
+		transform: scale(1.42);
+		opacity: 0;
+	}
+}
+@keyframes contact-breathe {
+	0%,
+	22%,
+	100% {
+		transform: scale(1);
+	}
+	10% {
+		transform: scale(1.065);
+	}
+}
+@keyframes contact-ring {
+	0%,
+	3%,
+	21%,
+	100% {
+		transform: rotate(0);
+	}
+	6%,
+	13% {
+		transform: rotate(-12deg);
+	}
+	9%,
+	16% {
+		transform: rotate(12deg);
+	}
+	19% {
+		transform: rotate(-5deg);
+	}
+}
+/* Green on every page (owner 02/11: it was green in the cart, black on the checkout). */
+/* Wishlist (spec 22/Q02). */
+.wishlist-gone {
+	font-size: 12px;
+}
+/* Reviews (spec 22/Q02). */
+/* Newsletter sign-up. */
+.guide-list {
+	display: grid;
+	gap: 12px;
+}
+.guide-list a {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 22px;
+	background: var(--surface);
+}
+.guide-list h2 {
+	font-size: 24px;
+	color: var(--brand);
+}
+.guide-list p {
+	font-size: 13px;
+	color: var(--muted);
+}
+.guide-list span {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 12px;
+}
+.guide-list svg {
+	width: 16px;
+	height: 16px;
+}
+/* Flash sale display (design packet 10 / ProductSale). */
+:root {
+	--sale-paper: var(--soft);
+}
+.sale-tag {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	padding: 5px 7px;
+	border-radius: 2px;
+	background: var(--sale);
+	color: var(--paper);
+	font: 600 11px var(--font-body);
+}
+/* Owner 29/10: one compact line read left to right, "ƯU ĐÃI · Tiết kiệm 119.700 ₫ · Còn 13 ngày", instead of three
+   items pushed to the edges of a wide band. */
+#san-pham-uu-dai .section-head {
+	margin-bottom: 18px;
+}
+.loyalty-tiers {
+	display: grid;
+	gap: 12px;
+}
+@media (min-width: 760px) {
+	.loyalty-tiers {
+		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	}
+}
+.loyalty-tier {
+	padding: 16px;
+	border: 1px solid var(--rule);
+}
+.loyalty-tier h3 {
+	margin: 0 0 4px;
+	font-size: 15px;
+}
+.loyalty-tier ul {
+	margin: 10px 0 0;
+	padding-left: 18px;
+	font-size: 13px;
+}
+.loyalty-page .help-panel {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 20px;
+}
+.loyalty-page .help-panel h2,
+.loyalty-page .help-panel p {
+	flex-basis: 100%;
+	margin: 0;
+}
+/* Exchange request (spec 22/Q06) */
+.exchange-lines {
+	border: 0;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+}
+.exchange-lines > legend,
+.exchange-want > legend {
+	font-size: 13px;
+	font-weight: 600;
+	margin-bottom: 8px;
+	padding: 0;
+}
+.exchange-line {
+	border: 1px solid var(--rule);
+	padding: 12px;
+}
+.exchange-line.is-selected {
+	border-color: var(--brand);
+}
+.exchange-line.is-disabled {
+	opacity: 0.6;
+}
+.exchange-line-head {
+	display: grid;
+	grid-template-columns: 20px 58px minmax(0, 1fr);
+	gap: 12px;
+	align-items: center;
+}
+.exchange-line-head input {
+	width: 20px;
+	height: 20px;
+	margin: 0;
+}
+.exchange-line-head label {
+	display: grid;
+	gap: 4px;
+	font-size: 13px;
+	cursor: pointer;
+}
+.exchange-line-head label span {
+	font-size: 12px;
+	color: var(--muted);
+}
+.exchange-line-body {
+	display: grid;
+	gap: 12px;
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid var(--rule);
+}
+.exchange-want {
+	border: 0;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+.exchange-want label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 32px;
+	font-size: 13px;
+}
+.exchange-want select {
+	min-height: 44px;
+}
+.exchange-photo-label {
+	font-size: 13px;
+	margin: 0;
+}
+.exchange-confirm {
+	align-items: flex-start;
+}
+.exchange-case-lines {
+	list-style: none;
+	margin: 0 0 12px;
+	padding: 0;
+	display: grid;
+	gap: 10px;
+}
+.exchange-case-lines li {
+	display: grid;
+	gap: 2px;
+	font-size: 13px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--rule);
+}
+.exchange-case-lines span {
+	color: var(--muted);
+	font-size: 12px;
+}
+.support-cancel {
+	display: grid;
+	gap: 8px;
+	justify-items: start;
+}
+.ship-back {
+	margin-top: 12px;
+}
+/* Operator area (Task 11) */
+.admin-console {
+	display: grid;
+	gap: var(--space-lg);
+	padding-block: 32px 64px;
+	max-width: 1080px;
+}
+.admin-login {
+	max-width: 420px;
+}
+.admin-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+}
+.admin-card {
+	border: 1px solid var(--rule, #e5e5e5);
+	background: var(--paper, #fff);
+	padding: 20px;
+	display: grid;
+	gap: 12px;
+}
+.admin-card h2 {
+	font-size: 1.125rem;
+}
+.admin-form {
+	display: grid;
+	gap: 12px;
+}
+.admin-facts {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 6px 16px;
+	margin: 0;
+}
+.admin-facts dt {
+	color: var(--muted, #6b6b6b);
+}
+.admin-facts dd {
+	margin: 0;
+}
+.admin-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.875rem;
+}
+.admin-table th,
+.admin-table td {
+	text-align: left;
+	padding: 10px 8px;
+	border-bottom: 1px solid var(--rule, #e5e5e5);
+	vertical-align: top;
+}
+.admin-audit {
+	display: grid;
+	gap: 6px;
+	font-size: 0.875rem;
+	padding-left: 18px;
+}
+.admin-message {
+	padding: 10px 12px;
+	background: var(--surface, #f5f5f5);
+}
+@media (max-width: 640px) {
+	.admin-table thead {
+		display: none;
+	}
+	.admin-table tr {
+		display: grid;
+		padding-block: 8px;
+		border-bottom: 1px solid var(--rule, #e5e5e5);
+	}
+	.admin-table td {
+		border: 0;
+		padding: 2px 0;
+	}
+}
+/* Order tracking (packet 07) */
+/* Network status (packet 10: Offline / OfflineRecovered) */
+.network-status {
+	position: fixed;
+	left: 16px;
+	right: 16px;
+	bottom: calc(16px + env(safe-area-inset-bottom));
+	z-index: 60;
+	max-width: 480px;
+	margin-inline: auto;
+	display: grid;
+	grid-template-columns: 24px 1fr auto;
+	gap: 12px;
+	align-items: start;
+	padding: 14px 16px;
+	background: var(--ink);
+	color: var(--paper);
+	box-shadow: 0 8px 24px rgb(43 38 36 / 0.2);
+}
+.network-status[data-state="recovered"] {
+	background: var(--success);
+}
+.network-status p {
+	margin: 2px 0 0;
+	font-size: 0.875rem;
+	opacity: 0.9;
+}
+.network-status button {
+	min-width: 44px;
+	min-height: 44px;
+	display: grid;
+	place-items: center;
+	background: transparent;
+	color: inherit;
+	border: 0;
+	margin: -10px -10px -10px 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.network-status {
+		animation: network-in 200ms var(--ease-out);
+	}
+}
+@keyframes network-in {
+	from {
+		transform: translateY(12px);
+		opacity: 0;
+	}
+}
+.checkbox-row {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	font-size: 0.875rem;
+	line-height: 1.5;
+}
+.checkbox-row input {
+	width: 20px;
+	height: 20px;
+	margin-top: 2px;
+	flex: none;
+}
+/* Case conversation (packet 08: SupportNeedInfo / SupportReplyReceived) */
+.support-replies {
+	display: grid;
+	gap: 12px;
+}
+.support-replies ol {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 10px;
+}
+.support-replies li {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 2px 12px;
+	padding: 12px 14px;
+	background: var(--surface);
+}
+.support-replies li[data-from="customer"] {
+	background: var(--paper);
+	border: 1px solid var(--rule);
+}
+.support-replies li p {
+	grid-column: 1 / -1;
+	margin: 0;
+}
+.support-replies li small {
+	color: var(--muted);
+}
+.support-reply-form {
+	display: grid;
+	gap: 8px;
+}
+.support-reply-form textarea {
+	width: 100%;
+	padding: 12px;
+	border: 1px solid var(--rule);
+	font: inherit;
+	font-size: 16px;
+}
+.admin-case {
+	border-top: 1px solid var(--rule);
+	padding-top: 10px;
+}
+.admin-case summary {
+	cursor: pointer;
+	min-height: 44px;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.admin-case textarea,
+.admin-case select {
+	width: 100%;
+	padding: 10px;
+	border: 1px solid var(--rule);
+	font: inherit;
+	font-size: 16px;
+}
+.admin-dry-run {
+	border-top: 1px solid var(--rule);
+	padding: 10px 0;
+}
+.admin-dry-run summary {
+	cursor: pointer;
+	font-size: 13px;
+}
+.admin-json {
+	max-height: 420px;
+	overflow: auto;
+	padding: 12px;
+	background: var(--paper-soft, #f5f5f5);
+	font-size: 12px;
+	white-space: pre;
+}
+.price-list {
+	margin-left: 8px;
+	font-weight: 400;
+	font-size: 12px;
+	color: var(--muted);
+}
+.card-code {
+	margin: 2px 0 0;
+	font-size: 11px;
+	letter-spacing: 0.04em;
+	color: var(--muted);
+}
+/* Draft home (22/10) — /ban-nhap/trang-chu, for owner review only */
+.draft-home {
+	--dh-ink: #000;
+	--dh-cream: #f5f5f5;
+	display: grid;
+	gap: 56px;
+	padding-bottom: 64px;
+}
+.draft-flag {
+	margin: 0;
+	padding: 8px 16px;
+	text-align: center;
+	font-size: 12px;
+	background: #fff4d6;
+	color: #6b5200;
+}
+.dh-kicker {
+	margin: 0 0 12px;
+	font-size: 11px;
+	letter-spacing: 0.18em;
+	color: rgba(255, 255, 255, 0.85);
+}
+.dh-kicker.dark {
+	color: var(--muted);
+	margin-bottom: 6px;
+}
+.dh-hero {
+	display: grid;
+	gap: 8px;
+	margin-top: -56px;
+}
+.dh-hero-main {
+	position: relative;
+	aspect-ratio: 4 / 5;
+	overflow: hidden;
+	background: var(--dh-cream);
+}
+.dh-hero-main img {
+	object-fit: cover;
+	transform: scale(1.02);
+	animation: dh-zoom 12s var(--ease-out) forwards;
+}
+@keyframes dh-zoom {
+	to {
+		transform: scale(1.08);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.dh-hero-main img {
+		animation: none;
+	}
+}
+.dh-hero-main::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		180deg,
+		rgba(0, 0, 0, 0) 40%,
+		rgba(0, 0, 0, 0.72) 100%
+	);
+}
+.dh-hero-copy {
+	position: absolute;
+	z-index: 1;
+	left: 20px;
+	right: 20px;
+	bottom: 28px;
+	color: #fff;
+}
+.dh-hero-copy h1 {
+	margin: 0 0 12px;
+	font: 400 44px / 1.05 var(--font-display);
+	color: #fff;
+}
+.dh-hero-copy > p:not(.dh-kicker) {
+	margin: 0 0 20px;
+	max-width: 34ch;
+	font-size: 14px;
+	line-height: 1.6;
+	color: rgba(255, 255, 255, 0.9);
+}
+.dh-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.dh-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 48px;
+	padding: 0 22px;
+	font-size: 13px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-decoration: none;
+	transition:
+		background 0.2s,
+		color 0.2s;
+}
+.dh-btn.light {
+	background: #fff;
+	color: var(--dh-ink);
+}
+.dh-btn.light:hover {
+	background: var(--dh-cream);
+}
+.dh-btn.ghost {
+	border: 1px solid rgba(255, 255, 255, 0.8);
+	color: #fff;
+}
+.dh-btn.ghost:hover {
+	background: rgba(255, 255, 255, 0.12);
+}
+.dh-hero-side {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+.dh-hero-tile {
+	display: block;
+	position: relative;
+	aspect-ratio: 3 / 4;
+	overflow: hidden;
+	background: var(--dh-cream);
+	color: #fff;
+}
+.dh-hero-tile img {
+	object-fit: cover;
+	transition: transform 0.6s var(--ease-out);
+}
+.dh-hero-tile:hover img {
+	transform: scale(1.05);
+}
+.dh-hero-tile span {
+	position: absolute;
+	left: 12px;
+	right: 12px;
+	bottom: 12px;
+	z-index: 1;
+	font-size: 12px;
+	font-weight: 600;
+	text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+.dh-usp {
+	list-style: none;
+	margin: -32px 0 0;
+	padding: 14px 16px;
+	display: flex;
+	gap: 24px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	background: var(--dh-ink);
+	color: #fff;
+	font-size: 12px;
+}
+.dh-usp li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	white-space: nowrap;
+}
+.dh-usp svg {
+	width: 16px;
+	height: 16px;
+}
+.dh-section,
+.dh-look,
+.dh-brand {
+	padding-inline: 16px;
+}
+.dh-head {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 20px;
+}
+.dh-head h2,
+.dh-look h2 {
+	margin: 0;
+	font: 400 30px / 1.15 var(--font-display);
+}
+.dh-cats {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 78%;
+	gap: 12px;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	scrollbar-width: none;
+}
+.dh-cat {
+	display: block;
+	position: relative;
+	aspect-ratio: 3 / 4;
+	overflow: hidden;
+	scroll-snap-align: start;
+	color: #fff;
+	text-decoration: none;
+	background: var(--dh-cream);
+}
+.dh-cat img {
+	object-fit: cover;
+	transition: transform 0.6s var(--ease-out);
+}
+.dh-cat:hover img {
+	transform: scale(1.05);
+}
+.dh-cat::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, 0.7));
+}
+.dh-cat > div {
+	position: absolute;
+	z-index: 1;
+	left: 18px;
+	right: 18px;
+	bottom: 18px;
+}
+.dh-cat h3 {
+	margin: 0 0 4px;
+	font: 400 30px / 1.1 var(--font-display);
+	color: #fff;
+}
+.dh-cat p {
+	margin: 0 0 10px;
+	font-size: 13px;
+	color: rgba(255, 255, 255, 0.88);
+}
+.dh-cat span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12px;
+	font-weight: 600;
+	border-bottom: 1px solid currentColor;
+}
+.dh-rail {
+	position: relative;
+}
+.dh-rail-track {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 62%;
+	gap: 12px;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	scrollbar-width: none;
+	padding-bottom: 4px;
+}
+.dh-rail-item {
+	scroll-snap-align: start;
+	min-width: 0;
+}
+.dh-rail-btn {
+	display: none;
+}
+.dh-look {
+	display: grid;
+	gap: 24px;
+	padding-block: 40px;
+	background: var(--dh-cream);
+}
+.dh-look .dh-kicker {
+	color: var(--muted);
+}
+.dh-look-copy > p:not(.dh-kicker) {
+	margin: 12px 0 0;
+	max-width: 42ch;
+	color: var(--muted);
+	font-size: 14px;
+	line-height: 1.7;
+}
+.dh-look-grid {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	gap: 10px;
+}
+.dh-plus {
+	font: 300 28px var(--font-display);
+	color: var(--muted);
+}
+.dh-colors {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 16px 8px;
+}
+.dh-colors a {
+	display: grid;
+	justify-items: center;
+	gap: 6px;
+	text-decoration: none;
+	color: var(--ink);
+}
+.dh-dot {
+	width: 56px;
+	height: 56px;
+	border-radius: 50%;
+	border: 1px solid var(--rule);
+	transition: transform 0.2s var(--ease-out);
+}
+.dh-colors a:hover .dh-dot {
+	transform: scale(1.08);
+}
+.dh-colors strong {
+	font-size: 12px;
+	font-weight: 600;
+}
+.dh-colors small {
+	font-size: 11px;
+	color: var(--muted);
+}
+.dh-brand {
+	display: grid;
+	justify-items: center;
+	gap: 18px;
+	padding-block: 56px;
+	text-align: center;
+	background: var(--dh-ink);
+	color: #fff;
+}
+.dh-quote {
+	margin: 0;
+	max-width: 30ch;
+	font: italic 400 24px / 1.4 var(--font-display);
+}
+@media (min-width: 1000px) {
+	.draft-home {
+		gap: 88px;
+	}
+	.dh-hero {
+		margin-top: -88px;
+		grid-template-columns: 58fr 42fr;
+		height: min(86vh, 820px);
+		gap: 10px;
+		padding-inline: 10px;
+	}
+	.dh-hero-main {
+		aspect-ratio: auto;
+		height: 100%;
+	}
+	.dh-hero-copy {
+		left: 56px;
+		bottom: 56px;
+		max-width: 520px;
+	}
+	.dh-hero-copy h1 {
+		font-size: 76px;
+	}
+	.dh-hero-side {
+		grid-template-columns: 1fr;
+		grid-template-rows: 1fr 1fr;
+		height: 100%;
+		gap: 10px;
+	}
+	.dh-hero-tile {
+		aspect-ratio: auto;
+	}
+	.dh-usp {
+		margin-top: -72px;
+		justify-content: center;
+		gap: 64px;
+		padding-block: 16px;
+	}
+	.dh-section,
+	.dh-look,
+	.dh-brand {
+		padding-inline: max(40px, calc((100vw - 1320px) / 2));
+	}
+	.dh-head h2,
+	.dh-look h2 {
+		font-size: 44px;
+	}
+	.dh-cats {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(3, 1fr);
+		overflow: visible;
+	}
+	.dh-cat h3 {
+		font-size: 38px;
+	}
+	.dh-rail-track {
+		grid-auto-columns: calc((100% - 36px) / 4.3);
+		gap: 12px;
+	}
+	.dh-rail-btn {
+		position: absolute;
+		top: 38%;
+		display: grid;
+		place-items: center;
+		width: 48px;
+		height: 48px;
+		border: 0;
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+		cursor: pointer;
+	}
+	.dh-rail-btn.prev {
+		left: -20px;
+	}
+	.dh-rail-btn.next {
+		right: -20px;
+	}
+	.dh-look {
+		grid-template-columns: 1fr 1.4fr;
+		align-items: center;
+		gap: 64px;
+		padding-block: 80px;
+	}
+	.dh-colors {
+		grid-template-columns: repeat(8, 1fr);
+	}
+	.dh-dot {
+		width: 72px;
+		height: 72px;
+	}
+	.dh-brand {
+		padding-block: 96px;
+	}
+	.dh-quote {
+		font-size: 36px;
+	}
+}
+/* Route transitions (PageTransition: React <ViewTransition> + View Transitions API; other browsers swap instantly).
+   The old page fades out quickly and the new one fades in while rising 8px (owner 2026-10-24: a light, smooth
+   feel); nothing resizes. The page body has the page
+   background so the incoming page covers the outgoing one (no washed-out middle frame). The header stays crisp on
+   top and the rest of the shell (footer, banners) swaps instantly underneath. */
+.page-view {
+	background: var(--paper);
+}
+::view-transition {
+	pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(site-header),
+::view-transition-new(site-header) {
+	animation: none;
+}
+::view-transition-group(site-header) {
+	z-index: 100;
+}
+::view-transition-old(site-header) {
+	display: none;
+}
+::view-transition-old(.page-fade) {
+	animation: 110ms ease-in both vt-fade-out;
+}
+::view-transition-new(.page-fade) {
+	animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 40ms both vt-fade-in;
+}
+@keyframes vt-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes vt-fade-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-old(.page-fade),
+	::view-transition-new(.page-fade) {
+		animation: none;
+	}
+}
+/* Navigation feedback while the next page streams in: the skeleton (holding the page height so the footer does not
+   jump up) and a thin progress bar drawn by its ::before. The bar must not be a separate first element of the
+   loading screen: a fixed element at top 0 sits above scroll-padding-top, so Next scrolled the page down to it and
+   the announcement bar and wordmark slid off on every navigation. Shown at once (a hidden delay left a blank gap
+   after the old page faded out); pages prefetched in full never show it. */
+.page-skeleton,
+.loading-page {
+	min-height: 100vh;
+}
+.page-skeleton::before,
+.loading-page::before {
+	content: "";
+	position: fixed;
+	inset: env(safe-area-inset-top, 0px) 0 auto;
+	z-index: 60;
+	height: 2px;
+	pointer-events: none;
+	background:
+		linear-gradient(90deg, transparent, var(--brand), transparent) 0 0 / 40%
+		100% no-repeat;
+	animation: route-progress 0.9s ease-in-out infinite;
+}
+@keyframes route-progress {
+	from {
+		background-position: -60% 0;
+	}
+	to {
+		background-position: 160% 0;
+	}
+}
+.page-skeleton {
+	display: grid;
+	gap: 14px;
+	padding-block: 32px 64px;
+}
+.page-skeleton span {
+	display: block;
+	height: 14px;
+	border-radius: 2px;
+	background: var(--surface);
+}
+.page-skeleton span:first-child {
+	width: 40%;
+	height: 28px;
+}
+.page-skeleton span:nth-child(2) {
+	width: 70%;
+}
+.page-skeleton span:nth-child(3) {
+	width: 55%;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.page-skeleton span {
+		animation: skeleton-pulse 1.4s ease-in-out infinite;
+	}
+}
+/* Approved header (2026-10-23): phones show the wordmark and the shop's search field, and the wordmark scrolls away
+   while the search stays pinned; from 1000px one row holds wordmark · wide search · "Đơn hàng" · heart · bag with the
+   three menu links underneath. Phones get the rest from the TabBar. */
+/* -48px, not the wordmark's full 58px: 10px of the white band stays above the pinned search (owner 2026-10-24: it
+   sat flush against the top edge). */
+/* Anything scrolled into view (focused fields, anchors) lands below the pinned header, not under it. */
+:root {
+	scroll-padding-top: 90px;
+}
+@media (min-width: 1000px) {
+	:root {
+		scroll-padding-top: 150px;
+	}
+}
+/* Phones: the bag sits right of the search and stays pinned with it (owner 28/10); the wordmark keeps its own row. */
+/* Phone tab bar (approved header option B). */
+/* Zalo button (owner's pick, 2026-10-24): the real Zalo app icon at 42px with a soft shadow. Like a ringing phone,
+   every few seconds it rings (a short wiggle) while two soft blue rings spread out around it; still on hover and
+   for reduced motion. */
+@keyframes zalo-ring {
+	0%,
+	34%,
+	100% {
+		transform: rotate(0);
+	}
+	4%,
+	12%,
+	20% {
+		transform: rotate(-12deg);
+	}
+	8%,
+	16%,
+	24% {
+		transform: rotate(12deg);
+	}
+	29% {
+		transform: rotate(-4deg);
+	}
+}
+@keyframes zalo-wave {
+	0% {
+		transform: scale(0.95);
+		opacity: 0.9;
+	}
+	50%,
+	100% {
+		transform: scale(1.8);
+		opacity: 0;
+	}
+}
+/* Category menu from the tab bar: fills the screen above the bar, which stays visible and usable. */
+/* Between the header and the tab bar: the wordmark/search stay visible and usable, like every other screen
+   (--menu-top is the header's bottom edge, measured by TabBar while the menu is open). */
+/* Approved homepage (prototype 2026-10-23): short banner with priced picks, free shipping from the cart,
+   category circles, two label shelves and "Có thể bạn thích". */
+/* Home "Thiết kế mới": two full rows at every width (2×2 phones, 3×2, 4×2, 5×2 desktop). */
+/* Approved footer (2026-10-23, after the SHEIN review). Phones: folded link groups; desktop: three link columns,
+   social / Zalo OA / payments on the right, company details and the legal row below. */
+/* 32px marks inside 40px tap targets. */
+/* Phones: company details come after the newsletter and payments; desktop keeps them under the link columns. */
+/* Site map (footer legal row). */
+.sitemap-groups {
+	display: grid;
+	gap: 28px;
+	margin-top: 8px;
+}
+.sitemap-groups ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 13px;
+	color: var(--muted);
+}
+.sitemap-groups a {
+	display: flex;
+	align-items: center;
+	min-height: 34px;
+}
+.sitemap-groups a:hover {
+	color: var(--brand);
+	text-decoration: underline;
+}
+@media (min-width: 1000px) {
+	.sitemap-groups {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 40px 48px;
+	}
+}
+/* Approved careers page (2026-10-23). */
+.careers-head {
+	padding-bottom: 0;
+}
+.careers-hero {
+	display: grid;
+	gap: 18px;
+	margin-top: 18px;
+}
+.careers-hero .kicker {
+	color: var(--brand);
+}
+.careers-hero h1 {
+	margin: 10px 0 12px;
+	font: 400 30px / 1.15 var(--font-display);
+	text-wrap: balance;
+}
+.careers-hero h1 em {
+	color: var(--brand);
+}
+.careers-hero p:not(.kicker) {
+	max-width: 34em;
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.7;
+	color: var(--muted);
+}
+.careers-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 18px;
+}
+.careers-hero-image {
+	position: relative;
+	aspect-ratio: 4 / 3;
+	overflow: hidden;
+	background: var(--surface);
+}
+.careers-hero-image img {
+	object-fit: cover;
+	object-position: center 25%;
+}
+.careers-teams {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 6px 12px;
+	margin-top: 26px;
+	padding: 16px;
+	background: var(--brand);
+	color: #fff;
+	font: 400 15px / 1.2 var(--font-display);
+	letter-spacing: 0.14em;
+}
+.careers-teams i {
+	font-style: normal;
+	opacity: 0.5;
+}
+.careers-body {
+	display: grid;
+	gap: 40px;
+}
+.careers-body h2 {
+	margin: 0 0 18px;
+	font: 400 26px / 1.15 var(--font-display);
+}
+.careers-body .section-head h2 {
+	margin: 0;
+}
+.careers-body .section-head {
+	margin-bottom: 16px;
+}
+.careers-body .section-head span {
+	font-size: 12px;
+	color: var(--muted);
+}
+.careers-values {
+	display: grid;
+	gap: 12px;
+}
+.careers-values article {
+	padding: 18px;
+	background: var(--surface);
+}
+.careers-values span {
+	font: 400 26px / 1 var(--font-display);
+	color: var(--brand);
+}
+.careers-values h3 {
+	margin: 12px 0 6px;
+	font-size: 15px;
+	font-weight: 600;
+}
+.careers-values p {
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.6;
+	color: var(--muted);
+}
+.career-empty {
+	margin: 0;
+	padding: 18px;
+	border: 1px solid var(--rule);
+	font-size: 13px;
+	line-height: 1.6;
+	color: var(--muted);
+}
+.career-teams {
+	display: flex;
+	gap: 8px;
+	margin-bottom: 14px;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.career-teams button {
+	flex: none;
+	min-height: 40px;
+	padding: 0 14px;
+	border: 1px solid var(--rule);
+	background: var(--paper);
+	font-size: 12px;
+}
+.career-teams [aria-pressed="true"] {
+	background: var(--ink);
+	border-color: var(--ink);
+	color: #fff;
+}
+.career-list {
+	border-top: 1px solid var(--rule);
+}
+.career-job {
+	border-bottom: 1px solid var(--rule);
+}
+.career-job summary {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	padding: 16px 0;
+	list-style: none;
+	cursor: pointer;
+}
+.career-job summary::-webkit-details-marker {
+	display: none;
+}
+.career-job summary > span:first-child {
+	display: grid;
+	gap: 4px;
+}
+.career-job summary strong {
+	font-size: 14px;
+	font-weight: 600;
+}
+.career-job summary small {
+	font-size: 12px;
+	color: var(--muted);
+}
+.career-job-more {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 12px;
+	color: var(--brand);
+	white-space: nowrap;
+}
+.career-job[open] .career-job-more svg {
+	transform: rotate(90deg);
+}
+.career-job-body {
+	display: grid;
+	gap: 14px;
+	padding-bottom: 20px;
+}
+.career-job-body h3 {
+	margin: 0 0 4px;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+.career-job-body ul {
+	margin: 0;
+	padding-left: 18px;
+	font-size: 13px;
+	line-height: 1.6;
+	color: var(--muted);
+}
+.career-job-body .button:not(.btn) {
+	width: max-content;
+}
+.careers-steps {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: step;
+}
+.careers-steps li {
+	counter-increment: step;
+	display: grid;
+	grid-template-columns: 40px 1fr;
+	column-gap: 12px;
+	padding: 12px 0;
+	border-bottom: 1px solid var(--rule);
+}
+.careers-steps li::before {
+	content: counter(step, decimal-leading-zero);
+	grid-row: span 2;
+	font: 400 22px / 1.2 var(--font-display);
+	color: var(--brand);
+}
+.careers-steps strong {
+	font-size: 14px;
+	font-weight: 600;
+}
+.careers-steps span {
+	font-size: 12px;
+	color: var(--muted);
+}
+.careers-cta {
+	display: grid;
+	gap: 14px;
+	padding: 24px 18px;
+	background: var(--surface);
+}
+.careers-cta h2 {
+	margin: 0 0 6px;
+	font-size: 24px;
+}
+.careers-cta p {
+	margin: 0;
+	font-size: 13px;
+	color: var(--muted);
+}
+.careers-cta .button:not(.btn) {
+	width: max-content;
+}
+@media (min-width: 1000px) {
+	.careers-hero {
+		grid-template-columns: 1fr 1fr;
+		gap: 56px;
+		align-items: center;
+		margin-top: 24px;
+	}
+	.careers-hero h1 {
+		font-size: 50px;
+	}
+	.careers-hero p:not(.kicker) {
+		font-size: 15px;
+	}
+	.careers-teams {
+		margin-top: 48px;
+		padding: 22px;
+		gap: 10px 28px;
+		font-size: 22px;
+	}
+	.careers-body {
+		gap: 72px;
+	}
+	.careers-body h2 {
+		font-size: 36px;
+		margin-bottom: 26px;
+	}
+	.careers-values {
+		grid-template-columns: repeat(3, 1fr);
+		gap: 20px;
+	}
+	.careers-values article {
+		padding: 28px;
+	}
+	.career-job summary {
+		padding: 22px 8px;
+	}
+	.career-job summary strong {
+		font-size: 17px;
+	}
+	.career-job-body {
+		grid-template-columns: repeat(3, 1fr) auto;
+		align-items: start;
+		gap: 28px;
+		padding: 0 8px 24px;
+	}
+	.careers-steps {
+		grid-template-columns: repeat(4, 1fr);
+		gap: 20px;
+	}
+	.careers-steps li {
+		grid-template-columns: 1fr;
+		padding-top: 16px;
+		border-bottom: 0;
+		border-top: 2px solid var(--brand);
+	}
+	.careers-steps li::before {
+		grid-row: auto;
+		margin-bottom: 8px;
+	}
+	.careers-cta {
+		grid-template-columns: 1fr auto;
+		align-items: center;
+		padding: 40px 48px;
+	}
+	.careers-cta h2 {
+		font-size: 32px;
+	}
+}
+/* Checkout: what is still missing for free shipping, visible even while the phone summary is folded. */
+/* Cart: the removed row turns into "Đã xóa … · Hoàn tác" in the same place, shrinking from the row's height so
+   the rows below glide up instead of jumping; after 6 seconds the strip folds away. */
+@keyframes cart-undo-in {
+	from {
+		min-height: var(--from-h, 0px);
+		opacity: 0.4;
+	}
+}
+@keyframes cart-undo-out {
+	from {
+		max-height: 96px;
+	}
+	to {
+		max-height: 0;
+		padding-block: 0;
+		margin-block: 0;
+		opacity: 0;
+	}
+}
+/* Add-to-cart toast (approved 2026-10-24): no overlay, no scroll lock; closes when its bottom bar runs out. */
+/* One fixed spot on every page (owner 2026-10-24, after Yody): phones right under the pinned search bar, desktop right
+   under the header's bag icon. A small rounded card at the right, same content, no overlay. */
+/* The visible circle is small; the tap area stays 40px. */
+/* Plain text on the white card: a grey box here read as a second, muddier background (owner 29/10). */
+/* "Xem giỏ hàng" beside the red "Đặt hàng" (mockup A, owner 29/10). */
+@keyframes added-toast-in {
+	from {
+		opacity: 0;
+		transform: translateY(-8px);
+	}
+}
+@keyframes added-toast-timer {
+	to {
+		transform: scaleX(0);
+	}
+}
+/* Filter/sort applied: the current grid dims until the new results arrive. */
+/* Product page: rating under the title, size hint, fit share and the shop's size chart (owner 2026-10-24). */
+/* Set bộ: two tables (height–weight, body measurements); the second starts below the first. */
+/* Several height rows share one size: only the first of each size gets the stronger rule above it. */
+/* The five-column body table fits a 390px phone; the other charts keep their padding. */
+/* "Tôi là con người" (Cloudflare Turnstile): only shown when Turnstile asks the visitor to interact. */
+.human-check {
+	position: fixed;
+	inset: 0;
+	z-index: 90;
+	/* Usable even while a modal makes the rest of the page inert. */
+	pointer-events: auto;
+	display: grid;
+	place-items: center;
+	padding: 16px;
+	background: rgb(43 38 36 / 0.4);
+}
+.human-check[hidden] {
+	display: none;
+}
+.human-check-card {
+	display: grid;
+	justify-items: center;
+	gap: 10px;
+	width: min(380px, 100%);
+	padding: 22px 20px 16px;
+	background: var(--paper);
+	text-align: center;
+	box-shadow: 0 18px 50px rgb(0 0 0 / 0.25);
+}
+.human-check-title {
+	margin: 0;
+	font: 400 20px / 1.2 var(--font-display);
+}
+.human-check-lead {
+	margin: 0;
+	font-size: 13px;
+	color: var(--muted);
+}
+.human-check-widget {
+	min-height: 65px;
+}
+/* "Dự kiến nhận hàng" (approved 2026-10-24), merged with the old "Giao hàng" row on the product page. */
+/* The button is the top line (dates); the list of promises sits under it, outside the button. */
+/* Focused cart/checkout chrome (approved 2026-10-24): a way back · wordmark · "Thanh toán an toàn", one quiet line
+   of policies instead of the full footer. No search, menu or tab bar on these two pages. */
+/* Quick add from a product card: a white circle with a bag on the photo (home redesign mockup A, owner 29/10);
+   bottom sheet on phones, a panel over the card from 1000px. */
+/* A 44px touch target around the 34px circle. */
+/* Chosen colour: a thin 1px frame and name in the brand colour (owner 2026-10-25: a heavier frame looked too strong;
+   brown until the 2026-10-27 black identity). */
+/* "Đã bán …" in the site red (owner 29/10), like the other selling signals. */
+/* Phone cart: the total and "Đặt hàng" stay at the bottom (approved 2026-10-24), like the checkout dock. */
+/* Size / Màu quick filters above the grid (approved 2026-10-24). */
+@media (min-width: 1000px) {
+	.dialog-filter {
+		width: 380px;
+	}
+}
+/* Search panel before typing (owner 29/10 "đẹp hơn, linh hoạt hơn"): recent searches, suggestions from the shop's
+   best sellers and categories, category tiles with photos, best sellers as a small grid with prices. Laptop: two
+   columns; phone: stacked, the category tiles scroll sideways. */
+/* "Đã thêm vào giỏ" for a moment after adding (approved 2026-10-24): the button turns the site's success green. */
+/* "Đã thêm vào giỏ" stays in the brand colour (owner 2026-10-24: the green did not match). */
+.button:not(.btn).is-added,
+.button:not(.btn).is-added:hover {
+	border-color: var(--brand);
+	background: var(--brand);
+	color: var(--paper);
+}
+/* Colours as their own photos when every colour has one. */
+/* Desktop: hovering a size shows its measurement from the shop's size chart. */
+/* Checkout, learnt from SHEIN (approved 2026-10-24): the shop's promises in one green strip, the carrier fee struck
+   through when shipping is free, the total stands out and how payment works. */
+
+/* Cookie bar for the measuring tools (GA4, Clarity): a small card above the phone tab bar / bottom bars,
+   bottom-left on desktop. Shown only when a tool is configured and the shopper has not chosen yet. */
+.cookie-bar {
+	position: fixed;
+	z-index: 45;
+	left: 12px;
+	right: 12px;
+	bottom: calc(var(--bottom-bar, 64px) + 10px + env(safe-area-inset-bottom));
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+	padding: 14px 16px;
+	border: 1px solid var(--rule);
+	border-radius: 10px;
+	background: var(--paper);
+	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+	font-size: 12.5px;
+	line-height: 1.6;
+	color: var(--ink);
+}
+.cookie-bar h2 {
+	margin: 0;
+	font: 600 14px / 1.4 var(--font-body);
+}
+.cookie-bar p {
+	margin: -6px 0 0;
+}
+.cookie-actions {
+	display: grid;
+	/* Side by side when they fit; stacked on the narrowest phones. */
+	grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+	gap: 10px;
+}
+.cookie-actions .button:not(.btn) {
+	min-width: 0;
+	min-height: 40px;
+	padding-inline: 10px;
+	white-space: normal;
+	text-align: center;
+}
+@media (min-width: 1000px) {
+	.cookie-bar {
+		left: 24px;
+		right: auto;
+		bottom: 24px;
+		width: 400px;
+	}
+}
+
+/* One hint size across the site (owner 2026-10-24): every field's placeholder is 13px. Typed text stays 16px on phones
+   (iOS zooms the page on focus below that) and 13px in desktop forms. The header search keeps its larger hint. */
+.support-reply-form textarea::placeholder {
+	font-size: 13px;
+}
+/* "Sản phẩm gợi ý" on the product page: exactly one full row of the shared grid (2×2 on phones). */
+/* SHEIN-style promo banners set in the admin (owner 28/10): a sale banner in the sale red with a huge "−20%" and a
+   white button, a trending banner in black with rank numbers on the best sellers. Phones show copy and two products
+   side by side; desktop copy and three. */
+/* Promo banners keep the slide dots bottom-right, under the photos, clear of the copy and its button. */
+
+/* ── "Hôm nay mặc gì?" (owner 29/10, mockup A approved): occasion circles, one look at a time, buy in one popup ── */
+@keyframes looks-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+/* A dot on each piece; 44px to tap, 26px to see */
+/* "Thêm lựa chọn": a small strip under the look, not a second big shelf (owner 29/10) */
+/* Laptops: the whole look fits one screen under the sticky header (136px), photo 4:5, height follows the window */
+
+/* The popup: the whole look (a size per piece, pieces can be left out) or one piece's detail */
+@keyframes looks-shake {
+	25% {
+		transform: translateX(-5px);
+	}
+	75% {
+		transform: translateX(5px);
+	}
+}
+/* "Xem tiếp" (owner 29/10): the last pieces this browser viewed, as chips under the home banner */
+/* A slim row right under the banner (owner 29/10: the page frame's 48px top/bottom padding left it floating in a
+   146px-high gap); the home sections' own top padding keeps the space before "Hôm nay mặc gì?". */
+
+/* Cart redesign (owner 29/10, approved mockup docs/storefront/gio-hang-banner-2026-10-29): tick what to buy, confirm
+   before removing, sale prices in red with the list price struck, sold-out lines grouped at the bottom. */
+/* A 44px tap area around the 20px box. */
+/* Text stays readable when faded: warm charcoal on Ivory at 0.7 is 5.4:1 (0.55 fell to 3.5:1 with the palette). */
+/* Only the amount is red (owner 02/11, fewer red touches in the cart and checkout); the label stays ink. */
+/* Phone bar: tick all · total and savings · order button */
+/* Confirm before removing (bottom sheet on phones like the other dialogs) */
+/* Checkout order box: sale prices in red, list price struck, the saving, what stays in the cart */
+
+/* Image banners (owner 29/10): the designer's picture fills the same frame as the other slides (phones 236px high,
+   laptops 300px), so the carousel never changes height; text belongs in the centre safe zone of the picture. */
+/* Narrow phones (320px) with a large quantity: "Thành tiền" drops under the quantity instead of widening the page. */
+/* Desktop menu (owner 29/10, after SHEIN): pointing at a category opens a panel under the black band with its
+   sub-categories and four newest models; entries that do not fit the row go under "Thêm". */
+/* Phone menu: the three lists as one row of buttons above the categories; a parent opens its sub-categories in place. */
+/* Filter sheet: a sub-category chip (Sơ mi nữ under Áo nữ) is lighter, so the CRM tree reads at a glance. */
+/* A sub-category the CRM has with nothing on sale yet ("Sắp ra mắt"): shown under its parent, not a link. */
+.is-soon {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 6px;
+	color: var(--muted);
+	cursor: default;
+}
+.is-soon small {
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	color: var(--muted);
+}
+/* Nine entries (four lists + five categories) fit one row on small laptops too: tighter spacing below 1280px. */
+/* The measuring copy matches the real chevron button (2px padding each side). */
+/* Phones: suggestions and category tiles each stay on one row that scrolls sideways, so the best sellers stay near. */
+/* Birthday gift card on the order result page (owner 01/11/2026). */
+/* A native select with the site's own arrow, inset like the address picker's: browsers draw theirs flush with the
+   right border (Safari) or not at all once styled, so the arrow is drawn here and the text never runs under it. */
+.select-wrap {
+	position: relative;
+	display: block;
+	min-width: 0;
+}
+.select-wrap > select {
+	-webkit-appearance: none;
+	appearance: none;
+	padding-right: 38px;
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+.select-wrap > svg {
+	position: absolute;
+	top: 50%;
+	right: 12px;
+	width: 14px;
+	height: 14px;
+	transform: translateY(-50%);
+	color: var(--ink);
+	pointer-events: none;
+}
+/* "Mua ngay" beside "Thêm vào giỏ" (owner 02/11/2026). Both stay the site red (owner 29/10): buying now is the filled
+   button, adding to the cart the outlined one, so the two do not read as one red block. */

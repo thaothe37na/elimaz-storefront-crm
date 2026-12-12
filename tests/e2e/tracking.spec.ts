@@ -1,0 +1,152 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { variantId } from "./fixture-ids";
+import { restoreFixtureStockOnCrm } from "./crm-staff";
+
+restoreFixtureStockOnCrm();
+
+// Packet 07: public tracking states from the Nhanh projection (spec 08/K07), rendered from the order contract.
+const base = {
+	publicRef: "ELIMAZ-test-tracking",
+	paymentStatus: "NOT_COLLECTED",
+	lines: [
+		{
+			variantId: variantId("test-skirt-navy-xl"),
+			quantity: 1,
+			unitPrice: 499000,
+			lineTotal: 499000,
+		},
+	],
+	shippingFee: { state: "QUOTED", amount: 30000 },
+	merchandiseTotal: 499000,
+	payableTotal: 529000,
+	createdAt: "2026-10-19T02:15:00.000Z",
+	source: "nhanh",
+};
+async function show(
+	page: import("@playwright/test").Page,
+	order: Record<string, unknown>,
+	eligible = false,
+) {
+	await page.route("**/commerce/v1/orders/ELIMAZ-test-tracking", (r) =>
+		r.fulfill({
+			json: {
+				data: { ...base, ...order },
+				meta: { source: "nhanh", environment: "staging", requestId: "t" },
+			},
+		}),
+	);
+	await page.route(
+		"**/commerce/v1/orders/ELIMAZ-test-tracking/exchange-eligibility",
+		(r) =>
+			r.fulfill({
+				json: {
+					data: {
+						eligible,
+						windowDays: 7,
+						lines: [
+							{
+								variantId: variantId("test-skirt-navy-xl"),
+								purchased: 1,
+								requested: 0,
+								remaining: 1,
+							},
+						],
+						...(eligible ? {} : { reason: "NOT_DELIVERED" }),
+					},
+					meta: { source: "nhanh", environment: "staging", requestId: "t" },
+				},
+			}),
+	);
+	await page.goto("/don-hang/ELIMAZ-test-tracking");
+}
+
+test("in transit shows carrier code, tracking link and only verified steps", async ({
+	page,
+}) => {
+	await show(page, {
+		status: "InTransit",
+		shipmentStatus: "WITH_CARRIER",
+		carrier: { name: "Best Express", code: "BEST123" },
+		trackingUrl: "https://nhanh.vn/t/9001",
+		statusUpdatedAt: "2026-10-19T08:00:00.000Z",
+	});
+	await expect(
+		page.getByRole("heading", {
+			level: 1,
+			name: "Đơn hàng đang trên đường đến bạn",
+		}),
+	).toBeVisible();
+	await expect(page.getByTestId("order-carrier")).toContainText("BEST123");
+	await expect(
+		page.getByRole("link", { name: "Xem hành trình vận chuyển" }),
+	).toHaveAttribute("href", "https://nhanh.vn/t/9001");
+	const steps = page
+		.getByRole("region", { name: "Tiến độ đơn hàng" })
+		.getByRole("listitem");
+	await expect(steps).toHaveCount(4);
+	await expect(steps.nth(3)).toContainText("Chưa có cập nhật");
+	await expect(steps.nth(3)).toHaveAttribute("data-done", "false");
+	await expect(page.getByRole("link", { name: "Gửi yêu cầu hủy" })).toHaveCount(
+		0,
+	);
+	expect(
+		(await new AxeBuilder({ page }).analyze()).violations.filter((v) =>
+			["critical", "serious"].includes(v.impact ?? ""),
+		),
+	).toEqual([]);
+});
+
+test("delivered offers the exchange entry; issue and cancelled use their own copy", async ({
+	page,
+}) => {
+	await show(
+		page,
+		{
+			status: "Delivered",
+			shipmentStatus: "DELIVERED",
+			deliveredAt: "2026-10-20T03:00:00.000Z",
+		},
+		true,
+	);
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Đơn hàng đã giao" }),
+	).toBeVisible();
+	await expect(page.getByTestId("exchange-entry")).toBeVisible();
+	await page.unrouteAll();
+	await show(page, { status: "DeliveryIssue", shipmentStatus: "WITH_CARRIER" });
+	await expect(
+		page.getByRole("heading", {
+			level: 1,
+			name: "Đơn hàng cần hỗ trợ giao lại",
+		}),
+	).toBeVisible();
+	await page.unrouteAll();
+	await show(page, { status: "Cancelled", shipmentStatus: "NOT_SENT" });
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Đơn hàng đã hủy" }),
+	).toBeVisible();
+	await expect(
+		page.getByRole("region", { name: "Tiến độ đơn hàng" }),
+	).toHaveCount(0);
+});
+
+test("preparing still allows a cancel request; unknown source status is shown as under review", async ({
+	page,
+}) => {
+	await show(page, { status: "Preparing", shipmentStatus: "NOT_SENT" });
+	await expect(
+		page.getByRole("heading", {
+			level: 1,
+			name: "ELIMAZ đang chuẩn bị đơn hàng",
+		}),
+	).toBeVisible();
+	await expect(
+		page.getByRole("link", { name: "Gửi yêu cầu hủy" }),
+	).toBeVisible();
+	await page.unrouteAll();
+	await show(page, { status: "ProcessingReview", shipmentStatus: "NOT_SENT" });
+	await expect(
+		page.getByRole("heading", { level: 1, name: "Đơn đang được đối chiếu" }),
+	).toBeVisible();
+});

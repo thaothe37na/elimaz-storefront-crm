@@ -1,0 +1,337 @@
+# Task 218 (M5-35), M5 acceptance #1: the website's own e2e suites against a real CRM (COMMERCE_SOURCE=crm), on GitHub
+# instead of the owner's Mac (owner rule 26/11, confirmed for the website 03/12/2026). No image is built, nothing is
+# deployed, no server is touched: each job checks out the CRM (public repo) at the given ref, starts its dev
+# infrastructure (PostgreSQL, SeaweedFS, Valkey) from the CRM's own docker/compose.dev.yml, builds the crm binary,
+# migrates, seeds the website fixture (scripts/export-fixture-for-crm.ts → crm seed-web-fixture), creates a service key
+# (masked, never printed) and runs one suite of playwright.crm.config.ts. One job per suite, each on a fresh database,
+# so every suite starts from freshly seeded stock and coupon uses. Steps: docs/tasks/task-218.md, "E2E viết sẵn".
+name: crm-integration-e2e
+
+on:
+  # Push trigger only for this file: GitHub dispatches a workflow by hand only once it is on the default branch, and
+  # this one stays on crm/* (never main). Other pushes to crm/* do not run it.
+  push:
+    branches: ["crm/**"]
+    paths: [".github/workflows/crm-integration-e2e.yml"]
+  workflow_dispatch:
+    inputs:
+      crm_ref:
+        description: "CRM commit or branch (quyenld37/elimaz-crm)"
+        # Same tree as gop-0412 6650393b (Tasks 668, 669 carrier B, 676 lowStockQuantity, 677, 678 hidden looks; CRM run 47473273294).
+        default: cf64a06676b292d645b4f05d0cfa825c7ec09a8b
+      suites:
+        description: "Suites to run, comma separated (chromium,promo,webkit)"
+        default: chromium,promo,webkit
+      require_images:
+        description: >-
+          CRM_REQUIRE_IMAGES for the website. 1 (as live): the fixture photos are attached through the CRM's API by
+          scripts/crm-e2e-photos.mjs (crm seed-web-fixture does not seed photos).
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crm-integration-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: e2e (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [chromium, promo, webkit]
+    env:
+      SUITE_ENABLED: ${{ contains(format(',{0},', inputs.suites || 'chromium,promo,webkit'), format(',{0},', matrix.suite)) }}
+      CRM_REF: ${{ inputs.crm_ref || 'cf64a06676b292d645b4f05d0cfa825c7ec09a8b' }}
+      CRM_REQUIRE_IMAGES: ${{ inputs.require_images || '1' }}
+      CRM_E2E_SUITE: ${{ matrix.suite }}
+      # Not the CRM's default 4190: 4190 (ManageSieve) is on the Fetch standard's "bad ports" list, so Node's fetch (the
+      # website server and the specs) refuses it with "bad port" before connecting. Measured on this workflow 04/12/2026.
+      CRM_API_URL: http://127.0.0.1:4197
+      STAFF_EMAIL: e2e-owner@elimaz.test
+      # Photo URLs of the CRM must be https for the website (crm/mapping.ts), and the website allows only that file host
+      # (CRM_FILES_ORIGIN: next/image remotePatterns, CSP img-src). The step "HTTPS in front of the CRM's public files"
+      # serves SeaweedFS there with a certificate made on the runner (NODE_EXTRA_CA_CERTS for the website), and
+      # E2E_IMAGES_ALLOW_LOCAL_IP lets next/image (dev server only) fetch from this local address.
+      CRM_FILES_ORIGIN: https://127.0.0.1:8336
+      E2E_IMAGES_ALLOW_LOCAL_IP: "1"
+      # Specs that set up CRM-owned data act as staff in the console API (tests/e2e/crm-staff.ts), with a token of the
+      # CRM's dev Access token server started below (tools/devaccess, never production).
+      CRM_DEVACCESS_TOKEN_URL: http://127.0.0.1:4195/token
+      E2E_CRM_STAFF_EMAIL: e2e-owner@elimaz.test
+      CRM_CONSOLE_ORIGIN: http://localhost:4192
+      # The CRM's test carrier (tools/fakecarrier): its admin page moves a parcel on (tests/e2e/crm-staff.ts crmDeliverOrders).
+      CRM_FAKECARRIER_URL: http://127.0.0.1:4194
+    steps:
+      - name: Suite not selected
+        if: env.SUITE_ENABLED != 'true'
+        run: echo "suite ${{ matrix.suite }} not in inputs.suites, skipped"
+
+      - if: env.SUITE_ENABLED == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: web
+      - if: env.SUITE_ENABLED == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: quyenld37/elimaz-crm
+          ref: ${{ env.CRM_REF }}
+          path: crm
+          persist-credentials: false
+      - if: env.SUITE_ENABLED == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - if: env.SUITE_ENABLED == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: crm/go.mod
+          cache-dependency-path: crm/go.sum
+
+      - name: CRM infrastructure (PostgreSQL, SeaweedFS, Valkey, imager) from the CRM's compose.dev.yml
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: crm
+        run: docker compose -f docker/compose.dev.yml --profile valkey --profile imager up -d --wait
+
+      - name: Build crm and fakecarrier
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: crm
+        run: |
+          mkdir -p "$RUNNER_TEMP/crm-bin"
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/crm-bin/crm" ./cmd/crm
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/crm-bin/fakecarrier" ./tools/fakecarrier
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/crm-bin/devaccess" ./tools/devaccess
+
+      - name: CRM environment and start/stop scripts
+        if: env.SUITE_ENABLED == 'true'
+        run: |
+          rand() { openssl rand -hex 24; }
+          health=$(rand); cache=$(rand); fake=$(rand)
+          for s in "$health" "$cache" "$fake"; do echo "::add-mask::$s"; done
+          run="$RUNNER_TEMP/crm-run"; mkdir -p "$run/logs"
+          # Dev-only values of the CRM's docker/compose.dev.yml (roles, S3 keys, Valkey users), plus secrets made here.
+          cat > "$run/crm.env" <<EOF
+          CRM_ENV=dev
+          OTEL_ENABLED=false
+          DATABASE_URL=postgres://crm_app:crm_app_dev@127.0.0.1:5442/crm?sslmode=disable
+          DATABASE_OWNER_URL=postgres://crm_owner:crm_owner_dev@127.0.0.1:5442/crm?sslmode=disable
+          S3_ENDPOINT=http://127.0.0.1:8333
+          S3_ACCESS_KEY_ID=crm-app-dev
+          S3_SECRET_ACCESS_KEY=crm-app-dev-only-not-a-secret
+          FILES_PUBLIC_BASE_URL=$CRM_FILES_ORIGIN/crm-public
+          IMAGER_URL=http://127.0.0.1:4193
+          S3_IMAGER_ENDPOINT=http://s3-imaging:8333
+          ACCESS_TEAM_DOMAIN=localhost:8443
+          SSL_CERT_DIR=$run/devaccess-ca
+          ACCESS_AUD=dev-aud
+          ACCESS_MFA_CLAIM=amr
+          ACCESS_MFA_VALUES=mfa
+          CONSOLE_ORIGINS=http://localhost:4192
+          HEALTH_TOKEN=$health
+          WEBSITE_ORIGIN=http://127.0.0.1:4185
+          VALKEY_CACHE_URL=valkey://crm_cache:crm-cache-dev-0123456789abcdef@127.0.0.1:6390/0
+          VALKEY_GATE_URL=valkey://crm_gate:crm-gate-dev-0123456789abcdef@127.0.0.1:6391/0
+          CACHE_KEY_SECRET=$cache
+          FAKECARRIER_URL=http://127.0.0.1:4194
+          FAKECARRIER_WEBHOOK_SECRET=$fake
+          EOF
+          chmod 600 "$run/crm.env"
+          # start-role.sh <role> [port]: one crm role in the background, pid in $run/<role>.pid, log in $run/logs.
+          cat > "$run/start-role.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          run="$(dirname "$0")"
+          set -a; . "$run/crm.env"; set +a
+          export CRM_ROLE="$1"
+          [ -n "${2:-}" ] && export PORT="$2"
+          nohup "$run/../crm-bin/crm" >>"$run/logs/$1.log" 2>&1 </dev/null &
+          echo $! >"$run/$1.pid"
+          EOF
+          # crm-outage.spec.ts stops and starts the api with these (CRM_API_STOP_CMD / CRM_API_START_CMD).
+          cat > "$run/stop-api.sh" <<'EOF'
+          #!/usr/bin/env bash
+          run="$(dirname "$0")"
+          pid=$(cat "$run/api.pid" 2>/dev/null) || exit 0
+          kill "$pid" 2>/dev/null || exit 0
+          for _ in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || exit 0; sleep 0.5; done
+          kill -9 "$pid" 2>/dev/null || true
+          EOF
+          cat > "$run/start-api.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          run="$(dirname "$0")"
+          "$run/start-role.sh" api 4197
+          for _ in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:4197/health/ready 2>/dev/null && exit 0
+            kill -0 "$(cat "$run/api.pid")" 2>/dev/null || exit 1
+            sleep 0.5
+          done
+          exit 1
+          EOF
+          # reseed.sh: the seed again (stock set absolutely, coupon uses back to 0); specs that buy run it before each
+          # test on the CRM (tests/e2e/crm-staff.ts restoreFixtureStockOnCrm, CRM_RESEED_CMD).
+          cat > "$run/reseed.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          run="$(dirname "$0")"
+          set -a; . "$run/crm.env"; set +a
+          CRM_ROLE=migrate "$run/../crm-bin/crm" seed-web-fixture --file "$run/fixture.json" --staff-email "$STAFF_EMAIL" \
+            --web-carrier "Hãng giao hàng A" --web-carrier "Hãng giao hàng B" --web-carrier-fee 30000 >>"$run/logs/reseed.log" 2>&1
+          EOF
+          chmod +x "$run"/*.sh
+          {
+            echo "CRM_RESEED_CMD=$run/reseed.sh"
+            echo "CRM_RUN=$run"
+            echo "CRM_API_STOP_CMD=$run/stop-api.sh"
+            echo "CRM_API_START_CMD=$run/start-api.sh"
+            # The file the CRM is seeded from; the specs read the CRM-mode product paths from it (tests/e2e/fixture-ids.ts).
+            echo "E2E_CRM_FIXTURE_FILE=$run/fixture.json"
+          } >>"$GITHUB_ENV"
+
+      - name: Website dependencies
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: web
+        run: |
+          npm ci
+          if [ "$CRM_E2E_SUITE" = webkit ]; then npx playwright install --with-deps webkit; else npx playwright install --with-deps chromium; fi
+
+      - name: Migrate, seed the website fixture, create the service key
+        if: env.SUITE_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          set -a; . "$CRM_RUN/crm.env"; set +a
+          crm="$RUNNER_TEMP/crm-bin/crm"
+          CRM_ROLE=migrate "$crm"
+          CRM_ROLE=migrate "$crm" seed-dev "$STAFF_EMAIL" >/dev/null
+          (cd web && npx jiti scripts/export-fixture-for-crm.ts --out "$CRM_RUN/fixture.json")
+          CRM_ROLE=migrate "$crm" seed-web-fixture --file "$CRM_RUN/fixture.json" --staff-email "$STAFF_EMAIL" \
+            --web-carrier "Hãng giao hàng A" --web-carrier "Hãng giao hàng B" --web-carrier-fee 30000 | grep '^seed-web-fixture:'
+          perms=web.catalog.read,web.orders.create,web.orders.read,web.orders.cancel,web.requests.write,web.coupons.issue,web.birthdays.write,web.feedback.write,web.shipping.quote,web.flash.buy
+          out=$(CRM_ROLE=migrate "$crm" service-key create --staff-email "$STAFF_EMAIL" --name website-e2e-ci --perm "$perms")
+          key=$(grep -oE 'ek_[a-z2-7]{12}_[a-z2-7]{52}' <<<"$out" | head -n1 || true)
+          unset out
+          if [ -z "$key" ]; then echo "::error::crm service-key create printed no ek_ key"; exit 1; fi
+          echo "::add-mask::$key"
+          echo "CRM_SERVICE_KEY=$key" >>"$GITHUB_ENV"
+
+      - name: Start devaccess, fakecarrier, worker, api
+        if: env.SUITE_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          # The CRM's dev Access token server (tools/devaccess, never production): staff tokens for the photo step.
+          mkdir -p "$CRM_RUN/devaccess-data" "$CRM_RUN/devaccess-ca"
+          CRM_ENV=dev PORT=4195 TLS_PORT=8443 DEVACCESS_HOST=localhost ACCESS_AUD=dev-aud ACCESS_MFA_CLAIM=amr \
+            DEVACCESS_DATA="$CRM_RUN/devaccess-data" DEVACCESS_CA_DIR="$CRM_RUN/devaccess-ca" \
+            nohup "$RUNNER_TEMP/crm-bin/devaccess" >>"$CRM_RUN/logs/devaccess.log" 2>&1 </dev/null &
+          for _ in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:4195/health 2>/dev/null && break; sleep 0.5; done
+          curl -fsS -o /dev/null http://127.0.0.1:4195/health
+          set -a; . "$CRM_RUN/crm.env"; set +a
+          FAKECARRIER_QUOTE_FEE=30000 FAKECARRIER_DATA="$CRM_RUN/fakecarrier.json" \
+            nohup "$RUNNER_TEMP/crm-bin/fakecarrier" >>"$CRM_RUN/logs/fakecarrier.log" 2>&1 </dev/null &
+          "$CRM_RUN/start-role.sh" worker
+          "$CRM_RUN/start-api.sh" || { tail -n 50 "$CRM_RUN/logs/api.log"; exit 1; }
+          curl -fsS -o /dev/null -w 'api ready: %{http_code}\n' http://127.0.0.1:4197/health/ready
+
+      - name: HTTPS in front of the CRM's public files (127.0.0.1:8336 → SeaweedFS 8333)
+        if: env.SUITE_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          tls="$CRM_RUN/files-tls"; mkdir -p "$tls"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=127.0.0.1" \
+            -addext "subjectAltName=IP:127.0.0.1" -keyout "$tls/key.pem" -out "$tls/cert.pem" 2>/dev/null
+          # SeaweedFS of the CRM's dev compose has no anonymous read: the proxy signs its reads as the read-only
+          # crm-filesync identity (dev-only keys of the CRM's docker/seaweedfs/s3.json).
+          FILES_PROXY_TLS_DIR="$tls" FILES_PROXY_PORT=8336 FILES_PROXY_UPSTREAM=http://127.0.0.1:8333 \
+            FILES_PROXY_ACCESS_KEY=crm-filesync-dev FILES_PROXY_SECRET_KEY=crm-filesync-dev-only-not-a-secret \
+            nohup node web/scripts/crm-e2e-files-proxy.mjs >>"$CRM_RUN/logs/files-tls.log" 2>&1 </dev/null &
+          echo "NODE_EXTRA_CA_CERTS=$tls/cert.pem" >>"$GITHUB_ENV"
+          for _ in $(seq 1 40); do grep -q "crm-e2e-files-proxy: https" "$CRM_RUN/logs/files-tls.log" 2>/dev/null && break; sleep 0.25; done
+          cat "$CRM_RUN/logs/files-tls.log"
+
+      - name: Fixture photos into the CRM (console API, as staff do)
+        # Writes carry the console Origin and Content-Type: application/json (the CRM's CSRF guard, httpapi/origin.go).
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: web
+        run: |
+          node scripts/crm-e2e-photos.mjs --file "$CRM_RUN/fixture.json" --api http://127.0.0.1:4197 \
+            --token-url http://127.0.0.1:4195/token --email "$STAFF_EMAIL" --origin http://localhost:4192
+
+      - name: Check the website's way to the CRM (Node fetch, as the website and the specs call it)
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: web
+        run: |
+          ss -ltnp | grep -E ':(4197|4194) ' || true
+          node -e '
+            const show = (e) => ({ name: e?.name, message: e?.message, cause: e?.cause && { name: e.cause.name, code: e.cause.code, message: e.cause.message } });
+            const go = async (label, url, init) => {
+              try { const r = await fetch(url, init); console.log(label, r.status, r.headers.get("content-type")); }
+              catch (e) { console.log(label, "THREW", JSON.stringify(show(e))); process.exitCode = 1; }
+            };
+            (async () => {
+              await go("health/ready", "http://127.0.0.1:4197/health/ready", { signal: AbortSignal.timeout(2000) });
+              const h = { Accept: "application/json", Authorization: "Bearer " + process.env.CRM_SERVICE_KEY };
+              for (const p of ["/api/v1/web/catalog/products", "/api/v1/web/catalog/taxonomy", "/api/v1/web/locations"])
+                await go(p, "http://127.0.0.1:4197" + p, { headers: h, redirect: "error", cache: "no-store" });
+              // One photo as next/image will fetch it (https proxy, NODE_EXTRA_CA_CERTS).
+              const body = await (await fetch("http://127.0.0.1:4197/api/v1/web/catalog/products", { headers: h })).json();
+              const url = (body.items ?? []).flatMap((p) => p.images ?? []).flatMap((i) => i.variants ?? [])[0]?.url;
+              if (url) await go("photo", url, {}); else { console.log("photo: no photo URL in the catalogue"); process.exitCode = 1; }
+            })();
+          '
+
+      # A production build, served by `next start` (PLAYWRIGHT_PRODUCTION=1), as shoppers get it: `next dev` compiles
+      # each page on its first visit (seconds on this runner) and never prefetches links (touch-prefetch.spec.ts).
+      - name: Build the website (next build)
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: web
+        env:
+          APP_ORIGIN: http://127.0.0.1:4185
+          COMMERCE_SOURCE: crm
+        run: npx next build
+
+      # tests/e2e/crm-warmup.ts opens the main pages once before the first test (playwright.crm.config.ts globalSetup);
+      # CRM-owned data (looks, banners, campaigns, birthdays, requests, feedback) is set up by the specs as staff.
+      - name: Run suite ${{ matrix.suite }} (playwright.crm.config.ts)
+        if: env.SUITE_ENABLED == 'true'
+        working-directory: web
+        env:
+          PLAYWRIGHT_PRODUCTION: "1"
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
+          # Only these specs when set (a check run of the affected cases, owner rule "run the affected cases"); empty =
+          # the whole suite. Paths are relative to the website.
+          SPECS_chromium: >-
+            tests/e2e/design-sync.spec.ts tests/e2e/engagement.spec.ts tests/e2e/look-page.spec.ts
+            tests/e2e/price-review.spec.ts tests/e2e/shein-layout.spec.ts tests/e2e/release-0511.spec.ts
+            tests/e2e/cart-design.spec.ts
+          SPECS_promo: tests/e2e-promo/birthday.spec.ts
+          SPECS_webkit: >-
+            tests/e2e/crm-outage.spec.ts tests/e2e/design-sync.spec.ts tests/e2e/discovery-design.spec.ts
+            tests/e2e/engagement.spec.ts tests/e2e/layout-matrix.spec.ts tests/e2e/look-page.spec.ts
+            tests/e2e/price-review.spec.ts tests/e2e/product-cart.spec.ts tests/e2e/product-design.spec.ts
+            tests/e2e/home-banners.spec.ts tests/e2e/home-looks.spec.ts tests/e2e/release-0511.spec.ts
+            tests/e2e/shein-layout.spec.ts tests/e2e/smoothness.spec.ts
+        run: |
+          specs_var="SPECS_${CRM_E2E_SUITE}"
+          # shellcheck disable=SC2086
+          npx playwright test -c playwright.crm.config.ts --reporter=list,json ${!specs_var:-}
+
+      - name: CRM logs (tail)
+        if: always() && env.SUITE_ENABLED == 'true'
+        run: |
+          for f in "$CRM_RUN"/logs/*.log; do echo "== $f"; tail -n 80 "$f"; done || true
+
+      - if: always() && env.SUITE_ENABLED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-e2e-${{ matrix.suite }}
+          path: |
+            web/test-results/
+            ${{ runner.temp }}/crm-run/logs/
+          retention-days: 7
+          if-no-files-found: ignore

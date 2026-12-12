@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flash sale có suất</title>
+<style>
+  :root { --ink:#2b2624; --muted:#6e6560; --rule:#e8e2dc; --surface:#f5f2ef; --buy:#c0392b; --ok:#3e6252; --paper:#fff; --soft:#fcf2ef; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:26px; line-height:1.3; margin:0 0 6px; }
+  h2 { font-size:19px; margin:40px 0 8px; padding-top:16px; border-top:1px solid var(--rule); }
+  h3 { font-size:16px; margin:24px 0 6px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .box { background:var(--surface); border-radius:8px; padding:14px 16px; margin:14px 0; }
+  .box.ok { border-left:4px solid var(--ok); }
+  .box.warn { border-left:4px solid var(--buy); }
+  ul { padding-left:20px; margin:6px 0; }
+  li { margin:3px 0; }
+  .pair { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 280px)); gap:20px; align-items:start; margin-top:10px; }
+  .wide { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 560px)); gap:20px; margin-top:10px; }
+  figure { margin:0; }
+  figure img { width:100%; height:auto; display:block; border:1px solid var(--rule); border-radius:8px; }
+  figcaption { font-size:13px; color:var(--muted); margin-top:6px; }
+  figcaption b { color:var(--ink); }
+  .tag { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:999px; margin-bottom:6px; }
+  .now { background:var(--surface); color:var(--ink); }
+  .new { background:var(--soft); color:var(--buy); }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin-top:8px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  td.ok { white-space:nowrap; }
+  @media (max-width:600px) { h1 { font-size:22px; } .pair { grid-template-columns:1fr 1fr; gap:12px; } .wide { grid-template-columns:1fr; } table { font-size:13px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Flash sale có suất (CRM): trang chủ, trang sản phẩm, giữ suất</h1>
+  <p class="sub">Mockup 27/11/2026, Task 216 (Điểm dừng C). Chụp từ bản dev của website với dữ liệu thử, phần mới gắn tạm trong trình duyệt, <b>chưa sửa code</b>. Chỉ dùng màu, cỡ chữ, góc bo đã duyệt (DESIGN.md).</p>
+
+  <div class="box ok">
+    <b>Đã chốt thay chủ shop (27/11, điều phối viên theo ủy quyền “m chốt solution nào mà đẹp, tiện, dễ sử dụng, trực quan… là đc”):</b>
+    hướng A “Sản phẩm nổi bật” của mockup 04/11. Hướng B “Dải tối” và C “Giá trên ảnh” bị loại: dải tối nặng và lấn banner, chữ đè ảnh khó đọc trên điện thoại.
+    Hướng A được làm lại theo luật đã duyệt sau 04/11: tiêu đề, đồng hồ ô tối và “Xem tất cả” giữ đúng kiểu dải flash sale chủ shop chốt 05/11; thẻ sản phẩm là thẻ hiện có (kiểu A, bo 14px); góc bo 2/8/14/tròn; không dùng chữ nghiêng đậm 900, không nhãn tròn đập nhịp.
+  </div>
+
+  <h2>Thay đổi gì</h2>
+  <table>
+    <tr><th></th><th>Hiện tại</th><th>Đề xuất</th></tr>
+    <tr><td>Nguồn flash sale</td><td>Bảng giá Nhanh: chỉ có giá và giờ kết thúc, không giới hạn số lượng</td><td>Đợt flash sale của CRM: mỗi món có <b>số suất</b>, giới hạn mỗi khách (mặc định 1), giờ mở và giờ đóng</td></tr>
+    <tr><td>Trang chủ</td><td>Dải mỏng dưới banner, 6 món nhỏ (ảnh 56px)</td><td>Khối riêng ngay sau banner: tiêu đề + đồng hồ + “Xem tất cả”; laptop: món giảm sâu nhất phóng to 2 cột + 3 thẻ; điện thoại: thẻ thường vuốt ngang. Mỗi thẻ có giá đỏ, −%, thanh <b>“Đã bán x/y”</b></td></tr>
+    <tr><td>“Xem tất cả”</td><td>Danh sách sản phẩm lọc “Flash sale”</td><td>Trang flash sale riêng: đủ món của đợt, đợt sắp tới bên dưới</td></tr>
+    <tr><td>Trang sản phẩm</td><td>Giá đỏ, “Flash sale còn 1 ngày”, “Thêm vào giỏ” + “Mua ngay”</td><td>Ô flash sale (giá, đồng hồ, đã bán, giới hạn), <b>một nút “Mua ngay giá flash”</b></td></tr>
+    <tr><td>Mua</td><td>Qua giỏ hàng như món thường</td><td>Bấm mua → nhập SĐT → giữ suất 10 phút → trang hoàn tất (địa chỉ, hãng giao, phí ship, COD)</td></tr>
+  </table>
+
+  <h2>Hành vi mới (mỗi dòng cần một chữ OK riêng)</h2>
+  <table>
+    <tr><th>#</th><th>Hành vi</th><th>OK?</th></tr>
+    <tr><td>1</td><td><b>Mua ngay, không qua giỏ.</b> Món flash sale không thêm được vào giỏ (bỏ nút giỏ nhanh trên thẻ flash, ẩn “Thêm vào giỏ” khi món đang flash); không dùng kèm mã giảm giá (QĐ6).</td><td class="ok">☐</td></tr>
+    <tr><td>2</td><td><b>Phải nhập SĐT trước khi giữ suất</b> (bottom sheet trên điện thoại, hộp nhỏ giữa màn hình trên laptop). SĐT dùng để tính giới hạn mỗi khách và được điền sẵn, không sửa ở trang hoàn tất.</td><td class="ok">☐</td></tr>
+    <tr><td>3</td><td><b>Tự thử lại khi đông:</b> “Đang đông, đang thử lại… 3 giây”, tối đa 5 lần, khách không cần bấm lại; vẫn là một lượt mua (không mua trùng).</td><td class="ok">☐</td></tr>
+    <tr><td>4</td><td><b>Trang giữ suất</b> có đồng hồ đếm ngược tới hết hạn giữ (10 phút); quá giờ hiện “Hết thời gian giữ suất”, suất trả lại cho đợt. Nút trên cùng là “Quay lại sản phẩm” (thay “Quay lại giỏ hàng”).</td><td class="ok">☐</td></tr>
+    <tr><td>5</td><td><b>Tạm ngưng khi CRM không trả lời:</b> khối flash sale chỉ còn một dòng “tạm ngưng”, không hiện giá flash; món thường vẫn mua bình thường. Trang sản phẩm quay về giá thường và hai nút như hiện nay.</td><td class="ok">☐</td></tr>
+    <tr><td>6</td><td><b>Hết suất:</b> thẻ mờ ảnh + “Hết suất · có thể mở lại”; trang sản phẩm hiện giá thường và hai nút thường (chỉ khi kho thường còn hàng; hết thì “Hết hàng” như hiện nay), kèm câu “Có thể mở lại nếu người giữ suất không hoàn tất trong 10 phút”.</td><td class="ok">☐</td></tr>
+    <tr><td>7</td><td><b>“Xem tất cả” sang trang flash sale riêng</b> thay cho danh sách lọc. Trang này không có chip danh mục và bộ lọc Size/Màu/Sắp xếp (một đợt thường dưới 30 món, xếp theo mức giảm).</td><td class="ok">☐</td></tr>
+    <tr><td>8</td><td><b>Đợt đã kết thúc khi khách đang mở trang:</b> khối ghi “Đã kết thúc”, thẻ về giá thường; lần tải trang sau khối tự ẩn. Không có đợt → không có khối (trang chủ như khi chưa có flash sale).</td><td class="ok">☐</td></tr>
+    <tr><td>9</td><td><b>Trang sản phẩm khi món đang flash:</b> bỏ “Thêm vào giỏ” và ô −/+ số lượng (mỗi khách 1 suất), chỉ còn “Mua ngay giá flash”. Đây là ngoại lệ của luật hàng nút mua 08/11. Đã mua đủ suất → giá thường, hai nút thường.</td><td class="ok">☐</td></tr>
+  </table>
+
+  <h2>1. Trang chủ, đang diễn ra, 4 món (1 sắp hết, 1 hết suất, 1 tên rất dài)</h2>
+  <div class="pair">
+    <figure><span class="tag now">Hiện tại · 390</span><img src="img/home-hien-tai-390.jpg" alt=""></figure>
+    <figure><span class="tag new">Đề xuất · 390</span><img src="img/home-chay-4-390.jpg" alt=""><figcaption>Thẻ thường vuốt ngang, thấy 2 thẻ và mép thẻ thứ ba.</figcaption></figure>
+    <figure><span class="tag now">Hiện tại · 360</span><img src="img/home-hien-tai-360.jpg" alt=""></figure>
+    <figure><span class="tag new">Đề xuất · 360</span><img src="img/home-chay-4-360.jpg" alt=""><figcaption>Dưới 390px ẩn nhãn −% ở tiêu đề (luật có sẵn từ 05/11).</figcaption></figure>
+  </div>
+  <h3>Màn hình đầu trên điện thoại (chưa kéo)</h3>
+  <div class="pair">
+    <figure><span class="tag now">Hiện tại</span><img src="img/home-hien-tai-dau-390.jpg" alt=""></figure>
+    <figure><span class="tag new">Đề xuất</span><img src="img/home-chay-4-dau-390.jpg" alt=""><figcaption>Banner giữ nguyên; khối flash sale bắt đầu ngay dưới banner.</figcaption></figure>
+  </div>
+  <h3>Laptop 1512×767</h3>
+  <div class="wide">
+    <figure><span class="tag now">Hiện tại</span><img src="img/home-hien-tai-1512.jpg" alt=""></figure>
+    <figure><span class="tag new">Đề xuất</span><img src="img/home-chay-4-1512.jpg" alt=""><figcaption>Món giảm sâu nhất phóng to 2 cột với “Mua ngay”, rồi 3 thẻ. Màn hình 1000–1439: món nổi bật + 2 thẻ.</figcaption></figure>
+    <figure><span class="tag new">Đề xuất · màn hình đầu</span><img src="img/home-chay-4-dau-1512.jpg" alt=""></figure>
+  </div>
+
+  <h2>2. Nhiều món (12) và một món</h2>
+  <div class="pair">
+    <figure><span class="tag new">12 món · 390</span><img src="img/home-chay-12-390.jpg" alt=""><figcaption>“Xem tất cả (12)”; vuốt xem hết.</figcaption></figure>
+    <figure><span class="tag new">12 món · 360</span><img src="img/home-chay-12-360.jpg" alt=""></figure>
+    <figure><span class="tag new">1 món · 390</span><img src="img/home-chay-1-390.jpg" alt=""></figure>
+  </div>
+  <div class="wide">
+    <figure><span class="tag new">12 món · 1512</span><img src="img/home-chay-12-1512.jpg" alt=""><figcaption>Trang chủ chỉ một hàng; phần còn lại ở trang flash sale.</figcaption></figure>
+    <figure><span class="tag new">1 món · 1512</span><img src="img/home-chay-1-1512.jpg" alt=""></figure>
+  </div>
+
+  <h2>3. Các trạng thái của khối trang chủ</h2>
+  <div class="pair">
+    <figure><span class="tag new">Sắp bắt đầu</span><img src="img/home-sap-mo-390.jpg" alt=""><figcaption>“Bắt đầu sau”, giá flash và số suất, chưa có thanh đã bán.</figcaption></figure>
+    <figure><span class="tag new">Đã kết thúc</span><img src="img/home-ket-thuc-390.jpg" alt=""><figcaption>Khi đồng hồ về 0 lúc khách đang xem.</figcaption></figure>
+    <figure><span class="tag new">Tạm ngưng (CRM không trả lời)</span><img src="img/home-tam-ngung-390.jpg" alt=""></figure>
+    <figure><span class="tag new">Không có đợt</span><img src="img/home-khong-co-dot-390.jpg" alt=""><figcaption>Không có khối.</figcaption></figure>
+  </div>
+  <div class="wide">
+    <figure><span class="tag new">Sắp bắt đầu · 1512</span><img src="img/home-sap-mo-1512.jpg" alt=""><figcaption>Nút nhạt “Mở bán lúc 20:00” (kiểu nút chưa bấm được đã duyệt 07/11).</figcaption></figure>
+    <figure><span class="tag new">Đã kết thúc · 1512</span><img src="img/home-ket-thuc-1512.jpg" alt=""></figure>
+    <figure><span class="tag new">Tạm ngưng · 1512</span><img src="img/home-tam-ngung-1512.jpg" alt=""></figure>
+  </div>
+
+  <h2>4. Trang flash sale (“Xem tất cả”), 12 món</h2>
+  <div class="pair">
+    <figure><span class="tag now">Hiện tại · 390</span><img src="img/trang-hien-tai-390.jpg" alt=""></figure>
+    <figure><span class="tag new">Đề xuất · 390 (cả trang)</span><img src="img/trang-flash-390.jpg" alt=""></figure>
+    <figure><span class="tag now">Hiện tại · 360</span><img src="img/trang-hien-tai-360.jpg" alt=""></figure>
+    <figure><span class="tag new">Đề xuất · 360 (cả trang)</span><img src="img/trang-flash-360.jpg" alt=""></figure>
+  </div>
+  <div class="wide">
+    <figure><span class="tag now">Hiện tại · 1512</span><img src="img/trang-hien-tai-1512.jpg" alt=""></figure>
+    <figure><span class="tag new">Đề xuất · 1512</span><img src="img/trang-flash-1512.jpg" alt=""><figcaption>5 thẻ mỗi hàng (4 dưới 1440px, 2 trên điện thoại), đợt sắp tới ở cuối trang.</figcaption></figure>
+  </div>
+
+  <h2>5. Trang sản phẩm</h2>
+  <div class="pair">
+    <figure><span class="tag now">Hiện tại · 390</span><img src="img/pdp-hien-tai-390.jpg" alt=""></figure>
+    <figure><span class="tag new">Đang diễn ra · 390</span><img src="img/pdp-chay-390.jpg" alt=""><figcaption>Một nút “Mua ngay giá flash”, câu “không qua giỏ, không dùng kèm mã”.</figcaption></figure>
+    <figure><span class="tag now">Hiện tại · 360</span><img src="img/pdp-hien-tai-360.jpg" alt=""></figure>
+    <figure><span class="tag new">Tên dài · 360</span><img src="img/pdp-chay-360.jpg" alt=""></figure>
+    <figure><span class="tag new">Sắp mở</span><img src="img/pdp-sap-mo-390.jpg" alt=""></figure>
+    <figure><span class="tag new">Hết suất</span><img src="img/pdp-het-suat-390.jpg" alt=""><figcaption>“Có thể mở lại nếu người giữ suất không hoàn tất”; mua giá thường vẫn được.</figcaption></figure>
+    <figure><span class="tag new">Đã mua đủ số lượng</span><img src="img/pdp-du-so-luong-390.jpg" alt=""><figcaption>Mua thêm được với giá thường.</figcaption></figure>
+    <figure><span class="tag new">Tạm ngưng</span><img src="img/pdp-tam-ngung-390.jpg" alt=""><figcaption>Giá thường, hai nút như hiện nay.</figcaption></figure>
+  </div>
+  <div class="wide">
+    <figure><span class="tag now">Hiện tại · 1512</span><img src="img/pdp-hien-tai-1512.jpg" alt=""></figure>
+    <figure><span class="tag new">Đang diễn ra · 1512</span><img src="img/pdp-chay-1512.jpg" alt=""></figure>
+    <figure><span class="tag new">Sắp mở · 1512</span><img src="img/pdp-sap-mo-1512.jpg" alt=""></figure>
+    <figure><span class="tag new">Hết suất · 1512</span><img src="img/pdp-het-suat-1512.jpg" alt=""></figure>
+    <figure><span class="tag new">Tạm ngưng · 1512</span><img src="img/pdp-tam-ngung-1512.jpg" alt=""></figure>
+  </div>
+
+  <h2>6. Nhập SĐT để giữ suất, và các kết quả</h2>
+  <div class="pair">
+    <figure><span class="tag new">Nhập SĐT</span><img src="img/sdt-390.jpg" alt=""></figure>
+    <figure><span class="tag new">SĐT sai</span><img src="img/sdt-loi-390.jpg" alt=""></figure>
+    <figure><span class="tag new">Đang đông, đang thử lại</span><img src="img/sdt-dang-dong-390.jpg" alt=""><figcaption>Đếm giây tới lần thử sau, “Lần thử 2/5”, nút khóa để không bấm trùng.</figcaption></figure>
+    <figure><span class="tag new">Đang thử lại · 360, tên dài</span><img src="img/sdt-dang-dong-360.jpg" alt=""></figure>
+    <figure><span class="tag new">Vừa hết suất</span><img src="img/sdt-vua-het-390.jpg" alt=""><figcaption>“Mua giá thường” đưa về trang sản phẩm với hai nút thường.</figcaption></figure>
+    <figure><span class="tag new">Đã mua đủ số lượng</span><img src="img/sdt-du-so-luong-390.jpg" alt=""></figure>
+    <figure><span class="tag new">Thao tác quá nhanh</span><img src="img/sdt-qua-nhanh-390.jpg" alt=""></figure>
+  </div>
+  <div class="wide">
+    <figure><span class="tag new">Nhập SĐT · 1512</span><img src="img/sdt-1512.jpg" alt=""></figure>
+    <figure><span class="tag new">Đang thử lại · 1512</span><img src="img/sdt-dang-dong-1512.jpg" alt=""></figure>
+  </div>
+
+  <h2>7. Trang giữ suất (hoàn tất đơn flash sale)</h2>
+  <div class="pair">
+    <figure><span class="tag now">Trang đặt hàng hiện tại · 390</span><img src="img/dat-hang-hien-tai-390.jpg" alt=""></figure>
+    <figure><span class="tag new">Giữ suất · 390</span><img src="img/giu-suat-390.jpg" alt=""><figcaption>Đồng hồ giữ suất ở đầu trang; dùng lại form địa chỉ, chọn hãng, phí ship của trang đặt hàng; COD.</figcaption></figure>
+    <figure><span class="tag now">Trang đặt hàng hiện tại · 360</span><img src="img/dat-hang-hien-tai-360.jpg" alt=""></figure>
+    <figure><span class="tag new">Giữ suất · 360, tên dài</span><img src="img/giu-suat-360.jpg" alt=""></figure>
+    <figure><span class="tag new">Hết thời gian giữ suất</span><img src="img/giu-suat-het-gio-390.jpg" alt=""></figure>
+  </div>
+  <div class="wide">
+    <figure><span class="tag now">Trang đặt hàng hiện tại · 1512</span><img src="img/dat-hang-hien-tai-1512.jpg" alt=""></figure>
+    <figure><span class="tag new">Giữ suất · 1512</span><img src="img/giu-suat-1512.jpg" alt=""></figure>
+    <figure><span class="tag new">Hết thời gian · 1512</span><img src="img/giu-suat-het-gio-1512.jpg" alt=""></figure>
+  </div>
+
+  <h2>Không nằm trong mockup này</h2>
+  <ul>
+    <li>Code (Task 217), hiệu ứng chuyển động: chỉ dùng chuyển động nhỏ đã có (lật số đồng hồ, nhấn nút), không nhãn đập nhịp.</li>
+    <li>Số liệu trong ảnh là dữ liệu thử (giá, số suất, 20:00, 11.11). “Tối đa 1 suất” và “giữ 10 phút” là mặc định QĐ24; khi code lấy từ dữ liệu từng món (1–10).</li>
+  </ul>
+</main>
+</body>
+</html>

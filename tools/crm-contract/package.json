@@ -1,0 +1,9 @@
+{
+  "name": "elimaz-crm-contract-tool",
+  "private": true,
+  "description": "Pinned generator for src/server/crm/contracts.gen.ts. Separate from the app because openapi-typescript needs the TypeScript 5 compiler API and the app uses TypeScript 7 (no JS API). Run by scripts/crm-contract.mjs.",
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

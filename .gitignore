@@ -1,0 +1,18 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.fixture-data/
+# npm run dev:data: copy of the public catalogue + local admin edits, never committed
+.dev-data/
+.nhanh-mock-data/
+.nhanh-live-data/
+tsconfig.tsbuildinfo
+
+.test-browser-data/
+.test-diagnostics/
+test-results/
+playwright-report/
+
+# Local fixture campaign preview, never production data
+.campaign-preview-data/

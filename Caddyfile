@@ -1,0 +1,12 @@
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:4175 {
+		health_uri /api/health
+	}
+	# Staging stays out of search results (spec 15); remove for the approved public launch.
+	header X-Robots-Tag "noindex, nofollow"
+	log {
+		output stdout
+		format json
+	}
+}

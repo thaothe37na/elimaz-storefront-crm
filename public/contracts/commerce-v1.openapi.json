@@ -1,0 +1,454 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ELIMAZ commerce fixture API",
+    "version": "0.1.0",
+    "description": "API of ELIMAZ, not the upstream Nhanh API. Fake data only. No live transport, multi-process storage or live readiness claimed."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:4175"
+    }
+  ],
+  "paths": {
+    "/commerce/v1/categories": {
+      "get": {
+        "summary": "Four fixture categories",
+        "responses": {
+          "200": {
+            "description": "JSON {data,meta}, meta.source=fixture"
+          },
+          "400": {
+            "description": "INVALID_INPUT"
+          },
+          "404": {
+            "description": "NOT_FOUND, also for another owner"
+          },
+          "503": {
+            "description": "CRM_UNAVAILABLE; live transport is not connected"
+          }
+        }
+      }
+    },
+    "/commerce/v1/catalog": {
+      "get": {
+        "summary": "Public fixture models, variants, galleries",
+        "responses": {
+          "200": {
+            "description": "JSON {data,meta}, meta.source=fixture"
+          },
+          "400": {
+            "description": "INVALID_INPUT"
+          },
+          "404": {
+            "description": "NOT_FOUND, also for another owner"
+          },
+          "503": {
+            "description": "CRM_UNAVAILABLE; live transport is not connected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "description": "Public model/SKU catalog. Product code is optional, read-only source model code when available; never a source credential or inventory claim. Search matches model name/code. Client schema is src/features/commerce/contracts.ts."
+      }
+    },
+    "/commerce/v1/products/{slug}": {
+      "get": {
+        "summary": "Product detail",
+        "responses": {
+          "200": {
+            "description": "JSON {data,meta}, meta.source=fixture"
+          },
+          "400": {
+            "description": "INVALID_INPUT"
+          },
+          "404": {
+            "description": "NOT_FOUND, also for another owner"
+          },
+          "503": {
+            "description": "CRM_UNAVAILABLE; live transport is not connected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/commerce/v1/inventory/{variantId}": {
+      "get": {
+        "summary": "Fixture SKU stock",
+        "responses": {
+          "200": {
+            "description": "JSON {data,meta}, meta.source=fixture"
+          },
+          "400": {
+            "description": "INVALID_INPUT"
+          },
+          "404": {
+            "description": "NOT_FOUND, also for another owner"
+          },
+          "503": {
+            "description": "CRM_UNAVAILABLE; live transport is not connected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "variantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/commerce/v1/addresses": {
+      "get": {
+        "summary": "Fixture two-level addresses",
+        "responses": {
+          "200": {
+            "description": "JSON {data,meta}, meta.source=fixture"
+          },
+          "400": {
+            "description": "INVALID_INPUT"
+          },
+          "404": {
+            "description": "NOT_FOUND, also for another owner"
+          },
+          "503": {
+            "description": "CRM_UNAVAILABLE; live transport is not connected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "parentId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/commerce/v1/checkouts/{intentRef}": {
+      "get": {
+        "summary": "Read or recover an owned test checkout",
+        "responses": {
+          "200": {
+            "description": "JSON {data,meta}, meta.source=fixture"
+          },
+          "400": {
+            "description": "INVALID_INPUT"
+          },
+          "404": {
+            "description": "NOT_FOUND, also for another owner"
+          },
+          "503": {
+            "description": "CRM_UNAVAILABLE; live transport is not connected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "intentRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/commerce/v1/orders/{publicRef}": {
+      "get": {
+        "summary": "Read an owned TEST order",
+        "responses": {
+          "200": {
+            "description": "JSON {data,meta}, meta.source=fixture"
+          },
+          "400": {
+            "description": "INVALID_INPUT"
+          },
+          "404": {
+            "description": "NOT_FOUND, also for another owner"
+          },
+          "503": {
+            "description": "CRM_UNAVAILABLE; live transport is not connected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "publicRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/commerce/v1/quotes": {
+      "post": {
+        "summary": "Fixture only; same-origin JSON and session cookie",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "http://127.0.0.1:4175"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "lines",
+                  "recipient"
+                ],
+                "properties": {
+                  "lines": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "variantId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "variantId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        }
+                      }
+                    }
+                  },
+                  "recipient": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "mobile",
+                      "address",
+                      "cityId",
+                      "wardId",
+                      "locationVersion"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 100
+                      },
+                      "mobile": {
+                        "type": "string",
+                        "pattern": "^0[0-9]{9}$"
+                      },
+                      "address": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 250
+                      },
+                      "cityId": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "wardId": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "locationVersion": {
+                        "const": "v2"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Quote or accepted/processing TEST checkout"
+          },
+          "400": {
+            "description": "INVALID_INPUT"
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED"
+          },
+          "404": {
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "description": "INSUFFICIENT_AVAILABLE, REQUOTE_REQUIRED, IDEMPOTENCY_CONFLICT"
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE"
+          },
+          "415": {
+            "description": "JSON content type required"
+          },
+          "503": {
+            "description": "Live mode unavailable"
+          }
+        }
+      }
+    },
+    "/commerce/v1/checkouts": {
+      "post": {
+        "summary": "Fixture only; same-origin JSON and session cookie",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "http://127.0.0.1:4175"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "quoteId",
+                  "quoteVersion",
+                  "idempotencyKey"
+                ],
+                "properties": {
+                  "quoteId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quoteVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]{16,100}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Quote or accepted/processing TEST checkout"
+          },
+          "400": {
+            "description": "INVALID_INPUT"
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED"
+          },
+          "404": {
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "description": "INSUFFICIENT_AVAILABLE, REQUOTE_REQUIRED, IDEMPOTENCY_CONFLICT"
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE"
+          },
+          "415": {
+            "description": "JSON content type required"
+          },
+          "503": {
+            "description": "Live mode unavailable"
+          }
+        }
+      }
+    },
+    "/commerce/v1/cart-products": {
+      "get": {
+        "summary": "Resolve exact cart/order SKU IDs to public product models",
+        "description": "Read only, at most 30 requested SKU IDs. Returns items and unavailableVariantIds; no catalog pagination assumption. No source writes.",
+        "parameters": [
+          {
+            "name": "variantIds",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "JSON encoded array of strings; max30 IDs, max80 chars each."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public model/variant payload with explicit unavailable IDs"
+          },
+          "400": {
+            "description": "Invalid/oversize IDs or unsupported parameters"
+          },
+          "503": {
+            "description": "Live transport unavailable, no fixture fallback"
+          }
+        }
+      }
+    }
+  }
+}
