@@ -241,7 +241,3 @@ test("CRM stops mid-purchase: products still show, the order is taken, then sent
 		).toBeVisible({ timeout: 5_000 });
 	}).toPass({ timeout: 60_000 });
 });
-
-// [FS11] Flash sale paused while the CRM is down, ordinary items still queued, no queued order for a flash item:
-// flash sale is the second round (waiting for the owner, plan QĐ2), FLASH_SALE_ENABLED=0 in this suite.
-test.skip("CRM stops during a flash sale: the flash block says paused, ordinary items still order [FS11]", () => {});
