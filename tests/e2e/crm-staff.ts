@@ -159,7 +159,8 @@ const CONTENT_COPY_MS = 60_000;
 /** After a change in the CRM, wait until the website's copy has certainly been refreshed (as a shop sees a change
  * made in the console), and give the test that time. */
 export async function waitForCrmContentCopy() {
-	test.setTimeout(test.info().timeout + CONTENT_COPY_MS + 15_000);
+	// 60 s of slack for the work around each wait: with only 13 s a save plus the page checks outran it (look-page).
+	test.setTimeout(test.info().timeout + CONTENT_COPY_MS + 60_000);
 	await new Promise((r) => setTimeout(r, CONTENT_COPY_MS + 2_000));
 }
 
@@ -235,6 +236,8 @@ const crmLook = (l: AdminLook | Record<string, unknown>) =>
  * still matches and, once saved, waits for the website's copy (waitForCrmContentCopy).
  */
 export async function crmLooksAdmin() {
+	// One GET per fixture model before the first save, which runs under the base timeout.
+	test.setTimeout(test.info().timeout + 60_000);
 	const list = await crmStaff<{ revision: number; looks: unknown[] }>(
 		"GET",
 		"/api/v1/content/looks",
