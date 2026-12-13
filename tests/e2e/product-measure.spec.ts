@@ -1,19 +1,19 @@
 import { expect, test } from "@playwright/test";
-import { NO_VARIANT_MODEL, onCrm, productPath } from "./fixture-ids";
+import { onCrm, productPath } from "./fixture-ids";
 
 // Nhanh "Kích thước" as the garment's measurements (owner 17/11): only the figures entered, never cut inside a pair.
-const cases = [
-	[productPath("quan-suong-khoa-suon"), "Dài 88 cm · Rộng 20 cm"],
-	[productPath("bo-do-ngu-cao-cap"), "Dài 30 cm · Rộng 25 cm · Cao 3 cm"],
-	[productPath("chan-vay-chu-a-xoe"), null],
-] as const;
+// The nightwear model only exists on the fixture source: the CRM source never shows a model with no variant and
+// no photo (owner 22/10), so its case is not generated there instead of skipped.
+const cases = (
+	[
+		[productPath("quan-suong-khoa-suon"), "Dài 88 cm · Rộng 20 cm"],
+		[productPath("bo-do-ngu-cao-cap"), "Dài 30 cm · Rộng 25 cm · Cao 3 cm"],
+		[productPath("chan-vay-chu-a-xoe"), null],
+	] as const
+).filter(([url]) => !(onCrm && url === productPath("bo-do-ngu-cao-cap")));
 for (const width of [360, 390, 1512])
 	for (const [url, text] of cases)
 		test(`product measurements at ${width}: ${url}`, async ({ page }) => {
-			test.skip(
-				onCrm && url === productPath("bo-do-ngu-cao-cap"),
-				NO_VARIANT_MODEL,
-			);
 			await page.setViewportSize({ width, height: width > 1000 ? 767 : 800 });
 			await page.goto(url);
 			const info = page.locator(".product-information details").first();
