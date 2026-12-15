@@ -34,6 +34,15 @@ async function sellable(p: CrmProduct, min = 1) {
 	throw new Error(`${p.code} không còn biến thể nào có ≥ ${min} cái`);
 }
 
+/** Giỏ có đúng một biến thể (mã crm-…), như giỏ khách đã thêm từ trước. */
+async function cartWith(page: Page, variantId: string, quantity: number) {
+	await page.goto("/");
+	await page.evaluate(
+		([id, q]) => localStorage.setItem("elimaz-cart-v1", JSON.stringify({ version: 1, lines: [{ variantId: id, quantity: q }] })),
+		[`crm-${variantId}`, quantity] as const,
+	);
+}
+
 const colorLabel = (c: string) => c.charAt(0).toUpperCase() + c.slice(1).toLowerCase();
 
 async function addToCart(page: Page, url: string, color: string, size: string, qty = 1) {
@@ -310,6 +319,69 @@ test.describe("ca lỗi của khách", () => {
 		}
 		await expect.poll(() => crm.available(v.id, p.code), { timeout: 30_000 }).toBe(before);
 		await expect.poll(webAvailable, { timeout: 150_000, intervals: [10_000] }).toBe(20);
+	});
+
+	test("giỏ trống mà vào trang đặt hàng → báo giỏ trống, không có nút đặt", async ({ page }) => {
+		await page.goto("/dat-hang");
+		await expect(page.getByText("Giỏ hàng còn trống").first()).toBeVisible();
+		await expect(page.getByRole("button", { name: "Đặt hàng", exact: true })).toHaveCount(0);
+	});
+
+	test("giỏ có 3 cái nhưng kho chỉ còn 2 (CRM vừa đổi tồn) → giỏ báo Chỉ còn 2, bạn đang chọn 3", async ({ page }) => {
+		const p = await crm.findProduct(SHIRT);
+		const v = await sellable(p, 4);
+		await cartWith(page, v.id, 3);
+		const before = await crm.available(v.id, p.code);
+		const down = before - 2;
+		await crm.adjustStock(v.id, -down);
+		try {
+			await expect
+				.poll(
+					async () => {
+						await page.goto("/gio-hang");
+						await expect(page.getByText("Đang kiểm tra giỏ hàng…")).toHaveCount(0, { timeout: 20_000 });
+						return page.locator("body").innerText();
+					},
+					{ timeout: 150_000, intervals: [10_000] },
+				)
+				.toMatch(/Chỉ còn 2 sản\s*phẩm; bạn đang chọn 3/u);
+		} finally {
+			await crm.adjustStock(v.id, down);
+		}
+		await expect.poll(() => crm.available(v.id, p.code), { timeout: 30_000 }).toBe(before);
+	});
+
+	test("món trong giỏ bị CRM ngừng bán → giỏ để món đó riêng (Tạm hết hàng), không tính tiền; bán lại → tính lại", async ({
+		page,
+	}) => {
+		const p = await crm.findProduct(SHIRT);
+		const v = await sellable(p, 1);
+		await cartWith(page, v.id, 1);
+		const off = await crm.setVariant(v, { status: "discontinued" });
+		try {
+			await expect
+				.poll(
+					async () => {
+						await page.goto("/gio-hang");
+						await expect(page.getByText("Đang kiểm tra giỏ hàng…")).toHaveCount(0, { timeout: 20_000 });
+						return page.locator("body").innerText();
+					},
+					{ timeout: 150_000, intervals: [10_000] },
+				)
+				.toMatch(/Tạm hết hàng|đã ngừng bán/u);
+		} finally {
+			await crm.setVariant(off, { status: "active" });
+		}
+		await expect
+			.poll(
+				async () => {
+					await page.goto("/gio-hang");
+					await expect(page.getByText("Đang kiểm tra giỏ hàng…")).toHaveCount(0, { timeout: 20_000 });
+					return page.locator("body").innerText();
+				},
+				{ timeout: 150_000, intervals: [10_000] },
+			)
+			.not.toMatch(/Tạm hết hàng|đã ngừng bán/u);
 	});
 
 	test("đổi giá trên CRM → web đổi giá (giỏ, trang sản phẩm); trả giá cũ → web về giá cũ", async ({ page }) => {
