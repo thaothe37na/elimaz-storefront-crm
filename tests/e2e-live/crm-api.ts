@@ -93,6 +93,30 @@ export const crm = {
 			reason: "other",
 			note: "Đơn thử của test mua sắm thật, tự hủy",
 		}),
+	/**
+	 * Đổi tồn như nút "Đổi tồn → Điều chỉnh tồn" của màn sản phẩm: phiếu điều chỉnh ở kho chính (một dòng, số âm là giảm),
+	 * ghi sổ ngay. Trả mã phiếu.
+	 */
+	adjustStock: async (variantId: string, quantity: number) => {
+		const whs = await call<{ id: string }[]>("GET", "/api/v1/inventory/warehouses");
+		const wh = whs[0];
+		if (!wh) throw new Error("CRM không có kho");
+		const doc = await call<{ id: string; version: number }>("POST", "/api/v1/inventory/documents", {
+			warehouseId: wh.id,
+			kind: "adjust",
+			note: "Test mua sắm thật: đổi tồn rồi trả lại",
+		});
+		const withLines = await call<{ id: string; version: number }>("PUT", `/api/v1/inventory/documents/${doc.id}/lines`, {
+			version: doc.version,
+			lines: [{ variantId, quantity }],
+		});
+		const posted = await call<{ id: string; status: string; code?: string }>(
+			"POST",
+			`/api/v1/inventory/documents/${doc.id}/post`,
+			{ version: withLines.version },
+		);
+		return posted;
+	},
 	/** Số có thể bán của một biến thể, cộng các kho. */
 	available: async (variantId: string, productCode: string) => {
 		const whs = await call<{ id: string }[]>("GET", "/api/v1/inventory/warehouses");

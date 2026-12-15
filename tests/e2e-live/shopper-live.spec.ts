@@ -249,7 +249,8 @@ test.describe("ca lỗi của khách", () => {
 		await page.goto("/tra-cuu");
 		await page.getByRole("button", { name: "Xem đơn hàng" }).click();
 		await expect(page.getByText("Nhập mã đơn và số điện thoại đặt hàng.")).toBeVisible();
-		await page.getByLabel("Mã đơn hàng").fill("DH9999999");
+		// Mã sai khác nhau mỗi lượt: web chặn thử lại nhiều lần với cùng một mã (Bạn đã thử quá nhiều lần…).
+		await page.getByLabel("Mã đơn hàng").fill(`DH9${String(Date.now()).slice(-6)}`);
 		await page.getByLabel("Số điện thoại đặt hàng").fill("0911000999");
 		await page.getByRole("button", { name: "Xem đơn hàng" }).click();
 		await expect(page.getByText(/Không tìm thấy đơn khớp/u)).toBeVisible();
@@ -283,6 +284,32 @@ test.describe("ca lỗi của khách", () => {
 				{ timeout: 120_000, intervals: [5_000] },
 			)
 			.toBe(true);
+	});
+
+	test("Đổi tồn trên CRM (phiếu điều chỉnh) → còn 2 cái: web bán được đúng 2 ('Chỉ còn'); phiếu ngược trả tồn cũ", async ({
+		request,
+	}) => {
+		// Web không chép số tồn: còn hàng là "tối đa 20 một dòng giỏ", chỉ khi còn 1–3 cái mới có số (src/server/crm/mapping.ts).
+		const p = await crm.findProduct(SHIRT);
+		const v = await sellable(p, 4);
+		const before = await crm.available(v.id, p.code);
+		const webAvailable = async () => {
+			const r = await request.get(`/commerce/v1/catalog?size=30`);
+			const items = ((await r.json()) as { data: { items: { variants: { id: string; available: number }[] }[] } })
+				.data.items;
+			return items.flatMap((x) => x.variants).find((x) => x.id === `crm-${v.id}`)?.available;
+		};
+		expect(await webAvailable()).toBe(20);
+		const down = before - 2;
+		expect((await crm.adjustStock(v.id, -down)).status).toBe("posted");
+		try {
+			await expect.poll(() => crm.available(v.id, p.code), { timeout: 30_000 }).toBe(2);
+			await expect.poll(webAvailable, { timeout: 150_000, intervals: [10_000] }).toBe(2);
+		} finally {
+			await crm.adjustStock(v.id, down);
+		}
+		await expect.poll(() => crm.available(v.id, p.code), { timeout: 30_000 }).toBe(before);
+		await expect.poll(webAvailable, { timeout: 150_000, intervals: [10_000] }).toBe(20);
 	});
 
 	test("đổi giá trên CRM → web đổi giá (giỏ, trang sản phẩm); trả giá cũ → web về giá cũ", async ({ page }) => {
