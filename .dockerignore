@@ -8,5 +8,4 @@ playwright-report
 .env.*
 !.env.example
 docs
-tests
 *.tsbuildinfo
