@@ -14,9 +14,9 @@ const VIEWPORTS = [
 ];
 
 test.use({ reducedMotion: "reduce" });
-// The baselines are shots of the fixture data (its photos, names, carriers). On the CRM source the same pages show the
-// CRM's own photos and carriers, so a pixel comparison against them is meaningless there; they run on the fixture source.
-test.skip(onCrm, "baselines are of the fixture data, not of the CRM source");
+// The CRM source shows the CRM's own photos and carriers, so it has its own baselines (crm-*.png, owner 15/12: the
+// products already in the CRM for now).
+const name = (n: string) => (onCrm ? `crm-${n}` : n);
 
 async function settle(page: Page) {
 	await page.evaluate(() => document.fonts.ready);
@@ -59,7 +59,7 @@ for (const vp of VIEWPORTS) {
 		test("home: first screen and the first shelf", async ({ page }) => {
 			await page.goto("/");
 			await settle(page);
-			await expect(page).toHaveScreenshot(`home-top-${vp.name}.png`, shot);
+			await expect(page).toHaveScreenshot(name(`home-top-${vp.name}.png`), shot);
 			// Bring the first section title that starts below the first screen to just under the sticky header.
 			const moved = await page.evaluate(() => {
 				const title = [...document.querySelectorAll(".sec-h")].find(
@@ -71,13 +71,13 @@ for (const vp of VIEWPORTS) {
 			});
 			expect(moved).toBe(true);
 			await settle(page);
-			await expect(page).toHaveScreenshot(`home-shelf-${vp.name}.png`, shot);
+			await expect(page).toHaveScreenshot(name(`home-shelf-${vp.name}.png`), shot);
 		});
 
 		test("product list", async ({ page }) => {
 			await page.goto("/san-pham");
 			await settle(page);
-			await expect(page).toHaveScreenshot(`list-${vp.name}.png`, shot);
+			await expect(page).toHaveScreenshot(name(`list-${vp.name}.png`), shot);
 		});
 
 		test("product page", async ({ page }) => {
@@ -89,7 +89,7 @@ for (const vp of VIEWPORTS) {
 			expect(href).toBeTruthy();
 			await page.goto(href as string);
 			await settle(page);
-			await expect(page).toHaveScreenshot(`product-${vp.name}.png`, shot);
+			await expect(page).toHaveScreenshot(name(`product-${vp.name}.png`), shot);
 		});
 
 		test("search panel", async ({ page }) => {
@@ -99,7 +99,7 @@ for (const vp of VIEWPORTS) {
 				.first()
 				.click();
 			await settle(page);
-			await expect(page).toHaveScreenshot(`search-${vp.name}.png`, shot);
+			await expect(page).toHaveScreenshot(name(`search-${vp.name}.png`), shot);
 		});
 	});
 }
