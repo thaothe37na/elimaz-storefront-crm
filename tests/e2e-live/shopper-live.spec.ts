@@ -119,7 +119,16 @@ test.describe("đi dạo, tìm hàng", () => {
 		await expect(page.getByRole("heading", { level: 1 })).toContainText(/CHÂN VÁY CÔNG SỞ DÁNG DÀI/iu);
 		const v = p.variants.find((x) => x.status === "active");
 		if (!v) throw new Error("không có biến thể đang bán");
-		await expect(page.locator("body")).toContainText(money(v.price));
+		// Web đọc giá qua bản sao (đổi giá trên CRM tới web trong 1–2 phút): chờ tới 2 phút.
+		await expect
+			.poll(
+				async () => {
+					await page.goto(url);
+					return page.locator("body").innerText();
+				},
+				{ timeout: 120_000, intervals: [10_000] },
+			)
+			.toMatch(money(v.price));
 		for (const s of new Set(p.variants.filter((x) => x.status === "active").map((x) => x.size)))
 			await expect(page.getByRole("button", { name: `Chọn size ${s}`, exact: true })).toBeVisible();
 		const body = await page.locator("body").innerText();
@@ -174,7 +183,8 @@ test.describe("đặt hàng COD và CRM nhận đúng", () => {
 		await addToCart(page, await productUrl(page, "CHÂN VÁY CÔNG SỞ DÁNG DÀI"), a.color, a.size, 2);
 		await addToCart(page, await productUrl(page, "Sơ mi dài tay sợi tre nữ"), b.color, b.size, 1);
 		await page.goto("/dat-hang");
-		await expect(page.getByRole("heading", { name: "Đơn hàng (3 món)" })).toBeVisible();
+		// Laptop: tiêu đề khung đơn; điện thoại: nút thu gọn ".sumtog" cùng chữ.
+		await expect(page.getByText("Đơn hàng (3 món)").first()).toBeAttached();
 		await fillRecipient(page);
 		const { ref, order: o } = await placeOrder(page);
 		expect(o.subtotal).toBe(a.price * 2 + b.price);
@@ -295,5 +305,15 @@ test.describe("ca lỗi của khách", () => {
 		} finally {
 			await crm.setVariant(changed, { price: v.price });
 		}
+		// Chờ web về giá cũ để ca sau không thấy giá vừa đổi.
+		await expect
+			.poll(
+				async () => {
+					await page.goto(`${url}?mau=${encodeURIComponent(v.color)}`);
+					return page.locator("body").innerText();
+				},
+				{ timeout: 150_000, intervals: [10_000] },
+			)
+			.not.toMatch(money(newPrice));
 	});
 });
