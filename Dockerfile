@@ -13,7 +13,11 @@ WORKDIR /app
 COPY . .
 # next.config reads APP_ORIGIN at build time (HSTS only behind HTTPS).
 ARG APP_ORIGIN=
-ENV NEXT_TELEMETRY_DISABLED=1 APP_ORIGIN=$APP_ORIGIN
+# next.config reads COMMERCE_SOURCE and CRM_FILES_ORIGIN at build time too: without the CRM file host in
+# images.remotePatterns, next/image refuses every CRM photo (400) and cards show the "ảnh đang được bổ sung" box.
+ARG COMMERCE_SOURCE=crm
+ARG CRM_FILES_ORIGIN=
+ENV NEXT_TELEMETRY_DISABLED=1 APP_ORIGIN=$APP_ORIGIN COMMERCE_SOURCE=$COMMERCE_SOURCE CRM_FILES_ORIGIN=$CRM_FILES_ORIGIN
 RUN NODE_OPTIONS=--max-old-space-size=3072 npx next build --webpack
 
 FROM node:22-bookworm-slim AS run
