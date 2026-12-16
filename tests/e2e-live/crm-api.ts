@@ -248,8 +248,8 @@ export async function shipOrder(
 	}
 	// Đơn CRM vẫn "confirmed" khi đang giao; trạng thái giao nằm ở vận đơn (shipping → delivered).
 	for (const deadline = Date.now() + 120_000; ; ) {
-		await call("POST", `/api/v1/shipments/${ship.id}/sync`).catch(
-			() => undefined,
+		await call("POST", `/api/v1/shipments/${ship.id}/sync`).catch((e: Error) =>
+			console.log("đồng bộ vận đơn:", e.message),
 		);
 		await sleep(3000);
 		o = await orderById(orderId);
