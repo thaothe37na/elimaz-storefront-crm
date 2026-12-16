@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AccountUnavailable } from "../../components/AccountUnavailable";
 import { AccountView } from "../../components/AccountView";
 import { getVerifiedCustomer } from "../../server/auth/access";
+import { affiliateSecret } from "../../server/affiliate/cookie";
 import { customerAuthAvailable } from "../../server/auth/config";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function Page() {
 	return (
 		<AccountView
 			view="tong-quan"
+			affiliate={affiliateSecret() !== null}
 			customer={{
 				id: customer.id,
 				name: customer.name,
