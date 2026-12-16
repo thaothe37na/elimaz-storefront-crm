@@ -3,12 +3,31 @@ import {
 	movedCategorySearch,
 	movedProductPath,
 } from "./server/crm/legacy-redirect";
+import { CODE_PATTERN, affiliateSecret } from "./server/affiliate/cookie";
 import { buildCsp, cspMode } from "./server/security/csp";
 
 // A fresh nonce per page request: Next reads it from the request's Content-Security-Policy header and puts it on its
 // own scripts; the layout reads x-nonce for its inline guard. The browser gets the policy as enforcing or
 // report-only depending on CSP_MODE (see server/security/csp.ts).
 export function proxy(request: NextRequest) {
+	// CTV link in the page address (?ref=CODE, only with AFFILIATE_ENABLED): hand over to /r/CODE, which records the click
+	// and sets the cookie, then lands on this same address without ref. Off: the parameter is ignored as before.
+	const ref = request.nextUrl.searchParams.get("ref");
+	if (
+		ref !== null &&
+		(request.method === "GET" || request.method === "HEAD") &&
+		!request.nextUrl.pathname.startsWith("/r/") &&
+		affiliateSecret()
+	) {
+		const clean = request.nextUrl.clone();
+		clean.searchParams.delete("ref");
+		if (!CODE_PATTERN.test(ref)) return NextResponse.redirect(clean, 302);
+		const url = request.nextUrl.clone();
+		url.pathname = `/r/${ref}`;
+		url.search = "";
+		url.searchParams.set("to", clean.pathname + clean.search);
+		return NextResponse.redirect(url, 302);
+	}
 	// CRM mode (Task 215): an old product URL (before the CRM) moves for good to the same model's CRM page, query kept.
 	const moved = movedProductPath(request.nextUrl.pathname);
 	if (moved) {

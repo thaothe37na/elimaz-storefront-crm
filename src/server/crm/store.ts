@@ -52,6 +52,8 @@ CREATE TABLE IF NOT EXISTS crm_orders(external_ref TEXT PRIMARY KEY, status TEXT
  shipment_status TEXT, delivered_at TEXT, changed_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS crm_flash(owner TEXT NOT NULL, item_id TEXT NOT NULL, external_ref TEXT NOT NULL UNIQUE,
  payload TEXT NOT NULL CHECK(json_valid(payload)), updated_at INTEGER NOT NULL, PRIMARY KEY(owner, item_id));
+CREATE TABLE IF NOT EXISTS crm_clicks(click_id TEXT PRIMARY KEY, payload TEXT NOT NULL CHECK(json_valid(payload)),
+ created_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL);
 `);
 	return db;
 }
@@ -250,6 +252,46 @@ export function createCrmStore(dataDir: string) {
 					"INSERT INTO crm_flash(owner,item_id,external_ref,payload,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(owner,item_id) DO UPDATE SET external_ref=excluded.external_ref,payload=excluded.payload,updated_at=excluded.updated_at",
 				).run(owner, r.itemId, r.externalRef, JSON.stringify(r), now);
 			})();
+		},
+		/** Affiliate clicks the CRM has not taken yet (webAffiliateRecordClick body, resent under the same clickId). */
+		clickPut(clickId: string, payload: unknown, now = Date.now()) {
+			db()
+				.prepare(
+					"INSERT OR IGNORE INTO crm_clicks(click_id,payload,created_at,next_at) VALUES(?,?,?,?)",
+				)
+				.run(clickId, JSON.stringify(payload), now, now + 30_000);
+		},
+		/** Due clicks (oldest first); rows older than maxAgeMs are dropped first. */
+		clickDue(now: number, maxAgeMs: number, limit = 20) {
+			const d = db();
+			d.prepare("DELETE FROM crm_clicks WHERE created_at<?").run(
+				now - maxAgeMs,
+			);
+			return (
+				d
+					.prepare(
+						"SELECT click_id, payload, attempts FROM crm_clicks WHERE next_at<=? ORDER BY created_at LIMIT ?",
+					)
+					.all(now, limit) as {
+					click_id: string;
+					payload: string;
+					attempts: number;
+				}[]
+			).map((r) => ({
+				clickId: r.click_id,
+				body: JSON.parse(r.payload),
+				attempts: r.attempts,
+			}));
+		},
+		clickDone(clickId: string) {
+			db().prepare("DELETE FROM crm_clicks WHERE click_id=?").run(clickId);
+		},
+		clickRetryAt(clickId: string, nextAt: number) {
+			db()
+				.prepare(
+					"UPDATE crm_clicks SET attempts=attempts+1, next_at=? WHERE click_id=?",
+				)
+				.run(nextAt, clickId);
 		},
 		/** Changes on every write here and on commits from any other connection. */
 		revision(): string {
