@@ -312,6 +312,30 @@ describe("/r/CODE and the CRM", () => {
 		expect(payload).toMatchObject({ c: "NAM001", k: body.clickId });
 	});
 
+	it("over 30 clicks a minute from one IP: the redirect only, no click, no cookie", async () => {
+		const from = (ip: string) =>
+			handleReferral(
+				new Request("https://elimaz.com.vn/r/NAM001", {
+					headers: { "cf-connecting-ip": ip },
+				}),
+				"NAM001",
+				"/san-pham",
+			);
+		for (let i = 0; i < 30; i++) await from("203.0.113.77");
+		expect(clicks()).toHaveLength(30);
+		const over = await from("203.0.113.77");
+		expect(over.status).toBe(302);
+		expect(over.headers.get("location")).toBe("/san-pham");
+		expect(cookiesOf(over)).toEqual([]);
+		expect(clicks()).toHaveLength(30);
+		// Another shopper is not affected.
+		expect(
+			cookiesOf(await from("203.0.113.78")).some((c) =>
+				c.startsWith("elz_ref="),
+			),
+		).toBe(true);
+	});
+
 	it.each([["//evil.com"], ["https://evil.com"], ["/\\evil.com"]])(
 		"to=%s lands on /",
 		async (to) => {

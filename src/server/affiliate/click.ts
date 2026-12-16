@@ -12,6 +12,8 @@ import {
 } from "../crm/affiliate";
 import type { CrmClient } from "../crm/client";
 import { type CrmStore, createCrmStore } from "../crm/store";
+import { clientKey } from "../security/client-ip";
+import { createRateLimiter } from "../security/rate-limit";
 import {
 	CODE_PATTERN,
 	REF_COOKIE,
@@ -29,6 +31,10 @@ import {
 const DAY = 86_400;
 const QUEUE_MAX_AGE_MS = 86_400_000;
 const DEFAULT_WINDOW_DAYS = 30;
+// Clicks per shopper IP (Cloudflare's address): a real shopper opens a link a few times, a script trying codes (a
+// cookie only comes back for a live code) or flooding the CRM with clicks meets the limit. Above it: the redirect
+// only, no click, no cookie.
+const clickLimiter = createRateLimiter({ limit: 30, windowMs: 60_000 });
 
 const redirect = (to: string, cookies: string[] = []) => {
 	const headers = new Headers({
@@ -70,6 +76,7 @@ export async function handleReferral(
 	const secret = affiliateSecret();
 	if (!secret) return redirect(to);
 	if (!CODE_PATTERN.test(rawCode)) return redirect("/");
+	if (!clickLimiter.take(clientKey(request.headers))) return redirect(to);
 	const code = rawCode.toUpperCase();
 	const client = affiliateClient(CLICK_TIMEOUT_MS);
 	if (!client) return redirect(to);
