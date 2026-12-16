@@ -118,16 +118,22 @@ async function placeOrder(
 	await expect(
 		page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" }),
 	).toBeVisible();
-	const code = (
-		await page
-			.locator("p", { hasText: "đã được tiếp nhận" })
-			.locator("b")
-			.first()
-			.innerText()
-	).trim();
-	made.push(code);
-	expect(code, "mã đơn khách thấy: DH + 8 số").toMatch(/^DH\d{8}$/u);
-	return code;
+	// Trang cảm ơn hiện mã web (ELIMAZ-…) tới khi tải xong chi tiết đơn, rồi đổi sang mã CRM: chờ mã DH.
+	const shown = page
+		.locator("p", { hasText: "đã được tiếp nhận" })
+		.locator("b")
+		.first();
+	try {
+		await expect(shown, "mã đơn khách thấy: DH + 8 số").toHaveText(
+			/^DH\d{8}$/u,
+			{
+				timeout: 15_000,
+			},
+		);
+	} finally {
+		made.push((await shown.innerText()).trim());
+	}
+	return (await shown.innerText()).trim();
 }
 
 /** Đơn CRM của một mã (đợi tới khi CRM có). */
@@ -176,12 +182,23 @@ const attribution = (orderId: string) =>
 	);
 
 test.afterAll(async () => {
-	for (const code of made) await cleanupOrder(code);
+	// Mọi đơn của các SĐT thử của lượt này (kể cả đơn test hỏng trước khi đọc được mã), cộng các mã đã đọc.
+	const codes = new Set(made.filter((c) => /^DH\d{8}$/u.test(c)));
+	for (const who of [shopper, ctv, buyer1, buyer2])
+		for (const c of await crm.orderCodesOfPhone(who.phone).catch(() => []))
+			codes.add(c);
+	for (const code of codes) await cleanupOrder(code);
 	if (affiliateId) {
-		const a = await call<{ version: number; status: string }>(
-			"GET",
-			`/api/v1/affiliates/${affiliateId}`,
-		).catch(() => null);
+		const a = (
+			await call<{ affiliate: { version: number; status: string } }>(
+				"GET",
+				`/api/v1/affiliates/${affiliateId}`,
+			).catch((e: Error) => {
+				console.log("không đọc được CTV thử", ctv.code, e.message);
+				return null;
+			})
+		)?.affiliate;
+		console.log("CTV thử", ctv.code, "đang", a?.status);
 		if (a && a.status === "active")
 			await call("POST", `/api/v1/affiliates/${affiliateId}/status`, {
 				version: a.version,
