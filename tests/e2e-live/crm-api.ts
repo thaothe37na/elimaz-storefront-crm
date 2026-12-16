@@ -24,7 +24,8 @@ export async function call<T>(
 		headers: {
 			Origin: ORIGIN,
 			"Content-Type": "application/json",
-			...(body === undefined ? {} : { "Idempotency-Key": randomUUID() }),
+			// Mọi lệnh ghi cần Idempotency-Key, kể cả lệnh không có thân (đồng bộ vận đơn).
+			"Idempotency-Key": randomUUID(),
 		},
 		body: body === undefined ? undefined : JSON.stringify(body),
 	});
