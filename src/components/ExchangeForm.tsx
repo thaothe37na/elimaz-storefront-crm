@@ -291,7 +291,7 @@ export function ExchangeForm({ orderRef }: { orderRef: string }) {
 	return (
 		<div className="narrow2 support-form-shell exchange-form-shell">
 			{back}
-			<span className="eyebrow support-ref">{orderRef}</span>
+			<span className="eyebrow support-ref">{order?.code ?? orderRef}</span>
 			<h1 className="h-disp">Yêu cầu đổi hàng</h1>
 			{eligibility.deadline && (
 				<p className="lead" data-testid="exchange-deadline">

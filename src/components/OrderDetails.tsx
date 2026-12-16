@@ -129,7 +129,7 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 				trail={[
 					["Trang chủ", "/"],
 					["Tra cứu đơn", "/tra-cuu"],
-					[order.publicRef],
+					[order.code ?? order.publicRef],
 				]}
 			/>
 			<div className={"status" + tone}>
@@ -423,7 +423,7 @@ function statusView(order: PublicOrder) {
 			return {
 				badge: "Đã hủy",
 				title: "Đơn hàng đã hủy",
-				body: `Đơn ${order.publicRef} đã được xác nhận hủy.`,
+				body: `Đơn ${order.code ?? order.publicRef} đã được xác nhận hủy.`,
 			};
 		case "StockIssue":
 			return {

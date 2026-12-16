@@ -267,6 +267,48 @@ describe("shipping through the CRM (createCommerce, crm mode) [WB01]", () => {
 		expect(sent.quoted.grandTotal).toBe(935_000);
 	});
 
+	it("the shopper sees the CRM order code and can look the order up by it (owner 16/12)", async () => {
+		const r = await options();
+		const q = await api().quote(OWNER, {
+			lines,
+			recipient,
+			shippingOptionRef: r.options[0].ref,
+		});
+		const result = await api().checkout(OWNER, {
+			quoteId: q.id,
+			quoteVersion: q.version,
+			idempotencyKey: "ship-key-code-0001",
+		});
+		const orderRef = result.orderRef as string;
+		const code = [...crm.state.orders.values()].at(-1)?.code as string;
+		expect(code).toMatch(/^W\d+$/);
+		expect((await api().order(OWNER, orderRef)).code).toBe(code);
+		// Another device: the code in lower case plus the phone opens the same order; a wrong phone does not.
+		expect(
+			api().lookupOrder("other-device", {
+				orderRef: code.toLowerCase(),
+				mobile: recipient.mobile,
+			}),
+		).toEqual({ publicRef: orderRef });
+		expect(() =>
+			api().lookupOrder("third-device", {
+				orderRef: code,
+				mobile: "0900000000",
+			}),
+		).toThrow();
+		// Walking the sequential codes with the shopper's phone stops after 10 wrong codes in an hour.
+		for (let i = 0; i < 10; i++)
+			expect(() =>
+				api().lookupOrder("walker", {
+					orderRef: "W9" + String(i).padStart(5, "0"),
+					mobile: recipient.mobile,
+				}),
+			).toThrow("NOT_FOUND");
+		expect(() =>
+			api().lookupOrder("walker", { orderRef: code, mobile: recipient.mobile }),
+		).toThrow("RATE_LIMITED");
+	});
+
 	it("every carrier failing and no fallback fee (503 retry_later): 503, as when fees cannot be loaded today (QĐ19)", async () => {
 		crm.state.shipping.carriers = [{ ...VTP, fails: true }];
 		expect(await errorOf(options())).toEqual({

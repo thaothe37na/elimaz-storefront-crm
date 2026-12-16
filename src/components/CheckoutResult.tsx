@@ -161,7 +161,7 @@ export function CheckoutResult() {
 							</span>
 							<h1 className="h-disp">Cảm ơn bạn đã chọn ELIMAZ</h1>
 							<p>
-								Đơn <b>{result.orderRef}</b> đã được tiếp nhận. ELIMAZ sẽ liên
+								Đơn <b>{order?.code ?? result.orderRef}</b> đã được tiếp nhận. ELIMAZ sẽ liên
 								hệ xác nhận trong bước tiếp theo.
 							</p>
 						</div>
@@ -314,7 +314,7 @@ export function CheckoutResult() {
 					</div>
 					{order && (
 						<aside className="sum res-sum">
-							<h2>Đơn {result.orderRef}</h2>
+							<h2>Đơn {order.code ?? result.orderRef}</h2>
 							{order.lines.map((line) => {
 								const product = items.find((p) =>
 									p.variants.some((v) => v.id === line.variantId),

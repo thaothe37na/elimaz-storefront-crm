@@ -390,6 +390,8 @@ type Order = {
 	receiver?: Receiver;
 	note?: string;
 	publicRef: string;
+	/** The CRM's own order code (DH…), shown to the shopper once the CRM has the order; publicRef stays the key. */
+	code?: string;
 	status: PublicOrderStatus;
 	paymentStatus: "NOT_COLLECTED";
 	shipmentStatus: ShipmentStatus;
@@ -484,7 +486,10 @@ function sqliteStore(directory: string) {
 				owner: string,
 				customerId?: string,
 			): Store["orders"][string] | undefined;
-			customerOrders(customerId: string): { publicRef: string }[];
+			customerOrders(
+				customerId: string,
+			): { publicRef: string; code: string | null }[];
+			refByCode(code: string): string | undefined;
 			// Order lookup by code + phone: the matching browser is granted access to that order.
 			lookupRow(id: string): Store["orders"][string] | undefined;
 			grantOrder(id: string, owner: string): void;
@@ -629,9 +634,20 @@ function sqliteStore(directory: string) {
 						customerOrders(customerId) {
 							return db
 								.prepare(
-									"SELECT id publicRef FROM orders WHERE json_extract(payload,'$.customerId')=? ORDER BY json_extract(payload,'$.order.createdAt') DESC",
+									"SELECT id publicRef, json_extract(payload,'$.order.code') code FROM orders WHERE json_extract(payload,'$.customerId')=? ORDER BY json_extract(payload,'$.order.createdAt') DESC",
 								)
-								.all(customerId) as { publicRef: string }[];
+								.all(customerId) as {
+								publicRef: string;
+								code: string | null;
+							}[];
+						},
+						refByCode(code) {
+							const row = db
+								.prepare(
+									"SELECT id FROM orders WHERE json_extract(payload,'$.order.code')=? LIMIT 1",
+								)
+								.get(code) as { id: string } | undefined;
+							return row?.id;
 						},
 						intentKey(owner, intentRef) {
 							const row = db
@@ -1348,7 +1364,7 @@ export function createCommerce(config: Config) {
 				: "chờ xác nhận";
 		void notifyStaff(
 			[
-				`🛍 Đơn web mới ${order.publicRef}`,
+				`🛍 Đơn web mới ${order.code ?? order.publicRef}`,
 				row.crm
 					? `Đã vào CRM${row.crm.code ? ` (mã ${row.crm.code})` : ""}${row.crm.priceReview ? " · cần kiểm giá" : ""}`
 					: "Đơn thử (không gửi đi)",
@@ -2097,6 +2113,7 @@ export function createCommerce(config: Config) {
 			const order = repo.get("orders", fresh.sourceOrderRef, fresh.owner);
 			if (order) {
 				order.order.pendingSource = false;
+				order.order.code = created.code;
 				repo.put("orders", fresh.sourceOrderRef, order);
 			}
 			if (fresh.crm) {
@@ -3104,12 +3121,16 @@ export function createCommerce(config: Config) {
 		lookupOrder(owner: string, input: unknown) {
 			const { orderRef, mobile } = parse(
 				z.strictObject({
-					orderRef: z.string().trim().min(8).max(100),
+					orderRef: z.string().trim().min(6).max(100),
 					mobile: z.string().trim().min(9).max(20),
 				}),
 				input,
 			);
-			const ref = orderRef
+			// The CRM code (DH…) the shopper was shown, or the older website code (ELIMAZ-…).
+			const crmCode = /^(elimaz|test)-/i.test(orderRef)
+				? null
+				: orderRef.toUpperCase();
+			const typed = orderRef
 				.replace(/^elimaz-/i, "ELIMAZ-")
 				.replace(
 					/^(ELIMAZ-)(.*)$/,
@@ -3117,8 +3138,15 @@ export function createCommerce(config: Config) {
 				);
 			const phone = normalizeMobile(mobile);
 			// The failure must be committed, so the outcome is returned from the transaction and thrown after it.
+			let ref = typed;
 			const outcome = store.transaction((repo) => {
-				if (repo.lookupFailures(ref, Date.now() - 3600_000) >= 5)
+				if (crmCode) ref = repo.refByCode(crmCode) ?? crmCode;
+				// CRM codes run in sequence: wrong tries also count per phone, so a known phone cannot walk the codes.
+				const byPhone = "phone:" + phone;
+				if (
+					repo.lookupFailures(ref, Date.now() - 3600_000) >= 5 ||
+					(phone && repo.lookupFailures(byPhone, Date.now() - 3600_000) >= 10)
+				)
 					return "RATE_LIMITED" as const;
 				const row = repo.lookupRow(ref);
 				if (
@@ -3128,6 +3156,7 @@ export function createCommerce(config: Config) {
 					normalizeMobile(row.order.recipient?.mobile ?? "") !== phone
 				) {
 					repo.recordLookupFailure(ref);
+					if (phone) repo.recordLookupFailure(byPhone);
 					return "NOT_FOUND" as const;
 				}
 				repo.grantOrder(ref, owner);

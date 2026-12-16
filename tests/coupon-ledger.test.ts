@@ -150,7 +150,8 @@ describe("fixture checkout records the use and old rows are purged", () => {
 				db.close();
 			}
 		};
-		expect(count()).toEqual([1, 2, 1]);
+		// One wrong lookup: a row for the code and one for the phone.
+		expect(count()).toEqual([1, 2, 2]);
 		// Two days later the failure is over a day old; the first quote (expired at +10 min) is not two days past yet.
 		vi.setSystemTime(start + 2 * 86400_000 + 5 * 60_000);
 		await api.shippingOptions("a", { lines, recipient });

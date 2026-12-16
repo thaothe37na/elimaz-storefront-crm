@@ -115,6 +115,8 @@ export const orderSchema = z.strictObject({
 	campaignRevision: z.number().int().optional(),
 	pricingFingerprint: z.string().optional(),
 	publicRef: z.string(),
+	/** CRM order code (DH…), the code shown to the shopper once the CRM has the order. */
+	code: z.string().optional(),
 	// Spec 08/K07 public projection; unknown source codes arrive as ProcessingReview.
 	status: z.enum([
 		"AwaitingConfirmation",

@@ -228,7 +228,7 @@ export function FeedbackForm({
 							name="orderRef"
 							maxLength={64}
 							defaultValue={orderRef}
-							placeholder="ELIMAZ-…"
+							placeholder="DH…"
 						/>
 					</label>
 					{/* Bots fill every field; people never see this one. */}

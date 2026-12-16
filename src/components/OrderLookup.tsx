@@ -69,7 +69,7 @@ export function OrderLookup({ accounts = true }: { accounts?: boolean }) {
 				<FormField
 					id="orderReference"
 					label="Mã đơn hàng"
-					placeholder="Ví dụ: EZ-261103-4821"
+					placeholder="Ví dụ: DH0000123"
 					value={ref}
 					onChange={(e) => setRef(e.target.value)}
 					required

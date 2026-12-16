@@ -83,7 +83,7 @@ export function AccountView({
 	view: string;
 	customer?: AccountCustomer;
 	providers?: string[];
-	orders?: { publicRef: string }[];
+	orders?: { publicRef: string; code?: string | null }[];
 }) {
 	const router = useRouter(),
 		params = useSearchParams(),
@@ -333,14 +333,14 @@ export function AccountView({
 							<article className="gl account-order-card" key={order.publicRef}>
 								<div>
 									<Link href={"/don-hang/" + order.publicRef}>
-										{order.publicRef}
+										{order.code ?? order.publicRef}
 									</Link>
 									<span className="account-order-status">Chờ xác nhận</span>
 								</div>
 								<Link
 									className="btn btn-line"
 									href={"/don-hang/" + order.publicRef}
-									aria-label={"Xem đơn hàng " + order.publicRef}
+									aria-label={"Xem đơn hàng " + (order.code ?? order.publicRef)}
 								>
 									Xem đơn hàng
 								</Link>
