@@ -43,7 +43,7 @@ if (what === "on") {
 	if (!terms.some((t) => t.published)) {
 		const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
 		const t = await staff("POST", "/api/v1/affiliate-terms", {
-			version: `${today}.thu`,
+			version: `${today}.1`,
 			title: "Điều khoản cộng tác viên (bản thử TEST-E2E)",
 			body: "Điều khoản thử của bản thử: hoa hồng tính trên đơn hợp lệ, ELIMAZ duyệt trước khi trả. Chủ shop thay bằng bản thật.",
 		});
