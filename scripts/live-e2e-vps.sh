@@ -26,14 +26,13 @@ HOST=$RUN/host
 SHARED=$RUN/io
 APP_ENV=/opt/elimaz-web-thu/data/app.env
 mkdir -p "$HOST" "$SHARED"
-chmod 700 "$RUN" "$HOST"
-chmod 777 "$SHARED"
+chmod 700 "$RUN" "$HOST" "$SHARED"
 echo "lượt chạy: $RUN"
 
 pw() { docker run --rm --name "elimaz-e2e-live-$STAMP" --network crm-thu_default --shm-size=1g \
-	-v "$SRC:/w" -v "$SHARED:/shared" -w /w \
+	-v "$SRC:/w" -v "$SHARED:/shared" -v "$HOST/approve-now.sh:/opt/approve-now.sh:ro" -w /w \
 	-e LIVE_WEB=https://web.elimaz.com.vn -e CRM_GATEWAY=http://gateway:8080 -e FAKECARRIER_URL=http://fakecarrier:4194 \
-	-e LIVE_APPROVE_NOW_CMD=/shared/approve-now.sh -e CI=1 "$IMG" bash -c "$1"; }
+	-e LIVE_APPROVE_NOW_CMD=/opt/approve-now.sh -e CI=1 "$IMG" bash -c "$1"; }
 
 web_ready() {
 	for _ in $(seq 1 60); do
@@ -61,7 +60,6 @@ for _ in $(seq 1 60); do [ -f /shared/approve-now.done ] && { echo "approve-now:
 echo "approve-now: máy chủ không trả lời"; exit 1
 EOF
 chmod 755 "$HOST/approve-now.sh"
-install -m 755 "$HOST/approve-now.sh" "$SHARED/approve-now.sh"
 (
 	while :; do
 		if [ -f "$SHARED/approve-now.req" ]; then
