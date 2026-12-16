@@ -25,6 +25,8 @@ export type CrmPostOptions = {
 	idempotencyKey?: string;
 	/** Attempt number (1, 2, …), sent as X-Attempt (QĐ21: from 2 the CRM returns a stored flash-sale result). */
 	attempt?: number;
+	/** Extra request headers (X-Web-Account-Id on the affiliate portal paths); never from the browser. */
+	headers?: Record<string, string>;
 };
 
 export type CrmClient = {
@@ -32,8 +34,14 @@ export type CrmClient = {
 		path: string,
 		query?: Record<string, string>,
 		etag?: string,
+		headers?: Record<string, string>,
 	): Promise<CrmResult<T>>;
 	post<T>(
+		path: string,
+		body: unknown,
+		opts?: CrmPostOptions,
+	): Promise<CrmResult<T>>;
+	put<T>(
 		path: string,
 		body: unknown,
 		opts?: CrmPostOptions,
@@ -83,7 +91,7 @@ export function createCrmClient(o: CrmClientOptions): CrmClient {
 	}
 
 	async function send<T>(
-		method: "GET" | "POST",
+		method: "GET" | "POST" | "PUT",
 		target: URL,
 		headers: Record<string, string>,
 		body?: string | Uint8Array<ArrayBuffer>,
@@ -162,9 +170,22 @@ export function createCrmClient(o: CrmClientOptions): CrmClient {
 
 	return {
 		// async: a refused path or key comes back as a rejected promise, never a synchronous throw.
-		async get<T>(path: string, query?: Record<string, string>, etag?: string) {
+		async get<T>(
+			path: string,
+			query?: Record<string, string>,
+			etag?: string,
+			headers: Record<string, string> = {},
+		) {
 			const target = url(path, query);
-			return send<T>("GET", target, etag ? { "If-None-Match": etag } : {});
+			return send<T>("GET", target, {
+				...headers,
+				...(etag ? { "If-None-Match": etag } : {}),
+			});
+		},
+		async put<T>(path: string, body: unknown, opts: CrmPostOptions = {}) {
+			const target = url(path);
+			const headers = writeHeaders("application/json", opts);
+			return send<T>("PUT", target, headers, JSON.stringify(body));
 		},
 		async post<T>(path: string, body: unknown, opts: CrmPostOptions = {}) {
 			const target = url(path);
@@ -186,6 +207,7 @@ export function createCrmClient(o: CrmClientOptions): CrmClient {
 
 	function writeHeaders(contentType: string, opts: CrmPostOptions) {
 		const headers: Record<string, string> = {
+			...opts.headers,
 			"Content-Type": contentType,
 		};
 		if (opts.idempotencyKey !== undefined) {

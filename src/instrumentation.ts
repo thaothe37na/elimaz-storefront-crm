@@ -39,6 +39,19 @@ export async function register() {
 				import("./server/feedback/store"),
 			]);
 		startFeedbackResend(feedbackDataDir(), crmFeedbackClient);
+		// CTV clicks the CRM has not taken yet (only with AFFILIATE_ENABLED): resent every minute, dropped after 24 h.
+		const { affiliateSecret } = await import("./server/affiliate/cookie");
+		if (affiliateSecret()) {
+			const [{ affiliateClient }, { clickStore, flushClicks }] =
+				await Promise.all([
+					import("./server/crm/affiliate"),
+					import("./server/affiliate/click"),
+				]);
+			setInterval(() => {
+				const client = affiliateClient();
+				if (client) void flushClicks(client, clickStore()).catch(() => {});
+			}, 60_000).unref();
+		}
 	}
 }
 

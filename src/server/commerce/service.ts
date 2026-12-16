@@ -186,6 +186,8 @@ const checkoutInput = z.strictObject({
 	idempotencyKey: z.string().regex(/^[a-zA-Z0-9_-]{16,100}$/),
 	// Only look up an order this request already started; never start one (the cart changed since it was sent).
 	resumeOnly: z.literal(true).optional(),
+	// Typed "Mã giới thiệu" (CTV); the server keeps it only when it looks like a code (a wrong one never blocks an order).
+	referralCode: z.string().max(40).optional(),
 });
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 	const result = schema.safeParse(value);
@@ -1810,7 +1812,7 @@ export function createCommerce(config: Config) {
 		key: string,
 		fingerprint: string,
 		customerId: string | undefined,
-		ctx: { clientIp?: string },
+		ctx: { clientIp?: string; referralRef?: Record<string, string> },
 	) {
 		const c = crmOnly();
 		// The CRM's pause, for a fast "no" (the CRM checks again when the order arrives: 503 web_orders_paused).
@@ -1902,6 +1904,8 @@ export function createCommerce(config: Config) {
 				// Priced by the copy (CRM did not answer at quote time): the CRM takes it at its own prices (QĐ15).
 				submittedVia: meta.fingerprint ? "sync" : "queued",
 				...(q.note ? { note: q.note.slice(0, 2000) } : {}),
+				// Kept in the request, so the queue's resends carry it unchanged.
+				...(ctx.referralRef ? { referralRef: ctx.referralRef } : {}),
 			};
 			const now = Date.now();
 			const row: Store["intents"][string] = {
@@ -2985,7 +2989,7 @@ export function createCommerce(config: Config) {
 			owner: string,
 			input: unknown,
 			customerId?: string,
-			ctx: { clientIp?: string } = {},
+			ctx: { clientIp?: string; referralRef?: Record<string, string> } = {},
 		) {
 			const body = parse(checkoutInput, input),
 				key = sha(owner + ":" + body.idempotencyKey),

@@ -9,6 +9,7 @@ import {
 } from "../birthday/service";
 import { notifyStaff } from "../notify/telegram";
 import { PayloadTooLarge, readCapped } from "../security/body";
+import { buildReferralRef } from "../affiliate/referral";
 import { clientIp, clientKey, trustedClientIp } from "../security/client-ip";
 import { verifyHuman } from "../security/human-check";
 import { rateLimits } from "../security/rate-limit";
@@ -474,7 +475,19 @@ export function createHandler(
 				// The CRM counts wrong coupon codes per shopper IP (Task 482): only the address Cloudflare saw, never a
 				// header the browser could choose.
 				const ip = trustedClientIp(request.headers);
-				const ctx = ip ? { clientIp: ip } : {};
+				const referralRef =
+					resource === "checkouts"
+						? buildReferralRef({
+								cookieHeader: request.headers.get("cookie"),
+								typedCode: (body as { referralCode?: unknown } | null)
+									?.referralCode,
+								accountId: customerId,
+							})
+						: undefined;
+				const ctx = {
+					...(ip ? { clientIp: ip } : {}),
+					...(referralRef ? { referralRef } : {}),
+				};
 				data =
 					resource === "shipping-options"
 						? await api.shippingOptions(owner, body)

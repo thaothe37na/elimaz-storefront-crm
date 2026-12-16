@@ -79,7 +79,10 @@ export function AccountView({
 	customer,
 	providers = [],
 	orders = [],
+	affiliate = false,
 }: {
+	/** CTV programme on (AFFILIATE_ENABLED): shows the "Cộng tác viên" card. */
+	affiliate?: boolean;
 	view: string;
 	customer?: AccountCustomer;
 	providers?: string[];
@@ -302,6 +305,15 @@ export function AccountView({
 							Xem yêu thích <ArrowRight aria-hidden="true" />
 						</span>
 					</Link>
+					{affiliate && (
+						<Link href="/tai-khoan/ctv" data-testid="account-ctv">
+							<h2>Cộng tác viên</h2>
+							<p>Chia sẻ link ELIMAZ, theo dõi đơn và hoa hồng.</p>
+							<span>
+								Mở trang cộng tác viên <ArrowRight aria-hidden="true" />
+							</span>
+						</Link>
+					)}
 					{promos?.flags.loyalty && (
 						<Link href="/thanh-vien" data-testid="account-loyalty">
 							<h2>Điểm thành viên</h2>

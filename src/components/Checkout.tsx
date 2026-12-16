@@ -83,9 +83,12 @@ const draftSchema = z.object({
 });
 export function Checkout({
 	freeShipThreshold,
+	affiliate,
 }: {
 	/** Same threshold the server quote applies (site config); unset shows nothing. */
 	freeShipThreshold?: number;
+	/** CTV programme on (AFFILIATE_ENABLED); `by` = the code in the shopper's referral cookie, already checked. Unset: nothing shown. */
+	affiliate?: { by?: string };
 } = {}) {
 	// Only what was ticked in the cart and can be bought now (owner 29/10); the rest stays in the cart, and the
 	// post-order cleanup removes only what this order bought.
@@ -152,6 +155,8 @@ export function Checkout({
 		[couponError, setCouponError] = useState(""),
 		[couponBusy, setCouponBusy] = useState(false),
 		[couponOpen, setCouponOpen] = useState(false),
+		[referralInput, setReferralInput] = useState(""),
+		[referralError, setReferralError] = useState(""),
 		[giftCode, setGiftCode] = useState<string | null>(null);
 	const promos = usePromotions();
 	const priceBaseline = useRef<
@@ -541,6 +546,9 @@ export function Checkout({
 					quoteVersion: saved.quoteVersion,
 					idempotencyKey: saved.idempotencyKey,
 					...(resumeOnly ? { resumeOnly: true } : {}),
+					...(affiliate && referralInput.trim()
+						? { referralCode: referralInput.trim() }
+						: {}),
 				},
 			});
 			ordered.current = true;
@@ -879,6 +887,61 @@ export function Checkout({
 				</>
 			)}
 		</details>
+	) : null;
+	// CTV programme: a typed code never blocks the order; a wrong one only shows a note (the CRM decides who is credited).
+	async function checkReferral() {
+		const typed = referralInput.trim();
+		setReferralError("");
+		if (!typed) return;
+		if (!/^[A-Za-z0-9]{4,12}$/.test(typed)) {
+			setReferralError("Mã giới thiệu không đúng");
+			return;
+		}
+		try {
+			const res = await fetch(
+				"/api/affiliate/code?c=" + encodeURIComponent(typed),
+			);
+			const body = (await res.json()) as { valid?: boolean | null };
+			if (body.valid === false) setReferralError("Mã giới thiệu không đúng");
+		} catch {
+			/* Could not check: say nothing, the order is not blocked. */
+		}
+	}
+	const referralBlock = affiliate ? (
+		<>
+			{affiliate.by && (
+				<p className="muted" data-testid="referral-by">
+					Được giới thiệu bởi: <b>{affiliate.by}</b>
+				</p>
+			)}
+			<details className="disc checkout-note checkout-referral">
+				<summary>
+					<Icon name="plus" /> Mã giới thiệu (nếu có)
+				</summary>
+				<input
+					id="referralCode"
+					className="inp"
+					aria-label="Mã giới thiệu (nếu có)"
+					placeholder="Mã giới thiệu"
+					value={referralInput}
+					onChange={(e) => {
+						setReferralInput(e.target.value);
+						setReferralError("");
+					}}
+					onBlur={() => void checkReferral()}
+					maxLength={40}
+					autoComplete="off"
+					autoCapitalize="characters"
+					aria-invalid={referralError ? true : undefined}
+					aria-describedby={referralError ? "referralError" : undefined}
+				/>
+				{referralError && (
+					<em className="ferr field-error" id="referralError" role="alert">
+						{referralError}
+					</em>
+				)}
+			</details>
+		</>
 	) : null;
 	// Lab: "Đơn hàng (N món)", N counting pieces (two of one model are two món).
 	const orderLabel = `Đơn hàng (${cart.reduce((n, l) => n + l.quantity, 0)} món)`;
@@ -1426,6 +1489,7 @@ export function Checkout({
 								/>
 							</details>
 							{couponBlock}
+							{referralBlock}
 						</section>
 						<fieldset className="fsec shipping-section" id="shipping-section">
 							<legend className="sr-only">Phương thức giao hàng</legend>

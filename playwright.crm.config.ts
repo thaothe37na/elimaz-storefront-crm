@@ -20,7 +20,15 @@ import webkit from "./playwright.webkit.config";
 // (tests/e2e/fixture-ids.ts). Unset, this config writes it (same bytes as the seed's file: the export is stable).
 // CRM_SERVICE_KEY comes from the environment only: never written in this file, never sent to the browser (the
 // website reads it server side; the test workers use it only for API checks such as crm-outage.spec.ts).
-const suites = { chromium, promo, webkit } as const;
+// affiliate: the CTV programme end to end (tests/e2e-crm/affiliate-flow.spec.ts) on the chromium suite's browser, with
+// the website's CTV flag on (AFFILIATE_ENABLED, a cookie secret made per run). Only this suite turns it on: the others
+// test the website as it ships today, CTV off.
+const affiliate: PlaywrightTestConfig = {
+	...chromium,
+	testDir: "./tests/e2e-crm",
+	testMatch: "affiliate-*.spec.ts",
+};
+const suites = { chromium, promo, webkit, affiliate } as const;
 const suiteName = (process.env.CRM_E2E_SUITE ?? "chromium").trim();
 if (!(suiteName in suites))
 	throw new Error(`CRM_E2E_SUITE must be one of ${Object.keys(suites).join(", ")}`);
@@ -58,6 +66,16 @@ const server = Array.isArray(suite.webServer) ? suite.webServer[0] : suite.webSe
 if (!server) throw new Error(`suite ${suiteName} has no webServer`);
 const { COMMERCE_MODE: _legacyMode, ...suiteEnv } = server.env ?? {};
 const nextCommand = process.env.PLAYWRIGHT_PRODUCTION === "1" ? "start" : "dev";
+// Kept in the environment so the test workers sign the same cookies (tests/e2e-crm/affiliate-flow.spec.ts).
+if (suiteName === "affiliate")
+	process.env.E2E_AFFILIATE_SECRET ??= `e2e-${randomUUID()}`;
+const affiliateEnv: Record<string, string> =
+	suiteName === "affiliate"
+		? {
+				AFFILIATE_ENABLED: "1",
+				AFFILIATE_COOKIE_SECRET: process.env.E2E_AFFILIATE_SECRET ?? "",
+			}
+		: {};
 
 process.env.E2E_CRM_ORIGIN = origin;
 
@@ -87,6 +105,7 @@ export default defineConfig({
 			// Flash sale is the second round (owner's decision pending): off, so the suites test what ships first;
 			// E2E_FLASH=1 turns it on for tests/e2e/flash-sale.spec.ts (Task 217).
 			FLASH_SALE_ENABLED: process.env.E2E_FLASH === "1" ? "1" : "0",
+			...affiliateEnv,
 		},
 	},
 });

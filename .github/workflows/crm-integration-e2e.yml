@@ -20,7 +20,7 @@ on:
         # Same tree as gop-0412 6650393b (Tasks 668, 669 carrier B, 676 lowStockQuantity, 677, 678 hidden looks; CRM run 47473273294).
         default: eb6f73b7f0138c8868d76276ec1e074ad35b757b
       suites:
-        description: "Suites to run, comma separated (chromium,promo,webkit)"
+        description: "Suites to run, comma separated (chromium,promo,webkit,affiliate)"
         default: chromium,promo,webkit
       require_images:
         description: >-
@@ -43,7 +43,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [chromium, promo, webkit]
+        # affiliate: the CTV programme end to end (tests/e2e-crm/affiliate-flow.spec.ts), on its own CRM database with the
+        # programme switched on by the setup step only (scripts/crm-e2e-affiliate-setup.mjs); never on in the other suites.
+        suite: [chromium, promo, webkit, affiliate]
     env:
       SUITE_ENABLED: ${{ contains(format(',{0},', inputs.suites || 'chromium,promo,webkit'), format(',{0},', matrix.suite)) }}
       CRM_REF: ${{ inputs.crm_ref || 'eb6f73b7f0138c8868d76276ec1e074ad35b757b' }}
@@ -113,7 +115,9 @@ jobs:
         run: |
           rand() { openssl rand -hex 24; }
           health=$(rand); cache=$(rand); fake=$(rand)
-          for s in "$health" "$cache" "$fake"; do echo "::add-mask::$s"; done
+          # Field encryption key of this run only (the CTV payout profile is stored encrypted: FIELD_ENC_KEYS).
+          fieldkey=$(openssl rand -base64 32)
+          for s in "$health" "$cache" "$fake" "$fieldkey"; do echo "::add-mask::$s"; done
           run="$RUNNER_TEMP/crm-run"; mkdir -p "$run/logs"
           # Dev-only values of the CRM's docker/compose.dev.yml (roles, S3 keys, Valkey users), plus secrets made here.
           cat > "$run/crm.env" <<EOF
@@ -140,6 +144,7 @@ jobs:
           CACHE_KEY_SECRET=$cache
           FAKECARRIER_URL=http://127.0.0.1:4194
           FAKECARRIER_WEBHOOK_SECRET=$fake
+          FIELD_ENC_KEYS=e2e:$fieldkey
           EOF
           chmod 600 "$run/crm.env"
           # start-role.sh <role> [port]: one crm role in the background, pid in $run/<role>.pid, log in $run/logs.
@@ -184,6 +189,39 @@ jobs:
           CRM_ROLE=migrate "$run/../crm-bin/crm" seed-web-fixture --file "$run/fixture.json" --staff-email "$STAFF_EMAIL" \
             --web-carrier "Hãng giao hàng A" --web-carrier "Hãng giao hàng B" --web-carrier-fee 30000 >>"$run/logs/reseed.log" 2>&1
           EOF
+          # approve-now.sh (CTV suite): the CRM approves due commissions once an hour (schedule affiliate.approve_due); this
+          # makes that schedule due now in the test database, so the worker runs it within seconds. No CRM code changed.
+          cat > "$run/approve-now.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          run="$(dirname "$0")"
+          set -a; . "$run/crm.env"; set +a
+          psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -qtAc \
+            "UPDATE platform.schedules SET next_run_at = now() WHERE name = 'affiliate.approve_due' RETURNING name" | grep -q affiliate
+          EOF
+          # clock.sh (CTV suite): a month's payout run can only be made once the month is over (CRM: period_not_ended).
+          # "jump <epoch s>" moves this runner's clock (CRM, its PostgreSQL and the website alike) and remembers the
+          # offset; "restore" moves it back. Time sync is off meanwhile, or it would undo the jump.
+          cat > "$run/clock.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          run="$(dirname "$0")"
+          case "${1:-}" in
+            jump)
+              sudo timedatectl set-ntp false 2>/dev/null || true
+              for s in chrony chronyd systemd-timesyncd ntp; do sudo systemctl stop "$s" 2>/dev/null || true; done
+              echo $(( $2 - $(date +%s) )) >"$run/clock-offset"
+              sudo date -u -s "@$2" >/dev/null
+              echo "clock.sh: now $(date -u +%FT%TZ)" ;;
+            restore)
+              [ -f "$run/clock-offset" ] || exit 0
+              sudo date -u -s "@$(( $(date +%s) - $(cat "$run/clock-offset") ))" >/dev/null
+              rm -f "$run/clock-offset"
+              sudo timedatectl set-ntp true 2>/dev/null || true
+              echo "clock.sh: back to $(date -u +%FT%TZ)" ;;
+            *) echo "usage: clock.sh jump <epoch s> | restore" >&2; exit 2 ;;
+          esac
+          EOF
           chmod +x "$run"/*.sh
           {
             echo "CRM_RESEED_CMD=$run/reseed.sh"
@@ -192,6 +230,10 @@ jobs:
             echo "CRM_API_START_CMD=$run/start-api.sh"
             # The file the CRM is seeded from; the specs read the CRM-mode product paths from it (tests/e2e/fixture-ids.ts).
             echo "E2E_CRM_FIXTURE_FILE=$run/fixture.json"
+            if [ "$CRM_E2E_SUITE" = affiliate ]; then
+              echo "CRM_APPROVE_NOW_CMD=$run/approve-now.sh"
+              echo "CRM_CLOCK_CMD=$run/clock.sh"
+            fi
           } >>"$GITHUB_ENV"
 
       - name: Website dependencies
@@ -212,7 +254,7 @@ jobs:
           (cd web && npx jiti scripts/export-fixture-for-crm.ts --out "$CRM_RUN/fixture.json")
           CRM_ROLE=migrate "$crm" seed-web-fixture --file "$CRM_RUN/fixture.json" --staff-email "$STAFF_EMAIL" \
             --web-carrier "Hãng giao hàng A" --web-carrier "Hãng giao hàng B" --web-carrier-fee 30000 | grep '^seed-web-fixture:'
-          perms=web.catalog.read,web.orders.create,web.orders.read,web.orders.cancel,web.requests.write,web.coupons.issue,web.birthdays.write,web.feedback.write,web.shipping.quote,web.flash.buy
+          perms=web.catalog.read,web.orders.create,web.orders.read,web.orders.cancel,web.requests.write,web.coupons.issue,web.birthdays.write,web.feedback.write,web.shipping.quote,web.flash.buy,web.affiliate.track,web.affiliate.portal
           out=$(CRM_ROLE=migrate "$crm" service-key create --staff-email "$STAFF_EMAIL" --name website-e2e-ci --perm "$perms")
           key=$(grep -oE 'ek_[a-z2-7]{12}_[a-z2-7]{52}' <<<"$out" | head -n1 || true)
           unset out
@@ -260,6 +302,14 @@ jobs:
         working-directory: web
         run: |
           node scripts/crm-e2e-photos.mjs --file "$CRM_RUN/fixture.json" --api http://127.0.0.1:4197 \
+            --token-url http://127.0.0.1:4195/token --email "$STAFF_EMAIL" --origin http://localhost:4192
+
+      # Test data of the CTV suite only: the programme is off in the CRM by default and stays off in the other suites.
+      - name: CTV programme on in the test CRM (affiliate suite)
+        if: env.SUITE_ENABLED == 'true' && matrix.suite == 'affiliate'
+        working-directory: web
+        run: |
+          node scripts/crm-e2e-affiliate-setup.mjs --api http://127.0.0.1:4197 \
             --token-url http://127.0.0.1:4195/token --email "$STAFF_EMAIL" --origin http://localhost:4192
 
       - name: Check the website's way to the CRM (Node fetch, as the website and the specs call it)
@@ -310,6 +360,7 @@ jobs:
             tests/e2e/price-review.spec.ts tests/e2e/shein-layout.spec.ts tests/e2e/release-0511.spec.ts
             tests/e2e/cart-design.spec.ts
           SPECS_promo: tests/e2e-promo/birthday.spec.ts
+          SPECS_affiliate: tests/e2e-crm/affiliate-flow.spec.ts
           SPECS_webkit: >-
             tests/e2e/crm-outage.spec.ts tests/e2e/design-sync.spec.ts tests/e2e/discovery-design.spec.ts
             tests/e2e/engagement.spec.ts tests/e2e/layout-matrix.spec.ts tests/e2e/look-page.spec.ts
@@ -320,6 +371,10 @@ jobs:
           specs_var="SPECS_${CRM_E2E_SUITE}"
           # shellcheck disable=SC2086
           npx playwright test -c playwright.crm.config.ts --reporter=list,json ${!specs_var:-}
+
+      - name: Runner clock back (CTV suite moved it for the payout run)
+        if: always() && env.SUITE_ENABLED == 'true' && matrix.suite == 'affiliate'
+        run: '"$CRM_RUN/clock.sh" restore || true'
 
       - name: CRM logs (tail)
         if: always() && env.SUITE_ENABLED == 'true'
