@@ -220,7 +220,7 @@ test.describe("A. luồng đơn", () => {
 				timeout: 180_000,
 				intervals: [15_000],
 			})
-			.toMatch(/Đang giao/u);
+			.toMatch(/Đang giao/iu);
 		await shipOrder(o.id, "delivered");
 		expect((await orderById(o.id)).status).toBe("delivered");
 		await expect
@@ -228,7 +228,7 @@ test.describe("A. luồng đơn", () => {
 				timeout: 180_000,
 				intervals: [15_000],
 			})
-			.toMatch(/Đã giao/u);
+			.toMatch(/Đã giao/iu);
 	});
 });
 

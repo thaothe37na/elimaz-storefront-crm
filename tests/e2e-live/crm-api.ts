@@ -272,6 +272,8 @@ export async function shipOrder(
 	}
 }
 
+const returned = new Set<string>(); // đơn đã nhận hoàn trong lượt chạy
+
 /** Khách trả hàng: nhân viên lập phiếu hoàn cả đơn và nhận hàng về kho (còn bán được). */
 export async function returnOrder(orderId: string, reason: string) {
 	const o = await call<{ items: { id: string; qty: number }[] }>(
@@ -291,6 +293,7 @@ export async function returnOrder(orderId: string, reason: string) {
 		version: ret.version,
 		lines: o.items.map((i) => ({ orderItemId: i.id, condition: "sellable" })),
 	});
+	returned.add(orderId);
 }
 
 /** Dọn một đơn thử: chưa giao thì hủy; đã giao mà chưa hoàn thì nhận hoàn. Không ném lỗi (dọn dẹp). */
@@ -298,10 +301,27 @@ export async function cleanupOrder(code: string) {
 	try {
 		const o = await crm.findOrder(code);
 		if (!o) return;
-		if (["new", "confirmed"].includes(o.status)) await crm.cancelOrder(o);
-		else if (o.status === "delivered")
+		const ships = (
+			await call<{ items: { status: string }[] }>(
+				"GET",
+				`/api/v1/orders/${o.id}/shipments`,
+			)
+		).items.filter((x) => x.status !== "cancelled");
+		// Đã có vận đơn (hãng giả đã nhận kiện): hủy chỉ làm đơn kẹt ở "chờ hủy"; giao nốt rồi nhận hoàn.
+		if (o.status === "new" || (o.status === "confirmed" && ships.length === 0))
+			await crm.cancelOrder(o);
+		else if (o.status === "confirmed") {
+			await shipOrder(o.id, "delivered");
 			await returnOrder(o.id, "TEST-E2E: dọn đơn thử");
-		console.log("dọn đơn thử", code, "→", (await crm.findOrder(code))?.status);
+		} else if (o.status === "delivered" && !returned.has(o.id))
+			await returnOrder(o.id, "TEST-E2E: dọn đơn thử");
+		console.log(
+			"dọn đơn thử",
+			code,
+			"→",
+			(await crm.findOrder(code))?.status,
+			returned.has(o.id) ? "(đã nhận hoàn)" : "",
+		);
 	} catch (e) {
 		console.log("không dọn được đơn thử", code, e);
 	}
