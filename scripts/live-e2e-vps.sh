@@ -10,6 +10,9 @@
 #   CRM: scripts/live-affiliate-switch.mjs on/off (lưu và trả cài đặt cũ);
 #   web: thêm AFFILIATE_ENABLED=1 và khóa cookie mới vào /opt/elimaz-web-thu/data/app.env, khởi động lại elimaz-web-thu;
 #        xong chép lại bản app.env đã lưu và khởi động lại.
+# Hãng giả của bản thử chỉ biết địa chỉ thử (101 / 10101); web thử bán cho Hà Nội (98) / Phường Cầu Giấy (99901), nối với SPX
+# thử. Trong lượt chạy, hai dòng nối tạm Hà Nội → mã thử của hãng giả (tên có "TEST-E2E") để nhân viên giao được qua hãng
+# giả; xong thì xóa. SPX thử, SPX thật không bị đụng.
 # Lệnh "duyệt hoa hồng ngay" (LIVE_APPROVE_NOW_CMD) của test: container đặt một tệp yêu cầu, máy chủ đưa lịch
 # affiliate.approve_due của CRM thử về bây giờ (như CI), không đổi mã CRM.
 set -eu
@@ -42,9 +45,11 @@ web_ready() {
 	echo "elimaz-web-thu chưa healthy"; return 1
 }
 
+PSQL="docker exec crm-thu-postgres-1 psql -U postgres -d crm -v ON_ERROR_STOP=1 -qtAc"
 WATCH=""
 cleanup() {
 	set +e
+	$PSQL "DELETE FROM fulfillment.carrier_locations WHERE carrier_key = 'fake' AND carrier_name LIKE '%TEST-E2E%' RETURNING our_code" | tr '\n' ' ' | sed 's/^/hãng giả: bỏ nối tạm /'; echo
 	[ -n "$WATCH" ] && kill "$WATCH" 2>/dev/null
 	if [ -f "$HOST/app.env.truoc" ]; then
 		cp -p "$HOST/app.env.truoc" "$APP_ENV" && docker restart elimaz-web-thu >/dev/null && web_ready && echo "web thử: cờ CTV đã tắt lại"
@@ -90,6 +95,11 @@ mv "$APP_ENV.e2e" "$APP_ENV"
 docker restart elimaz-web-thu >/dev/null
 web_ready
 echo "web thử: cờ CTV bật cho lượt chạy"
+
+$PSQL "INSERT INTO fulfillment.carrier_locations (tenant_id, carrier_key, level, our_code, carrier_code, carrier_name, synced_at)
+	SELECT tenant_id, 'fake', v.level, v.our, v.code, v.name, now() FROM fulfillment.carrier_locations l,
+	(VALUES ('province', '98', '101', 'Hà Nội (TEST-E2E hãng giả)'), ('ward', '99901', '10101', 'Phường Cầu Giấy (TEST-E2E hãng giả)')) AS v(level, our, code, name)
+	WHERE l.carrier_key = 'fake' AND l.our_code = '101' ON CONFLICT DO NOTHING RETURNING our_code" | tr '\n' ' ' | sed 's/^/hãng giả: nối tạm /'; echo
 
 START=$(date +%s)
 set +e
