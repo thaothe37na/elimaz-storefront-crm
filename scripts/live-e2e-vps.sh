@@ -76,7 +76,8 @@ chmod 755 "$HOST/approve-now.sh"
 WATCH=$!
 
 docker pull -q "$IMG" >/dev/null
-pw "npm ci --no-audit --no-fund >/shared/npm-ci.log 2>&1 && node scripts/live-affiliate-switch.mjs on --state /shared/affiliate-settings.json"
+# --ignore-scripts: không chạy script cài đặt của gói (bộ test này không cần better-sqlite3 biên dịch; image có sẵn trình duyệt).
+pw "npm ci --ignore-scripts --no-audit --no-fund >/shared/npm-ci.log 2>&1 && node scripts/live-affiliate-switch.mjs on --state /shared/affiliate-settings.json"
 
 cp -p "$APP_ENV" "$HOST/app.env.truoc"
 cp -p "$APP_ENV" "$APP_ENV.e2e"
