@@ -44,6 +44,23 @@ export type FakeStep =
 	| { kind: "quote_changed"; quote?: unknown }
 	| { kind: "out_of_stock"; variantId: string; available?: number };
 
+/** Affiliate (CTV) state of the fake: the programme settings, live codes, the clicks it took, the CTVs by web account. */
+export type FakeAffiliate = {
+	config: CrmSchemas["WebAffiliateConfig"];
+	/** Live codes (upper case) */
+	codes: Set<string>;
+	clicks: CrmSchemas["WebAffiliateClickRequest"][];
+	terms: CrmSchemas["AffiliateTerms"] | null;
+	/** webAffiliateMe answers by X-Web-Account-Id (absent → 404 not_affiliate). */
+	accounts: Map<string, CrmSchemas["WebAffiliateMe"]>;
+	links: Map<string, CrmSchemas["WebAffiliateLink"][]>;
+	orders: CrmSchemas["WebAffiliateOrder"][];
+	payouts: CrmSchemas["WebAffiliatePayout"][];
+	phones: Set<string>;
+	/** Closed programme: webAffiliateApply answers 422 program_closed. */
+	closed: boolean;
+};
+
 export type FakeRequest = {
 	operation: string;
 	method: string;
@@ -170,6 +187,7 @@ export type FakeCrm = {
 		 * when staff never saved (enabled false); tests may add fields the staff screen shares (the website ignores them). */
 		birthdaySettings: CrmSchemas["BirthdaySettingsFields"] &
 			Record<string, unknown>;
+		affiliate: FakeAffiliate;
 		/** Task 217 (CRM Task 203/204): flash sales as webFlashCurrent answers them (remaining counts down on each
 		 * bought), and the draft orders of bought slots by externalRef. serverTime: the CRM clock (default now). */
 		flash: {
@@ -516,7 +534,154 @@ export function fakeQuote(
 	};
 }
 
+const emptyProfile = (): CrmSchemas["MaskedPayoutProfile"] => ({
+	exists: false,
+	verified: false,
+	holderMatches: false,
+	taxCommitment: false,
+	idLast4: "",
+	taxCodeLast4: "",
+	bankLast4: "",
+	bankBin: "",
+	bankName: "",
+	accountHolder: "",
+	version: 0,
+});
+const accountOf = (req: FakeRequest) => req.headers["x-web-account-id"] ?? "";
+
+/** The CTV module of the web contract (CRM affiliate worktree): settings, code lookup, clicks, portal. */
+const affiliateDefaults: Record<string, FakeHandler> = {
+	webAffiliateConfig: (_req, crm) => ({
+		status: 200,
+		body: crm.state.affiliate.config,
+	}),
+	webAffiliateResolveCode(req, crm) {
+		const code = req.params.code.toUpperCase();
+		return {
+			status: 200,
+			body: {
+				valid: crm.state.affiliate.codes.has(code),
+				code: crm.state.affiliate.codes.has(code) ? code : "",
+			},
+		};
+	},
+	webAffiliateRecordClick(req, crm) {
+		const b = req.body as CrmSchemas["WebAffiliateClickRequest"];
+		const a = crm.state.affiliate;
+		const valid = a.codes.has(b.code.toUpperCase());
+		const counted = valid && !a.clicks.some((c) => c.clickId === b.clickId);
+		if (counted) a.clicks.push(b);
+		return {
+			status: 201,
+			body: {
+				valid,
+				counted,
+				code: valid ? b.code.toUpperCase() : "",
+				windowDays: a.config.windowDays,
+			},
+		};
+	},
+	webAffiliateCurrentTerms: (_req, crm) =>
+		crm.state.affiliate.terms
+			? { status: 200, body: crm.state.affiliate.terms }
+			: errorReply(404, "not_found"),
+	webAffiliateMe(req, crm) {
+		const me = crm.state.affiliate.accounts.get(accountOf(req));
+		return me ? { status: 200, body: me } : errorReply(404, "not_affiliate");
+	},
+	webAffiliateApply(req, crm) {
+		const a = crm.state.affiliate;
+		const b = req.body as CrmSchemas["WebAffiliateApplyRequest"];
+		if (a.closed) return errorReply(422, "program_closed");
+		if (a.phones.has(b.phone)) return errorReply(409, "affiliate_phone_taken");
+		a.phones.add(b.phone);
+		const me: CrmSchemas["WebAffiliateMe"] = {
+			status: "pending",
+			code: "",
+			tier: "ctv",
+			nextPayoutThreshold: 200_000,
+			profile: emptyProfile(),
+			balances: {
+				estimated: 0,
+				pending: 0,
+				approved: 0,
+				paid: 0,
+				taxWithheld: 0,
+			},
+		};
+		a.accounts.set(accountOf(req), me);
+		return { status: 201, body: me };
+	},
+	webAffiliateAcceptTerms(req, crm) {
+		const me = crm.state.affiliate.accounts.get(accountOf(req));
+		if (!me) return errorReply(404, "not_affiliate");
+		delete me.termsRequired;
+		return { status: 200, body: me };
+	},
+	webAffiliatePutPayoutProfile(req, crm) {
+		const me = crm.state.affiliate.accounts.get(accountOf(req));
+		if (!me) return errorReply(404, "not_affiliate");
+		const b = req.body as CrmSchemas["PayoutProfileInput"];
+		me.profile = {
+			exists: true,
+			verified: false,
+			holderMatches: false,
+			taxCommitment: !!b.taxCommitment,
+			idLast4: b.idNumber.slice(-4),
+			taxCodeLast4: (b.taxCode ?? "").slice(-4),
+			bankLast4: b.bankAccount.slice(-4),
+			bankBin: b.bankBin,
+			bankName: b.bankName,
+			accountHolder: b.accountHolder,
+			version: me.profile.version + 1,
+		};
+		return { status: 200, body: me.profile };
+	},
+	webAffiliateListLinks: (req, crm) => ({
+		status: 200,
+		body: { items: crm.state.affiliate.links.get(accountOf(req)) ?? [] },
+	}),
+	webAffiliateCreateLink(req, crm) {
+		const b = req.body as CrmSchemas["WebCreateLinkRequest"];
+		const link: CrmSchemas["WebAffiliateLink"] = {
+			id: randomUUID(),
+			landingPath: b.landingPath,
+			label: b.label ?? "",
+			clicks30d: 0,
+			createdAt: new Date().toISOString(),
+		};
+		const list = crm.state.affiliate.links.get(accountOf(req)) ?? [];
+		crm.state.affiliate.links.set(accountOf(req), [...list, link]);
+		return { status: 201, body: link };
+	},
+	webAffiliateArchiveLink(req, crm) {
+		const list = crm.state.affiliate.links.get(accountOf(req)) ?? [];
+		crm.state.affiliate.links.set(
+			accountOf(req),
+			list.filter((l) => l.id !== req.params.id),
+		);
+		return { status: 204 };
+	},
+	webAffiliateOrders: (_req, crm) => ({
+		status: 200,
+		body: { items: crm.state.affiliate.orders },
+	}),
+	webAffiliatePayouts: (_req, crm) => ({
+		status: 200,
+		body: { items: crm.state.affiliate.payouts },
+	}),
+	webAffiliateStats: (_req, crm) => ({
+		status: 200,
+		body: {
+			clicks: crm.state.affiliate.clicks.length,
+			orders: crm.state.affiliate.orders.length,
+			byDay: [],
+		},
+	}),
+};
+
 const defaults: Record<string, FakeHandler> = {
+	...affiliateDefaults,
 	webCatalogProducts(req, crm) {
 		const all = crm.state.products;
 		let body: CrmSchemas["WebProductPage"];
@@ -1310,7 +1475,7 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
 }
 
 export async function startFakeCrm(
-	options: { serviceKey?: string } = {},
+	options: { serviceKey?: string; port?: number } = {},
 ): Promise<FakeCrm> {
 	const serviceKey = options.serviceKey ?? TEST_SERVICE_KEY;
 	const routes = contractRoutes();
@@ -1364,6 +1529,24 @@ export async function startFakeCrm(
 				minLeadDays: 30,
 			},
 			flash: { sales: [], holds: new Map() },
+			affiliate: {
+				config: {
+					enabled: true,
+					mode: "live",
+					model: "last_click",
+					windowDays: 30,
+					cookieName: "elz_ref",
+				},
+				codes: new Set(),
+				clicks: [],
+				terms: null,
+				accounts: new Map(),
+				links: new Map(),
+				orders: [],
+				payouts: [],
+				phones: new Set(),
+				closed: false,
+			},
 		},
 		script(operation, ...steps) {
 			scripts.set(operation, [...(scripts.get(operation) ?? []), ...steps]);
@@ -1541,7 +1724,9 @@ export async function startFakeCrm(
 		s.on("close", () => sockets.delete(s));
 		if (isDown) s.destroy();
 	});
-	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	await new Promise<void>((resolve) =>
+		server.listen(options.port ?? 0, "127.0.0.1", resolve),
+	);
 	crm.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 	return crm;
 }
