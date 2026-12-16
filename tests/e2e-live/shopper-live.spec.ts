@@ -67,7 +67,7 @@ async function fillRecipient(page: Page): Promise<void> {
 }
 
 /**
- * Đặt hàng; trả mã đơn web (dòng "Đơn … đã được tiếp nhận") và đơn CRM tương ứng. CRM nhận khách theo SĐT (tên khách cũ
+ * Đặt hàng; trả mã đơn khách thấy (dòng "Đơn … đã được tiếp nhận", là mã CRM) và đơn CRM tương ứng. CRM nhận khách theo SĐT (tên khách cũ
  * giữ nguyên) nên đơn CRM là đơn mới của SĐT thử, chưa có trước lúc bấm (test chạy một luồng).
  */
 async function placeOrder(page: Page): Promise<{ ref: string; order: CrmOrder }> {
@@ -77,8 +77,6 @@ async function placeOrder(page: Page): Promise<{ ref: string; order: CrmOrder }>
 	await page.getByRole("button", { name: "Đặt hàng", exact: true }).first().click();
 	await expect(page).toHaveURL(/ket-qua-dat-hang/, { timeout: 30_000 });
 	await expect(page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" })).toBeVisible();
-	const ref = (await page.locator("p", { hasText: "đã được tiếp nhận" }).locator("b").first().textContent())?.trim();
-	if (!ref) throw new Error("trang kết quả không có mã đơn");
 	let o: CrmOrder | null = null;
 	await expect
 		.poll(
@@ -91,8 +89,12 @@ async function placeOrder(page: Page): Promise<{ ref: string; order: CrmOrder }>
 		)
 		.toBe(true);
 	if (o === null) throw new Error("không có đơn");
-	made.push((o as CrmOrder).code);
-	return { ref, order: o };
+	const code = (o as CrmOrder).code;
+	made.push(code);
+	// Chủ shop 16/12: khách thấy đúng mã đơn CRM, mã ngẫu nhiên DH + 8 số (Task 693), không phải mã dài ELIMAZ-….
+	await expect(page.locator("p", { hasText: "đã được tiếp nhận" }).locator("b").first()).toHaveText(code);
+	expect.soft(code, "mã ngẫu nhiên DH + 8 số (CRM Task 693)").toMatch(/^DH\d{8}$/);
+	return { ref: code, order: o };
 }
 
 test.afterAll(async () => {
