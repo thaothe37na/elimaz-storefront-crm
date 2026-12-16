@@ -25,6 +25,11 @@ async function staffToken() {
 	return token;
 }
 
+/** Ask the token server again on the next call (a token made before the test machine's clock moved has expired). */
+export const forgetCrmStaffToken = () => {
+	token = undefined;
+};
+
 /** One console API call as staff; throws with the CRM's answer when it is not 2xx. */
 export async function crmStaff<T = unknown>(
 	method: "GET" | "POST" | "PUT" | "PATCH",
