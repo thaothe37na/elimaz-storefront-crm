@@ -366,6 +366,8 @@ export type PublicOrderStatus =
 	| "Delivered"
 	| "DeliveryIssue"
 	| "Cancelled"
+	/** The shop deleted the order in the CRM: only its code and this status are left there. */
+	| "Deleted"
 	| "ShipmentCancelled"
 	| "StockIssue"
 	| "ReturnInProgress"
@@ -2212,7 +2214,12 @@ export function createCommerce(config: Config) {
 			const t = s ? Date.parse(s) : NaN;
 			return Number.isNaN(t) ? undefined : new Date(t).toISOString();
 		};
-		const deliveredAt = iso(view?.deliveredAt ?? p?.deliveredAt);
+		// Deleted: the CRM sends no lines and zero amounts (the website's own copy stays) and no delivery; a date from
+		// an older feed row must not come back.
+		const deliveredAt =
+			status === "Deleted"
+				? undefined
+				: iso(view?.deliveredAt ?? p?.deliveredAt);
 		const changedAt = iso(p?.changedAt);
 		const shipment = view?.shipment;
 		return {

@@ -126,6 +126,8 @@ export const orderSchema = z.strictObject({
 		"Delivered",
 		"DeliveryIssue",
 		"Cancelled",
+		// The shop deleted the order in the CRM (not a cancel).
+		"Deleted",
 		"ShipmentCancelled",
 		"StockIssue",
 		"ReturnInProgress",

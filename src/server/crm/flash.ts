@@ -431,6 +431,12 @@ export async function flashComplete(
 			console.error("[crm] flash complete", "bad_response");
 			return { result: "busy" };
 		}
+		// The shop deleted the order (CRM contract 24/12/2026: 200, grandTotal 0): there is no order to thank for and
+		// nothing to remember. "not_found" is the nearest answer until the owner picks the words for a deleted order.
+		if (d.status === "deleted") {
+			console.warn("[crm] flash complete", "order_deleted");
+			return { result: "not_found" };
+		}
 		deps.store.flashPut(
 			input.owner,
 			{ ...record, completed: { code: d.code, grandTotal: d.grandTotal } },

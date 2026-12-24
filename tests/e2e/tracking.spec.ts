@@ -131,6 +131,59 @@ test("delivered offers the exchange entry; issue and cancelled use their own cop
 	).toHaveCount(0);
 });
 
+// Owner 24/12/2026 (mockup "đơn đã bị shop xóa", option A): short words, no items, no money, no recipient; help is on
+// Zalo because the CRM takes no request for a deleted order.
+for (const width of [360, 390, 1512])
+	test(`an order the shop deleted: no longer valid, nothing of the order shown, at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 844 });
+		await show(page, {
+			status: "Deleted",
+			shipmentStatus: "NOT_SENT",
+			code: "DH48213077",
+			recipient: {
+				name: "Nguyễn Thị Minh Khai",
+				mobile: "0912345678",
+				address: "12 Trần Duy Hưng",
+				cityId: 1,
+				wardId: 1,
+				locationVersion: "v2",
+			},
+		});
+		const detail = page.locator(".order-detail");
+		await expect(
+			detail.getByRole("heading", {
+				level: 1,
+				name: "Đơn hàng không còn hiệu lực",
+			}),
+		).toBeVisible();
+		await expect(detail).toContainText(
+			"Đơn DH48213077 đã được ELIMAZ gỡ khỏi hệ thống và sẽ không được giao. Nếu cần hỗ trợ, vui lòng nhắn Zalo ELIMAZ.",
+		);
+		await expect(detail).not.toContainText("₫");
+		for (const text of [
+			"Tóm tắt đơn hàng",
+			"Thông tin người nhận",
+			"Minh Khai",
+			"Tiến độ đơn hàng",
+			"Gửi yêu cầu hủy",
+			"Liên hệ về đơn",
+		])
+			await expect(detail.getByText(text)).toHaveCount(0);
+		await expect(
+			detail.getByRole("link", { name: "Nhắn Zalo ELIMAZ" }),
+		).toHaveAttribute("href", /^https:\/\/zalo\.me\//);
+		await expect(
+			detail.getByRole("link", { name: "Tiếp tục mua sắm" }),
+		).toHaveAttribute("href", "/san-pham");
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+	});
+
 test("preparing still allows a cancel request; unknown source status is shown as under review", async ({
 	page,
 }) => {

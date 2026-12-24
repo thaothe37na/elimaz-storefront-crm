@@ -202,6 +202,8 @@ export type FakeCrm = {
 					code: string;
 					expiresAt: string;
 					completed?: CrmSchemas["WebFlashCompleted"];
+					/** The shop deleted the order: webFlashComplete answers 200 with status deleted. */
+					deleted?: boolean;
 					request?: unknown;
 				}
 			>;
@@ -1080,6 +1082,16 @@ function flashHandlers(): Record<string, FakeHandler> {
 			const hold = crm.state.flash.holds.get(req.params.externalRef);
 			if (!hold || phoneOf(b?.phone) !== hold.phone)
 				return errorReply(404, "not_found");
+			// The shop deleted the order (24/12/2026): code and status only, after the phone check.
+			if (hold.deleted)
+				return {
+					status: 200,
+					body: {
+						code: hold.code,
+						status: "deleted",
+						grandTotal: 0,
+					} satisfies CrmSchemas["WebFlashCompleted"],
+				};
 			if (hold.completed) return { status: 200, body: hold.completed };
 			if (Date.parse(hold.expiresAt) <= nowOf(crm))
 				return errorReply(422, "hold_expired");

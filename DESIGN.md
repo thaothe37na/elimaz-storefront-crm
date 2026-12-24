@@ -135,6 +135,9 @@ palette options.
   when the row is ≤265px), never the type size. Guarded by `tests/e2e/buy-row-sweep.spec.ts` (320–1240px, 130% text).
 - Order result page items use the checkout's `.oi` rows (owner 08/11, chốt): photo with the quantity badge, name on
   at most two lines, colour · size, the price on one line; guarded by `tests/e2e-promo/result-layout.spec.ts`.
+- Order page of an order the shop deleted (owner 24/12, chốt, option A): only the status block "Đơn hàng không còn hiệu
+  lực" with one line, then "Nhắn Zalo ELIMAZ" (dark) and "Tiếp tục mua sắm" (outline); no items, money or recipient.
+  Guarded by `tests/e2e/tracking.spec.ts`.
 - Header (measured on dev 05/11): running promise bar on `--band` with white text (owner 05/11; not red). Phones: one
   56px sticky row — menu button, spaced ELIMAZ wordmark, search icon, bag. Laptops (from 1000px): wordmark left, a
   search field in the middle that opens the search panel, Yêu thích and Giỏ hàng on the right, then the menu row

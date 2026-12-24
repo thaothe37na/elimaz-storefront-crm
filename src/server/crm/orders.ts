@@ -364,6 +364,9 @@ export function publicStatusOf(label: string | undefined): PublicOrderStatus {
 			return "ReturnReview";
 		case "cancelled":
 			return "Cancelled";
+		case "deleted":
+			// The shop deleted the order: its own status, neither cancelled nor under review (owner 24/12/2026).
+			return "Deleted";
 		case "delivered":
 			return "Delivered";
 		default:

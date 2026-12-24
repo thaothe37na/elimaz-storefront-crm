@@ -461,6 +461,33 @@ describe("flash sale through the CRM (createCommerce, crm mode)", () => {
 		expect(api().flashHold(OWNER, ref).status).toBe("expired");
 	});
 
+	it("complete of an order the shop deleted (200 deleted, 0đ) → not an order: NOT_FOUND, nothing stored as completed", async () => {
+		const ref = ((await buy()) as { ref: string }).ref;
+		const options = await api().flashShipping(OWNER, { ref, recipient });
+		const complete = () =>
+			api().flashComplete(OWNER, {
+				ref,
+				recipient,
+				shippingOptionRef: options.options[0].ref,
+			});
+		const held = crm.state.flash.holds.get(ref);
+		if (!held) throw new Error("no hold");
+		held.deleted = true;
+		expect(await errorOf(complete())).toEqual({
+			code: "NOT_FOUND",
+			status: 404,
+		});
+		const hold = api().flashHold(OWNER, ref);
+		expect(hold.status).toBe("holding");
+		expect(hold).not.toHaveProperty("code");
+		expect(hold).not.toHaveProperty("grandTotal");
+		// Nothing was remembered as the answer: a later try asks the CRM again.
+		expect(await errorOf(complete())).toMatchObject({ code: "NOT_FOUND" });
+		expect(
+			crm.requests.filter((r) => r.operation === "webFlashComplete"),
+		).toHaveLength(2);
+	});
+
 	it("complete with a shipping option of another parcel → SHIPPING_OPTION_INVALID, CRM not asked", async () => {
 		const ref = ((await buy()) as { ref: string }).ref;
 		const cart = await api().shippingOptions(OWNER, {

@@ -105,6 +105,40 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 				text="Thông tin đơn sẽ hiển thị trong giây lát."
 			/>
 		);
+	// Owner 24/12/2026 (mockup "đơn đã bị shop xóa", option A): an order the shop deleted shows no items, money or
+	// recipient; help goes to Zalo because the CRM takes no request for it.
+	if (order.status === "Deleted")
+		return (
+			<div className="narrow2 wide2 order-detail">
+				<Crumbs
+					trail={[
+						["Trang chủ", "/"],
+						["Tra cứu đơn", "/tra-cuu"],
+						[order.code ?? order.publicRef],
+					]}
+				/>
+				<div className="status">
+					<h1 className="h-disp">Đơn hàng không còn hiệu lực</h1>
+					<p>
+						Đơn {order.code ?? order.publicRef} đã được ELIMAZ gỡ khỏi hệ thống
+						và sẽ không được giao. Nếu cần hỗ trợ, vui lòng nhắn Zalo ELIMAZ.
+					</p>
+				</div>
+				<div className="row2">
+					<a
+						className="btn btn-dark"
+						href={support.zalo}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						Nhắn Zalo ELIMAZ
+					</a>
+					<Link className="btn btn-line" href="/san-pham">
+						Tiếp tục mua sắm
+					</Link>
+				</div>
+			</div>
+		);
 	const fee =
 		order.shippingFee.state === "QUOTED" ? order.shippingFee.amount : null;
 	const view = statusView(order);

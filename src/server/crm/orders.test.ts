@@ -1001,6 +1001,94 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 			});
 		});
 
+		/** webGetOrder of an order the shop deleted: code and status only (contract 24/12/2026). */
+		const deletedView = (ref: string) => ({
+			externalRef: ref,
+			code: "DH00000001",
+			status: "deleted" as const,
+			displayStatus: "deleted" as const,
+			lines: [],
+			merchandise: 0,
+			discount: 0,
+			shippingFee: 0,
+			grandTotal: 0,
+			createdAt: "2026-11-25T03:00:00Z",
+			cancellable: false,
+			priceReview: false,
+		});
+
+		it("the feed reports an order the shop deleted → its own status, nothing left of the delivery", async () => {
+			const ref = await placed();
+			crm.state.orderChanges = [
+				change(ref, {
+					status: "delivered",
+					displayStatus: "delivered",
+					shipmentStatus: "delivered",
+					deliveredAt: "2026-11-26T02:30:00Z",
+					changedAt: "2026-11-26T02:31:00Z",
+				}),
+			];
+			await api().recoverStuck(Date.now() + 31_000);
+			expect(deliveredPhones(["0912345678"], dir).size).toBe(1);
+			crm.state.orderChanges = [
+				change(ref, {
+					status: "deleted",
+					displayStatus: "deleted",
+					changedAt: "2026-11-27T03:00:00Z",
+				}),
+			];
+			await api().recoverStuck(Date.now() + 62_000);
+			expect(createCrmStore(dir).orderProjection(ref)).toEqual({
+				externalRef: ref,
+				status: "deleted",
+				displayStatus: "deleted",
+				changedAt: "2026-11-27T03:00:00.000Z",
+			});
+			// The CRM does not answer webGetOrder here (404): the page goes by the feed.
+			const order = await api().order(OWNER, ref);
+			expect(order).toMatchObject({
+				status: "Deleted",
+				shipmentStatus: "NOT_SENT",
+				statusUpdatedAt: "2026-11-27T03:00:00.000Z",
+			});
+			expect(order.deliveredAt).toBeUndefined();
+			expect(orderSchema.safeParse(order).success).toBe(true);
+			expect((await api().authorizedOrder(OWNER, ref)).order.status).toBe(
+				"Deleted",
+			);
+			expect(deliveredPhones(["0912345678"], dir).size).toBe(0);
+		});
+
+		it("webGetOrder says deleted before the feed does → deleted, no delivery date from the older feed row, no 0đ order", async () => {
+			const ref = await placed();
+			const before = await api().order(OWNER, ref);
+			createCrmStore(dir).putOrders([
+				{
+					externalRef: ref,
+					status: "delivered",
+					displayStatus: "delivered",
+					deliveredAt: "2026-11-26T02:30:00.000Z",
+					changedAt: "2026-11-26T02:31:00.000Z",
+				},
+			]);
+			forgetOrderViews();
+			crm.state.orderViews.set(ref, deletedView(ref));
+			const order = await api().order(OWNER, ref);
+			expect(order).toMatchObject({
+				status: "Deleted",
+				shipmentStatus: "NOT_SENT",
+			});
+			expect(order.deliveredAt).toBeUndefined();
+			expect(order.carrier).toBeUndefined();
+			// The CRM's empty lines and zero amounts never replace the website's own copy.
+			expect(order.lines).toEqual(before.lines);
+			expect(order.lines).not.toHaveLength(0);
+			expect(order.merchandiseTotal).toBe(before.merchandiseTotal);
+			expect(order.payableTotal).toBe(before.payableTotal);
+			expect(order.shippingFee).toEqual(before.shippingFee);
+			expect(orderSchema.safeParse(order).success).toBe(true);
+		});
+
 		it("cancel: at once, or a request for staff; refusals in the website's words", async () => {
 			const ref = await placed();
 			const cancel = (k: string) =>
@@ -1221,6 +1309,8 @@ describe("crm/orders pieces", () => {
 		expect(publicStatusOf("sending")).toBe("AwaitingPickup");
 		expect(publicStatusOf("returned")).toBe("ReturnReview");
 		expect(publicStatusOf("cancel_requested")).toBe("ProcessingReview");
+		expect(publicStatusOf("cancelled")).toBe("Cancelled");
+		expect(publicStatusOf("deleted")).toBe("Deleted");
 		expect(publicStatusOf("something_new")).toBe("ProcessingReview");
 	});
 
