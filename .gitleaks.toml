@@ -18,3 +18,10 @@ description = "made-up keys in unit tests"
 paths = ['''^tests/.*\.test\.ts$''']
 regexTarget = "match"
 regexes = ['''(re_|pm-)12[0-9a-z]*''', '''idempotencyKey: "nhanh-''']
+
+[[allowlists]]
+description = "made-up cookie-signing value shared by the affiliate e2e specs (28/12/2026)"
+condition = "AND"
+paths = ['''^tests/support/affiliate-e2e\.ts$''']
+regexTarget = "match"
+regexes = ['''AFF_SECRET = "''']
