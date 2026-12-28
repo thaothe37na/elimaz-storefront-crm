@@ -27,6 +27,56 @@ export function withFreeShip(text: string, threshold?: number | null) {
 	if (!text.includes("{freeShip}")) return text;
 	return threshold ? text.replaceAll("{freeShip}", vnd(threshold)) : null;
 }
+/** An FAQ answer with the amounts and support hours in use; null when it names a threshold that is not set. */
+export function faqAnswer(
+	text: string,
+	threshold: number | null | undefined,
+	hours: string,
+) {
+	return withFreeShip(
+		text.replaceAll(
+			"{hours}",
+			hours === support.hours ? "8:30–17:30 từ thứ Hai đến Chủ nhật" : hours,
+		),
+		threshold,
+	);
+}
+type Contact = {
+	name?: string;
+	address?: string;
+	hotline?: string;
+	email?: string;
+};
+/** As written in the owner's documents; used until the shop fills in its website settings in the CRM. */
+const OWNER_CONTACT: Contact = {
+	name: "HỘ KINH DOANH HOÀNG THỊ LAN PHƯƠNG",
+	address: "Số 10 Bùi Quốc Khái, Phường Hoàng Liệt, Thành phố Hà Nội, Việt Nam",
+	hotline: "0982498650",
+	email: "Elimazfashion@gmail.com",
+};
+/** Fills {name}, {address}, {hotline}, {email}; null when the text names a detail the shop left empty. */
+function withContact(text: string, contact: Contact) {
+	const values: Record<string, string | undefined> = {
+		...contact,
+		name: contact.name?.toLocaleUpperCase("vi"),
+		phoneOrEmail:
+			[
+				contact.hotline && `điện thoại ${contact.hotline}`,
+				contact.email && `email ${contact.email}`,
+			]
+				.filter(Boolean)
+				.join(" hoặc ") || support.label,
+	};
+	let missing = false;
+	const filled = text.replace(
+		/\{(name|address|hotline|email|phoneOrEmail)\}/g,
+		(_, key: string) => {
+			if (!values[key]) missing = true;
+			return values[key] ?? "";
+		},
+	);
+	return missing ? null : filled;
+}
 /**
  * The lab's top bar, word for word (owner 04/11: "theo thiết kế"): "Miễn phí giao từ 498.000 ₫ · Đổi size 7 ngày ·
  * Kiểm hàng khi nhận". The amount uses the site's price format; without a threshold the first promise drops out.
@@ -50,7 +100,10 @@ const COOKIE_TEXT_NO_BAR =
 export function policyPage(
 	slug: string,
 	threshold?: number | null,
-	{ askConsent = true } = {},
+	{
+		askConsent = true,
+		contact = OWNER_CONTACT,
+	}: { askConsent?: boolean; contact?: Contact } = {},
 ) {
 	const page = pages[slug];
 	if (!page) return undefined;
@@ -63,9 +116,11 @@ export function policyPage(
 					p === COOKIE_TEXT && !askConsent ? COOKIE_TEXT_NO_BAR : p,
 					threshold,
 				);
-			const paragraphs = s.paragraphs.map((p) =>
-				Array.isArray(p) ? p.map(text) : text(p),
-			);
+			const paragraphs = s.paragraphs.map((p) => {
+				if (!Array.isArray(p)) return text(withContact(p, contact) ?? p);
+				const lines = p.flatMap((li) => withContact(li, contact) ?? []);
+				return (lines.length ? lines : [support.label]).map(text);
+			});
 			return title && paragraphs.flat().every((p) => p !== null)
 				? [{ title, paragraphs: paragraphs as Paragraph[] }]
 				: [];
@@ -78,11 +133,11 @@ export function policyPage(
  * given as a list of strings is a bulleted list. The free-shipping section and the cookie and birthday sections are
  * the site's own facts (checkout, cookie bar, birthday gift) kept beside the owner's text.
  */
-const OWNER_CONTACT = [
-	"HỘ KINH DOANH HOÀNG THỊ LAN PHƯƠNG",
-	"Địa chỉ: Số 10 Bùi Quốc Khái, Phường Hoàng Liệt, Thành phố Hà Nội, Việt Nam",
-	"Hotline: 0982498650",
-	"Email: Elimazfashion@gmail.com",
+const CONTACT_LINES = [
+	"{name}",
+	"Địa chỉ: {address}",
+	"Hotline: {hotline}",
+	"Email: {email}",
 ];
 export const pages: Record<string, { title: string; sections: Section[] }> = {
 	"giao-hang": {
@@ -181,7 +236,7 @@ export const pages: Record<string, { title: string; sections: Section[] }> = {
 			{
 				title: "3. Phương thức hoàn trả",
 				paragraphs: [
-					"Khách hàng có thể liên hệ qua điện thoại 0982498650 hoặc email Elimazfashion@gmail.com.",
+					"Khách hàng có thể liên hệ qua {phoneOrEmail}.",
 					"Để phản hồi việc hoàn trả hàng, nếu đủ điều kiện hoàn trả, khách hàng gửi lại sản phẩm về địa chỉ của ELIMAZ, chúng tôi sẽ thực hiện đổi trả cho quý khách hàng.",
 					"Trong trường hợp trả hàng hoàn tiền, ELIMAZ thực hiện hoàn tiền lại cho khách hàng bằng phương thức chuyển khoản theo đúng giá trị sản phẩm hoàn trả.",
 				],
@@ -230,8 +285,8 @@ export const pages: Record<string, { title: string; sections: Section[] }> = {
 				paragraphs: [
 					"Khách hàng có thể gửi phản ánh, yêu cầu hoặc khiếu nại liên quan đến sản phẩm, đơn hàng và dịch vụ thông qua các kênh sau:",
 					[
-						"Hotline chăm sóc khách hàng: 0982498650.",
-						"Email chăm sóc khách hàng: Elimazfashion@gmail.com.",
+						"Hotline chăm sóc khách hàng: {hotline}.",
+						"Email chăm sóc khách hàng: {email}.",
 						"Fanpage Facebook hoặc các kênh liên hệ được công bố trên website (Zalo ELIMAZ).",
 					],
 				],
@@ -281,7 +336,7 @@ export const pages: Record<string, { title: string; sections: Section[] }> = {
 			},
 			{
 				title: "5. Địa chỉ của đơn vị thu thập và quản lý thông tin",
-				paragraphs: [OWNER_CONTACT],
+				paragraphs: [CONTACT_LINES],
 			},
 			{
 				title:
@@ -301,7 +356,7 @@ export const pages: Record<string, { title: string; sections: Section[] }> = {
 					"Bảo mật tuyệt đối mọi thông tin giao dịch trực tuyến của khách hàng bao gồm thông tin hóa đơn kế toán chứng từ số hóa.",
 					"Ban quản lý yêu cầu các cá nhân khi đăng ký/mua hàng phải cung cấp đầy đủ thông tin cá nhân có liên quan như: Họ và tên, địa chỉ liên lạc, email, điện thoại,…, và chịu trách nhiệm về tính pháp lý của những thông tin trên. Ban quản lý không chịu trách nhiệm cũng như không giải quyết mọi khiếu nại có liên quan đến quyền lợi của thành viên đó nếu xét thấy tất cả thông tin cá nhân của thành viên đó cung cấp khi đăng ký ban đầu là không chính xác.",
 					"Khi phát hiện thông tin cá nhân của mình bị sử dụng sai mục đích hoặc phạm vi đã thông báo, thành viên có thể cung cấp các thông tin, chứng cứ liên quan đến việc này theo địa chỉ:",
-					OWNER_CONTACT,
+					CONTACT_LINES,
 				],
 			},
 			{
@@ -480,7 +535,7 @@ export const faq: Record<string, [string, string][]> = {
 			"Làm sao chọn size đúng mẫu?",
 			"Xem thông số của mẫu nếu đã có, kết hợp cách đo. Chưa có thông số thì nhờ ELIMAZ tư vấn, không áp bảng của mẫu khác.",
 		],
-		["Hỗ trợ lúc nào?", "8:30–17:30 từ thứ Hai đến Chủ nhật qua Zalo ELIMAZ."],
+		["Hỗ trợ lúc nào?", "{hours} qua Zalo ELIMAZ."],
 		[
 			"Cần bổ sung ảnh cho hồ sơ ở đâu?",
 			"Mở hồ sơ hỗ trợ được cấp cho bạn, xem yêu cầu bổ sung rồi gửi nội dung hoặc ảnh theo hướng dẫn.",

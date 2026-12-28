@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { faq, withFreeShip } from "../features/content/config";
+import { faq, faqAnswer } from "../features/content/config";
 import { stripAccents } from "../features/text";
 import { Icon } from "./lab/Icon";
 import { useSupport } from "./SupportContext";
@@ -25,7 +25,7 @@ export function FaqBrowser({
 		.map((name) => ({
 			name,
 			rows: faq[name].flatMap(([h, raw]) => {
-				const p = withFreeShip(raw, freeShipThreshold);
+				const p = faqAnswer(raw, freeShipThreshold, support.hours);
 				return p !== null && (!q || normal(`${h} ${p}`).includes(q))
 					? [[h, p] as const]
 					: [];

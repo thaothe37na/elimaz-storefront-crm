@@ -205,6 +205,17 @@ export function AddressPicker({
 						placeholder={`Tìm ${kindLabel}`}
 						value={search}
 						onChange={(e) => setSearch(e.target.value)}
+						onKeyDown={(e) => {
+							// Enter here would send the order form around the picker. The only match is chosen; several:
+							// the first takes the focus, so a second Enter chooses it.
+							if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+							e.preventDefault();
+							if (rows.length === 1) choose(rows[0]);
+							else
+								document
+									.querySelector<HTMLElement>(".address-options [role=option]")
+									?.focus();
+						}}
 						autoComplete="off"
 					/>
 				</label>

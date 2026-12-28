@@ -113,7 +113,8 @@ export default async function Page({
 	params: Promise<{ slug: string }>;
 	searchParams: Promise<{ nhom?: string }>;
 }) {
-	const support = currentSite().support;
+	const site = currentSite();
+	const support = site.support;
 	const { slug } = await params;
 	if (slug === "cau-hoi") {
 		const { nhom } = await searchParams;
@@ -328,6 +329,8 @@ export default async function Page({
 		);
 	const page = policyPage(slug, siteConfig().freeShipThreshold, {
 		askConsent: process.env.ANALYTICS_CONSENT?.trim().toLowerCase() !== "off",
+		// Filled in on the CRM: its details, as in the footer. Not yet: the owner's documents as written.
+		...(site.hideMissing ? { contact: site.business } : {}),
 	});
 	if (!page) notFound();
 	return (

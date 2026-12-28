@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import {
 	delivery,
 	faq,
+	faqAnswer,
 	policyPage,
+	support,
 	withFreeShip,
 } from "../src/features/content/config";
 import { createCommerce } from "../src/server/commerce/service";
@@ -91,5 +93,57 @@ describe("owner policy documents", () => {
 		expect(
 			policyPage("giao-hang", undefined)?.sections.map((s) => s.title),
 		).not.toContain("Miễn phí giao hàng từ {freeShip}");
+	});
+});
+
+// Owner 28/12/2026: the contact details in the policy pages follow the CRM's website settings, like the footer.
+describe("contact details in the policy pages", () => {
+	const slugs = ["bao-mat", "khieu-nai", "doi-san-pham"];
+	const text = (contact?: Parameters<typeof policyPage>[2]) =>
+		JSON.stringify(slugs.map((s) => policyPage(s, 498000, contact)));
+	it("keeps the owner's documents word for word until the CRM has details", () => {
+		expect(text()).toContain("Hotline: 0982498650");
+		expect(text()).toContain(
+			"qua điện thoại 0982498650 hoặc email Elimazfashion@gmail.com.",
+		);
+	});
+	it("shows the CRM's details everywhere and none of the old ones", () => {
+		const all = text({
+			contact: {
+				name: "Hộ kinh doanh Thử",
+				address: "1 Phố Thử",
+				hotline: "0900 000 001",
+				email: "shop@elimaz.test",
+			},
+		});
+		expect(all).toContain("HỘ KINH DOANH THỬ");
+		expect(all).toContain("Địa chỉ: 1 Phố Thử");
+		expect(all).toContain("Hotline chăm sóc khách hàng: 0900 000 001.");
+		expect(all).toContain(
+			"qua điện thoại 0900 000 001 hoặc email shop@elimaz.test.",
+		);
+		expect(all).not.toMatch(/0982498650|Elimazfashion@|Bùi Quốc Khái/);
+	});
+	it("leaves out what the shop left empty, and still names a way to reach it", () => {
+		const one = text({ contact: { hotline: "0900 000 001" } });
+		expect(one).toContain("liên hệ qua điện thoại 0900 000 001.");
+		expect(one).not.toMatch(/Email:|Email chăm sóc|Địa chỉ: |undefined|\{\w+\}/);
+		const none = text({ contact: {} });
+		expect(none).toContain("liên hệ qua Zalo ELIMAZ.");
+		expect(none).not.toMatch(/Hotline|undefined/);
+		for (const slug of slugs)
+			for (const s of policyPage(slug, 498000, { contact: {} })?.sections ?? [])
+				for (const p of s.paragraphs) expect(p.length, slug).toBeGreaterThan(0);
+	});
+	it("answers the FAQ about support hours with the hours in use", () => {
+		const raw = Object.values(faq)
+			.flat()
+			.find(([q]) => q === "Hỗ trợ lúc nào?")![1];
+		expect(faqAnswer(raw, null, support.hours)).toBe(
+			"8:30–17:30 từ thứ Hai đến Chủ nhật qua Zalo ELIMAZ.",
+		);
+		expect(faqAnswer(raw, null, "9:00–18:00 hằng ngày")).toBe(
+			"9:00–18:00 hằng ngày qua Zalo ELIMAZ.",
+		);
 	});
 });

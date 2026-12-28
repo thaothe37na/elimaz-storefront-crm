@@ -151,6 +151,46 @@ test("desktop keeps the anchored searchable dropdown under the field", async ({
 	await expect(list).toHaveCount(0);
 	await expect(trigger).toBeFocused();
 });
+// Owner 28/12/2026: Enter in the province search sent the whole order form ("Nhập họ tên người đặt.").
+test("Enter in the address search picks a place instead of sending the form", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await checkout(page);
+	const city = page.getByRole("button", {
+		name: "Tỉnh / thành phố",
+		exact: true,
+	});
+	const untouched = async () => {
+		await expect(page.getByText("Nhập họ tên người đặt.")).toHaveCount(0);
+		await expect(page).toHaveURL(/\/dat-hang$/);
+	};
+	await city.click();
+	const search = page.getByRole("searchbox", { name: "Tìm tỉnh / thành phố" });
+	await search.fill("khong-co");
+	await search.press("Enter");
+	await expect(search).toBeFocused();
+	await untouched();
+	// Several matches: Enter moves to the first one, a second Enter takes it.
+	await search.fill("thu nghiem");
+	await search.press("Enter");
+	const first = page.getByRole("option").first();
+	if ((await page.getByRole("option").count()) > 1) {
+		await expect(first).toBeFocused();
+		await untouched();
+		await search.fill("thu nghiem a");
+		await search.press("Enter");
+	}
+	await expect(city).toHaveText(/Tỉnh\/thành thử nghiệm A/);
+	const wards = page.getByRole("searchbox", { name: "Tìm phường / xã" });
+	await expect(wards).toBeFocused();
+	await wards.fill("phuong thu nghiem a");
+	await wards.press("Enter");
+	await expect(
+		page.getByRole("button", { name: "Phường / xã", exact: true }),
+	).toHaveText(/Phường thử nghiệm A/);
+	await untouched();
+});
 test("checkout validates on submit like the approved CheckoutErrors state", async ({
 	page,
 }) => {
