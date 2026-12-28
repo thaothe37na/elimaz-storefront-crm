@@ -1,6 +1,5 @@
 "use client";
 import { useId, useState } from "react";
-import { support } from "../features/content/config";
 import { FEEDBACK_TOPICS } from "../features/feedback/topics";
 import {
 	HUMAN_CHECK_MESSAGE,
@@ -9,6 +8,7 @@ import {
 } from "../features/security/human-check";
 import { Icon } from "./lab/Icon";
 import Link from "./SmartLink";
+import { useSupport } from "./SupportContext";
 
 const TOPICS = FEEDBACK_TOPICS;
 const MOODS = [
@@ -31,6 +31,7 @@ export function FeedbackForm({
 	topic?: string;
 	orderRef?: string;
 } = {}) {
+	const support = useSupport();
 	const id = useId();
 	const [topic, setTopic] = useState<string>(startTopic);
 	const [mood, setMood] = useState<number | null>(null);

@@ -12,12 +12,12 @@ import {
 	collectionHref,
 } from "../features/catalog/collections";
 import type { Category } from "../features/commerce/contracts";
-import { support } from "../features/content/config";
 import { Dialog } from "./Dialog";
 import { Icon } from "./lab/Icon";
 import { focusedPath } from "./FocusedChrome";
 import Image from "./Photo";
 import Link from "./SmartLink";
+import { useSupport } from "./SupportContext";
 
 /** One icon per list the site fills by itself (menu), as in the lab. */
 const collectionIcons = {
@@ -55,6 +55,7 @@ export function TabBar({
 	/** Customer accounts enabled; when off the menu never asks for a session. */
 	accounts?: boolean;
 }) {
+	const support = useSupport();
 	const path = usePathname();
 	const count = useCart().reduce((n, line) => n + line.quantity, 0);
 	// The button that opened the menu (tab bar or header) gets the focus back when it closes.

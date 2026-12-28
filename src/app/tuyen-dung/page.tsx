@@ -1,8 +1,8 @@
 import { CareerOpenings } from "../../components/CareerOpenings";
 import Image from "../../components/Photo";
 import { openings } from "../../features/content/careers";
-import { support } from "../../features/content/config";
 import { readCommerce } from "../../server/commerce/read";
+import { currentSite } from "../../server/site/current";
 export const dynamic = "force-dynamic";
 export const metadata = {
 	title: "Tuyển dụng · Cơ hội nghề nghiệp",
@@ -33,6 +33,7 @@ const steps = [
 /** Careers page in the lab layout (lab "Thanh lịch tối giản" careersFull): a hero with three photos, then the values,
  * the open roles and how to apply; wording as approved 2026-10-23. */
 export default function Page() {
+	const support = currentSite().support;
 	const photos = (() => {
 		try {
 			// first page on purpose: three photos from the newest models.

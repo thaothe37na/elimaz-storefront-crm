@@ -4,7 +4,6 @@ import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
 import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
 import { commerceRequest } from "../features/commerce/client";
-import { support } from "../features/content/config";
 import {
 	type ExchangeEligibility,
 	exchangeEligibilitySchema,
@@ -15,7 +14,9 @@ import { StateBlock } from "./lab/StateBlock";
 import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
+import { useSupport } from "./SupportContext";
 export function OrderDetails({ publicRef }: { publicRef: string }) {
+	const support = useSupport();
 	const [order, setOrder] = useState<PublicOrder | null>(null),
 		[error, setError] = useState(""),
 		[retry, setRetry] = useState(0),

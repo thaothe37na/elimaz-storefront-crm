@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { modelNote } from "../src/features/content/products";
-import { siteConfig } from "../src/server/site/config";
+import { siteConfig, siteFromCrm } from "../src/server/site/config";
 import { LEGACY_SOURCE } from "../src/features/checkout/legacy-source";
 
 describe("site config (footer, legal, freeship)", () => {
@@ -90,4 +90,57 @@ it("marks a household business only for SITE_BUSINESS_TYPE=ho-kinh-doanh", () =>
 	expect(siteConfig({ SITE_BUSINESS_TYPE: "cong-ty" }).business.household).toBe(
 		false,
 	);
+});
+
+describe("website settings from the CRM (plan WS-4)", () => {
+	const env = {
+		SITE_COMPANY_NAME: "Tên ở máy chủ",
+		SITE_HOTLINE: "0900 000 001",
+	};
+	it("no answer yet, or nothing filled in: the env values stay", () => {
+		const base = siteConfig(env);
+		expect(siteFromCrm(base, null)).toBe(base);
+		expect(siteFromCrm(base, { household: true, hotline: " " })).toBe(base);
+	});
+	it("once the shop fills a field, the CRM decides; an empty one is hidden, Zalo and hours keep the built-in value", () => {
+		const base = siteConfig(env);
+		const site = siteFromCrm(base, {
+			household: true,
+			businessName: "HKD Thử",
+			registeredOn: "2017-04-19",
+			facebookUrl: "https://facebook.com/thu",
+		});
+		expect(site.hideMissing).toBe(true);
+		expect(site.business).toMatchObject({
+			name: "HKD Thử",
+			registrationDate: "19/04/2017",
+			household: true,
+		});
+		expect(site.business.hotline).toBeUndefined();
+		expect(site.moitUrl).toBeUndefined();
+		expect(site.social).toEqual([
+			{ label: "Facebook", href: "https://facebook.com/thu" },
+		]);
+		expect(site.support).toEqual(base.support);
+	});
+	it("Zalo and hours from the CRM; a link that is not https or not the ministry's is not used", () => {
+		const base = siteConfig(env);
+		const site = siteFromCrm(base, {
+			household: false,
+			supportHours: "8:00–21:00",
+			zaloUrl: "https://zalo.me/123",
+			tiktokUrl: "javascript:alert(1)",
+			moitUrl: "https://example.com/x",
+		});
+		expect(site.support).toMatchObject({
+			zalo: "https://zalo.me/123",
+			hours: "8:00–21:00",
+		});
+		expect(site.social).toEqual([]);
+		expect(site.moitUrl).toBeUndefined();
+		expect(
+			siteFromCrm(base, { household: false, zaloUrl: "http://zalo.me/1" })
+				.support.zalo,
+		).toBe(base.support.zalo);
+	});
 });

@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
-import { faq, support, withFreeShip } from "../features/content/config";
+import { faq, withFreeShip } from "../features/content/config";
 import { stripAccents } from "../features/text";
 import { Icon } from "./lab/Icon";
+import { useSupport } from "./SupportContext";
 
 const normal = stripAccents;
 /** FAQ: search across groups, otherwise one group per tab (approved-updates uFaq). */
@@ -13,6 +14,7 @@ export function FaqBrowser({
 	initialGroup?: string;
 	freeShipThreshold?: number;
 }) {
+	const support = useSupport();
 	const groups = Object.keys(faq);
 	const [group, setGroup] = useState(
 		initialGroup && groups.includes(initialGroup) ? initialGroup : groups[0],

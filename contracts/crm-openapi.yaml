@@ -11,8 +11,9 @@ paths:
       summary: Mẫu cho website theo trang (cursor, limit ≤ 200) hoặc theo danh sách mã (ids ≤ 100); có ETag
       description: |
         Task 190 (M5-07). Chỉ mẫu chưa xóa của người bán đang hoạt động; mọi trạng thái (draft, active, discontinued)
-        để website tự ẩn. Mã trong ids không có trong kết quả là mẫu đã xóa, của người bán ngừng hay không có: website
-        gỡ khỏi bản sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s, làm mới theo sự kiện sản phẩm.
+        để website tự ẩn. Mẫu Hết hàng (out_of_stock) trả status active, biến thể đang bán vẫn sellable true nhưng
+        available false dù kho còn hàng: trang vẫn xem được, báo giá và đặt đơn bị từ chối. Mã trong ids không có trong
+        kết quả là mẫu đã xóa, của người bán ngừng hay không có: website gỡ khỏi bản sao. Không có giá nhập. Gửi cả cursor lẫn ids → 400. Bộ đệm 60 s, làm mới theo sự kiện sản phẩm.
       x-auth: service_key
       x-permission: web.catalog.read
       parameters:
@@ -249,6 +250,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WebCampaignPublic"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/site:
+    get:
+      operationId: webSite
+      summary: Cài đặt của website mang khóa (chân trang, trang chính sách); có ETag
+      description: |
+        WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả lời. Bộ đệm 60 s, làm mới sớm
+        hơn theo sự kiện platform.website_settings.changed.
+      x-auth: service_key
+      x-permission: web.catalog.read
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: Cài đặt của website
+          headers:
+            ETag:
+              description: sha256 của thân câu trả lời
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebSiteInfo"
+        "304":
+          description: If-None-Match khớp ETag hiện tại; thân rỗng
         default:
           $ref: "#/components/responses/Error"
   /api/v1/web/content/banners:
@@ -1551,21 +1579,32 @@ components:
         - unauthenticated
         - unsupported_media_type
         - version_conflict
+        # Đăng nhập bằng mật khẩu (PQ-7, ADR-53)
+        - login_failed
+        - login_required
+        # Tài khoản đăng nhập (PQ-8, ADR-53)
+        - password_policy
+        - username_missing
+        - username_taken
+        - wrong_password
         # Nhân viên và vai trò (M1-26, M1-56)
         - cannot_modify_self
         - email_taken
+        - function_locked
         - grant_exceeds_actor
         - last_owner
         - owner_role_locked
         - role_archived
-        - role_in_use
         - role_name_taken
+        - roles_fixed
         - unknown_permission
         # Khóa dịch vụ của website (Task 189)
         - ip_not_allowed
         - permission_not_allowed_for_key
         # Sản phẩm, danh mục (M1-27, M1-34)
         - already_exists
+        - attribute_in_use
+        - attribute_protected
         - barcode_taken
         - category_cycle
         - category_in_use
@@ -1578,6 +1617,7 @@ components:
         - sku_taken
         # Kho (M1-28, M1-29, M1-35)
         - document_not_draft
+        - document_not_editable
         - insufficient_stock
         - stock_short
         - stocktake_not_open
@@ -1624,12 +1664,14 @@ components:
         - order_not_deletable
         - order_discount_exceeds
         - order_locked_by_shipment
+        - phone_masked
         - qty_mismatch
         - query_too_short
         - return_not_allowed
         - return_qty_exceeds
         - setting_out_of_range
         - shipment_already_attached
+        - source_order_not_found
         - traffic_source_inactive
         - unknown_admin_unit
         - variant_not_found
@@ -1655,6 +1697,10 @@ components:
         - statement_changed
         - statement_duplicate
         - tracking_code_conflict
+        # Mẫu in (Cài đặt CD-3); hai mã đầu kèm name
+        - print_template_keyword
+        - print_template_unsafe
+        - print_template_too_long
         # Chiến dịch giảm giá web (M5, Task 452)
         - campaign_running
         - percent_too_high
@@ -1670,6 +1716,7 @@ components:
         - web_orders_paused
         # Đợt mã của website (M5, Task 197)
         - batch_conflict
+        - batch_managed_by_website
         # Yêu cầu về đơn hàng (M5, Task 195)
         - window_closed
         - qty_exceeded
@@ -1694,6 +1741,8 @@ components:
         - another_run_in_progress
         - invalid_gift_settings
         - last_web_carrier
+        # Bảng phí ship báo khách (Cài đặt CD-2)
+        - too_many_fee_rules
         # Đợt flash sale (M5, Task 199); trùng biến thể dùng already_exists, biến thể ngừng bán variant_not_for_sale
         - not_editable
         - not_a_discount
@@ -1733,6 +1782,7 @@ components:
         - open_draft_exists
         - page_connected_elsewhere
         - page_not_accessible
+        - media_not_supported
         - private_reply_used
         - seller_mismatch
         - send_not_allowed
@@ -1799,6 +1849,12 @@ components:
         - policy_incomplete
         - default_rule_needed
         - profile_unverified
+        - affiliate_suspended
+        - duplicate_identity
+        - affiliate_commission_paid
+        - approval_required
+        - affiliate_buyer
+        - request_open
       properties:
         error:
           type: string
@@ -1817,6 +1873,20 @@ components:
           type: string
           format: uuid
           description: Chỉ có ở identity_taken — gốc của khách đang giữ danh tính
+        affiliateId:
+          type: string
+          format: uuid
+          description: Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT; ở duplicate_identity — hồ sơ đang dùng CCCD đó (CTV-9)
+        affiliateCode:
+          type: string
+          description: Chỉ có ở duplicate_identity — mã CTV đang dùng CCCD đó; vắng khi CTV đó chưa được cấp mã (CTV-9)
+        debtAmount:
+          # Chỉ có ở duplicate_identity khi CTV trùng CCCD đã đóng mà còn nợ — số còn nợ (CTV-9)
+          $ref: "#/components/schemas/Money"
+        paidCommissionAmount:
+          # Chỉ có ở affiliate_commission_paid — hoa hồng đã chi của đơn, đã trừ phần thu hồi, cộng hoa hồng
+          # đã chi của các đơn mà nó thay thế qua đổi hàng, không trừ phần thu hồi (CTV-9)
+          $ref: "#/components/schemas/Money"
         blockingMergeId:
           type: string
           format: uuid
@@ -1827,6 +1897,11 @@ components:
           type: string
           enum: [draftTtlMinutes, duplicateWindowMinutes, discountApprovalThresholdBp, returnWarningDays]
           description: Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15)
+        websiteField:
+          type: string
+          enum: [hotline, email, supportHours, zaloUrl, facebookUrl, instagramUrl, tiktokUrl, businessName,
+            taxCode, registeredOn, registeredAt, address, representative, moitUrl]
+          description: Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật (WS-4)
         statementId:
           type: string
           format: uuid
@@ -1859,12 +1934,12 @@ components:
           description: Chỉ có ở comment_claimed — mã đơn nháp của comment (M4, Task 172)
         drafts:
           type: array
-          description: Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172)
+          description: Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172); vắng khi mọi nháp đều ngoài giới hạn xem đơn của người gọi (PQ-5)
           items:
             $ref: "#/components/schemas/LiveDraftRef"
         name:
           type: string
-          description: Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161)
+          description: Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161); print_template_keyword — từ khóa sai; print_template_unsafe — thẻ, thuộc tính, kiểu chữ không được phép (CD-3)
         assignee:
           # Chỉ có ở already_assigned — người đang phụ trách hội thoại (M4, Task 160)
           $ref: "#/components/schemas/Actor"
@@ -1873,6 +1948,11 @@ components:
           description: Chỉ có ở insufficient_stock của lên lịch, thêm suất đợt flash sale — mọi món thiếu hàng (Task 200)
           items:
             $ref: "#/components/schemas/FlashShortage"
+        codes:
+          type: array
+          description: Chỉ có ở code_taken của createCouponBatch — tối đa 20 mã tự nhập bị trùng, theo thứ tự nhập (KM-1)
+          items:
+            type: string
         count:
           type: integer
           format: int32
@@ -1881,11 +1961,77 @@ components:
           type: string
           format: uuid
           description: Chỉ có ở legacy_return_exists, import_exists — bản ghi đã có (M7, Task 264, 268)
+        products:
+          type: integer
+          format: int32
+          description: Chỉ có ở category_in_use, attribute_in_use — số sản phẩm cha chưa xóa còn gắn danh mục hay thuộc tính
+        children:
+          type: integer
+          format: int32
+          description: Chỉ có ở category_in_use — số danh mục con đang dùng
+        role:
+          # Chỉ có ở version_conflict của setRoleFunction — bản mới của nhóm (PQ-4)
+          $ref: "#/components/schemas/PermissionMatrixRole"
         candidates:
           type: array
           description: Chỉ có ở ambiguous_code — các biến thể trùng mã quét giữa người bán (M7, Task 263)
           items:
             $ref: "#/components/schemas/AmbiguousCodeCandidate"
+    WebSiteInfo:
+      type: object
+      description: Cài đặt của website mang khóa (WS-4); ô chưa nhập thì không có trong câu trả lời
+      required: [household]
+      properties:
+        hotline:
+          type: string
+        email:
+          type: string
+        supportHours:
+          type: string
+        zaloUrl:
+          type: string
+        facebookUrl:
+          type: string
+        instagramUrl:
+          type: string
+        tiktokUrl:
+          type: string
+        businessName:
+          type: string
+        taxCode:
+          type: string
+        registeredOn:
+          type: string
+          description: Ngày cấp, dạng 2017-04-19
+        registeredAt:
+          type: string
+        address:
+          type: string
+        representative:
+          type: string
+        moitUrl:
+          type: string
+        household:
+          type: boolean
+          description: Hộ kinh doanh; false là công ty
+    PermissionMatrixRole:
+      type: object
+      required: [key, name, version, ticked, hasColumn]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+        ticked:
+          type: array
+          items:
+            type: string
+        hasColumn:
+          type: boolean
+          description: Nhóm có cột trên bảng Phân quyền nhóm
     ShipAddress:
       type: object
       additionalProperties: false
@@ -1912,6 +2058,11 @@ components:
           minLength: 1
           maxLength: 16
           description: Mã xã/phường; M2 thêm
+        oldWardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
     Money:
       type: integer
       format: int64
@@ -1920,7 +2071,10 @@ components:
       description: Tiền, số nguyên đồng
     ProductStatus:
       type: string
-      enum: [draft, active, discontinued]
+      description: >-
+        Trạng thái bán: draft Mới (nhân viên bán được, ẩn với khách), active Đang bán, out_of_stock Hết hàng (không lên
+        đơn được, trang mẫu trên website vẫn xem được), discontinued Ngừng bán
+      enum: [draft, active, out_of_stock, discontinued]
     VariantStatus:
       type: string
       enum: [active, discontinued]
@@ -2077,10 +2231,10 @@ components:
           $ref: "#/components/schemas/VariantStatus"
         sellable:
           type: boolean
-          description: Mẫu và biến thể đang bán (false → website ẩn, không đặt được)
+          description: Website hiện biến thể (biến thể đang bán của mẫu Đang bán hay Hết hàng); false → website ẩn, không đặt được. Mua được hay không xem thêm available
         available:
           type: boolean
-          description: Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng)
+          description: Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng); mẫu Hết hàng luôn false
         lowStockQuantity:
           type: integer
           format: int32
@@ -3298,6 +3452,7 @@ components:
           format: uuid
         available:
           type: boolean
+          description: Còn hàng có thể bán ở kho mặc định; biến thể của mẫu Hết hàng luôn false dù kho còn
         low:
           type: boolean
         lowStockQuantity:
@@ -3431,6 +3586,12 @@ components:
         validTo:
           type: string
           format: date-time
+        maxUses:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000
+          description: Số lần dùng của mỗi mã, bỏ trống là 1; lô của website chỉ nhận 1 (KM-1)
     WebBirthdayBatchRequest:
       type: object
       additionalProperties: false
@@ -4248,6 +4409,7 @@ components:
           enum: [estimated, pending, approved, paid, cancelled, held, not_counted]
         reason:
           type: string
+          description: Rỗng khi held; luôn là not_counted khi không tính, không nói vì sao.
         eligibleAmount:
           $ref: "#/components/schemas/Money"
         commission:

@@ -4,10 +4,10 @@ import { departmentOf } from "../features/catalog/departments";
 import { sizeChartFor } from "../features/catalog/size-charts";
 import { sortSizes } from "../features/catalog/sizes";
 import type { PublicProduct } from "../features/commerce/contracts";
-import { support } from "../features/content/config";
 import { contentFor } from "../features/content/products";
 import { Icon } from "./lab/Icon";
 import { SizeChartTable } from "./SizeChartTable";
+import { useSupport } from "./SupportContext";
 export function measurementSteps(category: string) {
 	const kind = departmentOf(category)?.key;
 	const rows =
@@ -39,6 +39,7 @@ export function SizeGuide({
 	category: string;
 	onClose: () => void;
 }) {
+	const support = useSupport();
 	const [tab, setTab] = useState<"measure" | "how">("measure");
 	const sizes = sortSizes(product.variants.map((v) => v.size)),
 		steps = measurementSteps(category),

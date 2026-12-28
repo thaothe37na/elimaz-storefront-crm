@@ -10,7 +10,7 @@ import {
 import type { SpecOption } from "../features/catalog/specs";
 import { colorLabel } from "../features/catalog/swatch";
 import type { Category, PublicProduct } from "../features/commerce/contracts";
-import { support } from "../features/content/config";
+import { currentSite } from "../server/site/current";
 import { CatalogControls } from "./CatalogControls";
 import { CatalogGrid } from "./CatalogGrid";
 import { FilterSidebar } from "./FilterSidebar";
@@ -57,6 +57,7 @@ export function Catalog({
 	/** Shown above the list in place of the breadcrumbs (the campaign's banner, which has its own). */
 	head?: ReactNode;
 }) {
+	const { support } = currentSite();
 	const category = categories.find((c) => c.id === categoryId);
 	// Tabs: inside a category that has sub-categories in the CRM, "Tất cả <cha>" and its sub-categories; elsewhere the
 	// top-level categories. On a list the site fills itself (Sản phẩm mới…) the tabs narrow that list.

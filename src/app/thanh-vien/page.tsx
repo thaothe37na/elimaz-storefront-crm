@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
 import Link from "../../components/SmartLink";
-import { support } from "../../features/content/config";
 import { loyaltyEarnRule, loyaltyTiers } from "../../features/content/loyalty";
 import { promoFlags } from "../../server/promotions/source";
+import { currentSite } from "../../server/site/current";
 export const metadata = { title: "Thành viên ELIMAZ" };
 export const dynamic = "force-dynamic";
 export default function Page() {
+	const support = currentSite().support;
 	const flags = promoFlags();
 	if (!flags.loyalty) notFound();
 	return (

@@ -17,6 +17,7 @@ import { KeyboardInset } from "../components/KeyboardInset";
 import { NetworkStatus } from "../components/NetworkStatus";
 import { PageTransition } from "../components/PageTransition";
 import { READY_GUARD, ReadyFlag } from "../components/ReadyFlag";
+import { SupportProvider } from "../components/SupportContext";
 import { TabBar } from "../components/TabBar";
 import { categoryScope, categoryTree } from "../features/catalog/category-tree";
 import {
@@ -30,7 +31,7 @@ import { siteJsonLd, siteOrigin } from "../features/seo/seo";
 import { customerAuthAvailable } from "../server/auth/config";
 import { catalogAll, readCommerce } from "../server/commerce/read";
 import { promoFlags } from "../server/promotions/source";
-import { siteConfig } from "../server/site/config";
+import { currentSite } from "../server/site/current";
 // Footer business/legal details and the free-ship threshold come from runtime env, not the build.
 export const dynamic = "force-dynamic";
 const live = () => process.env.DEPLOYMENT_STAGE === "live";
@@ -101,6 +102,7 @@ export function generateMetadata(): Metadata {
 	};
 }
 export default async function Layout({ children }: { children: ReactNode }) {
+	const site = currentSite();
 	// CSP nonce from src/proxy.ts (absent when CSP_MODE=off): the one inline script below must carry it.
 	const nonce = (await headers()).get("x-nonce") ?? undefined;
 	let categories: ReturnType<ReturnType<typeof readCommerce>["categories"]> =
@@ -185,7 +187,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
 			// Public Turnstile site key for the "Tôi là con người" check; absent = check off.
 			data-turnstile={turnstileSiteKey()}
 			// Free-shipping threshold for client cards that add to the cart (QuickAdd → AddedToast).
-			data-free-ship={siteConfig().freeShipThreshold}
+			data-free-ship={site.freeShipThreshold}
 			data-ga={analyticsIds().ga}
 			data-clarity={analyticsIds().clarity}
 			data-meta={analyticsIds().meta}
@@ -201,9 +203,9 @@ export default async function Layout({ children }: { children: ReactNode }) {
 					nonce={nonce}
 					data={siteJsonLd({
 						origin: siteOrigin(),
-						sameAs: siteConfig().social.map((s) => s.href),
-						email: siteConfig().business.email,
-						hotline: siteConfig().business.hotline,
+						sameAs: site.social.map((s) => s.href),
+						email: site.business.email,
+						hotline: site.business.hotline,
 					})}
 				/>
 				<a className="skip-link" href="#main">
@@ -216,33 +218,35 @@ export default async function Layout({ children }: { children: ReactNode }) {
 				)}
 				{/* Owner 04/11: no separate "Ưu đãi" menu item (Flash Sale and Siêu ưu đãi already list what is on sale);
 				    the offers page stays, reached from the home offer strip, banners and the footer. */}
-				<Header
-					categories={categories}
-					categoryImages={categoryImages}
-					keywords={keywords}
-					upcoming={upcoming}
-					previews={previews}
-					collections={collections}
-					announcements={topBarLines(siteConfig().freeShipThreshold)}
-				/>
-				<main id="main" tabIndex={-1}>
-					<PageTransition>{children}</PageTransition>
-				</main>
-				<Footer
-					site={siteConfig()}
-					programs={{
-						offers: promoFlags().flash || !!promoFlags().campaigns,
-						loyalty: promoFlags().loyalty,
-					}}
-				/>
-				<TabBar
-					categories={categories}
-					collections={collections}
-					upcoming={upcoming}
-					categoryImages={categoryImages}
-					accounts={customerAuthAvailable()}
-				/>
-				<ContactActions />
+				<SupportProvider value={site.support}>
+					<Header
+						categories={categories}
+						categoryImages={categoryImages}
+						keywords={keywords}
+						upcoming={upcoming}
+						previews={previews}
+						collections={collections}
+						announcements={topBarLines(site.freeShipThreshold)}
+					/>
+					<main id="main" tabIndex={-1}>
+						<PageTransition>{children}</PageTransition>
+					</main>
+					<Footer
+						site={site}
+						programs={{
+							offers: promoFlags().flash || !!promoFlags().campaigns,
+							loyalty: promoFlags().loyalty,
+						}}
+					/>
+					<TabBar
+						categories={categories}
+						collections={collections}
+						upcoming={upcoming}
+						categoryImages={categoryImages}
+						accounts={customerAuthAvailable()}
+					/>
+					<ContactActions />
+				</SupportProvider>
 				<NetworkStatus />
 				<KeyboardInset />
 				<ReadyFlag />

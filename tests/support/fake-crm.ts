@@ -181,6 +181,8 @@ export type FakeCrm = {
 		/** Task 465: the shop paused web orders (webIntakeStatus; webCreateOrder refuses a sync order with 503
 		 * web_orders_paused and still takes a queued one, as the CRM does). */
 		webOrdersPaused: boolean;
+		/** Website settings (webSite, plan WS-4). */
+		webSite: CrmSchemas["WebSiteInfo"];
 		/** Task 465: feedback kept by the CRM (webSubmitFeedback), one per Idempotency-Key. */
 		feedback: (CrmSchemas["WebFeedbackRequest"] & { id: string })[];
 		/** Task 213d (CRM Task 512): webBirthdaySettings answers this body with its ETag. Starts as the CRM's default
@@ -964,6 +966,7 @@ const defaults: Record<string, FakeHandler> = {
 		};
 		return { status: 200, body };
 	},
+	webSite: (req, crm) => withEtag(req, crm.state.webSite),
 	webIntakeStatus(_req, crm) {
 		return { status: 200, body: { paused: crm.state.webOrdersPaused } };
 	},
@@ -1531,6 +1534,7 @@ export async function startFakeCrm(
 			giftFailures: new Map(),
 			importedBirthdays: new Map(),
 			webOrdersPaused: false,
+			webSite: { household: false },
 			feedback: [],
 			birthdaySettings: {
 				enabled: false,

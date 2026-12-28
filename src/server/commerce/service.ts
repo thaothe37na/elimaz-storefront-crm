@@ -2435,6 +2435,12 @@ export function createCommerce(config: Config) {
 					),
 		product,
 		campaignCatalog,
+		/** The shop's website settings in the CRM (local copy); null outside crm mode and before the first answer. */
+		siteInfo() {
+			if (!live) return null;
+			if (config.crmBackground !== false) void live.site.tick();
+			return live.site.info();
+		},
 		/** Home banners (set in the admin, or the CRM's in crm mode), resolved against these products; null until there is
 		 * a list (staff never saved one, or no answer from the CRM yet). */
 		homeBanners(

@@ -42,7 +42,6 @@ import {
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
 import { couponMessage } from "../features/commerce/coupon-messages";
-import { support } from "../features/content/config";
 import { usePromotions, variantSale } from "../features/promotions/client";
 import {
 	isHumanCheckCode,
@@ -59,6 +58,7 @@ import Image from "./Photo";
 import { PriceReview } from "./PriceReview";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
+import { useSupport } from "./SupportContext";
 
 /** As in the cart: at or below this many pieces left, the line says "Chỉ còn N". */
 const LOW_STOCK = 3;
@@ -90,6 +90,7 @@ export function Checkout({
 	/** CTV programme on (AFFILIATE_ENABLED); `by` = the code in the shopper's referral cookie, already checked. Unset: nothing shown. */
 	affiliate?: { by?: string };
 } = {}) {
+	const support = useSupport();
 	// Only what was ticked in the cart and can be bought now (owner 29/10); the rest stays in the cart, and the
 	// post-order cleanup removes only what this order bought.
 	const all = useCart(),

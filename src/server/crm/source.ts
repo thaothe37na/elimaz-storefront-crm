@@ -26,6 +26,7 @@ import {
 	createCrmShipping,
 	FALLBACK_FEE_STATE,
 } from "./shipping";
+import { type CrmSite, createCrmSiteInfo } from "./site-info";
 import { type CrmStore, closeCrmStores, createCrmStore } from "./store";
 
 export class CrmSourceError extends Error {
@@ -58,6 +59,7 @@ type Runtime = {
 	sync: CatalogSync;
 	campaigns: CrmCampaigns;
 	content: CrmContent;
+	site: CrmSite;
 	timer?: NodeJS.Timeout;
 	catalog?: {
 		revision: string;
@@ -108,6 +110,11 @@ function runtime(settings: CrmSourceSettings, client: CrmClient): Runtime {
 				store,
 				now: settings.now,
 			}),
+			site: createCrmSiteInfo({
+				client: { get: (...a) => holder.client.get(...a) },
+				store,
+				now: settings.now,
+			}),
 			availability: new Map(),
 			shipping: createCrmShipping(() => holder.client, settings.now, {
 				get: () => store.getState(FALLBACK_FEE_STATE),
@@ -120,16 +127,18 @@ function runtime(settings: CrmSourceSettings, client: CrmClient): Runtime {
 	}
 	r.client = client;
 	if (settings.background !== false && !r.timer) {
-		const { sync, campaigns, content } = r;
+		const { sync, campaigns, content, site } = r;
 		r.timer = setInterval(() => {
 			void sync.tick();
 			void campaigns.tick();
 			void content.tick();
+			void site.tick();
 		}, 15_000);
 		r.timer.unref();
 		void sync.tick();
 		void campaigns.tick();
 		void content.tick();
+		void site.tick();
 	}
 	return r;
 }
@@ -151,6 +160,8 @@ export function createCrmSource(
 	campaigns: CrmCampaigns;
 	/** Home banners and looks: local copies of webHomeBanners and webHomeLooks (Task 464). */
 	content: CrmContent;
+	/** Website settings: local copy of webSite (plan WS-4). */
+	site: CrmSite;
 	/** For orders (Task 212) and shipping (Task 214): the CRM client and copy of this data folder, address codes,
 	 * CRM variant ids, CRM shipping (fees, carriers). */
 	crm: {
@@ -314,6 +325,7 @@ export function createCrmSource(
 		sync: rt.sync,
 		campaigns: rt.campaigns,
 		content: rt.content,
+		site: rt.site,
 		crm: {
 			get client() {
 				return rt.client;

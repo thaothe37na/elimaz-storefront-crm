@@ -6,7 +6,6 @@ import { useProducts } from "../features/catalog/use-products";
 import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
-import { support } from "../features/content/config";
 import {
 	HUMAN_CHECK_MESSAGE,
 	isHumanCheckCode,
@@ -26,6 +25,7 @@ import {
 import { Icon } from "./lab/Icon";
 import Image from "./Photo";
 import Link from "./SmartLink";
+import { useSupport } from "./SupportContext";
 
 type Choice = {
 	quantity: number;
@@ -42,6 +42,7 @@ const date = (iso: string) =>
 	}).format(new Date(iso));
 /** Per-line exchange request (spec 22/Q06). Creates a request only; staff confirm in the CRM. */
 export function ExchangeForm({ orderRef }: { orderRef: string }) {
+	const support = useSupport();
 	const [order, setOrder] = useState<PublicOrder | null>(null),
 		[eligibility, setEligibility] = useState<ExchangeEligibility | null>(null),
 		[loadError, setLoadError] = useState(false),

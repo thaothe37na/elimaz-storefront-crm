@@ -12,16 +12,18 @@ import Image from "../components/Photo";
 import Link from "../components/SmartLink";
 import { categoryScope, categoryTree } from "../features/catalog/category-tree";
 import { departmentOf } from "../features/catalog/departments";
-import { delivery, support } from "../features/content/config";
+import { delivery } from "../features/content/config";
 import { money } from "../features/format/money";
 import { catalogAll, readCommerce } from "../server/commerce/read";
 import { crmSettings } from "../server/crm/settings";
 import { siteConfig } from "../server/site/config";
+import { currentSite } from "../server/site/current";
 export const dynamic = "force-dynamic";
 // Title, description and share card come from the layout; the canonical drops ad parameters (?fbclid=, ?utm_…).
 export const metadata = { alternates: { canonical: "/" } };
 /** Home page: the banners and looks come from the admin, the rest from the catalogue (see the render below). */
 export default function Page() {
+	const support = currentSite().support;
 	// The whole catalogue, every page (09/11: catalog({ size: 100 }) stopped at the newest 100 of 199 models, so looks
 	// and banners with an older product were hidden as if it had stopped selling).
 	const api = readCommerce(),

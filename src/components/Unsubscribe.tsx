@@ -1,9 +1,10 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { support } from "../features/content/config";
 import Link from "./SmartLink";
+import { useSupport } from "./SupportContext";
 export function Unsubscribe() {
+	const support = useSupport();
 	const params = useSearchParams();
 	// ?qua= is the birthday gift email's link; ?token= the newsletter's.
 	const gift = params.has("qua");

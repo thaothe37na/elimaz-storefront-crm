@@ -1,4 +1,4 @@
-import { siteConfig } from "../../../server/site/config";
+import { currentSite } from "../../../server/site/current";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 // problem. SITE_SECURITY_EMAIL, else the shop's SITE_EMAIL; neither set = 404 rather than an empty contact.
 export function GET() {
 	const email =
-		process.env.SITE_SECURITY_EMAIL?.trim() || siteConfig().business.email;
+		process.env.SITE_SECURITY_EMAIL?.trim() || currentSite().business.email;
 	if (!email) return new Response("Not found", { status: 404 });
 	const base = (process.env.SITE_URL || process.env.APP_ORIGIN || "").replace(
 		/\/$/,

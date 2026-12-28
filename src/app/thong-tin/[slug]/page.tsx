@@ -7,11 +7,11 @@ import {
 	pages,
 	pendingPages,
 	policyPage,
-	support,
 } from "../../../features/content/config";
 import { clip } from "../../../features/seo/seo";
 import { catalogAll, readCommerce } from "../../../server/commerce/read";
 import { siteConfig } from "../../../server/site/config";
+import { currentSite } from "../../../server/site/current";
 
 const titles: Record<string, string> = {
 	"cau-hoi": "Câu hỏi thường gặp",
@@ -29,8 +29,11 @@ export async function generateMetadata({
 	const first = policy?.sections
 		.flatMap((s) => s.paragraphs.flat())
 		.find((p) => p.length > 40);
+	const { support } = currentSite();
 	const description =
-		descriptions[slug] ??
+		(slug === "lien-he"
+			? `Liên hệ ELIMAZ qua ${support.label} (${support.hours}) để được tư vấn sản phẩm, size và đơn hàng.`
+			: descriptions[slug]) ??
 		(policy && first ? clip(`${policy.title} ELIMAZ: ${first}`) : undefined);
 	const known = Boolean(policy || pendingPages[slug] || titles[slug]);
 	return {
@@ -51,13 +54,13 @@ const descriptions: Record<string, string> = {
 		"Câu hỏi thường gặp khi mua thời trang công sở nữ tại ELIMAZ: đặt hàng, giao hàng, chọn size, đổi sản phẩm, thanh toán khi nhận hàng.",
 	"ve-elimaz":
 		"Feel free to buy. Thoải mái mua sắm. ELIMAZ làm thời trang công sở cho chị em văn phòng và giáo viên: giá dễ chọn, chất liệu dễ mặc, sơ mi mẫu mới mỗi tuần.",
-	"lien-he": `Liên hệ ELIMAZ qua ${support.label} (${support.hours}) để được tư vấn sản phẩm, size và đơn hàng.`,
 	"chon-kich-co":
 		"Cách chọn kích cỡ trang phục công sở nữ ELIMAZ theo số đo cơ thể. Cần tư vấn size theo từng mẫu, nhắn Zalo ELIMAZ.",
 };
 // 07/11 audit G4-10: one plain question for every info page and a real Zalo action (it said "Nhắn Zalo" with no way
 // to do it); the FAQ stays as a link.
 function HelpPanel() {
+	const support = currentSite().support;
 	return (
 		<div className="helpbox help-panel">
 			<h3>Cần hỏi thêm?</h3>
@@ -110,6 +113,7 @@ export default async function Page({
 	params: Promise<{ slug: string }>;
 	searchParams: Promise<{ nhom?: string }>;
 }) {
+	const support = currentSite().support;
 	const { slug } = await params;
 	if (slug === "cau-hoi") {
 		const { nhom } = await searchParams;

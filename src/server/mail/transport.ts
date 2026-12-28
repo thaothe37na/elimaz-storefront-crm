@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { support } from "../../features/content/config";
+import { currentSite } from "../site/current";
 
 // Transactional email over an HTTPS provider API (no SMTP library): account verification and password reset.
 // Configured by MAIL_PROVIDER=resend|postmark, MAIL_API_KEY, MAIL_FROM. Without it, live auth refuses to start.
@@ -32,6 +32,7 @@ const escape = (s: string) =>
 	);
 
 export function renderAuthMail(mail: AuthMail) {
+	const { support } = currentSite();
 	const verify = mail.kind === "verify";
 	const subject = verify
 		? "Xác minh email tài khoản ELIMAZ"
@@ -48,7 +49,7 @@ export function renderAuthMail(mail: AuthMail) {
 <p>${escape(lead)}</p>
 <p><a href="${escape(mail.url)}" style="display:inline-block;background:#000000;color:#fff;padding:12px 20px;text-decoration:none">${escape(action)}</a></p>
 <p style="font-size:13px;color:#6B6B6B">${escape(ignore)}</p>
-<p style="font-size:13px;color:#6B6B6B">ELIMAZ · <a href="${support.zalo}" style="color:#000000">${support.label}</a></p></body></html>`;
+<p style="font-size:13px;color:#6B6B6B">ELIMAZ · <a href="${escape(support.zalo)}" style="color:#000000">${support.label}</a></p></body></html>`;
 	return { subject, text, html };
 }
 

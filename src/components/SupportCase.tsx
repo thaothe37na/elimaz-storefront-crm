@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
 import { commerceRequest } from "../features/commerce/client";
-import { support } from "../features/content/config";
 import { cancelServiceRequest } from "../features/support/cancel";
 import { exchangeReasons, reasons } from "../features/support/client";
 import {
@@ -15,7 +14,9 @@ import { Icon } from "./lab/Icon";
 import { StateBlock } from "./lab/StateBlock";
 import Link from "./SmartLink";
 import { SupportReplies } from "./SupportReplies";
+import { useSupport } from "./SupportContext";
 export function SupportCase({ requestRef }: { requestRef: string }) {
+	const support = useSupport();
 	const [request, setRequest] = useState<ServiceRequest | null>(null),
 		[error, setError] = useState(false),
 		[retry, setRetry] = useState(0),

@@ -2,13 +2,14 @@
 import { Banknote } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { acceptedPayments, support } from "../features/content/config";
+import { acceptedPayments } from "../features/content/config";
 import type { SiteConfig } from "../server/site/config";
 import { CookieSettingsLink } from "./CookieConsent";
 import { FocusedFooter, focusedPath } from "./FocusedChrome";
 import { Icon } from "./lab/Icon";
 import { NewsletterForm } from "./NewsletterForm";
 import Link from "./SmartLink";
+import { useSupport } from "./SupportContext";
 
 // The image from the Bộ Công Thương embed code (online.gov.vn, 19/11/2026).
 const MOIT_BADGE_SRC =
@@ -127,8 +128,11 @@ export function Footer({
 	/** Feature-flagged entries (spec 22): shown only while the programme is switched on. */
 	programs?: { offers?: boolean; loyalty?: boolean };
 }) {
+	const support = useSupport();
 	const b = site.business;
 	const pending = "đang cập nhật";
+	// Settings from the CRM: a field the shop left empty is hidden (plan WS-4).
+	const show = (v?: string) => !!v || !site.hideMissing;
 	const root = useRef<HTMLElement>(null);
 	const focused = focusedPath(usePathname());
 	// Link groups are open columns on laptops and folded sections on phones (re-run when the full footer returns
@@ -260,18 +264,25 @@ export function Footer({
 				{b.household ? (
 					// Owner 07/11/2026: the household licence, one fact per line as in the owner's sample.
 					<address className="ff-co footer-business ff-hkd">
-						<span>
-							Giấy phép ĐKHKD số {b.taxCode ?? pending}
-							{b.registrationPlace ? ` do ${b.registrationPlace}` : ""}
-						</span>
-						<span>Cấp ngày {b.registrationDate ?? pending}</span>
-						<span>
-							Website chịu trách nhiệm bởi: <strong>{b.name ?? pending}</strong>
-						</span>
+						{show(b.taxCode) && (
+							<span>
+								Giấy phép ĐKHKD số {b.taxCode ?? pending}
+								{b.registrationPlace ? ` do ${b.registrationPlace}` : ""}
+							</span>
+						)}
+						{show(b.registrationDate) && (
+							<span>Cấp ngày {b.registrationDate ?? pending}</span>
+						)}
+						{show(b.name) && (
+							<span>
+								Website chịu trách nhiệm bởi:{" "}
+								<strong>{b.name ?? pending}</strong>
+							</span>
+						)}
 						{b.legalRepresentative && (
 							<span>Chủ hộ kinh doanh: {b.legalRepresentative}</span>
 						)}
-						<span>Địa chỉ: {b.address ?? pending}</span>
+						{show(b.address) && <span>Địa chỉ: {b.address ?? pending}</span>}
 						<span>
 							<a href={support.zalo} target="_blank" rel="noopener noreferrer">
 								{support.label}
@@ -295,17 +306,31 @@ export function Footer({
 					</address>
 				) : (
 					<address className="ff-co footer-business">
-						<span>
-							<strong>{b.name ?? "Tên doanh nghiệp " + pending}</strong> · Mã số
-							doanh nghiệp: {b.taxCode ?? pending}
-							{b.registrationDate || b.registrationPlace
-								? ` · Cấp ngày ${b.registrationDate ?? pending}${b.registrationPlace ? ` tại ${b.registrationPlace}` : ""}`
-								: ""}
-						</span>
+						{site.hideMissing ? (
+							<span>
+								{b.name && <strong>{b.name}</strong>}
+								{[
+									b.taxCode && `Mã số doanh nghiệp: ${b.taxCode}`,
+									(b.registrationDate || b.registrationPlace) &&
+										`Cấp${b.registrationDate ? ` ngày ${b.registrationDate}` : ""}${b.registrationPlace ? ` tại ${b.registrationPlace}` : ""}`,
+								]
+									.filter(Boolean)
+									.map((x, i) => (i || b.name ? ` · ${x}` : x))
+									.join("")}
+							</span>
+						) : (
+							<span>
+								<strong>{b.name ?? "Tên doanh nghiệp " + pending}</strong> · Mã
+								số doanh nghiệp: {b.taxCode ?? pending}
+								{b.registrationDate || b.registrationPlace
+									? ` · Cấp ngày ${b.registrationDate ?? pending}${b.registrationPlace ? ` tại ${b.registrationPlace}` : ""}`
+									: ""}
+							</span>
+						)}
 						{b.legalRepresentative && (
 							<span>Người đại diện: {b.legalRepresentative}</span>
 						)}
-						<span>Địa chỉ: {b.address ?? pending}</span>
+						{show(b.address) && <span>Địa chỉ: {b.address ?? pending}</span>}
 						<span>
 							<a href={support.zalo} target="_blank" rel="noopener noreferrer">
 								{support.label}

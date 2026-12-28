@@ -22,7 +22,7 @@ import {
 	resolveVariant,
 } from "../features/catalog/variant-selection";
 import type { PublicProduct } from "../features/commerce/contracts";
-import { delivery, support, withFreeShip } from "../features/content/config";
+import { delivery, withFreeShip } from "../features/content/config";
 import { contentFor, modelNote } from "../features/content/products";
 import {
 	percentOff,
@@ -52,6 +52,7 @@ import { SizeChartTable } from "./SizeChartTable";
 import { SizeGuide } from "./SizeGuide";
 import Link from "./SmartLink";
 import { WishlistButton } from "./WishlistButton";
+import { useSupport } from "./SupportContext";
 
 const NEED_SIZE = "Chọn kích cỡ trước khi thêm vào giỏ.";
 
@@ -78,6 +79,7 @@ export function ProductDetails({
 	/** Flash sale through the CRM is on (Task 217): the flash panel and the single "Mua ngay giá flash" button. */
 	flashSale?: boolean;
 }) {
+	const support = useSupport();
 	const returnFocus = useRef<HTMLElement | null>(null);
 	const sizeChoices = useRef<HTMLDivElement>(null);
 	const [showDock, setShowDock] = useState(false),

@@ -5,7 +5,6 @@ import { z } from "zod";
 import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
-import { support } from "../features/content/config";
 import {
 	HUMAN_CHECK_MESSAGE,
 	isHumanCheckCode,
@@ -19,6 +18,7 @@ import {
 } from "../features/support/contracts";
 import { StateBlock } from "./lab/StateBlock";
 import Link from "./SmartLink";
+import { useSupport } from "./SupportContext";
 export function SupportForm({
 	orderRef,
 	initialType = "QUESTION",
@@ -26,6 +26,7 @@ export function SupportForm({
 	orderRef: string;
 	initialType?: "CANCEL" | "QUESTION";
 }) {
+	const support = useSupport();
 	const [order, setOrder] = useState<PublicOrder | null>(null),
 		[loadError, setLoadError] = useState(false),
 		[revision, setRevision] = useState(0),

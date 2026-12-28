@@ -15,7 +15,6 @@ import {
 import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
 import type { PublicProduct } from "../features/commerce/contracts";
-import { support } from "../features/content/config";
 import { usePromotions, variantSale } from "../features/promotions/client";
 import { dropdownBeside } from "../features/ui/anchor";
 import { useBottomBarSpace } from "../features/ui/bottom-bar";
@@ -29,6 +28,7 @@ import { StateBlock } from "./lab/StateBlock";
 import Image from "./Photo";
 import { money, ProductCard } from "./ProductCard";
 import Link from "./SmartLink";
+import { useSupport } from "./SupportContext";
 
 type Action = {
 	kind: "edit";
@@ -124,6 +124,7 @@ export function CartContents({
 	/** Best sellers in stock; under the threshold the cart offers those not already in it. */
 	addOns?: PublicProduct[];
 }) {
+	const support = useSupport();
 	const lines = useCart(),
 		skip = useCartSkip(),
 		wishlist = useWishlist(),

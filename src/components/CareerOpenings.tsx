@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
 import { type Opening, teams } from "../features/content/careers";
-import { support } from "../features/content/config";
 import { Icon } from "./lab/Icon";
+import { useSupport } from "./SupportContext";
 
 /** Open roles with a team filter (lab chips); each role unfolds (lab .acc) to duties, requirements and benefits. */
 export function CareerOpenings({ openings }: { openings: Opening[] }) {
+	const support = useSupport();
 	const [team, setTeam] = useState("");
 	if (!openings.length)
 		return (
@@ -18,7 +19,11 @@ export function CareerOpenings({ openings }: { openings: Opening[] }) {
 	const shown = openings.filter((o) => !team || o.team === team);
 	return (
 		<>
-			<div className="chips career-teams" role="group" aria-label="Lọc theo nhóm">
+			<div
+				className="chips career-teams"
+				role="group"
+				aria-label="Lọc theo nhóm"
+			>
 				{["", ...used].map((t) => (
 					<button
 						key={t}

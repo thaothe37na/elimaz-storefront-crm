@@ -1,8 +1,9 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { support } from "../features/content/config";
+import { useSupport } from "./SupportContext";
 /** The live Zalo button, kept as it is on elimaz.com.vn (owner 04/11, list item 25: "trả về web thật"). */
 export function ContactActions() {
+	const support = useSupport();
 	const path = usePathname();
 	if (
 		path.startsWith("/dat-hang") ||

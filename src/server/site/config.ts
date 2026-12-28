@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { support } from "../../features/content/config";
+import type { CrmSiteInfo } from "../crm/site-info";
 
 /**
  * Public business, legal and social details shown in the footer and policy pages.
@@ -61,6 +63,9 @@ export type SiteConfig = {
 		household: boolean;
 		hotline?: string;
 	};
+	/** Set by the shop in the CRM: what it left empty is not shown at all, instead of "đang cập nhật". */
+	hideMissing: boolean;
+	support: { zalo: string; label: string; hours: string };
 	moitUrl?: string;
 	social: { label: string; href: string }[];
 	freeShipThreshold?: number;
@@ -89,6 +94,8 @@ export function siteConfig(
 			household: v.SITE_BUSINESS_TYPE === "ho-kinh-doanh",
 			hotline: v.SITE_HOTLINE,
 		},
+		hideMissing: false,
+		support,
 		moitUrl: v.SITE_MOIT_URL ?? MOIT_RECORD_URL,
 		social: [
 			[
@@ -102,5 +109,58 @@ export function siteConfig(
 		// promises free shipping that checkout would then charge.
 		freeShipThreshold: v.SITE_FREE_SHIP_THRESHOLD,
 		staging,
+	};
+}
+
+const text = (v: unknown) =>
+	(typeof v === "string" ? v.trim() : "") || undefined;
+const httpsUrl = (v: unknown) => {
+	const r = url.safeParse(text(v));
+	return r.success ? r.data : undefined;
+};
+/**
+ * The CRM's website settings (plan WS-4) over the env values. Nothing filled in there yet (or no answer so far) → the
+ * env values stay. Once the shop has filled any field, the CRM decides all of them and an empty one is hidden, as the
+ * settings screen says; only the Zalo link and the support hours keep their built-in value, because every "Nhắn Zalo"
+ * button of the site needs them.
+ */
+export function siteFromCrm(
+	base: SiteConfig,
+	info: CrmSiteInfo | null,
+): SiteConfig {
+	if (!info) return base;
+	const { household, ...fields } = info;
+	if (!Object.values(fields).some(text)) return base;
+	const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(info.registeredOn ?? "");
+	const email = z.email().safeParse(text(info.email));
+	const moit = httpsUrl(info.moitUrl);
+	return {
+		...base,
+		hideMissing: true,
+		business: {
+			name: text(info.businessName),
+			taxCode: text(info.taxCode),
+			registrationDate: day ? `${day[3]}/${day[2]}/${day[1]}` : undefined,
+			registrationPlace: text(info.registeredAt),
+			address: text(info.address),
+			email: email.success ? email.data : undefined,
+			legalRepresentative: text(info.representative),
+			household,
+			hotline: text(info.hotline),
+		},
+		support: {
+			...base.support,
+			zalo: httpsUrl(info.zaloUrl) ?? base.support.zalo,
+			hours: text(info.supportHours) ?? base.support.hours,
+		},
+		moitUrl:
+			moit && /^https:\/\/(www\.)?online\.gov\.vn\//.test(moit)
+				? moit
+				: undefined,
+		social: [
+			["Facebook", httpsUrl(info.facebookUrl)],
+			["Instagram", httpsUrl(info.instagramUrl)],
+			["TikTok", httpsUrl(info.tiktokUrl)],
+		].flatMap(([label, href]) => (href ? [{ label: label!, href }] : [])),
 	};
 }

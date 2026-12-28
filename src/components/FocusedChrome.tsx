@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { support } from "../features/content/config";
 import { Icon } from "./lab/Icon";
 import Link from "./SmartLink";
+import { useSupport } from "./SupportContext";
 
 /**
  * Approved 2026-10-24 (after the SHEIN review): from the cart onwards the page keeps only a way back, the wordmark
@@ -80,6 +80,7 @@ export function FocusedHeader({
 }
 
 export function FocusedFooter() {
+	const support = useSupport();
 	return (
 		<footer className="ffoot-f focus-footer">
 			<span>

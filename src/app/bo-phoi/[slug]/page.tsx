@@ -3,10 +3,10 @@ import { HomeLooks } from "../../../components/HomeLooks";
 import { Crumbs } from "../../../components/lab/Crumbs";
 import { StateBlock } from "../../../components/lab/StateBlock";
 import Link from "../../../components/SmartLink";
-import { support } from "../../../features/content/config";
 import { siteConfig } from "../../../server/site/config";
 import { lookPath, lookSlug } from "../../../features/looks/look-link";
 import { catalogAll, readCommerce } from "../../../server/commerce/read";
+import { currentSite } from "../../../server/site/current";
 export const dynamic = "force-dynamic";
 
 /** The look a link names (the id part) among the looks staff saved (the website's, or the CRM's in crm mode). */
@@ -23,6 +23,7 @@ export default async function Page({
 }: {
 	params: Promise<{ slug: string }>;
 }) {
+	const support = currentSite().support;
 	const { slug } = await params;
 	const saved = await findLook(slug);
 	if (!saved) notFound();
