@@ -158,6 +158,9 @@ export function Checkout({
 		[couponOpen, setCouponOpen] = useState(false),
 		[referralInput, setReferralInput] = useState(""),
 		[referralError, setReferralError] = useState(""),
+		// What the CRM said about the code now in the box: undefined = nothing said (empty, being typed, wrong),
+		// a code = live, null = it could not be checked.
+		[referralTyped, setReferralTyped] = useState<string | null>(),
 		[giftCode, setGiftCode] = useState<string | null>(null);
 	const promos = usePromotions();
 	const priceBaseline = useRef<
@@ -171,7 +174,8 @@ export function Checkout({
 	const lastBody = useRef(""),
 		selectionRun = useRef(0),
 		shippingRun = useRef(0),
-		submitting = useRef(false);
+		submitting = useRef(false),
+		referralNow = useRef("");
 	// Checkout measuring (owner 08/11): add_shipping_info once per visit; the last stop and how far the form got
 	// are sent as checkout_leave when the shopper leaves without an order.
 	const shippingSent = useRef(false),
@@ -903,16 +907,27 @@ export function Checkout({
 				"/api/affiliate/code?c=" + encodeURIComponent(typed),
 			);
 			const body = (await res.json()) as { valid?: boolean | null };
-			if (body.valid === false) setReferralError("Mã giới thiệu không đúng");
+			// The box changed while this was on its way: an answer about another code.
+			if (referralNow.current !== typed) return;
+			if (body.valid === false) {
+				setReferralTyped(undefined);
+				setReferralError("Mã giới thiệu không đúng");
+			} else setReferralTyped(body.valid === true ? typed.toUpperCase() : null);
 		} catch {
-			/* Could not check: say nothing, the order is not blocked. */
+			// Could not check: say nothing, the order is not blocked.
+			if (referralNow.current === typed) setReferralTyped(null);
 		}
 	}
+	// Who the CRM will credit, as far as the website knows (its rule: a live typed code beats the link, a wrong one
+	// leaves the link). Unknown → no line, never a name that may be wrong. No link → no line (nothing below moves).
+	const referralBy =
+		affiliate?.by &&
+		(referralTyped === undefined ? affiliate.by : referralTyped);
 	const referralBlock = affiliate ? (
 		<>
-			{affiliate.by && (
+			{referralBy && (
 				<p className="muted" data-testid="referral-by">
-					Được giới thiệu bởi: <b>{affiliate.by}</b>
+					Được giới thiệu bởi: <b>{referralBy}</b>
 				</p>
 			)}
 			<details className="disc checkout-note checkout-referral">
@@ -928,6 +943,8 @@ export function Checkout({
 					onChange={(e) => {
 						setReferralInput(e.target.value);
 						setReferralError("");
+						referralNow.current = e.target.value.trim();
+						setReferralTyped(undefined);
 					}}
 					onBlur={() => void checkReferral()}
 					maxLength={40}

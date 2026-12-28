@@ -11,6 +11,7 @@ let crm: FakeCrm;
 test.beforeAll(async () => {
 	crm = await startFakeCrm({ port: AFF_CRM_PORT });
 	crm.state.affiliate.codes.add("NAM001");
+	crm.state.affiliate.codes.add("MINHTHU2026X");
 });
 test.afterAll(() => crm.close());
 
@@ -100,6 +101,140 @@ test.describe("programme on", () => {
 			referralCode: "ZZZZ99",
 		});
 		await expect(page).toHaveURL(/ket-qua-dat-hang/);
+	});
+
+	// Owner 28/12/2026 (mockup "dòng người giới thiệu"): the line names who the CRM credits. A valid typed code beats the
+	// link there (codeBeatsLink), a wrong one leaves the link; not knowing shows no name rather than a wrong one.
+	const typedBox = async (page: Page) => {
+		await page.getByText("Mã giới thiệu (nếu có)").click();
+		return page.getByLabel("Mã giới thiệu (nếu có)", { exact: true });
+	};
+	for (const width of [360, 390, 1512])
+		test(`link of one CTV, valid code of another typed → the line follows the code, the order sends it, at ${width}px`, async ({
+			page,
+			context,
+			baseURL,
+		}) => {
+			await page.setViewportSize({ width, height: 844 });
+			await context.addCookies([refCookie(baseURL!)]);
+			await cart(page);
+			const by = page.getByTestId("referral-by");
+			await expect(by).toHaveText("Được giới thiệu bởi: NAM001");
+			const box = await typedBox(page);
+			await box.fill(" minhthu2026x ");
+			await box.blur();
+			await expect(by).toHaveText("Được giới thiệu bởi: MINHTHU2026X");
+			expect(
+				await page.evaluate(
+					() => document.documentElement.scrollWidth <= innerWidth,
+				),
+			).toBe(true);
+			await recipient(page);
+			await expect(by).toHaveText("Được giới thiệu bởi: MINHTHU2026X");
+			const sent = page.waitForRequest(
+				(r) =>
+					r.url().includes("/commerce/v1/checkouts") && r.method() === "POST",
+			);
+			await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+			expect((await sent).postDataJSON()).toMatchObject({
+				referralCode: "minhthu2026x",
+			});
+		});
+
+	test("a wrong, malformed, edited or cleared code → the line goes back to the link", async ({
+		page,
+		context,
+		baseURL,
+	}) => {
+		await context.addCookies([refCookie(baseURL!)]);
+		await cart(page);
+		const by = page.getByTestId("referral-by");
+		const box = await typedBox(page);
+		for (const wrong of ["ZZZZ99", "a!"]) {
+			await box.fill("MINHTHU2026X");
+			await box.blur();
+			await expect(by).toHaveText("Được giới thiệu bởi: MINHTHU2026X");
+			await box.fill(wrong);
+			await expect(by).toHaveText("Được giới thiệu bởi: NAM001");
+			await box.blur();
+			await expect(page.getByText("Mã giới thiệu không đúng")).toBeVisible();
+			await expect(by).toHaveText("Được giới thiệu bởi: NAM001");
+		}
+		await box.fill("MINHTHU2026X");
+		await box.blur();
+		await expect(by).toHaveText("Được giới thiệu bởi: MINHTHU2026X");
+		await box.fill("");
+		await box.blur();
+		await expect(by).toHaveText("Được giới thiệu bởi: NAM001");
+	});
+
+	for (const how of ["no answer", "network error"] as const)
+		test(`the code could not be checked (${how}) → no name is shown, no error, the order still goes`, async ({
+			page,
+			context,
+			baseURL,
+		}) => {
+			await context.addCookies([refCookie(baseURL!)]);
+			await page.route("**/api/affiliate/code**", (r) =>
+				how === "no answer"
+					? r.fulfill({ status: 200, json: { valid: null } })
+					: r.abort(),
+			);
+			await cart(page);
+			const by = page.getByTestId("referral-by");
+			await expect(by).toHaveText("Được giới thiệu bởi: NAM001");
+			const box = await typedBox(page);
+			await box.fill("MINHTHU2026X");
+			await box.blur();
+			await expect(by).toHaveCount(0);
+			await expect(page.getByText("Mã giới thiệu không đúng")).toHaveCount(0);
+			await recipient(page);
+			await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
+			await expect(page).toHaveURL(/ket-qua-dat-hang/);
+		});
+
+	test("a late answer about an earlier code changes nothing", async ({
+		page,
+		context,
+		baseURL,
+	}) => {
+		await context.addCookies([refCookie(baseURL!)]);
+		const held: (() => void)[] = [];
+		await page.route("**/api/affiliate/code**", async (r) => {
+			await new Promise<void>((go) => held.push(go));
+			await r.fulfill({
+				status: 200,
+				json: { valid: r.request().url().includes("MINHTHU2026X") },
+			});
+		});
+		await cart(page);
+		const by = page.getByTestId("referral-by");
+		const box = await typedBox(page);
+		for (const first of ["MINHTHU2026X", "ZZZZ99"]) {
+			await box.fill(first);
+			await box.blur();
+			await expect.poll(() => held.length).toBe(1);
+			await box.fill("");
+			const answered = page.waitForResponse(/affiliate\/code/);
+			held.pop()!();
+			await answered;
+			await page.waitForTimeout(200);
+			await expect(by).toHaveText("Được giới thiệu bởi: NAM001");
+			await expect(page.getByText("Mã giới thiệu không đúng")).toHaveCount(0);
+		}
+	});
+
+	test("no link: a valid typed code adds no line (nothing below the box moves)", async ({
+		page,
+	}) => {
+		await cart(page);
+		const box = await typedBox(page);
+		const answered = page.waitForResponse(/affiliate\/code/);
+		await box.fill("MINHTHU2026X");
+		await box.blur();
+		await answered;
+		await page.waitForTimeout(200);
+		await expect(page.getByTestId("referral-by")).toHaveCount(0);
 	});
 
 	test("a right typed code shows no error", async ({ page }) => {
