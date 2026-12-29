@@ -43,7 +43,7 @@ const unitsOf = (v: WebVariant) =>
 
 export type CrmCatalog = SourceCatalog & {
 	products: (PublicProduct & { sourceModelId: string })[];
-	/** Article HTML by public product id (built and escaped by the CRM; "" when refused or empty). */
+	/** Article HTML by public product id, only the ones shown as an article (textOf). */
 	articles: Map<string, string>;
 	/** Product codes whose article was refused by safeArticleHtml (logged by the caller). */
 	refusedArticles: string[];
@@ -73,9 +73,9 @@ export function bestPhotoUrl(variants: WebImage["variants"]): string | null {
 	return best?.url ?? null;
 }
 
-// The CRM builds the article with catalog.ArticleHTML (allow-listed tags, text escaped, R7/R12) and the website shows
-// it as is. Anything a correct CRM never produces (scripts, frames, inline handlers or styles, javascript: links)
-// means something upstream is wrong: show no article rather than run it.
+// The CRM builds the article with catalog.ArticleHTML (allow-listed tags, text escaped, R7/R12); the website shows it
+// as is, or as points (textOf). Anything a correct CRM never produces (scripts, frames, inline handlers or styles,
+// javascript: links) means something upstream is wrong: show no article rather than run it.
 const REFUSED_TAG =
 	/<\s*\/?\s*(script|iframe|frame|object|embed|style|link|meta|base|form|input|button|svg|math|template)\b/i;
 // An attribute starting right after a space, slash or quote: <img onerror=…>, <img/onerror=…>, <p a=""onclick=…>.
@@ -174,14 +174,55 @@ function attributesOf(p: WebProduct) {
 	};
 }
 
-function descriptionOf(text: string) {
-	const paragraphs = text
+const linesOf = (text: string) =>
+	text
 		.split(/\r?\n/)
 		.map((l) => l.replace(/\s+/g, " ").trim())
 		.filter(Boolean)
-		.slice(0, 20)
 		.map((l) => l.slice(0, 1000));
-	return paragraphs.length ? { description: paragraphs } : {};
+const ENTITIES: Record<string, string> = {
+	amp: "&",
+	lt: "<",
+	gt: ">",
+	quot: '"',
+	apos: "'",
+	nbsp: " ",
+};
+/** The article's text, one line per paragraph, heading or list item. Photos and their captions are left out. */
+export function articleLines(html: string) {
+	return linesOf(
+		html
+			.replace(/<figure\b[\s\S]*?<\/figure>/gi, "\n")
+			.replace(/<br\s*\/?>|<\/(p|li|h[1-6])>/gi, "\n")
+			.replace(/<[^>]+>/g, " ")
+			.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (m, dec, hex, name) => {
+				if (name) return ENTITIES[name.toLowerCase()] ?? m;
+				const n = Number.parseInt(dec ?? hex, dec ? 10 : 16);
+				return n > 31 && n <= 0x10ffff ? String.fromCodePoint(n) : " ";
+			}),
+	);
+}
+const MAX_POINTS = 20; // productSchema.description
+const POINT_LENGTH = 200;
+/**
+ * The product page text (owner 29/12, chốt). "Mô tả ngắn" is a list of points. An article that is only a few plain
+ * short lines joins that list, without the lines it repeats (as on the website before the CRM); one with headings,
+ * photos or longer text keeps its form and shows under the facts (`article`, ProductArticle.tsx).
+ */
+function textOf(short: string, article: string) {
+	const points = linesOf(short).slice(0, MAX_POINTS);
+	const seen = new Set(points.map((l) => l.toLocaleLowerCase("vi")));
+	const lines = articleLines(article).filter(
+		(l) => !seen.has(l.toLocaleLowerCase("vi")),
+	);
+	const joins =
+		!/<(h[1-6]|figure)\b/i.test(article) &&
+		lines.every((l) => l.length <= POINT_LENGTH) &&
+		points.length + lines.length <= MAX_POINTS;
+	return {
+		points: joins ? [...points, ...lines] : points,
+		article: joins ? "" : article,
+	};
 }
 
 function galleryOf(p: WebProduct, name: string, colors: string[]) {
@@ -274,6 +315,10 @@ export function mapCrmCatalog(
 			.sort((a, b) => b.depth - a.depth)[0];
 		const id = CRM_MODEL_PREFIX + p.id;
 		const sold = soldByProduct.get(p.id) ?? 0;
+		const article = safeArticleHtml(p.articleHtml);
+		if (!article && p.articleHtml) refusedArticles.push(p.code);
+		const text = textOf(p.shortDescription, article);
+		if (text.article) articles.set(id, text.article);
 		products.push({
 			sourceModelId: p.id,
 			id,
@@ -284,7 +329,7 @@ export function mapCrmCatalog(
 				? CRM_CATEGORY_PREFIX + category.id
 				: `${CRM_CATEGORY_PREFIX}0`,
 			mediaStatus: Object.keys(galleryByColor).length ? "AVAILABLE" : "MISSING",
-			...descriptionOf(p.shortDescription),
+			...(text.points.length ? { description: text.points } : {}),
 			...attributesOf(p),
 			...(sold > 0 ? { soldRecently: sold } : {}),
 			...weightOf(visible),
@@ -299,9 +344,6 @@ export function mapCrmCatalog(
 				...(v.sku.trim() ? { sku: v.sku.trim().slice(0, 100) } : {}),
 			})),
 		});
-		const article = safeArticleHtml(p.articleHtml);
-		if (!article && p.articleHtml) refusedArticles.push(p.code);
-		articles.set(id, article);
 	}
 
 	// Category tree from the CRM taxonomy: a category with no product on sale, itself or below, is "upcoming".

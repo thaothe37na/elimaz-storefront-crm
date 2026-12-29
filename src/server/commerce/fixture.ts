@@ -285,3 +285,15 @@ export const locations = [
 	{ id: 202, parentId: null, name: "Tỉnh/thành thử nghiệm B" },
 	{ id: 20201, parentId: 202, name: "Phường thử nghiệm B" },
 ];
+
+/** Article HTML as the CRM builds it (mapping.ts textOf): one long with photos, one short enough to show whole. */
+export const fixtureArticles: Record<string, string> = {
+	"test-pants-plain":
+		"<h2>Chất liệu và cảm giác mặc</h2><p>Mặt vải mịn, dễ là phẳng sau khi giặt.<br>Ngồi lâu vẫn giữ dáng.</p>" +
+		'<figure><picture><img src="/media/fixture/product-5.jpg" alt="Mặt trước, treo trên móc" loading="lazy" decoding="async"></picture><figcaption>Mặt trước, treo trên móc</figcaption></figure>' +
+		"<h2>Gợi ý phối đồ</h2><h3>Đi làm</h3><ul><li>Sơ mi trắng và giày mũi nhọn</li><li>Áo khoác nhẹ cùng tông khi ngồi phòng lạnh</li></ul>" +
+		'<figure><picture><img src="/media/fixture/product-3.jpg" alt="" loading="lazy" decoding="async"></picture></figure>' +
+		"<h2>Bảo quản</h2><ul><li>Giặt nhẹ ở nhiệt độ thường</li><li>Là ở mặt trái &amp; nhiệt độ thấp</li></ul>",
+	"test-skirt-long":
+		"<h2>Phom dáng</h2><p>Dáng dài, cạp cao, dễ phối cùng sơ mi.</p>",
+};

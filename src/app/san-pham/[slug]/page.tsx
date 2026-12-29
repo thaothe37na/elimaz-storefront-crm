@@ -5,6 +5,7 @@ import { ProductDetails } from "../../../components/ProductDetails";
 import { ProductReviews } from "../../../components/ProductReviews";
 import { RecentlyViewed } from "../../../components/RecentlyViewed";
 import Link from "../../../components/SmartLink";
+import type { PublicProduct } from "../../../features/commerce/contracts";
 import {
 	breadcrumbJsonLd,
 	categoryTrail,
@@ -15,9 +16,20 @@ import {
 import { customerAuthAvailable } from "../../../server/auth/config";
 import { readCommerce } from "../../../server/commerce/read";
 import { CommerceError } from "../../../server/commerce/service";
+import { articleLines } from "../../../server/crm/mapping";
 import { crmSettings } from "../../../server/crm/settings";
 import { siteConfig } from "../../../server/site/config";
 export const dynamic = "force-dynamic";
+/** For search engines: a model with an article but no "Mô tả ngắn" is described by the article's own lines, headings aside. */
+const withText = (product: PublicProduct, article: string): PublicProduct =>
+	product.description?.length || !article
+		? product
+		: {
+				...product,
+				description: articleLines(
+					article.replace(/<(h[1-6])>.*?<\/\1>/gs, ""),
+				).slice(0, 20),
+			};
 export default async function Page({
 	params,
 	searchParams,
@@ -38,13 +50,17 @@ export default async function Page({
 	// first page on purpose: the rail below shows the 8 newest other models.
 	const all = api.catalog({ size: 100 }).items;
 	const firstVariant = product.variants[0]?.id;
+	const article = api.article(product.id);
 	const origin = siteOrigin();
 	const trail = categoryTrail(product, api.categories());
 	return (
 		<>
 			<JsonLd
 				data={[
-					productJsonLd(product, { origin, categoryName: trail.at(-1)?.name }),
+					productJsonLd(withText(product, article), {
+						origin,
+						categoryName: trail.at(-1)?.name,
+					}),
 					breadcrumbJsonLd(origin, [
 						...trail,
 						{ name: product.name, path: `/san-pham/${product.slug}` },
@@ -54,6 +70,7 @@ export default async function Page({
 			<ProductDetails
 				key={product.id}
 				product={product}
+				article={article}
 				freeShipThreshold={siteConfig().freeShipThreshold}
 				flashSale={crmSettings().flashSaleEnabled}
 				deliveryEstimate={(() => {
@@ -122,9 +139,12 @@ export async function generateMetadata({
 	params: Promise<{ slug: string }>;
 }) {
 	try {
-		const product = readCommerce().product((await params).slug);
+		const api = readCommerce();
+		const product = api.product((await params).slug);
 		// Price, colours, sizes and the first line of the CRM description (was one template line for every model).
-		const description = productDescription(product);
+		const description = productDescription(
+			withText(product, api.article(product.id)),
+		);
 		// Share card for Zalo/Facebook: the product's own first photo instead of the site card.
 		const photo = Object.values(product.galleryByColor)[0]?.[0];
 		return {

@@ -500,10 +500,18 @@ describe("createCrmSource: what checkout reads", () => {
 		expect((await s.addresses()).length).toBe(2);
 	});
 
-	it("article HTML of a product is kept for its page", () => {
+	it("article HTML of a product is kept for its page", async () => {
 		const s = source();
 		const p = s.catalog().products[0];
-		expect(s.article(p.id)).toBe("<p>Bài viết</p>");
+		// The sample article is one plain line: a point of the description, no article of its own.
+		expect(p.description).toContain("Bài viết");
+		expect(s.article(p.id)).toBe("");
+		const html = "<h2>Chất liệu</h2><p>Mềm</p>";
+		crm.state.products[0] = crmProduct(1, { articleHtml: html, version: 2 });
+		crm.state.changedProductIds = [productId(1)];
+		clock += 15_000;
+		await sync().tick();
+		expect(source().article(p.id)).toBe(html);
 	});
 
 	it("carriers come from the CRM; promotions give nothing from the copy (Task 213, Task 222)", async () => {

@@ -153,8 +153,6 @@ export function createCrmSource(
 	settings: CrmSourceSettings,
 	client: CrmClient,
 ): CommerceSource & {
-	/** CRM-built article HTML for a listed product id ("" when none). Shown on the product page once its mockup is approved. */
-	article(productId: string): string;
 	sync: CatalogSync;
 	/** Discount campaigns: local copy of webCampaigns (Task 463). */
 	campaigns: CrmCampaigns;

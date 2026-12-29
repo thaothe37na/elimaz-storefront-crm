@@ -133,6 +133,11 @@ palette options.
   (14px below 380px, 15px from 380px) — never shrink one button. Below 1200px the heart sits beside "Số lượng";
   from 1200px quantity, buttons and heart are one row. Narrow buttons drop the bag icon (below 408px, and from 1000px
   when the row is ≤265px), never the type size. Guarded by `tests/e2e/buy-row-sweep.spec.ts` (320–1240px, 130% text).
+- "Thông tin sản phẩm" on the product page (owner 29/12, chốt, mockup "Mô tả trong Thông tin sản phẩm"): "Mô tả ngắn" as
+  tick points, then the facts table, then the CRM's "Bài viết chi tiết" in its own form (headings, lists, photos up to
+  480px wide). An article of a few plain short lines joins the points instead. A long article is cut at 320px with
+  "Xem thêm" / "Thu gọn"; no article, no block. No separate article section and no tabs. Guarded by
+  `tests/e2e/product-article.spec.ts` and `src/server/crm/mapping.test.ts`.
 - Order result page items use the checkout's `.oi` rows (owner 08/11, chốt): photo with the quantity badge, name on
   at most two lines, colour · size, the price on one line; guarded by `tests/e2e-promo/result-layout.spec.ts`.
 - Order page of an order the shop deleted (owner 24/12, chốt, option A): only the status block "Đơn hàng không còn hiệu

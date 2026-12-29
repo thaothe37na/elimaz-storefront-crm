@@ -105,6 +105,7 @@ import { warnCarrierFallback } from "../shipping/carrier-watch";
 import { devSnapshot, snapshotPrice } from "./dev-snapshot";
 import {
 	categories,
+	fixtureArticles,
 	locations,
 	type Product,
 	products,
@@ -2662,6 +2663,13 @@ export function createCommerce(config: Config) {
 				unavailableVariantIds: ids.filter((id) => !found.has(id)),
 			};
 		},
+		/** The product page's article HTML ("" when none); kept out of `product` so lists never carry it. */
+		article: (productId: string): string =>
+			live
+				? sourceRead(() => live.article(productId))
+				: snapshot
+					? ""
+					: (fixtureArticles[productId] ?? ""),
 		catalog: (input: CatalogFilter = {}) => {
 			const filter = parse(catalogFilterSchema, input),
 				size = filter.size ?? 20;

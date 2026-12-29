@@ -43,6 +43,8 @@ export type CarrierCatalogEntry = {
 
 export type CommerceSource = {
 	catalog(): SourceCatalog;
+	/** Safe article HTML of a listed product id, for its page only ("" when none). */
+	article(productId: string): string;
 	/** Sellable units per variant id right now (checkout); unknown ids count as 0. */
 	liveAvailable(variantIds: string[]): Promise<Map<string, number>>;
 	sourceVariant(variantId: string): SourceVariantView | null;

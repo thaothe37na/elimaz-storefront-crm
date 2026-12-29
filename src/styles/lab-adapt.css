@@ -10034,3 +10034,79 @@ body:has(.psrch.search-layer) .contact-actions {
 	font-weight: 400;
 	color: var(--s-muted);
 }
+/* Product article under the facts in "Thông tin sản phẩm" (owner 29/12, mockup "Mô tả trong Thông tin sản phẩm"): the
+   CRM's h2, h3, p, ul and figure in the points' own type; a long one is cut at 320px with "Xem thêm". */
+.shop .pd-article {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+	margin: 20px 0 18px;
+}
+.shop .pd-article-body {
+	font-family: var(--font-text);
+	font-size: 14.5px;
+	line-height: 1.6;
+	color: var(--s-ink);
+	overflow-wrap: anywhere;
+}
+.shop .pd-article-body > * {
+	margin: 0;
+}
+.shop .pd-article-body > p {
+	font: inherit;
+	color: inherit;
+}
+.shop .pd-article-body > * + * {
+	margin-top: 10px;
+}
+.shop .pd-article-body > :is(h2, h3) {
+	font-family: var(--font-text);
+	font-weight: 600;
+	line-height: 1.4;
+	color: #1a1614;
+}
+.shop .pd-article-body > h2 {
+	font-size: 16px;
+}
+.shop .pd-article-body > h3 {
+	font-size: 14.5px;
+}
+.shop .pd-article-body > * + h2 {
+	margin-top: 24px;
+}
+.shop .pd-article-body > * + h3 {
+	margin-top: 16px;
+}
+.shop .pd-article-body > :is(h2, h3) + * {
+	margin-top: 6px;
+}
+.shop .pd-article-body > ul {
+	display: grid;
+	gap: 6px;
+	padding-left: 20px;
+	list-style: disc;
+}
+.shop .pd-article-body > * + figure,
+.shop .pd-article-body > figure + * {
+	margin-top: 16px;
+}
+.shop .pd-article-body img {
+	display: block;
+	width: auto;
+	max-width: min(100%, 480px);
+	height: auto;
+	border-radius: var(--s-r);
+	background: var(--s-surface);
+}
+.shop .pd-article-body figcaption {
+	margin-top: 6px;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--s-muted);
+}
+.shop .pd-article-body.is-cut {
+	max-height: 320px;
+	overflow: hidden;
+	-webkit-mask-image: linear-gradient(#000 calc(100% - 80px), transparent);
+	mask-image: linear-gradient(#000 calc(100% - 80px), transparent);
+}

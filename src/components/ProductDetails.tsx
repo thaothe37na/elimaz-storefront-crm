@@ -47,6 +47,7 @@ import { Price } from "./lab/Price";
 import { ProductTitle } from "./lab/ProductTitle";
 import Image from "./Photo";
 import { money } from "./ProductCard";
+import { ProductArticle } from "./ProductArticle";
 import { ProductGallery } from "./ProductGallery";
 import { SizeChartTable } from "./SizeChartTable";
 import { SizeGuide } from "./SizeGuide";
@@ -60,6 +61,7 @@ const NEED_SIZE = "Chọn kích cỡ trước khi thêm vào giỏ.";
 const LOW_STOCK = 3;
 export function ProductDetails({
 	product,
+	article = "",
 	categoryName,
 	parentCategory,
 	initialColor,
@@ -68,6 +70,8 @@ export function ProductDetails({
 	flashSale = false,
 }: {
 	product: PublicProduct;
+	/** The CRM article's safe HTML ("" when none, or when its lines are already in product.description). */
+	article?: string;
 	categoryName: string;
 	/** The category's CRM parent (Áo nữ for Sơ mi nữ), shown before it in the breadcrumb. */
 	parentCategory?: { id: string; name: string };
@@ -795,6 +799,7 @@ export function ProductDetails({
 										<dd>{sizes.join(" / ") || "Đang cập nhật"}</dd>
 									</div>
 								</dl>
+								{article && <ProductArticle html={article} />}
 								{/* Owner 04/11: shown only when the CRM has material or care lines (no "đang cập nhật" filler). */}
 								{content?.material || content?.care?.length ? (
 									<details className="acc sub product-care-disclosure">

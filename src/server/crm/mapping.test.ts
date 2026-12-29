@@ -16,6 +16,7 @@ import { measureText } from "../../features/catalog/measure";
 import { productSchema } from "../../features/commerce/contracts";
 import {
 	AVAILABLE_UNITS,
+	articleLines,
 	CRM_VARIANT_PREFIX,
 	crmVariantView,
 	mapCrmCatalog,
@@ -216,15 +217,92 @@ describe("mapCrmCatalog: catalogue", () => {
 		expect(new Set(slugs).size).toBe(2);
 	});
 
-	it("keeps the CRM article HTML per product, outside the public product", () => {
-		const catalog = build([crmProduct(1, { articleHtml: "<p>Xin chào</p>" })]);
-		const id = catalog.products[0].id;
-		expect(catalog.articles.get(id)).toBe("<p>Xin chào</p>");
-		expect(JSON.stringify(catalog.products)).not.toContain("Xin chào");
+	const shown = (shortDescription: string, articleHtml: string) => {
+		const c = build([crmProduct(1, { shortDescription, articleHtml })]);
+		const p = c.products[0];
+		return { points: p.description, article: c.articles.get(p.id) };
+	};
+
+	it("a plain article joins «Mô tả ngắn» as points, without repeats (as before the CRM)", () => {
+		expect(
+			shown(
+				"[TEST] Mô tả ngắn\nCHẤT LIỆU ĐŨI",
+				"<p>Bài viết</p><p>chất liệu đũi</p><p>Form suông<br>Dễ phối</p><ul><li>Giặt tay</li></ul>",
+			),
+		).toEqual({
+			points: [
+				"[TEST] Mô tả ngắn",
+				"CHẤT LIỆU ĐŨI",
+				"Bài viết",
+				"Form suông",
+				"Dễ phối",
+				"Giặt tay",
+			],
+			article: undefined,
+		});
+		expect(shown("", "<p>Chỉ có bài viết</p>").points).toEqual([
+			"Chỉ có bài viết",
+		]);
+		expect(shown("Chỉ mô tả", "").points).toEqual(["Chỉ mô tả"]);
+		expect(shown("", "")).toEqual({ points: undefined, article: undefined });
+	});
+
+	it("points read escaped characters back once, as text", () => {
+		expect(
+			shown("", "<p>A &amp; B &lt;b&gt; &#34;c&#34; &#x27;d&#x27; &amp;lt;</p>")
+				.points,
+		).toEqual([`A & B <b> "c" 'd' &lt;`]);
+	});
+
+	it.each([
+		["a heading", "<h2>Chất liệu</h2><p>Mềm</p>"],
+		[
+			"a photo",
+			`<p>Mềm</p><figure><picture><img src="${FILES}/a.jpg" alt="Ảnh"></picture><figcaption>Ảnh</figcaption></figure>`,
+		],
+		["a long paragraph", `<p>${"a".repeat(201)}</p>`],
+		["too many lines", "<p>x</p>".repeat(20)],
+	])(
+		"an article with %s keeps its own form, whole, outside the public product",
+		(_, html) => {
+			const c = build([
+				crmProduct(1, { shortDescription: "Ngắn", articleHtml: html }),
+			]);
+			const { sourceModelId: _id, ...p } = c.products[0];
+			expect(p.description).toEqual(["Ngắn"]);
+			expect(c.articles.get(p.id)).toBe(html);
+			expect(productSchema.safeParse(p).success).toBe(true);
+		},
+	);
+
+	it("at most 20 points of 1000 characters; a refused article shows nowhere", () => {
+		const { points } = shown(
+			[..."x".repeat(30)].map((x, i) => x + i + "a".repeat(1500)).join("\n"),
+			"",
+		);
+		expect(points).toHaveLength(20);
+		expect(points?.[0]).toHaveLength(1000);
+		const refused = build([
+			crmProduct(1, {
+				shortDescription: "Ngắn",
+				articleHtml: "<h2>x</h2><script>alert(1)</script>",
+			}),
+		]);
+		expect(refused.products[0].description).toEqual(["Ngắn"]);
+		expect(refused.articles.size).toBe(0);
+		expect(refused.refusedArticles).toEqual([crmProduct(1).code]);
+	});
+
+	it("articleLines: photos and captions left out", () => {
+		expect(
+			articleLines(
+				`<h2>A</h2><figure><picture><img src="${FILES}/a.jpg" alt="Ảnh"></picture><figcaption>Chú thích</figcaption></figure><p>B</p>`,
+			),
+		).toEqual(["A", "B"]);
 	});
 });
 
-describe("safeArticleHtml: the CRM builds and escapes the article; the website shows it as is", () => {
+describe("safeArticleHtml: an article the CRM never builds is refused", () => {
 	it("an escaped <script> stays text", () => {
 		const html = "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>";
 		expect(safeArticleHtml(html)).toBe(html);
