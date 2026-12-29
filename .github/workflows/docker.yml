@@ -1,5 +1,7 @@
 # Build the production image on GitHub (not on the shared VPS) and publish it to GHCR.
-# Coolify (app elimaz-web) pulls ghcr.io/thaothe37na/elimaz-storefront:latest on Redeploy.
+# Image of the CRM website (repo elimaz-storefront-crm): ghcr.io/thaothe37na/elimaz-storefront-crm. Its own name on
+# purpose (owner 29/12/2026): ghcr.io/thaothe37na/elimaz-storefront:latest is what the shop on sale pulls on Redeploy,
+# and this workflow must never overwrite it.
 name: docker
 
 on:
@@ -63,9 +65,13 @@ jobs:
           context: .
           platforms: linux/amd64
           push: true
-          build-args: APP_ORIGIN=https://elimaz.com
+          # CRM_FILES_ORIGIN is read at build time: without it next/image refuses every CRM photo. The repository
+          # variable of the same name replaces the trial file host once the shop has its own.
+          build-args: |
+            APP_ORIGIN=https://elimaz.com
+            CRM_FILES_ORIGIN=${{ vars.CRM_FILES_ORIGIN || 'https://files-thu.13-140-64-56.sslip.io' }}
           tags: |
-            ghcr.io/thaothe37na/elimaz-storefront:latest
-            ghcr.io/thaothe37na/elimaz-storefront:${{ github.sha }}
+            ghcr.io/thaothe37na/elimaz-storefront-crm:latest
+            ghcr.io/thaothe37na/elimaz-storefront-crm:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
