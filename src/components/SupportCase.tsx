@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useProducts } from "../features/catalog/use-products";
 import { commerceRequest } from "../features/commerce/client";
+import { orderSchema } from "../features/checkout/contracts";
 import { cancelServiceRequest } from "../features/support/cancel";
 import { exchangeReasons, reasons } from "../features/support/client";
 import {
@@ -18,6 +19,8 @@ import { useSupport } from "./SupportContext";
 export function SupportCase({ requestRef }: { requestRef: string }) {
 	const support = useSupport();
 	const [request, setRequest] = useState<ServiceRequest | null>(null),
+		// The order's code in the CRM (DH…), as on the other order pages; the website's own reference until it has one.
+		[orderCode, setOrderCode] = useState(""),
 		[error, setError] = useState(false),
 		[retry, setRetry] = useState(0),
 		[photo, setPhoto] = useState(""),
@@ -57,8 +60,14 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 			"service-requests/" + encodeURIComponent(requestRef),
 			serviceRequestSchema,
 		)
-			.then((data) => {
-				if (live) setRequest(data);
+			.then(async (data) => {
+				const order = await commerceRequest(
+					"orders/" + encodeURIComponent(data.orderRef),
+					orderSchema,
+				).catch(() => null);
+				if (!live) return;
+				setOrderCode(order?.code ?? data.orderRef);
+				setRequest(data);
 			})
 			.catch(() => {
 				if (live) setError(true);
@@ -184,7 +193,7 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 				trail={[
 					["Trang chủ", "/"],
 					[
-						"Đơn " + request.orderRef,
+						"Đơn " + orderCode,
 						"/don-hang/" + encodeURIComponent(request.orderRef),
 					],
 					["Yêu cầu"],
@@ -195,7 +204,7 @@ export function SupportCase({ requestRef }: { requestRef: string }) {
 			</h1>
 			<p className="lead support-order-ref">
 				Mã yêu cầu <span className="support-ref">{request.ref}</span> · Đơn{" "}
-				{request.orderRef}
+				{orderCode}
 			</p>
 			<section
 				className={

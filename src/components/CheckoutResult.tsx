@@ -161,8 +161,8 @@ export function CheckoutResult() {
 							</span>
 							<h1 className="h-disp">Cảm ơn bạn đã chọn ELIMAZ</h1>
 							<p>
-								Đơn <b>{order?.code ?? result.orderRef}</b> đã được tiếp nhận. ELIMAZ sẽ liên
-								hệ xác nhận trong bước tiếp theo.
+								Đơn <b>{order?.code ?? result.orderRef}</b> đã được tiếp nhận.
+								ELIMAZ sẽ liên hệ xác nhận trong bước tiếp theo.
 							</p>
 						</div>
 						<div className="next order-next-steps">
@@ -292,7 +292,7 @@ export function CheckoutResult() {
 							<Link
 								href={
 									"/gop-y?chu-de=website&don=" +
-									encodeURIComponent(result.orderRef)
+									encodeURIComponent(order?.code ?? result.orderRef)
 								}
 							>
 								Góp ý cho ELIMAZ

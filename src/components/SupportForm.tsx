@@ -156,7 +156,7 @@ export function SupportForm({
 			<Link className="lnk" href={"/don-hang/" + encodeURIComponent(orderRef)}>
 				← Quay lại đơn hàng
 			</Link>
-			<span className="eyebrow support-ref">{orderRef}</span>
+			<span className="eyebrow support-ref">{order.code ?? orderRef}</span>
 			<h1 className="h-disp">
 				{type === "CANCEL" ? "Yêu cầu hủy đơn" : "Yêu cầu hỗ trợ"}
 			</h1>
