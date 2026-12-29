@@ -160,6 +160,49 @@ test("register, verify by mail, sign in, become a CTV, see commission, reset the
 		).toBe(true);
 	}
 
+	// Every state the CRM can send reads as words, never as its code.
+	const order = crm.state.affiliate.orders[0];
+	crm.state.affiliate.orders = (
+		[
+			["cancelled", "order_cancelled"],
+			["cancelled", "returned_before_delivery"],
+			["cancelled", "fully_returned"],
+			["cancelled", "line_removed"],
+			["not_counted", "not_counted"],
+		] as const
+	).map(([state, reason]) => ({ ...order, id: randomUUID(), state, reason }));
+	crm.state.affiliate.payouts = [
+		["2026-12", "approved"],
+		["2026-11", "paid"],
+		["2026-10", "failed"],
+	].map(([period, status]) => ({
+		period,
+		status,
+		gross: 2_500_000,
+		taxWithheld: 250_000,
+		net: 2_250_000,
+		referenceLast4: status === "paid" ? "1234" : "",
+	}));
+	await page.goto("/tai-khoan/ctv/don");
+	await expect(page.getByTestId("ctv-order")).toHaveCount(5);
+	await expect(page.getByTestId("ctv-order").last()).toHaveText(/Không tính$/);
+	await expect(page.locator("main")).not.toContainText(/[a-z]+_[a-z]+/);
+	await page.goto("/tai-khoan/ctv/thanh-toan");
+	const payouts = page.getByTestId("ctv-payout");
+	await expect(payouts).toHaveCount(3);
+	await expect(payouts.nth(0)).toContainText("Kỳ 12/2026 · Chờ chuyển khoản");
+	await expect(payouts.nth(1)).toContainText("Kỳ 11/2026 · Đã trả");
+	await expect(payouts.nth(2)).toContainText(
+		"Kỳ 10/2026 · Chuyển khoản lỗi, dồn sang kỳ sau",
+	);
+	await expect(page.locator("main")).not.toContainText(/approved|paid|failed/);
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth <= innerWidth,
+		),
+	).toBe(true);
+	await page.screenshot({ path: info.outputPath("thanh-toan.png") });
+
 	// 5. Forgotten password: the mail link sets a new one, once; the old session and password stop working.
 	await page.goto("/tai-khoan/quen-mat-khau");
 	await page.getByLabel("Email", { exact: true }).fill(email);

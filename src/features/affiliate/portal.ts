@@ -1,13 +1,34 @@
 // Pure helpers of the CTV pages (no server, no browser): words for states, link paths, share links.
 import { safeReturnPath } from "../account/paths";
 
-export const STATUS_LABEL: Record<string, string> = {
-	pending: "Đang chờ duyệt",
-	active: "Đang hoạt động",
-	suspended: "Tạm dừng",
-	closed: "Đã đóng",
-	rejected: "Bị từ chối",
-};
+const STATUS_LABEL = new Map(
+	Object.entries({
+		pending: "Đang chờ duyệt",
+		active: "Đang hoạt động",
+		suspended: "Tạm dừng",
+		closed: "Đã đóng",
+		rejected: "Bị từ chối",
+	}),
+);
+/** Words for a CTV account's state; a state added later never shows its code. */
+export const statusLabel = (status: string) =>
+	STATUS_LABEL.get(status) ?? "Đang xử lý";
+
+const PAYOUT_LABEL = new Map(
+	Object.entries({
+		approved: "Chờ chuyển khoản",
+		paid: "Đã trả",
+		// The CRM puts the money of a failed transfer back for the next period.
+		failed: "Chuyển khoản lỗi, dồn sang kỳ sau",
+	}),
+);
+/** Words for one payout; the CRM sends the shop only these three states, any other never shows its code. */
+export const payoutLabel = (status: string) =>
+	PAYOUT_LABEL.get(status) ?? "Đang xử lý";
+
+/** "2026-11" → "11/2026", as the CRM writes a payout period. */
+export const periodLabel = (period: string) =>
+	period.replace(/^(\d{4})-(\d{2})$/, "$2/$1");
 
 const day = (iso: string) => {
 	const d = new Date(iso);

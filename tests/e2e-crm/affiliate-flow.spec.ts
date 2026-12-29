@@ -474,8 +474,10 @@ test("7. staff pay the month; the CTV sees the payout and the paid balance", asy
 	await ctvPage.goto("/tai-khoan/ctv/thanh-toan");
 	const row = ctvPage.getByTestId("ctv-payout");
 	await expect(row).toHaveCount(1);
-	await expect(row).toContainText(`Kỳ ${period}`);
-	await expect(row).toContainText("paid");
+	await expect(row).toContainText(
+		`Kỳ ${period.split("-").reverse().join("/")}`,
+	);
+	await expect(row).toContainText("Đã trả");
 	await expect(row).toContainText(money(payout.net));
 	await expect(row).toContainText(`••••${run}`);
 	await expect(ctvPage.getByTestId("ctv-profile")).toContainText(

@@ -1,6 +1,6 @@
 import { CtvAcceptTerms, CtvApplyForm } from "../../../components/ctv/CtvForms";
 import { CtvNotice, CtvShell } from "../../../components/ctv/CtvShell";
-import { STATUS_LABEL } from "../../../features/affiliate/portal";
+import { statusLabel } from "../../../features/affiliate/portal";
 import { money } from "../../../features/format/money";
 import { ctvContext } from "../../../server/affiliate/portal-page";
 import {
@@ -59,7 +59,7 @@ export default async function Page() {
 	return (
 		<CtvShell tab="" title="Tổng quan cộng tác viên">
 			<p data-testid="ctv-status">
-				Trạng thái: <b>{STATUS_LABEL[m.status] ?? m.status}</b>
+				Trạng thái: <b>{statusLabel(m.status)}</b>
 				{m.statusReason ? ` (${m.statusReason})` : ""}
 			</p>
 			{m.code && (

@@ -4,7 +4,12 @@ import {
 	CtvPayoutForm,
 } from "../../../../components/ctv/CtvForms";
 import { CtvNotice, CtvShell } from "../../../../components/ctv/CtvShell";
-import { dayOf, orderStateLabel } from "../../../../features/affiliate/portal";
+import {
+	dayOf,
+	orderStateLabel,
+	payoutLabel,
+	periodLabel,
+} from "../../../../features/affiliate/portal";
 import { money } from "../../../../features/format/money";
 import { dataOf } from "../../../../server/crm/affiliate";
 import { ctvContext } from "../../../../server/affiliate/portal-page";
@@ -93,7 +98,7 @@ export default async function Page({
 					<ul className="account-form">
 						{payouts.items.map((x) => (
 							<li key={x.period} data-testid="ctv-payout">
-								<b>Kỳ {x.period}</b> · {x.status}
+								<b>Kỳ {periodLabel(x.period)}</b> · {payoutLabel(x.status)}
 								<br />
 								Tổng {money(x.gross)} · Thuế {money(x.taxWithheld)} · Thực nhận{" "}
 								{money(x.net)}

@@ -10,7 +10,10 @@ import {
 	linkPath,
 	orderStateLabel,
 	ownHosts,
+	payoutLabel,
+	periodLabel,
 	shareLinks,
+	statusLabel,
 } from "../src/features/affiliate/portal";
 import {
 	clickStore,
@@ -167,6 +170,30 @@ describe("link tool", () => {
 		).toBe(`Chờ duyệt (duyệt sau ngày ${dayOf("2026-12-20T00:00:00Z")})`);
 		expect(orderStateLabel({ state: "held" })).toBe("Đang xem xét");
 		expect(orderStateLabel({ state: "paid" })).toBe("Đã trả");
+	});
+	it.each([
+		["approved", "Chờ chuyển khoản"],
+		["paid", "Đã trả"],
+		["failed", "Chuyển khoản lỗi, dồn sang kỳ sau"],
+		["a_code_added_later", "Đang xử lý"],
+		["constructor", "Đang xử lý"],
+		["", "Đang xử lý"],
+	])("a payout, state %s → %s", (status, words) => {
+		expect(payoutLabel(status)).toBe(words);
+	});
+	it.each([
+		["pending", "Đang chờ duyệt"],
+		["active", "Đang hoạt động"],
+		["suspended", "Tạm dừng"],
+		["closed", "Đã đóng"],
+		["rejected", "Bị từ chối"],
+		["a_code_added_later", "Đang xử lý"],
+	])("a CTV account, state %s → %s", (status, words) => {
+		expect(statusLabel(status)).toBe(words);
+	});
+	it("a payout period reads month/year", () => {
+		expect(periodLabel("2026-11")).toBe("11/2026");
+		expect(periodLabel("2027-01")).toBe("01/2027");
 	});
 	it.each([
 		["not_counted", "Không tính"],
