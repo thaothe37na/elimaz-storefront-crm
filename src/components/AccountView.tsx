@@ -550,7 +550,12 @@ export function AccountView({
 						Nhập email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu.
 					</p>
 				)}
-				<form className="formcard account-form" onSubmit={submit}>
+				<form
+					className={
+						"formcard account-form" + (view === "dang-nhap" ? " login-form" : "")
+					}
+					onSubmit={submit}
+				>
 					{["dang-ky", "hoan-thien"].includes(view) && (
 						<FormField
 							id="fullName"
@@ -643,12 +648,12 @@ export function AccountView({
 					</button>
 				</form>
 				{view === "dang-nhap" && (
-					<p className="center account-switch">
-						Chưa có tài khoản?{" "}
-						<Link className="lnk" href="/tai-khoan/dang-ky">
-							Đăng ký ngay
+					<>
+						<p className="or account-divider">hoặc</p>
+						<Link className="btn btn-line wide" href="/tai-khoan/dang-ky">
+							Tạo tài khoản mới
 						</Link>
-					</p>
+					</>
 				)}
 				{view === "quen-mat-khau" && (
 					<Link className="lnk" href="/tai-khoan/dang-nhap">
@@ -714,6 +719,11 @@ export function AccountView({
 						<span className="eyebrow">ELIMAZ · Dành riêng cho bạn</span>
 						<h1 className="h-disp">{labels[view]}</h1>
 					</>
+				)}
+				{view === "dang-nhap" && (
+					<p className="auth-lead">
+						Xem đơn hàng, link giới thiệu và hồ sơ nhận tiền của bạn.
+					</p>
 				)}
 				{params.get("error") === "social" && (
 					<p role="alert" className="ferr field-error">

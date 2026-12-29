@@ -70,7 +70,7 @@ export default async function Page({
 			orders.items.length === 0 ? (
 				<p className="muted">Chưa có đơn nào từ link của bạn.</p>
 			) : (
-				<ul className="account-form">
+				<ul className="ctv-list">
 					{orders.items.map((o) => (
 						<li key={o.id} data-testid="ctv-order">
 							<b>{o.orderCodeMasked}</b> · {dayOf(o.createdAt)}
@@ -95,7 +95,7 @@ export default async function Page({
 				{payouts.items.length === 0 ? (
 					<p className="muted">Chưa có kỳ chi trả nào.</p>
 				) : (
-					<ul className="account-form">
+					<ul className="ctv-list">
 						{payouts.items.map((x) => (
 							<li key={x.period} data-testid="ctv-payout">
 								<b>Kỳ {periodLabel(x.period)}</b> · {payoutLabel(x.status)}
@@ -135,16 +135,36 @@ export default async function Page({
 		await portal.stats(new Date(to.getTime() - 30 * 86_400_000), to),
 	);
 	if (!stats) return down;
+	const peak = Math.max(1, ...stats.byDay.map((d) => d.clicks + d.orders));
 	return shell(
 		<>
-			<p>
-				Lượt bấm: <b data-testid="ctv-clicks">{stats.clicks}</b> · Đơn:{" "}
-				<b>{stats.orders}</b>
-			</p>
-			<ul className="account-form">
+			<dl className="ctv-stats ctv-stats-2">
+				<div className="ctv-stat">
+					<dt>Lượt bấm</dt>
+					<dd>
+						<b data-testid="ctv-clicks">{stats.clicks}</b>
+					</dd>
+				</div>
+				<div className="ctv-stat">
+					<dt>Đơn</dt>
+					<dd>
+						<b>{stats.orders}</b>
+					</dd>
+				</div>
+			</dl>
+			<h2>Theo ngày</h2>
+			<ul className="ctv-list">
 				{stats.byDay.map((d) => (
 					<li key={d.day}>
-						{d.day}: {d.clicks} lượt bấm, {d.orders} đơn
+						<div className="ctv-row">
+							<b>{d.day}</b>
+							<span className="muted">
+								{d.clicks} lượt bấm · {d.orders} đơn
+							</span>
+						</div>
+						<div className="ctv-bar" aria-hidden="true">
+							<i style={{ width: `${((d.clicks + d.orders) / peak) * 100}%` }} />
+						</div>
 					</li>
 				))}
 			</ul>

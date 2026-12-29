@@ -21,9 +21,8 @@ export function CtvShell({
 	children: ReactNode;
 }) {
 	return (
-		<div className="narrow2 wide2 account-layout">
+		<div className="narrow2 wide2 account-layout ctv-shell">
 			<nav className="accnav account-nav" aria-label="Cộng tác viên">
-				<Link href="/tai-khoan">Tài khoản</Link>
 				{tabs &&
 					CTV_TABS.map(([path, name]) => (
 						<Link
@@ -36,6 +35,9 @@ export function CtvShell({
 					))}
 			</nav>
 			<section className="account-content">
+				<Link className="ctv-back" href="/tai-khoan">
+					‹ Tài khoản
+				</Link>
 				<span className="eyebrow">ELIMAZ · Cộng tác viên</span>
 				<h1 className="h-disp">{title}</h1>
 				{children}

@@ -56,6 +56,10 @@ export default async function Page() {
 		);
 	}
 	const b = m.balances;
+	const progress =
+		m.nextPayoutThreshold > 0
+			? Math.min(100, (b.approved / m.nextPayoutThreshold) * 100)
+			: 0;
 	return (
 		<CtvShell tab="" title="Tổng quan cộng tác viên">
 			<p data-testid="ctv-status">
@@ -68,7 +72,7 @@ export default async function Page() {
 				</p>
 			)}
 			{m.termsRequired && <CtvAcceptTerms terms={m.termsRequired} />}
-			<dl className="account-form">
+			<dl className="account-form ctv-stats">
 				{(
 					[
 						["Dự kiến", b.estimated],
@@ -85,9 +89,21 @@ export default async function Page() {
 					</div>
 				))}
 			</dl>
-			<p className="muted">
-				ELIMAZ chi trả khi số dư được duyệt đạt {money(m.nextPayoutThreshold)}.
-			</p>
+			<div className="ctv-progress">
+				<div
+					className="ctv-progress-bar"
+					role="progressbar"
+					aria-label="Tiến độ tới ngưỡng chi trả"
+					aria-valuemin={0}
+					aria-valuemax={100}
+					aria-valuenow={Math.round(progress)}
+				>
+					<i style={{ width: `${progress}%` }} />
+				</div>
+				<p className="muted">
+					ELIMAZ chi trả khi số dư được duyệt đạt {money(m.nextPayoutThreshold)}.
+				</p>
+			</div>
 		</CtvShell>
 	);
 }

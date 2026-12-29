@@ -579,6 +579,156 @@ body.shop {
 	gap: 14px;
 }
 
+/* Cộng tác viên pages (mockup approved 29/12, phương án header A kept): underline tabs, stat tiles, cards.
+   Web-only; the account pages keep their pills above. */
+.shop .ctv-shell .accnav {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 18px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	border-bottom: 1px solid var(--s-rule);
+}
+.shop .ctv-shell .accnav > :is(a, button) {
+	flex: none;
+	height: auto;
+	padding: 0 0 12px;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	border-radius: 0;
+	margin-bottom: -1px;
+	background: none;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--s-muted);
+	white-space: nowrap;
+}
+.shop .ctv-shell .accnav > a[aria-current="page"] {
+	background: none;
+	color: var(--s-ink);
+	border-bottom-color: var(--s-ink);
+}
+.shop .ctv-back {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--s-muted);
+	justify-self: start;
+}
+.shop .ctv-shell .account-content h2 {
+	font-size: 16px;
+	margin: 8px 0 0;
+}
+.shop .ctv-stats {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+	margin: 0;
+}
+.shop .ctv-stats > div {
+	background: var(--s-surface);
+	border-radius: 8px;
+	padding: 12px 14px;
+	display: grid;
+	gap: 6px;
+}
+.shop .ctv-stats dt {
+	font-size: 12px;
+	color: var(--s-muted);
+}
+.shop .ctv-stats dd {
+	margin: 0;
+	font-size: 18px;
+	font-variant-numeric: tabular-nums;
+}
+.shop .ctv-stats > div:nth-child(3) {
+	background: var(--s-ink);
+	color: var(--s-bg);
+}
+.shop .ctv-stats > div:nth-child(3) dt {
+	color: var(--tint);
+}
+.shop .ctv-progress {
+	display: grid;
+	gap: 8px;
+}
+.shop .ctv-progress p {
+	margin: 0;
+	font-size: 12px;
+}
+.shop .ctv-progress-bar,
+.shop .ctv-bar {
+	height: 6px;
+	border-radius: 999px;
+	background: var(--s-rule);
+	overflow: hidden;
+}
+.shop .ctv-progress-bar i,
+.shop .ctv-bar i {
+	display: block;
+	height: 100%;
+	background: var(--s-ink);
+	border-radius: 999px;
+}
+.shop .ctv-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 10px;
+}
+.shop .ctv-list > li {
+	border: 1px solid var(--s-rule);
+	border-radius: 8px;
+	padding: 14px;
+	display: block;
+	font-size: 13px;
+	line-height: 1.6;
+}
+.shop .ctv-row {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	align-items: baseline;
+}
+/* lab.css caps .narrow2 at 640px, which squeezed the CTV pages into a narrow column on laptops. The CTV frame
+   takes the approved width (sidebar + content, as in the mockup) from 1000px. */
+@media (min-width: 1000px) {
+	.shop .narrow2.ctv-shell {
+		max-width: 1100px;
+		padding-inline: 40px;
+	}
+}
+.shop .login-form {
+	border: 0;
+	padding: 0;
+	background: none;
+}
+.shop .auth-lead {
+	margin: -6px 0 0;
+	font-size: 14px;
+	color: var(--s-muted);
+}
+@media (min-width: 1000px) {
+	.shop .ctv-shell .accnav {
+		display: grid;
+		align-content: start;
+		gap: 4px;
+		overflow: visible;
+		border-bottom: 0;
+	}
+	.shop .ctv-shell .accnav > :is(a, button) {
+		padding: 12px 14px;
+		border-bottom: 0;
+		border-left: 2px solid transparent;
+		text-align: left;
+		min-height: 48px;
+	}
+	.shop .ctv-shell .accnav > a[aria-current="page"] {
+		background: var(--s-surface);
+		border-left-color: var(--s-ink);
+	}
+}
+
 /* On-screen keyboard (KeyboardInset publishes the visible area): phone sheets sit on top of the keyboard and the
    tall ones (address list, full-screen search) shrink to what is visible, so their lists stay reachable on iOS. */
 @media (max-width: 759px) {
