@@ -166,10 +166,23 @@ describe("link tool", () => {
 			}),
 		).toBe(`Chờ duyệt (duyệt sau ngày ${dayOf("2026-12-20T00:00:00Z")})`);
 		expect(orderStateLabel({ state: "held" })).toBe("Đang xem xét");
-		expect(
-			orderStateLabel({ state: "not_counted", reason: "tự giới thiệu" }),
-		).toBe("Không tính (tự giới thiệu)");
 		expect(orderStateLabel({ state: "paid" })).toBe("Đã trả");
+	});
+	it.each([
+		["not_counted", "Không tính"],
+		["order_cancelled", "Không tính (đơn đã hủy)"],
+		["returned_before_delivery", "Không tính (khách không nhận hàng)"],
+		["fully_returned", "Không tính (khách trả hết hàng)"],
+		["line_removed", "Không tính (sản phẩm đã bỏ khỏi đơn)"],
+		["attribution_rejected", "Không tính"],
+		["attribution_changed", "Không tính"],
+		["a_code_added_later", "Không tính"],
+		["constructor", "Không tính"],
+		["", "Không tính"],
+		[undefined, "Không tính"],
+	])("an order that earns nothing, reason %s → %s", (reason, words) => {
+		for (const state of ["cancelled", "not_counted"])
+			expect(orderStateLabel({ state, reason })).toBe(words);
 	});
 });
 

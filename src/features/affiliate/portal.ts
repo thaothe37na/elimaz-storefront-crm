@@ -17,6 +17,19 @@ const day = (iso: string) => {
 };
 export const dayOf = day;
 
+/**
+ * Why an order earns nothing, by the CRM's code (affiliate/internal/calc/lifecycle.go). Any other code (not_counted,
+ * attribution_rejected, one added later) reads "Không tính" alone: the CTV is not told why, and never sees a code.
+ */
+const NOT_COUNTED = new Map(
+	Object.entries({
+		order_cancelled: "Không tính (đơn đã hủy)",
+		returned_before_delivery: "Không tính (khách không nhận hàng)",
+		fully_returned: "Không tính (khách trả hết hàng)",
+		line_removed: "Không tính (sản phẩm đã bỏ khỏi đơn)",
+	}),
+);
+
 export function orderStateLabel(o: {
 	state: string;
 	reason?: string;
@@ -36,8 +49,8 @@ export function orderStateLabel(o: {
 		case "held":
 			return "Đang xem xét";
 		default:
-			// not_counted, cancelled
-			return `Không tính (${o.reason || (o.state === "cancelled" ? "đơn đã hủy" : "không đủ điều kiện")})`;
+			// not_counted, cancelled: the CRM sends a code, never words.
+			return NOT_COUNTED.get(o.reason ?? "") ?? "Không tính";
 	}
 }
 
