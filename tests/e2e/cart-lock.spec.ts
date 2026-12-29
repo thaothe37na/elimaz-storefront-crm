@@ -108,6 +108,83 @@ test("all cart writers wait for the same origin lock and queued additions preser
 	);
 	await other.close();
 });
+test("a tab that still reads the cart from before another tab's write keeps both SKUs (Safari copies it late)", async ({
+	page,
+	context,
+}) => {
+	const other = await context.newPage();
+	// The late copy, on every browser: this tab reads "no cart" until its own write.
+	await other.addInitScript(() => {
+		const { getItem, setItem } = Storage.prototype;
+		let late = true;
+		Storage.prototype.getItem = function (key) {
+			return late && key === "elimaz-cart-v1" ? null : getItem.call(this, key);
+		};
+		Storage.prototype.setItem = function (key, value) {
+			if (key === "elimaz-cart-v1") late = false;
+			return setItem.call(this, key, value);
+		};
+	});
+	await page.goto(productPath("so-mi-co-duc-dai-tay"));
+	await other.goto(productPath("quan-suong-khoa-suon"));
+	for (const tab of [page, other]) {
+		await tab.getByRole("button", { name: "Chọn size M", exact: true }).click();
+	}
+	for (const tab of [page, other]) {
+		await tab
+			.getByRole("button", { name: "Thêm vào giỏ hàng", exact: true })
+			.click();
+		await expect(
+			tab.getByRole("status", { name: "Đã thêm vào giỏ hàng" }),
+		).toBeVisible();
+	}
+	for (const tab of [page, other])
+		await expect
+			.poll(() =>
+				tab.evaluate(() =>
+					JSON.parse(localStorage.getItem("elimaz-cart-v1")!)
+						.lines.map((l: { variantId: string }) => l.variantId)
+						.sort(),
+				),
+			)
+			.toEqual(
+				[
+					variantId("test-pants-brown-m"),
+					variantId("test-shirt-pink-m"),
+				].sort(),
+			);
+	await other.close();
+});
+test("IndexedDB that never answers does not hold up the cart, and the bag count and the added panel come together", async ({
+	page,
+}) => {
+	await page.addInitScript(() => {
+		IDBFactory.prototype.open = () => ({}) as IDBOpenDBRequest;
+	});
+	await page.goto(productPath("so-mi-co-duc-dai-tay"));
+	await page.getByRole("button", { name: "Chọn size M", exact: true }).click();
+	await page
+		.getByRole("button", { name: "Thêm vào giỏ hàng", exact: true })
+		.click();
+	// Checked in the page, frame by frame: a count shown before the panel lets Escape come too early to close it.
+	const together = await page.evaluate(
+		() =>
+			new Promise<boolean>((resolve) => {
+				const look = () => {
+					if (!document.querySelector(".cart-count"))
+						return requestAnimationFrame(look);
+					setTimeout(
+						() => resolve(!!document.querySelector(".added-toast")),
+						100,
+					);
+				};
+				look();
+			}),
+	);
+	expect(together).toBe(true);
+	await page.keyboard.press("Escape");
+	await expect(page.locator(".added-toast")).toHaveCount(0);
+});
 test("unsupported locking preserves the old cart and reports the failure instead of an unsafe write", async ({
 	page,
 }) => {

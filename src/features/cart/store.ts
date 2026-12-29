@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useSyncExternalStore } from "react";
+import { newestCart, noteWrite, readJournal, writeJournal } from "./journal";
 import {
 	addCartLine,
 	applyPurchasedLines,
@@ -51,10 +52,20 @@ async function changeCart(change: (state: CartState) => CartState) {
 				// Read in a fresh task, and keep the lock one more task after writing so this write has reached the
 				// other tabs before they read (found 05/11: 2 of 25 two-tab adds lost a line in Firefox).
 				await nextTask();
-				const state = writableCartState(localStorage.getItem(key));
-				const next = change(state);
+				// Safari can be later still, so the journal says whether this cart was just replaced (journal.ts).
+				const journal = await readJournal();
+				const now = Date.now();
+				const before = newestCart(
+					localStorage.getItem(key) ?? "",
+					journal,
+					now,
+				);
+				const after = JSON.stringify(change(writableCartState(before || null)));
 				// Cart and cleanup receipts commit in a single atomic storage write.
-				localStorage.setItem(key, JSON.stringify(next));
+				localStorage.setItem(key, after);
+				// Only after the cart is saved: a failed save must not count as the last cart.
+				await writeJournal(noteWrite(before, after, journal, now));
+				// Last, so the bag count changes together with what the caller shows next (the added panel).
 				window.dispatchEvent(new Event(event));
 				await nextTask();
 			},
