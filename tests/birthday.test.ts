@@ -10,7 +10,6 @@ import {
 	DEFAULT_GIFT_SETTINGS,
 	dayOf,
 	dueGift,
-	firstGift,
 	giftMessage,
 	maskEmail,
 	maskPhone,
@@ -53,12 +52,6 @@ describe("birthday dates", () => {
 	it("waits a year when the birthday was saved less than 30 days before it", () => {
 		const b = { day: 20, month: 11, savedDay: dayOf(2026, 11, 1) };
 		expect(dueGift(b, dayOf(2026, 11, 13), s)).toBeUndefined();
-		expect(firstGift(b, s)).toMatchObject({
-			year: 2027,
-			sendOn: dayOf(2027, 11, 13),
-		});
-		const early = { day: 20, month: 12, savedDay: dayOf(2026, 11, 1) };
-		expect(firstGift(early, s).year).toBe(2026);
 	});
 	it("crosses the new year and keeps 29/2 on 28/2 in other years", () => {
 		const jan = { day: 3, month: 1, savedDay: dayOf(2026, 6, 1) };

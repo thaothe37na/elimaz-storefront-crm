@@ -76,7 +76,9 @@ async function placeOrder(
 	await expect(
 		page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" }),
 	).toBeVisible();
-	await expect(page.locator(".birthday-gift legend")).toHaveText("Gửi mã qua");
+	await expect(page.locator(".birthday-gift legend")).toHaveText(
+		"Nếu có quà, gửi bạn qua",
+	);
 }
 
 /** Left edges of the main column's visible blocks, and any heading, legend or label text that wraps. */
@@ -137,12 +139,12 @@ test("result page with the birthday card: one left edge, labels on one line, at 
 	await placeOrder(page);
 	for (const width of [360, 390, 1512]) {
 		await page.setViewportSize({ width, height: 900 });
-		// Both states of the card: as it opens, and after "Nhận quà sinh nhật" without a date (the error line).
+		// Both states of the card: as it opens, and after "Lưu ngày sinh" without a date (the error line).
 		for (const state of ["open", "error"]) {
 			if (state === "error")
 				await page
 					.locator(".birthday-gift")
-					.getByRole("button", { name: "Nhận quà sinh nhật" })
+					.getByRole("button", { name: "Lưu ngày sinh" })
 					.click();
 			const m = await measure(page);
 			const label = `${width}px ${state}`;
@@ -209,7 +211,8 @@ test("result page items: photo and quantity, long name on two lines at most, pri
 	await page.reload();
 	// The Zalo chat floats over the box in an element shot; take it out.
 	await page.addStyleTag({
-		content: "iframe, .contact-actions, [class*='zalo'] { display: none !important; }",
+		content:
+			"iframe, .contact-actions, [class*='zalo'] { display: none !important; }",
 	});
 	await page.getByText("Sản phẩm và chi tiết tiền", { exact: true }).click();
 	const rows = page.locator(".result-detail .res-items .oi");

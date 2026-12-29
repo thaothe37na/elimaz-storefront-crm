@@ -207,8 +207,6 @@ describe("birthday gift settings from the CRM", () => {
 				daysBefore: 5,
 				validDays: 21,
 			});
-			// The "saved" line uses the CRM's daysBefore/minLeadDays as well. Saved 27/11/2026 for 30/12 (33 days on):
-			// CRM 5 days before, lead 10 → "25/12" this year; the website's 7/30 would say "23/12".
 			const view = await saveBirthday(
 				recipient,
 				"ELZ-1",
@@ -219,48 +217,11 @@ describe("birthday gift settings from the CRM", () => {
 			expect(view).toMatchObject({
 				state: "saved",
 				amount: 120_000,
-				firstSend: "25/12",
-				nextYear: false,
+				day: 30,
+				month: 12,
 			});
-			// minLeadDays from the CRM too: 20 days ahead is enough for the CRM's 10 (the website's 30 would wait a year).
-			const late = await saveBirthday(
-				{ name: "Trần Văn Minh", mobile: "0987654321" },
-				"ELZ-2",
-				{ day: 17, month: 12, zalo: true, mail: false },
-				dir,
-				Date.UTC(2026, 10, 27, 5),
-			);
-			expect(late).toMatchObject({ state: "saved", nextYear: false });
 			expect(logs.join("\n")).not.toContain(crm.serviceKey);
 		});
-
-		// Seen on the test site 29/12/2026: the year is that of the sending day, not of the birthday.
-		it.each([
-			// Lead 30, sent 7 days before: 26/12 of this very year.
-			[{ minLeadDays: 30, daysBefore: 7 }, "2026-12-01", "26/12", false],
-			// Lead 0: the usual sending day (26/12) has passed, the CRM gives it on the day of saving.
-			[{ minLeadDays: 0, daysBefore: 7 }, "2026-12-29", "29/12", false],
-			[{ minLeadDays: 0, daysBefore: 7 }, "2027-01-02", "2/1", false],
-			// Too late for this birthday: the gift of the next one goes out on 26/12/2027.
-			[{ minLeadDays: 30, daysBefore: 7 }, "2026-12-29", "26/12/2027", true],
-			// Sent in January itself.
-			[{ minLeadDays: 0, daysBefore: 0 }, "2026-12-29", "2/1/2027", true],
-		])(
-			"born 2/1, %o, saved %s → sent %s",
-			async (days, saved, firstSend, nextYear) => {
-				crmMode();
-				crm.state.birthdaySettings = { ...CRM_ON, ...days };
-				expect(
-					await saveBirthday(
-						recipient,
-						"ELZ-1",
-						{ day: 2, month: 1, zalo: true, mail: false },
-						dir,
-						Date.parse(`${saved}T10:00:00+07:00`),
-					),
-				).toMatchObject({ state: "saved", firstSend, nextYear });
-			},
-		);
 
 		it("CRM off (enabled false, its default) → no card, the form refuses", async () => {
 			crmMode();

@@ -7,37 +7,27 @@ import { Icon } from "./lab/Icon";
 import Link from "./SmartLink";
 
 /**
- * "Nhận quà sinh nhật" on the order result page (owner 01/11/2026, mockup "Quà sinh nhật ELIMAZ"). The phone and email
+ * "Sinh nhật của bạn" on the order result page (owner 01/11/2026, mockup "Quà sinh nhật ELIMAZ"; words 29/12/2026:
+ * staff choose who gets a gift, so nothing here promises one, an amount or a day). The phone and email
  * of the order are reused (shown masked); only the day and month are asked. Once a phone has a birthday it is never
  * asked again, and "Không, cảm ơn" is remembered for that phone.
  */
-const offer = {
-	amount: z.number(),
-	daysBefore: z.number(),
-	validDays: z.number(),
-	minOrder: z.number(),
-};
 const viewSchema = z.discriminatedUnion("state", [
 	z.object({ state: z.literal("off") }),
 	z.object({
 		state: z.enum(["ask", "declined"]),
-		...offer,
 		phone: z.string(),
 		email: z.string().optional(),
 	}),
 	z.object({
 		state: z.literal("saved"),
-		...offer,
 		day: z.number(),
 		month: z.number(),
-		firstSend: z.string(),
-		nextYear: z.boolean(),
 		zalo: z.boolean(),
 		mail: z.boolean(),
 	}),
 ]);
 type View = z.infer<typeof viewSchema>;
-const vnd = (v: number) => `${v.toLocaleString("vi-VN")} ₫`;
 const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 
@@ -72,18 +62,13 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 					<h2 className="h-disp">
 						Đã lưu sinh nhật {view.day}/{view.month}
 					</h2>
-					<p>
-						{view.nextYear
-							? `Quà sinh nhật bắt đầu từ năm sau: ELIMAZ gửi mã khoảng ngày ${view.firstSend}`
-							: `Khoảng ngày ${view.firstSend} hằng năm, ELIMAZ gửi mã giảm ${vnd(view.amount)}`}
-						{` qua ${channels(view.zalo, view.mail)}.`}
-					</p>
+					<p>{`ELIMAZ có thể gửi quà tặng bạn qua ${channels(view.zalo, view.mail)}.`}</p>
 				</div>
 			</section>
 		) : (
 			<p className="msg birthday-gift-known">
 				<Icon name="gift" />
-				Quà sinh nhật {view.day}/{view.month} của bạn đã được ghi nhận.
+				ELIMAZ đã lưu ngày sinh {view.day}/{view.month} của bạn.
 			</p>
 		);
 	const hasEmail = !!view.email;
@@ -98,7 +83,7 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 		} catch (e) {
 			setError(
 				e instanceof PublicApiError && e.code === "CHANNEL_REQUIRED"
-					? "Chọn ít nhất một cách nhận mã."
+					? "Chọn ít nhất một cách nhận tin."
 					: "Chưa lưu được. Vui lòng thử lại.",
 			);
 		} finally {
@@ -108,13 +93,13 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 	function save() {
 		const d = Number(day),
 			m = Number(month);
-		if (!d || !m) return setError("Chọn ngày và tháng sinh để nhận quà.");
+		if (!d || !m) return setError("Chọn ngày và tháng sinh.");
 		if (d > MONTH_DAYS[m - 1])
 			return setError(`Tháng ${m} không có ngày ${d}.`);
 		const withMail = hasEmail ? mail : !!typedEmail;
 		if (!hasEmail && typedEmail && !emailOk(typedEmail))
 			return setError("Email chưa đúng định dạng.");
-		if (!zalo && !withMail) return setError("Chọn ít nhất một cách nhận mã.");
+		if (!zalo && !withMail) return setError("Chọn ít nhất một cách nhận tin.");
 		void send({
 			day: d,
 			month: m,
@@ -132,14 +117,9 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 				<Icon name="gift" />
 				<div>
 					<h2 className="h-disp" id="birthday-gift-title">
-						Nhận quà sinh nhật từ ELIMAZ
+						Sinh nhật của bạn
 					</h2>
-					<p>
-						Trước sinh nhật {view.daysBefore} ngày, bạn nhận mã giảm{" "}
-						<strong>{vnd(view.amount)}</strong>
-						{view.minOrder ? ` cho đơn từ ${vnd(view.minOrder)}` : ""}, dùng
-						trong {view.validDays} ngày.
-					</p>
+					<p>Để lại ngày sinh, ELIMAZ có thể gửi quà tặng bạn.</p>
 				</div>
 			</div>
 			<div className="two birthday-gift-date">
@@ -179,7 +159,7 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 				</label>
 			</div>
 			<fieldset className="birthday-gift-channels">
-				<legend>Gửi mã qua</legend>
+				<legend>Nếu có quà, gửi bạn qua</legend>
 				<label className="chk checkbox-row">
 					<input
 						type="checkbox"
@@ -205,7 +185,7 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 							type="email"
 							inputMode="email"
 							autoComplete="email"
-							placeholder="Nhận mã cả qua email"
+							placeholder="Email của bạn"
 							maxLength={200}
 							value={email}
 							onChange={(e) => (setEmail(e.target.value), setError(""))}
@@ -225,7 +205,7 @@ export function BirthdayGift({ orderRef }: { orderRef: string }) {
 					disabled={busy}
 					onClick={save}
 				>
-					{busy ? "Đang lưu…" : "Nhận quà sinh nhật"}
+					{busy ? "Đang lưu…" : "Lưu ngày sinh"}
 				</button>
 				<button
 					type="button"

@@ -88,24 +88,6 @@ export function dueGift(
 	}
 	return undefined;
 }
-/**
- * When the first gift goes out for a birthday saved on savedDay: its usual sending day, or the day of saving when that
- * has passed (minLeadDays shorter than daysBefore; the CRM then gives it at once, dueGiftAt).
- */
-export function firstGift(
-	b: { day: number; month: number; savedDay: number },
-	s: GiftSettings,
-) {
-	let y = ymd(b.savedDay).y;
-	while (birthdayIn(y, b.day, b.month) - s.minLeadDays < b.savedDay) y++;
-	const birthday = birthdayIn(y, b.day, b.month);
-	return {
-		year: y,
-		birthday,
-		sendOn: Math.max(birthday - s.daysBefore, b.savedDay),
-	};
-}
-
 export const maskPhone = (p: string) => `${p.slice(0, 4)} ••• ${p.slice(-3)}`;
 export function maskEmail(e: string) {
 	const [local, domain] = e.split("@");

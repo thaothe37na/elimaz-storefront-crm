@@ -19,7 +19,6 @@ import { runBirthdayGifts } from "./job";
 import {
 	birthdayIn,
 	birthdayInput,
-	firstGift,
 	type GiftSettings,
 	giftMessage,
 	maskEmail,
@@ -105,7 +104,8 @@ export async function birthdayView(
 		return {
 			state: "saved" as const,
 			...offer,
-			...savedLine(row.day, row.month, row.created_at, settings),
+			day: row.day,
+			month: row.month,
 			zalo: !!row.zalo,
 			mail: !!row.mail && !!row.email,
 		};
@@ -116,24 +116,6 @@ export async function birthdayView(
 		...(recipient.email ? { email: maskEmail(recipient.email) } : {}),
 	};
 }
-function savedLine(
-	day: number,
-	month: number,
-	createdAt: number,
-	settings: GiftSettings,
-) {
-	const first = firstGift({ day, month, savedDay: vnDay(createdAt) }, settings);
-	// The year of the sending day: a gift for 2/1 goes out in December of the year before.
-	const nextYear = ymd(first.sendOn).y !== ymd(vnDay(createdAt)).y;
-	return {
-		day,
-		month,
-		// "khoảng ngày 5/3", with the year when the first gift is not sent this year.
-		firstSend: shortDay(first.sendOn, nextYear),
-		nextYear,
-	};
-}
-
 export async function saveBirthday(
 	recipient: OrderRecipient | undefined,
 	orderRef: string,

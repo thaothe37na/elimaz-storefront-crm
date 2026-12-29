@@ -118,34 +118,34 @@ test("birthday saved after an order becomes a gift code that only works for that
 	const resultUrl = page.url();
 	const card = page.locator(".birthday-gift");
 	await expect(
-		card.getByRole("heading", { name: "Nhận quà sinh nhật từ ELIMAZ" }),
+		card.getByRole("heading", { name: "Sinh nhật của bạn" }),
 	).toBeVisible();
 	await expect(card).toContainText(
-		"Trước sinh nhật 30 ngày, bạn nhận mã giảm 50.000 ₫",
+		"Để lại ngày sinh, ELIMAZ có thể gửi quà tặng bạn.",
 	);
+	// Staff choose who gets a gift (owner 29/12/2026): no amount and no day is promised.
+	await expect(card).not.toContainText(/₫|Trước sinh nhật|nhận mã/);
 	await expect(card.getByText("Zalo số 0900 ••• 007")).toBeVisible();
 	await expect(card.getByText("Email la•••@example.com")).toBeVisible();
-	await card.getByRole("button", { name: "Nhận quà sinh nhật" }).click();
-	await expect(card.getByRole("alert")).toHaveText(
-		"Chọn ngày và tháng sinh để nhận quà.",
-	);
+	await card.getByRole("button", { name: "Lưu ngày sinh" }).click();
+	await expect(card.getByRole("alert")).toHaveText("Chọn ngày và tháng sinh.");
 	await card.getByLabel("Ngày sinh").selectOption("31");
 	await card.getByLabel("Tháng sinh").selectOption("4");
-	await card.getByRole("button", { name: "Nhận quà sinh nhật" }).click();
+	await card.getByRole("button", { name: "Lưu ngày sinh" }).click();
 	await expect(card.getByRole("alert")).toHaveText("Tháng 4 không có ngày 31.");
 	await card.getByLabel("Ngày sinh").selectOption(String(DAY));
 	await card.getByLabel("Tháng sinh").selectOption(String(MONTH));
-	await card.getByRole("button", { name: "Nhận quà sinh nhật" }).click();
+	await card.getByRole("button", { name: "Lưu ngày sinh" }).click();
 	await expect(page.locator(".birthday-gift.is-saved")).toContainText(
 		`Đã lưu sinh nhật ${DAY}/${MONTH}`,
 	);
 	await expect(page.locator(".birthday-gift.is-saved")).toContainText(
-		"qua Zalo và email.",
+		"ELIMAZ có thể gửi quà tặng bạn qua Zalo và email.",
 	);
 	// Reopened: one line, never asked again.
 	await page.goto(resultUrl);
 	await expect(page.locator(".birthday-gift-known")).toHaveText(
-		`Quà sinh nhật ${DAY}/${MONTH} của bạn đã được ghi nhận.`,
+		`ELIMAZ đã lưu ngày sinh ${DAY}/${MONTH} của bạn.`,
 	);
 
 	// 2. The gift run (normally 9:00–21:00 by itself). The order is not delivered yet: no gift, staff see why.
