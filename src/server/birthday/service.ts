@@ -123,13 +123,14 @@ function savedLine(
 	settings: GiftSettings,
 ) {
 	const first = firstGift({ day, month, savedDay: vnDay(createdAt) }, settings);
-	const thisYear = ymd(vnDay(createdAt)).y;
+	// The year of the sending day: a gift for 2/1 goes out in December of the year before.
+	const nextYear = ymd(first.sendOn).y !== ymd(vnDay(createdAt)).y;
 	return {
 		day,
 		month,
-		// "khoảng ngày 5/3", with the year when the first gift is not this year.
-		firstSend: shortDay(first.sendOn, first.year !== thisYear),
-		nextYear: first.year !== thisYear,
+		// "khoảng ngày 5/3", with the year when the first gift is not sent this year.
+		firstSend: shortDay(first.sendOn, nextYear),
+		nextYear,
 	};
 }
 

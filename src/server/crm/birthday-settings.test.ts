@@ -234,6 +234,34 @@ describe("birthday gift settings from the CRM", () => {
 			expect(logs.join("\n")).not.toContain(crm.serviceKey);
 		});
 
+		// Seen on the test site 29/12/2026: the year is that of the sending day, not of the birthday.
+		it.each([
+			// Lead 30, sent 7 days before: 26/12 of this very year.
+			[{ minLeadDays: 30, daysBefore: 7 }, "2026-12-01", "26/12", false],
+			// Lead 0: the usual sending day (26/12) has passed, the CRM gives it on the day of saving.
+			[{ minLeadDays: 0, daysBefore: 7 }, "2026-12-29", "29/12", false],
+			[{ minLeadDays: 0, daysBefore: 7 }, "2027-01-02", "2/1", false],
+			// Too late for this birthday: the gift of the next one goes out on 26/12/2027.
+			[{ minLeadDays: 30, daysBefore: 7 }, "2026-12-29", "26/12/2027", true],
+			// Sent in January itself.
+			[{ minLeadDays: 0, daysBefore: 0 }, "2026-12-29", "2/1/2027", true],
+		])(
+			"born 2/1, %o, saved %s → sent %s",
+			async (days, saved, firstSend, nextYear) => {
+				crmMode();
+				crm.state.birthdaySettings = { ...CRM_ON, ...days };
+				expect(
+					await saveBirthday(
+						recipient,
+						"ELZ-1",
+						{ day: 2, month: 1, zalo: true, mail: false },
+						dir,
+						Date.parse(`${saved}T10:00:00+07:00`),
+					),
+				).toMatchObject({ state: "saved", firstSend, nextYear });
+			},
+		);
+
 		it("CRM off (enabled false, its default) → no card, the form refuses", async () => {
 			crmMode();
 			crm.state.birthdaySettings = { ...CRM_ON, enabled: false };
