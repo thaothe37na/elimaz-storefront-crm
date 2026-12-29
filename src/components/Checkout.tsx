@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import {
 	type CheckoutStopReason,
@@ -337,9 +337,9 @@ export function Checkout({
 		// Wait for a pause only while the shopper is typing; a chosen service is confirmed at once.
 		const typing = lastBody.current !== bodyKey;
 		lastBody.current = bodyKey;
-		const timer = setTimeout(() => void choose(option), typing ? 300 : 0);
+		const timer = setTimeout(() => confirmNow.current(), typing ? 300 : 0);
 		return () => clearTimeout(timer);
-		// choose reads the latest recipient, note and coupon; rerun only when the request itself would change.
+		// confirmNow reads the latest recipient, note and coupon; rerun only when the request itself would change.
 	}, [bodyKey, selected, options, recipientValid]);
 	function change(key: "name" | "mobile" | "address" | "email", value: string) {
 		setRecipient((r) => ({
@@ -355,7 +355,16 @@ export function Checkout({
 	useEffect(() => {
 		shippingReloaded.current = false;
 	}, [shippingKey]);
-	async function choose(option: ShippingOption, coupon = couponCode) {
+	// Confirm the price for what is on the page now. A timer or a voucher check that answers later must go through this
+	// ref: the functions it closed over still hold the recipient, carrier and voucher of the moment it started.
+	const confirmNow = useRef((_coupon?: string) => {});
+	useLayoutEffect(() => {
+		confirmNow.current = (coupon = couponCode) => {
+			const option = options.find((o) => o.ref === selected);
+			if (option) void choose(option, coupon);
+		};
+	});
+	async function choose(option: ShippingOption, coupon: string) {
 		const run = ++selectionRun.current;
 		const before = resolved.flatMap(({ line, variant }) =>
 			variant
@@ -487,8 +496,7 @@ export function Checkout({
 			}
 			setCouponCode(code);
 			setCouponPreview(body.data.coupon.amount);
-			const option = options.find((o) => o.ref === selected);
-			if (option) void choose(option, code);
+			confirmNow.current(code);
 		} catch {
 			setCouponError(couponMessage("UNAVAILABLE"));
 		} finally {
@@ -499,8 +507,7 @@ export function Checkout({
 		setCouponCode("");
 		setCouponPreview(null);
 		setCouponError("");
-		const option = options.find((o) => o.ref === selected);
-		if (option) void choose(option, "");
+		confirmNow.current("");
 	}
 	// The server says no order was created (the shop source refused it, or points are not open yet) and keeps that answer for
 	// the quote, so the next try needs a fresh quote and key. An unknown outcome never lands here: it is PROCESSING.
