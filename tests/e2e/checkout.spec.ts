@@ -369,9 +369,11 @@ test("logged-in purchase appears in its account and another account with the sam
 	const url = page.url(),
 		ref = url.split("/").pop()!;
 	await page.goto("/tai-khoan/don-hang");
-	await expect(
-		page.getByRole("link", { name: ref, exact: true }),
-	).toBeVisible();
+	// Found by its address: the list shows the CRM's order code (DH…) once there is one, not the website reference.
+	const orderLink = `main a[href="/don-hang/${ref}"]`;
+	await expect(page.locator(orderLink).first()).toBeVisible();
+	if (process.env.E2E_COMMERCE_SOURCE === "crm")
+		await expect(page.locator(orderLink).first()).toHaveText(/^DH\d+$/);
 	await page.request.post("/api/auth/sign-out", {
 		headers: { origin: appOrigin() },
 		data: {},
@@ -390,8 +392,11 @@ test("logged-in purchase appears in its account and another account with the sam
 		).toContainText("Chưa mở được đơn hàng");
 		await otherPage.goto("/tai-khoan/don-hang");
 		await expect(
-			otherPage.getByRole("link", { name: ref, exact: true }),
-		).toHaveCount(0);
+			otherPage.getByRole("heading", {
+				name: "Chưa có đơn hàng trong tài khoản",
+			}),
+		).toBeVisible();
+		await expect(otherPage.locator(orderLink)).toHaveCount(0);
 	} finally {
 		await other.close();
 	}
