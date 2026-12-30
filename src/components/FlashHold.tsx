@@ -3,7 +3,7 @@
 // tất đơn flash sale". A strip with the hold's end and a red mm:ss clock (from the CRM's expiresAt) instead of the
 // steps; the phone fixed (the slot is tied to it, QĐ27); address, carrier, fee, total; "Hoàn tất đặt hàng" (COD); no
 // coupon (QĐ6). Time up → "Hết thời gian giữ suất". The order is made only by the CRM (webFlashComplete) [FS15].
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
 import {
@@ -71,6 +71,9 @@ export function FlashHoldPage({ holdRef }: { holdRef: string }) {
 		"loading" | "ready" | "missing" | "error"
 	>("loading");
 	const [reload, setReload] = useState(0);
+	// The order was sent and its answer never came (server: CRM_UNAVAILABLE on the hold itself).
+	const [unsure, setUnsure] = useState(false);
+	const unanswered = useRef(false);
 	useEffect(() => {
 		const controller = new AbortController();
 		commerceRequest(
@@ -87,6 +90,7 @@ export function FlashHoldPage({ holdRef }: { holdRef: string }) {
 			})
 			.catch((e) => {
 				if (controller.signal.aborted) return;
+				setUnsure(e instanceof PublicApiError && e.code === "CRM_UNAVAILABLE");
 				setStatus(
 					e instanceof PublicApiError && e.code === "NOT_FOUND"
 						? "missing"
@@ -109,15 +113,23 @@ export function FlashHoldPage({ holdRef }: { holdRef: string }) {
 				<StateBlock
 					icon="info"
 					role="alert"
-					title="Chưa tải được suất của bạn."
-					text="Suất vẫn được giữ tới hết giờ."
+					title={
+						unsure
+							? "Chưa xác nhận được đơn của bạn."
+							: "Chưa tải được suất của bạn."
+					}
+					text={
+						unsure
+							? "Đơn đã gửi, ELIMAZ đang chờ kết quả. Không cần đặt lại."
+							: "Suất vẫn được giữ tới hết giờ."
+					}
 				>
 					<button
 						className="btn btn-dark"
 						type="button"
 						onClick={() => setReload((x) => x + 1)}
 					>
-						Thử lại
+						{unsure ? "Kiểm tra lại" : "Thử lại"}
 					</button>
 				</StateBlock>
 			</div>
@@ -143,6 +155,8 @@ export function FlashHoldPage({ holdRef }: { holdRef: string }) {
 	return (
 		<HoldForm
 			hold={hold}
+			unanswered={unanswered}
+			onUnanswered={() => setReload((x) => x + 1)}
 			onExpired={() => setHold({ ...hold, status: "expired" })}
 			onDone={(code, total) =>
 				setHold({ ...hold, status: "completed", code, grandTotal: total })
@@ -176,18 +190,38 @@ function Done({ code, total }: { code: string; total: number }) {
 
 function HoldForm({
 	hold,
+	unanswered,
+	onUnanswered,
 	onExpired,
 	onDone,
 }: {
 	hold: Hold;
+	/** "Hoàn tất" was sent and its answer never came (kept by the page: the form is gone while an error shows). */
+	unanswered: RefObject<boolean>;
+	/** Its time is up: the server asks the CRM, the page never guesses. */
+	onUnanswered: () => void;
 	onExpired: () => void;
 	onDone: (code: string, total: number) => void;
 }) {
 	const now = useFlashClock();
 	const left = Math.max(0, Date.parse(hold.expiresAt) - now);
+	const asked = useRef(false);
+	const [busy, setBusy] = useState(false);
 	useEffect(() => {
-		if (left === 0) onExpired();
-	}, [left === 0]);
+		if (left !== 0 || busy) return;
+		if (!unanswered.current) {
+			onExpired();
+			return;
+		}
+		if (!asked.current) {
+			asked.current = true;
+			onUnanswered();
+			return;
+		}
+		// Answered (a new `hold`) and still running by the server's clock: ask again, never while one is under way.
+		const again = setTimeout(onUnanswered, 3000);
+		return () => clearTimeout(again);
+	}, [left === 0, busy, hold]);
 	const { items } = useProducts([hold.variantId]);
 	const product = items[0];
 	const variant = product?.variants.find((v) => v.id === hold.variantId);
@@ -206,7 +240,6 @@ function HoldForm({
 	const [retry, setRetry] = useState(0);
 	const [showErrors, setShowErrors] = useState(false);
 	const [error, setError] = useState("");
-	const [busy, setBusy] = useState(false);
 	const run = useRef(0);
 	useEffect(() => {
 		const mine = ++run.current;
@@ -295,6 +328,9 @@ function HoldForm({
 			else onDone(r.code, r.grandTotal);
 		} catch (err) {
 			const code = err instanceof PublicApiError ? err.code : "";
+			// No answer (network, CRM): the order may exist. The server's own refusals mean it does not.
+			if (!code || code === "CRM_UNAVAILABLE" || code === "INVALID_RESPONSE")
+				unanswered.current = true;
 			if (isHumanCheckCode(code)) setError(HUMAN_CHECK_MESSAGE);
 			else if (code === "SHIPPING_OPTION_INVALID") {
 				setError(

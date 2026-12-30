@@ -323,7 +323,13 @@ export function createSupport({
 			return JSON.parse(before.payload) as ServiceRequest;
 		}
 		// Window, quantities left and the daily limit are the CRM's to decide (window_closed, qty_exceeded, too_fast).
-		checkShape(body, order, true);
+		// The lines are the CRM's, as in crmEligibility: staff may have changed the order since the website's copy.
+		const view = body.items.length ? await orderView(client, orderRef) : null;
+		checkShape(
+			body,
+			view?.lines.length ? { ...order, lines: crmLines(view) } : order,
+			true,
+		);
 		const attachments = withDb((db) =>
 			body.attachmentRefs.map((ref) => {
 				const row = attachmentRow(db, ref);
@@ -464,6 +470,20 @@ export function createSupport({
 		if (row.scope !== access.scope) throw new CommerceError("NOT_FOUND", 404);
 		return row;
 	}
+	/** The pieces of a CRM order as the CRM has them now, one row per variant. */
+	function crmLines(view: NonNullable<Awaited<ReturnType<typeof orderView>>>) {
+		const byVariant = new Map<string, { quantity: number; left: number }>();
+		for (const l of view.lines) {
+			const id = `crm-${l.variantId}`;
+			if (!crmVariant(id)) continue;
+			const had = byVariant.get(id) ?? { quantity: 0, left: 0 };
+			byVariant.set(id, {
+				quantity: had.quantity + l.qty,
+				left: had.left + Math.max(0, l.exchangeableQty),
+			});
+		}
+		return [...byVariant].map(([variantId, v]) => ({ variantId, ...v }));
+	}
 	/** "Yêu cầu đổi hàng" for a CRM order: delivery day, deadline and quantity left are the CRM's (webGetOrder). */
 	async function crmEligibility(
 		client: CrmClient,
@@ -478,23 +498,13 @@ export function createSupport({
 		const delivered = at(view.deliveredAt);
 		const until = at(view.exchangeUntil);
 		const open = delivered !== null && until !== null && Date.now() <= until;
-		const byVariant = new Map<string, { qty: number; left: number }>();
-		for (const l of view.lines) {
-			const id = crmVariant(`crm-${l.variantId}`) ? `crm-${l.variantId}` : null;
-			if (!id) continue;
-			const had = byVariant.get(id) ?? { qty: 0, left: 0 };
-			byVariant.set(id, {
-				qty: had.qty + l.qty,
-				left: had.left + Math.max(0, l.exchangeableQty),
-			});
-		}
-		const lines = [...byVariant].map(([variantId, v]) => {
+		const lines = crmLines(view).map(({ variantId, quantity, left }) => {
 			// Outside the window the CRM says 0 left; what was asked for is only known inside it.
-			const remaining = open ? Math.min(v.left, v.qty) : v.qty;
+			const remaining = open ? Math.min(left, quantity) : quantity;
 			return {
 				variantId,
-				purchased: v.qty,
-				requested: v.qty - remaining,
+				purchased: quantity,
+				requested: quantity - remaining,
 				remaining,
 			};
 		});

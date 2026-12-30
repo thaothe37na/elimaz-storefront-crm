@@ -1614,6 +1614,7 @@ components:
         - invalid_article
         - invalid_price
         - not_for_sale
+        - not_ready_for_shelf
         - sku_taken
         # Kho (M1-28, M1-29, M1-35)
         - document_not_draft
@@ -1703,6 +1704,8 @@ components:
         - print_template_too_long
         # Chiến dịch giảm giá web (M5, Task 452)
         - campaign_running
+        # Giá chiến dịch ở đơn nhân viên (KM-5), kèm campaignPrices
+        - campaign_changed
         - percent_too_high
         - preview_required
         # Đơn web (M5, Task 194)
@@ -1812,6 +1815,12 @@ components:
         - mode_mismatch
         - old_tool_not_confirmed
         - rule_not_configured
+        # Chăm sóc khách
+        - care_result_locked
+        - tag_in_use
+        - care_task_exists
+        - customer_do_not_contact
+        - customer_no_ads
         - import_exists
         - run_in_progress
         - step_out_of_order
@@ -1832,7 +1841,6 @@ components:
         - program_closed
         - pilot_full
         - tier_closed
-        - identity_unverified
         - retroactive_rule
         - self_approval
         - payout_stale
@@ -1850,6 +1858,7 @@ components:
         - default_rule_needed
         - profile_unverified
         - affiliate_suspended
+        - identity_unverified
         - duplicate_identity
         - affiliate_commission_paid
         - approval_required
@@ -1909,6 +1918,11 @@ components:
         quote:
           # Chỉ có ở quote_changed — báo giá CRM hiện tại của đơn web (Task 194)
           $ref: "#/components/schemas/WebQuote"
+        campaignPrices:
+          type: array
+          items:
+            $ref: "#/components/schemas/CampaignPrice"
+          description: Chỉ có ở campaign_changed — giá chiến dịch hiện tại của các dòng lệch, theo thứ tự gửi (KM-5)
         variantIds:
           type: array
           items:
@@ -1969,6 +1983,11 @@ components:
           type: integer
           format: int32
           description: Chỉ có ở category_in_use — số danh mục con đang dùng
+        reasons:
+          type: array
+          description: Chỉ có ở not_ready_for_shelf — mã điều kiện còn thiếu, như reasons của ProductReadiness (SP-6)
+          items:
+            type: string
         role:
           # Chỉ có ở version_conflict của setRoleFunction — bản mới của nhóm (PQ-4)
           $ref: "#/components/schemas/PermissionMatrixRole"
@@ -3548,6 +3567,36 @@ components:
           format: uuid
         name:
           type: string
+    LineCampaign:
+      type: object
+      required: [id, name, percent, unitDiscount, allowCoupon]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Rỗng khi chiến dịch đã xóa
+        percent:
+          type: integer
+          format: int32
+        unitDiscount:
+          $ref: "#/components/schemas/Money"
+        allowCoupon:
+          type: boolean
+          description: false → tiền của dòng nằm ngoài phần được áp mã giảm giá
+    CampaignPrice:
+      type: object
+      required: [variantId, listPrice]
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        listPrice:
+          $ref: "#/components/schemas/Money"
+        campaign:
+          $ref: "#/components/schemas/LineCampaign"
+          description: Bỏ khi không có chiến dịch nào áp được
     DiscountKind:
       type: string
       enum: [percent, fixed]
@@ -3744,6 +3793,7 @@ components:
           $ref: "#/components/schemas/WebCampaignScope"
         targetIds:
           type: array
+          description: Mẫu, hay danh mục đã chọn cộng mọi danh mục con còn dùng (KM-4); có thể nhiều hơn 30
           items:
             type: string
             format: uuid

@@ -34,6 +34,9 @@ export type FlashRecord = {
 	/** Set once webFlashComplete answered 200 (the order is in the CRM) or 422 hold_expired. */
 	completed?: { code: string; grandTotal: number };
 	expired?: boolean;
+	/** The last "Hoàn tất" sent, kept before it goes out: when its answer is lost and the time runs out, the website asks
+	 * the CRM again with exactly this (29/12/2026). `order` is the website's own copy of the order, for the order page. */
+	completing?: { key: string; body: unknown; order: unknown };
 };
 
 function open(dir: string) {

@@ -59,7 +59,7 @@ for (const width of [390, 1512]) {
 		await page.route("**/commerce/v1/quotes", async (route) => {
 			quotes++;
 			if (quotes === 1) return route.fulfill(changed);
-			// Hold the second quote so the notice can be read before a good quote clears it.
+			// Hold the second quote: the notice shows before it and stays after it (30/12/2026).
 			await held;
 			return route.continue();
 		});
@@ -71,6 +71,12 @@ for (const width of [390, 1512]) {
 		await expect.poll(() => lists).toBe(2);
 		release();
 		await expect(page.getByRole("radio", { checked: true })).toHaveCount(1);
+		await expect(
+			page.getByRole("button", { name: "Đặt hàng", exact: true }),
+		).toBeEnabled();
+		await expect(
+			page.getByText(/Giá hoặc dịch vụ đã thay đổi/).first(),
+		).toBeVisible();
 		await expect(page.getByText(/Chưa thể xác nhận phí giao hàng/)).toHaveCount(
 			0,
 		);

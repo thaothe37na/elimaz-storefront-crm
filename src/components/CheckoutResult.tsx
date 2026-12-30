@@ -14,6 +14,7 @@ import {
 	type PublicOrder,
 	type CheckoutResult as Result,
 } from "../features/checkout/contracts";
+import { goodsTotal } from "../features/checkout/order-totals";
 import { clearPending } from "../features/checkout/recovery";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
@@ -23,6 +24,21 @@ import { StateBlock } from "./lab/StateBlock";
 import Image from "./Photo";
 import { money } from "./ProductCard";
 import Link from "./SmartLink";
+/**
+ * Why the CRM refused an order it was sent, by the server's code (commerce/service.ts crmRejected); null for any other
+ * code: the order may exist, so the page never says it does not.
+ */
+function refusedWhy(code: string) {
+	if (code === "INSUFFICIENT_AVAILABLE")
+		return "Một sản phẩm không còn đủ số lượng nên đơn chưa được tạo. Sản phẩm vẫn ở trong giỏ hàng.";
+	if (code === "VARIANT_UNAVAILABLE")
+		return "Một sản phẩm đã ngừng bán nên đơn chưa được tạo. Các sản phẩm vẫn ở trong giỏ hàng.";
+	if (code === "REQUOTE_REQUIRED" || code.startsWith("COUPON_"))
+		return "Giá, mã giảm giá hoặc phí giao hàng đã thay đổi nên đơn chưa được tạo. Sản phẩm vẫn ở trong giỏ hàng.";
+	if (code === "ORDER_NOT_CREATED")
+		return "Kho hàng ELIMAZ chưa nhận đơn này nên đơn chưa được tạo. Sản phẩm vẫn ở trong giỏ hàng.";
+	return null;
+}
 export function CheckoutResult() {
 	const params = useSearchParams(),
 		ref = params.get("intent") ?? "";
@@ -33,6 +49,8 @@ export function CheckoutResult() {
 		// The result opens only in the browser that placed the order (it shows the recipient). A copied link opened
 		// anywhere else gets NOT_FOUND, which is not a lost connection.
 		[elsewhere, setElsewhere] = useState(false),
+		// The CRM refused the order after the shopper left the checkout: there is no order (refusedWhy).
+		[refused, setRefused] = useState(""),
 		[checking, setChecking] = useState(true),
 		[retry, setRetry] = useState(0);
 	const { items } = useProducts(order?.lines.map((l) => l.variantId) ?? []);
@@ -44,6 +62,7 @@ export function CheckoutResult() {
 		setResult(null);
 		setStillUnknown(false);
 		setElsewhere(false);
+		setRefused("");
 		setChecking(true);
 		async function load() {
 			try {
@@ -119,6 +138,11 @@ export function CheckoutResult() {
 				) {
 					setElsewhere(true);
 					setChecking(false);
+				} else if (live && e instanceof PublicApiError && refusedWhy(e.code)) {
+					setRefused(refusedWhy(e.code) ?? "");
+					setChecking(false);
+					// Nothing was ordered: the checkout may take a new order at once.
+					clearPending();
 				} else if (live) {
 					setError(
 						"Chưa kiểm tra được kết quả. Bạn có thể thử lại; không cần đặt thêm đơn.",
@@ -226,10 +250,16 @@ export function CheckoutResult() {
 									</div>
 									<div className="lp line-pair">
 										<span>Tiền hàng</span>
-										<span className="money">
-											{money(order.merchandiseTotal)}
-										</span>
+										<span className="money">{money(goodsTotal(order))}</span>
 									</div>
+									{goodsTotal(order) > order.merchandiseTotal && (
+										<div className="lp line-pair discount">
+											<span>Giảm giá</span>
+											<span className="money sale">
+												−{money(goodsTotal(order) - order.merchandiseTotal)}
+											</span>
+										</div>
+									)}
 									<div className="lp line-pair">
 										<span>Phí giao hàng</span>
 										<span>{fee === null ? "Chờ xác nhận" : money(fee)}</span>
@@ -349,8 +379,16 @@ export function CheckoutResult() {
 							{/* Lab result summary: Tiền hàng, Phí giao, Tổng đơn hàng. */}
 							<div className="lp">
 								<span>Tiền hàng</span>
-								<span className="money">{money(order.merchandiseTotal)}</span>
+								<span className="money">{money(goodsTotal(order))}</span>
 							</div>
+							{goodsTotal(order) > order.merchandiseTotal && (
+								<div className="lp discount">
+									<span>Giảm giá</span>
+									<span className="money sale">
+										−{money(goodsTotal(order) - order.merchandiseTotal)}
+									</span>
+								</div>
+							)}
 							<div className="lp">
 								<span>Phí giao</span>
 								<span>{fee === null ? "Chờ xác nhận" : money(fee)}</span>
@@ -386,6 +424,26 @@ export function CheckoutResult() {
 				>
 					<Link className="btn btn-dark" href="/tra-cuu">
 						Tra cứu đơn bằng số điện thoại
+					</Link>
+					<Link className="btn btn-line" href="/thong-tin/lien-he">
+						Liên hệ ELIMAZ
+					</Link>
+				</StateBlock>
+			</div>
+		);
+	if (refused)
+		return (
+			<div className="order-result">
+				{steps}
+				<StateBlock
+					icon="info"
+					level={1}
+					role="alert"
+					title="Đơn chưa được đặt"
+					text={refused}
+				>
+					<Link className="btn btn-dark" href="/gio-hang">
+						Xem giỏ hàng và đặt lại
 					</Link>
 					<Link className="btn btn-line" href="/thong-tin/lien-he">
 						Liên hệ ELIMAZ

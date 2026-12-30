@@ -16,6 +16,8 @@ type Status = {
 		intentRef: string;
 		status: string;
 		failed: string | null;
+		outcome: "waiting" | "refused" | "gave_up";
+		untold: boolean;
 		createdAt: string | null;
 	}[];
 };
@@ -81,6 +83,47 @@ const errorText: Record<string, string> = {
 	INVALID_INPUT: "Vui lòng nhập đủ thông tin, kể cả lý do.",
 	UNAUTHORIZED: "Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.",
 };
+
+type ReviewRow = Status["reviewQueue"][number];
+function ReviewTable({
+	title,
+	note,
+	rows,
+}: {
+	title: string;
+	note: string;
+	rows: ReviewRow[];
+}) {
+	if (!rows.length) return null;
+	return (
+		<>
+			<h3>
+				{title} ({rows.length})
+			</h3>
+			<p className="muted">{note}</p>
+			<table className="admin-table">
+				<thead>
+					<tr>
+						<th>Mã đơn</th>
+						<th>Lỗi</th>
+						<th>Báo nhân viên</th>
+						<th>Tạo lúc</th>
+					</tr>
+				</thead>
+				<tbody>
+					{rows.map((r) => (
+						<tr key={r.intentRef}>
+							<td>{r.orderRef}</td>
+							<td>{r.failed ?? "—"}</td>
+							<td>{r.untold ? "Chưa gửi được Telegram" : "—"}</td>
+							<td>{time(r.createdAt)}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</>
+	);
+}
 
 export function AdminConsole() {
 	const [staff, setStaff] = useState<string | null | undefined>(undefined);
@@ -288,34 +331,25 @@ export function AdminConsole() {
 			</section>
 
 			<section className="admin-card" aria-labelledby="admin-review">
-				<h2 id="admin-review">Đơn cần kiểm tra</h2>
-				<p className="muted">
-					Website chưa xác nhận được kết quả tạo đơn. Tìm theo mã đơn trong CRM
-					trước khi liên hệ khách; không tạo lại đơn.
-				</p>
+				<h2 id="admin-review">Đơn chưa vào CRM</h2>
 				{status?.reviewQueue.length ? (
-					<table className="admin-table">
-						<thead>
-							<tr>
-								<th>Mã đơn</th>
-								<th>Trạng thái</th>
-								<th>Lỗi</th>
-								<th>Tạo lúc</th>
-							</tr>
-						</thead>
-						<tbody>
-							{status.reviewQueue.map((r) => (
-								<tr key={r.intentRef}>
-									<td>{r.orderRef}</td>
-									<td>
-										{r.status === "PROCESSING" ? "Đang kiểm tra" : r.status}
-									</td>
-									<td>{r.failed ?? "—"}</td>
-									<td>{time(r.createdAt)}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
+					<>
+						<ReviewTable
+							title="CRM đã từ chối"
+							note="Chưa có đơn trong CRM và website không gửi lại. Khách có thể đã đặt lại; nếu chưa, liên hệ khách và tạo đơn mới."
+							rows={status.reviewQueue.filter((r) => r.outcome === "refused")}
+						/>
+						<ReviewTable
+							title="Đang chờ CRM trả lời"
+							note="Website tự gửi lại cùng mã; không tạo lại đơn. Ô tìm đơn của CRM không nhận mã này, chỉ nhận mã DH, tên hoặc số điện thoại."
+							rows={status.reviewQueue.filter((r) => r.outcome === "waiting")}
+						/>
+						<ReviewTable
+							title="Đã ngừng gửi sau một ngày"
+							note="CRM chưa từng trả lời nên đơn có thể đã có. Ô tìm đơn của CRM không nhận mã này; đối chiếu theo giờ tạo trước khi tạo đơn mới."
+							rows={status.reviewQueue.filter((r) => r.outcome === "gave_up")}
+						/>
+					</>
 				) : (
 					<p>Không có đơn cần kiểm tra.</p>
 				)}

@@ -299,7 +299,10 @@ test("4. the CTV buys through their own link: recorded, not counted (self purcha
 		})
 		.toBe(1);
 	const rows = await ctvOrders();
-	expect(rows.find((r) => r.includes("Không tính"))).toContain("self_purchase");
+	// The CTV is not told why: the CRM's code stays off the page (features/affiliate/portal.ts NOT_COUNTED).
+	expect(rows.find((r) => r.includes("Không tính"))).not.toContain(
+		"self_purchase",
+	);
 	expect(count(rows, "Dự kiến")).toBe(2);
 });
 

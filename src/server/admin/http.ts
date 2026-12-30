@@ -186,6 +186,14 @@ function reviewQueue(dataDir: string) {
 				status: p.result.status as string,
 				source: p.result.source as string,
 				failed: (p.crm?.failed as string | undefined) ?? null,
+				// "refused": the CRM decided there is no order; "gave_up": a day without an answer (it may exist).
+				outcome: !p.crm?.failed
+					? ("waiting" as const)
+					: p.crm.failed === "expired"
+						? ("gave_up" as const)
+						: ("refused" as const),
+				/** The staff alert (Telegram) of this order has not gone out. */
+				untold: !!p.crm?.tell,
 				createdAt: p.crm?.createdAt
 					? new Date(p.crm.createdAt).toISOString()
 					: null,

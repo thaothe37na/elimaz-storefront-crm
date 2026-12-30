@@ -1,7 +1,9 @@
+import { forgetOrderViews } from "./orders";
 // Flash sale through the CRM (Task 217, M5-34) [FS02][FS04][FS11][FS15][FS18]: state from webFlashCurrent (paused
 // when the CRM does not answer), one Idempotency-Key per shopper and item resent with X-Attempt rising, a lost
 // "bought" coming back as the stored answer, no CRM call without a valid phone, the hold completed with the fee of
 // webShippingQuote. The fake CRM is a real HTTP server (tests/support/fake-crm.ts).
+import { orderSchema } from "../../features/checkout/contracts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -318,7 +320,7 @@ describe("flash sale through the CRM (createCommerce, crm mode)", () => {
 		expect(again).toEqual(first);
 		expect(buys()).toHaveLength(1);
 		const ref = (first as { ref: string }).ref;
-		expect(api().flashHold(OWNER, ref)).toMatchObject({
+		expect(await api().flashHold(OWNER, ref)).toMatchObject({
 			ref,
 			phone: PHONE,
 			status: "holding",
@@ -364,7 +366,7 @@ describe("flash sale through the CRM (createCommerce, crm mode)", () => {
 	it("hold page → shipping from webShippingQuote → complete: order new, fee and choice sent, COD [FS15]", async () => {
 		const b = await buy();
 		const ref = (b as { ref: string }).ref;
-		const hold = api().flashHold(OWNER, ref);
+		const hold = await api().flashHold(OWNER, ref);
 		expect(hold).toMatchObject({
 			ref,
 			status: "holding",
@@ -372,7 +374,7 @@ describe("flash sale through the CRM (createCommerce, crm mode)", () => {
 			phone: PHONE,
 		});
 		// Another browser cannot open the hold.
-		expect(() => api().flashHold(OTHER, ref)).toThrow("NOT_FOUND");
+		await expect(api().flashHold(OTHER, ref)).rejects.toThrow("NOT_FOUND");
 		const options = await api().flashShipping(OWNER, { ref, recipient });
 		expect(options.options.map((o) => [o.carrierName, o.customerFee])).toEqual([
 			["SPX Express", 25_000],
@@ -422,7 +424,7 @@ describe("flash sale through the CRM (createCommerce, crm mode)", () => {
 			note: "Giao giờ hành chính",
 		});
 		expect(sent?.headers["idempotency-key"]).toMatch(/^fc_[0-9a-f]{48}$/);
-		expect(api().flashHold(OWNER, ref).status).toBe("completed");
+		expect((await api().flashHold(OWNER, ref)).status).toBe("completed");
 		// Sending again answers the same order without a second call.
 		expect(
 			await api().flashComplete(OWNER, {
@@ -434,6 +436,163 @@ describe("flash sale through the CRM (createCommerce, crm mode)", () => {
 		expect(
 			crm.requests.filter((r) => r.operation === "webFlashComplete"),
 		).toHaveLength(1);
+	});
+
+	describe("the CRM closed the order but its answer was lost (29/12/2026)", () => {
+		const past = () => {
+			const at = Date.now() + 11 * 60_000;
+			vi.spyOn(Date, "now").mockReturnValue(at);
+			crm.state.flash.serverTime = new Date(at).toISOString();
+		};
+		async function lost(step: "lose-answer" | "drop") {
+			const ref = ((await buy()) as { ref: string }).ref;
+			const options = await api().flashShipping(OWNER, { ref, recipient });
+			const complete = () =>
+				api().flashComplete(OWNER, {
+					ref,
+					recipient,
+					shippingOptionRef: options.options[0].ref,
+				});
+			crm.script("webFlashComplete", { kind: step });
+			expect(await errorOf(complete())).toEqual({
+				code: "CRM_UNAVAILABLE",
+				status: 503,
+			});
+			return { ref, complete };
+		}
+		const sends = () =>
+			crm.requests.filter((r) => r.operation === "webFlashComplete");
+
+		it("the hold's time is up → the page asks the CRM again with the same request and shows the order, never 'expired'", async () => {
+			const { ref } = await lost("lose-answer");
+			past();
+			expect(await api().flashHold(OWNER, ref)).toMatchObject({
+				status: "completed",
+				code: crm.state.flash.holds.get(ref)?.code,
+				grandTotal: 324_000,
+			});
+			expect(sends()).toHaveLength(2);
+			expect(sends()[1].body).toEqual(sends()[0].body);
+			expect(sends()[1].headers["idempotency-key"]).toBe(
+				sends()[0].headers["idempotency-key"],
+			);
+			await api().flashHold(OWNER, ref);
+			expect(sends()).toHaveLength(2);
+		});
+
+		it("'Hoàn tất' pressed again after the time is up → the order, not 'expired'", async () => {
+			const { ref, complete } = await lost("lose-answer");
+			past();
+			expect(await complete()).toEqual({
+				result: "completed",
+				code: crm.state.flash.holds.get(ref)?.code,
+				grandTotal: 324_000,
+			});
+		});
+
+		it("the CRM still does not answer → 'try again' (503), not 'expired'; then its answer", async () => {
+			const { ref } = await lost("lose-answer");
+			past();
+			crm.down();
+			expect(await errorOf(api().flashHold(OWNER, ref))).toEqual({
+				code: "CRM_UNAVAILABLE",
+				status: 503,
+			});
+			crm.up();
+			expect((await api().flashHold(OWNER, ref)).status).toBe("completed");
+		});
+
+		it("the CRM never got it and the time is up → expired, and no order", async () => {
+			const { ref } = await lost("drop");
+			past();
+			expect((await api().flashHold(OWNER, ref)).status).toBe("expired");
+			expect(crm.state.flash.holds.get(ref)?.completed).toBeUndefined();
+		});
+
+		it("while the hold still runs, opening the page orders nothing on its own", async () => {
+			const { ref } = await lost("drop");
+			expect((await api().flashHold(OWNER, ref)).status).toBe("holding");
+			expect(sends()).toHaveLength(1);
+		});
+
+		it("a new click on the same item after the time is up → the order already made, no second slot", async () => {
+			const { ref } = await lost("lose-answer");
+			past();
+			crm.state.flash.sales = [
+				sale({ endsAt: new Date(Date.now() + 3_600_000).toISOString() }),
+			];
+			resetFlashState();
+			expect(await buy()).toMatchObject({ result: "bought", ref });
+			expect(buys()).toHaveLength(1);
+		});
+	});
+
+	it("a completed flash order can be looked up by its code and phone, and opens as an order (29/12/2026)", async () => {
+		const ref = ((await buy()) as { ref: string }).ref;
+		const options = await api().flashShipping(OWNER, { ref, recipient });
+		const done = await api().flashComplete(OWNER, {
+			ref,
+			recipient,
+			shippingOptionRef: options.options[0].ref,
+			note: "Giao giờ hành chính",
+		});
+		const code = (done as { code: string }).code;
+		const other = "c".repeat(64);
+		expect(() =>
+			api().lookupOrder(other, { orderRef: code, mobile: "0987654321" }),
+		).toThrow("NOT_FOUND");
+		expect(api().lookupOrder(other, { orderRef: code, mobile: PHONE })).toEqual(
+			{ publicRef: ref },
+		);
+		const order = await api().order(other, ref);
+		expect(orderSchema.safeParse(order).success).toBe(true);
+		expect(order).toMatchObject({
+			publicRef: ref,
+			code,
+			source: "crm",
+			status: "AwaitingConfirmation",
+			lines: [
+				{
+					variantId: CRM_VARIANT_PREFIX + variantId(1, 0),
+					quantity: 1,
+					unitPrice: 299_000,
+					lineTotal: 299_000,
+					listPrice: 450_000,
+				},
+			],
+			shippingFee: { state: "QUOTED", amount: 25_000 },
+			merchandiseTotal: 299_000,
+			payableTotal: 324_000,
+			note: "Giao giờ hành chính",
+			recipient: { name: recipient.name, mobile: PHONE },
+		});
+		// The CRM's view of a flash line has the sale price as its unit price: the regular price stays on the page.
+		crm.state.orderViews.set(ref, {
+			externalRef: ref,
+			code,
+			status: "confirmed",
+			displayStatus: "confirmed",
+			lines: [
+				{
+					variantId: variantId(1, 0),
+					sku: "A-1",
+					name: "Váy",
+					qty: 1,
+					unitPrice: 299_000,
+					net: 299_000,
+					exchangeableQty: 0,
+				},
+			],
+			merchandise: 299_000,
+			discount: 0,
+			shippingFee: 25_000,
+			grandTotal: 324_000,
+			createdAt: "2026-12-29T03:00:00Z",
+			cancellable: true,
+			priceReview: false,
+		});
+		forgetOrderViews();
+		expect((await api().order(other, ref)).lines).toEqual(order.lines);
 	});
 
 	it("complete after the hold ran out → expired (CRM 422 hold_expired); the phone cannot change", async () => {
@@ -458,7 +617,7 @@ describe("flash sale through the CRM (createCommerce, crm mode)", () => {
 				shippingOptionRef: options.options[0].ref,
 			}),
 		).toEqual({ result: "expired" });
-		expect(api().flashHold(OWNER, ref).status).toBe("expired");
+		expect((await api().flashHold(OWNER, ref)).status).toBe("expired");
 	});
 
 	it("complete of an order the shop deleted (200 deleted, 0đ) → not an order: NOT_FOUND, nothing stored as completed", async () => {
@@ -477,7 +636,7 @@ describe("flash sale through the CRM (createCommerce, crm mode)", () => {
 			code: "NOT_FOUND",
 			status: 404,
 		});
-		const hold = api().flashHold(OWNER, ref);
+		const hold = await api().flashHold(OWNER, ref);
 		expect(hold.status).toBe("holding");
 		expect(hold).not.toHaveProperty("code");
 		expect(hold).not.toHaveProperty("grandTotal");

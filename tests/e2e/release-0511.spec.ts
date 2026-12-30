@@ -1,12 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { appOrigin } from "./app-origin";
 import { openSearch } from "./search";
-import {
-	categoryId,
-	onCrm,
-	variantId,
-	variantIds,
-} from "./fixture-ids";
+import { categoryId, onCrm, variantId, variantIds } from "./fixture-ids";
 import { crmStaff, restoreFixtureStockOnCrm } from "./crm-staff";
 
 restoreFixtureStockOnCrm();
@@ -339,7 +334,10 @@ for (const width of [390, 1366])
 		await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
 		await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
 		await expect(page).toHaveURL(/ket-qua-dat-hang/);
-		const ref = await page.locator(".okhead p b").first().innerText();
+		const shown = page.locator(".okhead p b").first();
+		// On the CRM the page first shows the website's reference, then the DH code staff search by in the CRM.
+		if (onCrm) await expect(shown).toHaveText(/^DH\d+$/);
+		const ref = await shown.innerText();
 		await expect(page.getByText("Đặt hàng có dễ không?")).toBeVisible();
 		await page.locator(".res-fbk a").click();
 		await expect(page).toHaveURL(/\/gop-y\?chu-de=website&don=/);

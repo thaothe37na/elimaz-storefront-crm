@@ -705,6 +705,57 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 			expect(alerts).toHaveLength(1);
 		});
 
+		it("the staff alert of a refused order did not get out (Telegram down or not set up) → sent again until it does, then once (29/12/2026)", async () => {
+			let up = false;
+			extra = {
+				notify: (text) => {
+					if (up) alerts.push(text);
+					return Promise.resolve(up);
+				},
+			};
+			const q = await quote();
+			crm.script("webCreateOrder", { kind: "drop" });
+			await checkout(q);
+			crm.state.products = [
+				crmProduct(1, {
+					variants: [crmVariant(1, 0, { available: false })],
+				}),
+			];
+			const t0 = Date.now();
+			await api().recoverStuck(t0 + 31_000);
+			await api().recoverStuck(t0 + 200_000);
+			expect(alerts).toHaveLength(0);
+			up = true;
+			await api().recoverStuck(t0 + 400_000);
+			expect(alerts).toHaveLength(1);
+			expect(alerts[0]).toContain("out_of_stock");
+			await api().recoverStuck(t0 + 600_000);
+			expect(alerts).toHaveLength(1);
+			// The refused order is never sent again by any of these rounds.
+			expect(created()).toHaveLength(2);
+		});
+
+		it("the 10-minute alert did not get out → sent again until it does, then once", async () => {
+			let up = false;
+			extra = {
+				notify: (text) => {
+					if (up) alerts.push(text);
+					return Promise.resolve(up);
+				},
+			};
+			const q = await quote();
+			crm.down();
+			const t0 = Date.now();
+			await checkout(q);
+			await api().recoverStuck(t0 + 700_000);
+			expect(alerts).toHaveLength(0);
+			up = true;
+			await api().recoverStuck(t0 + 900_000);
+			await api().recoverStuck(t0 + 1_100_000);
+			expect(alerts).toHaveLength(1);
+			expect(alerts[0]).toContain("10 phút");
+		});
+
 		it("busy for a second while the shopper waits → one retry with the same key", async () => {
 			crm.script("webCreateOrder", {
 				kind: "error",
@@ -798,8 +849,9 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 			expect(alerts[0]).not.toContain("0912345678");
 			await api().recoverStuck(t0 + 86_500_000);
 			expect(alerts).toHaveLength(2);
+			// Never answered in a day: the website cannot say the order does not exist (staff check the CRM).
 			await expect(api().intent(OWNER, first.intentRef)).rejects.toMatchObject({
-				code: "ORDER_NOT_CREATED",
+				code: "ORDER_UNCONFIRMED",
 			});
 			crm.up();
 			await api().recoverStuck(t0 + 90_000_000);
@@ -998,6 +1050,180 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 			crm.down();
 			expect(await api().order(OWNER, ref)).toMatchObject({
 				status: "AwaitingConfirmation",
+			});
+		});
+
+		/** The order after staff worked on it, or as the CRM priced a queued one: the CRM's lines and money. */
+		const editedView = (
+			ref: string,
+			o: Partial<import("./client").CrmSchemas["WebOrderView"]> = {},
+		) => ({
+			externalRef: ref,
+			code: "W000001",
+			status: "confirmed" as const,
+			displayStatus: "confirmed" as const,
+			lines: [
+				{
+					variantId: V1,
+					sku: "A-1",
+					name: "Váy",
+					qty: 1,
+					unitPrice: 450_000,
+					net: 400_000,
+					exchangeableQty: 0,
+				},
+				{
+					variantId: V2,
+					sku: "A-2",
+					name: "Áo",
+					qty: 3,
+					unitPrice: 450_000,
+					net: 1_350_000,
+					exchangeableQty: 0,
+				},
+			],
+			merchandise: 1_800_000,
+			discount: 50_000,
+			shippingFee: 45_000,
+			grandTotal: 1_795_000,
+			createdAt: "2026-11-25T03:00:00Z",
+			cancellable: true,
+			priceReview: false,
+			...o,
+		});
+
+		it("staff changed the order in the CRM → the order page shows the CRM's lines and money, kept while the CRM is down (29/12/2026)", async () => {
+			const ref = await placed();
+			crm.state.orderViews.set(ref, editedView(ref));
+			const now = {
+				lines: [
+					{
+						variantId: W1,
+						quantity: 1,
+						unitPrice: 400_000,
+						lineTotal: 400_000,
+						listPrice: 450_000,
+					},
+					{
+						variantId: W2,
+						quantity: 3,
+						unitPrice: 450_000,
+						lineTotal: 1_350_000,
+					},
+				],
+				merchandiseTotal: 1_750_000,
+				shippingFee: { state: "QUOTED", amount: 45_000 },
+				payableTotal: 1_795_000,
+			};
+			const order = await api().order(OWNER, ref);
+			expect(order).toMatchObject(now);
+			expect(orderSchema.safeParse(order).success).toBe(true);
+			forgetOrderViews();
+			crm.down();
+			expect(await api().order(OWNER, ref)).toMatchObject(now);
+			// What the support forms read.
+			expect((await api().authorizedOrder(OWNER, ref)).order).toMatchObject(
+				now,
+			);
+		});
+
+		it("the CRM's order is the one the shopper confirmed → the website's own lines stay as they were (voucher share)", async () => {
+			crm.state.coupons.set("GIAM50", { amount: 50_000 });
+			const q = await quote({ couponCode: "GIAM50" });
+			const ref = (await checkout(q)).orderRef as string;
+			crm.state.orderViews.set(
+				ref,
+				editedView(ref, {
+					lines: [
+						{
+							variantId: V1,
+							sku: "A-1",
+							name: "Váy",
+							qty: 2,
+							unitPrice: 450_000,
+							net: 850_000,
+							exchangeableQty: 0,
+						},
+					],
+					merchandise: 900_000,
+					discount: 50_000,
+					shippingFee: 30_000,
+					grandTotal: 880_000,
+				}),
+			);
+			expect(q.lines[0].discount).toBe(50_000);
+			const order = await api().order(OWNER, ref);
+			expect(order.lines).toEqual(q.lines);
+			expect(order.merchandiseTotal).toBe(q.merchandiseTotal);
+			expect(order.payableTotal).toBe(q.payableTotal);
+		});
+
+		it("the same variant on two CRM lines is one line on the website", async () => {
+			const ref = await placed();
+			const [line] = editedView(ref).lines;
+			crm.state.orderViews.set(
+				ref,
+				editedView(ref, {
+					lines: [
+						{ ...line, qty: 1, net: 450_000 },
+						{ ...line, qty: 2, net: 900_000 },
+					],
+					merchandise: 1_350_000,
+					discount: 0,
+					grandTotal: 1_395_000,
+				}),
+			);
+			const order = await api().order(OWNER, ref);
+			expect(order.lines).toEqual([
+				{
+					variantId: W1,
+					quantity: 3,
+					unitPrice: 450_000,
+					lineTotal: 1_350_000,
+				},
+			]);
+		});
+
+		it("a queued order the CRM took at another price → the website's copy follows as soon as it is in the CRM", async () => {
+			const q = await quote({ downAfterShipping: true });
+			expect(q.payableTotal).toBe(930_000);
+			const first = await checkout(q);
+			crm.up();
+			setPrice(480_000);
+			const ref = [
+				...new Database(join(dir, "commerce.sqlite"), { readonly: true })
+					.prepare("SELECT id FROM orders")
+					.all(),
+			].map((r) => (r as { id: string }).id)[0];
+			crm.state.orderViews.set(
+				ref,
+				editedView(ref, {
+					lines: [
+						{
+							variantId: V1,
+							sku: "A-1",
+							name: "Váy",
+							qty: 2,
+							unitPrice: 480_000,
+							net: 960_000,
+							exchangeableQty: 0,
+						},
+					],
+					merchandise: 960_000,
+					discount: 0,
+					shippingFee: 30_000,
+					grandTotal: 990_000,
+				}),
+			);
+			expect(await api().recoverStuck(Date.now() + 31_000)).toBe(1);
+			expect((await api().intent(OWNER, first.intentRef)).status).toBe(
+				"ACCEPTED",
+			);
+			crm.down();
+			forgetOrderViews();
+			expect(await api().order(OWNER, ref)).toMatchObject({
+				payableTotal: 990_000,
+				merchandiseTotal: 960_000,
 			});
 		});
 

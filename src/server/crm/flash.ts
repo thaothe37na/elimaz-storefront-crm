@@ -9,7 +9,7 @@ import { isIP } from "node:net";
 import type { CrmClient, CrmSchemas } from "./client";
 import type { CrmFailure } from "./errors";
 import { CRM_MODEL_PREFIX, CRM_VARIANT_PREFIX } from "./mapping";
-import type { CrmStore } from "./store";
+import type { CrmStore, FlashRecord } from "./store";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_PRICE = 1_000_000_000;
@@ -241,6 +241,17 @@ export async function flashBuy(
 			ref: record.externalRef,
 			expiresAt: record.expiresAt,
 		};
+	// "Hoàn tất" was sent and never answered, and the time is up: the CRM may have the order. Ask before a new buy.
+	if (record && unanswered(record, now())) {
+		const r = await flashRecover(deps, input.owner, record.externalRef);
+		if (r?.result === "busy") return { result: "busy", retryAfterMs: 1000 };
+		if (r?.result === "completed" && record.expiresAt)
+			return {
+				result: "bought",
+				ref: record.externalRef,
+				expiresAt: record.expiresAt,
+			};
+	}
 	// A new buy when there is none, the last one ended (final answer, completed, expired), the phone changed, or the
 	// key used up the CRM's attempts. A key whose answer never came keeps going while the phone is the same.
 	if (
@@ -393,6 +404,8 @@ export async function flashComplete(
 		shippingFee: number;
 		shippingChoice?: CrmSchemas["WebShippingChoice"];
 		note?: string;
+		/** The website's own copy of the order, written once the CRM has it. */
+		order: unknown;
 	},
 ): Promise<FlashCompleteAnswer> {
 	const now = deps.now ?? Date.now;
@@ -413,11 +426,48 @@ export async function flashComplete(
 			.update(record.key + "\n" + JSON.stringify(body))
 			.digest("hex")
 			.slice(0, 48);
+	const sent = { ...record, completing: { key, body, order: input.order } };
+	deps.store.flashPut(input.owner, sent, now());
+	return sendComplete(deps, input.owner, sent);
+}
+
+type Completing = FlashRecord & {
+	completing: NonNullable<FlashRecord["completing"]>;
+};
+const unanswered = (r: FlashRecord, now: number): r is Completing =>
+	r.result === "bought" &&
+	!!r.completing &&
+	!r.completed &&
+	!r.expired &&
+	!!r.expiresAt &&
+	Date.parse(r.expiresAt) <= now;
+
+/**
+ * The time is up and the answer to "Hoàn tất" never came: the same request again, so the CRM gives back the order it
+ * closed, or says the hold is over. Null when there is nothing to ask (never sent, answered, or the hold still runs:
+ * opening the page must not order anything by itself).
+ */
+export async function flashRecover(
+	deps: FlashDeps,
+	owner: string,
+	ref: string,
+): Promise<FlashCompleteAnswer | null> {
+	const record = deps.store.flashByRef(owner, ref);
+	if (!record || !unanswered(record, (deps.now ?? Date.now)())) return null;
+	return sendComplete(deps, owner, record);
+}
+
+async function sendComplete(
+	deps: FlashDeps,
+	owner: string,
+	record: Completing,
+): Promise<FlashCompleteAnswer> {
+	const now = deps.now ?? Date.now;
 	const r = await deps.client
 		.post<CrmSchemas["WebFlashCompleted"]>(
 			`/api/v1/web/flash-orders/${encodeURIComponent(record.externalRef)}/complete`,
-			body,
-			{ idempotencyKey: key },
+			record.completing.body,
+			{ idempotencyKey: record.completing.key },
 		)
 		.catch(() => null);
 	if (!r || (!r.ok && r.kind !== "final")) return { result: "busy" };
@@ -438,7 +488,7 @@ export async function flashComplete(
 			return { result: "not_found" };
 		}
 		deps.store.flashPut(
-			input.owner,
+			owner,
 			{ ...record, completed: { code: d.code, grandTotal: d.grandTotal } },
 			now(),
 		);
@@ -446,7 +496,7 @@ export async function flashComplete(
 	}
 	console.error("[crm] flash complete", failureReason(r));
 	if (r.status === 422 && r.error === "hold_expired") {
-		deps.store.flashPut(input.owner, { ...record, expired: true }, now());
+		deps.store.flashPut(owner, { ...record, expired: true }, now());
 		return { result: "expired" };
 	}
 	if (r.status === 404) return { result: "not_found" };

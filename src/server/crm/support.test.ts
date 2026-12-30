@@ -153,6 +153,27 @@ describe("order requests through the CRM", () => {
 		);
 
 	describe("create [WB04]", () => {
+		it("staff changed the order in the CRM: a request is checked against the CRM's lines, not the website's old copy (29/12/2026)", async () => {
+			// The website still thinks one V1 was bought; the CRM says 2 V1 and no V2.
+			order.lines = [
+				{ variantId: W1, quantity: 1 },
+				{ variantId: W2, quantity: 1 },
+			];
+			crm.state.orderViews.set(
+				ORDER,
+				orderView({ lines: [orderView().lines[0]] }),
+			);
+			const s = support();
+			const two = exchange();
+			two.items[0].quantity = 2;
+			two.items[0].reason = "TOO_SMALL";
+			expect(await codeOf(s.create(ORDER, two))).toBe("OK");
+			const gone = exchange([], key(2));
+			gone.items[0].variantId = W2;
+			gone.items[0].reason = "TOO_SMALL";
+			expect(await codeOf(s.create(ORDER, gone))).toBe("INVALID_INPUT:400");
+		});
+
 		it("an exchange with 2 photos: 2 uploads (WebP, own keys) then 1 request with their CRM ids", async () => {
 			const s = support();
 			const a = await s.upload(ORDER, "image/jpeg", photo);
@@ -506,7 +527,7 @@ describe("order requests through the CRM", () => {
 			expect((await support().create(ORDER, cancel(key(46)))).ref).toBe(
 				"YC-0103",
 			);
-			}, 20_000);
+		}, 20_000);
 
 		it("delivered at the CRM → not eligible; CRM down → 503, same key later → the CRM's stored answer", async () => {
 			crm.state.cancelOutcomes.set(ORDER, {

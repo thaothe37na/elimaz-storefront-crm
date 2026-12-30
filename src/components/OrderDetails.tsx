@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
 import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
+import { goodsTotal } from "../features/checkout/order-totals";
 import { commerceRequest } from "../features/commerce/client";
 import {
 	type ExchangeEligibility,
@@ -276,8 +277,16 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 				})}
 				<div className="lp line-pair">
 					<span>Tiền hàng</span>
-					<span className="money">{money(order.merchandiseTotal)}</span>
+					<span className="money">{money(goodsTotal(order))}</span>
 				</div>
+				{goodsTotal(order) > order.merchandiseTotal && (
+					<div className="lp line-pair discount">
+						<span>Giảm giá</span>
+						<span className="money sale">
+							−{money(goodsTotal(order) - order.merchandiseTotal)}
+						</span>
+					</div>
+				)}
 				<div className="lp line-pair">
 					<span>Phí giao hàng</span>
 					<span>{fee === null ? "Chờ xác nhận" : money(fee)}</span>
@@ -292,7 +301,11 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 				)}
 				<div className="lp line-pair">
 					<span>Thanh toán</span>
-					<span>Chưa thu tiền</span>
+					<span>
+						{order.status === "Delivered"
+							? "Đã thanh toán khi nhận hàng"
+							: "Chưa thu tiền"}
+					</span>
 				</div>
 				<div className="lp tot line-pair total">
 					<span>Tổng đơn hàng</span>

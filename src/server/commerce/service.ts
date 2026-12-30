@@ -57,6 +57,7 @@ import {
 	createOrder as crmCreateOrder,
 	orderView as crmOrderView,
 	mapCrmQuote,
+	moneyFromView,
 	nextDelay,
 	publicStatusOf,
 	QUEUE_ALERT_MS,
@@ -69,6 +70,7 @@ import {
 	flashBuy as crmFlashBuy,
 	flashComplete as crmFlashComplete,
 	flashHold as crmFlashHold,
+	flashRecover as crmFlashRecover,
 	flashState as crmFlashState,
 } from "../crm/flash";
 import { crmSettings } from "../crm/settings";
@@ -78,6 +80,7 @@ import {
 	MAX_VALUE,
 	MAX_WEIGHT_GRAMS,
 	SHIPPING_CHOICE_REFUSALS,
+	serviceLabel,
 	shippingChoiceOf,
 } from "../crm/shipping";
 import { CrmSourceError, createCrmSource } from "../crm/source";
@@ -435,8 +438,14 @@ type CrmIntent = {
 	nextAt: number;
 	/** CRM error code of a final refusal, or "expired" when the queue gave up: no order, never resent. */
 	failed?: string;
-	/** When staff were told this order is not in the CRM yet (once). */
+	/** With failed "coupon_invalid": the CRM's reason (used up, expired…), so the shopper is told which. */
+	failedReason?: Parameters<typeof couponErrorOf>[0];
+	/** Ten minutes without the CRM: the alert was written (once); `tell` says whether it still has to go out. */
 	alertedAt?: number;
+	/** Staff alert not delivered yet: kept until Telegram takes it (down or not set up is not "told", 29/12/2026). */
+	tell?: string;
+	/** Next try of `tell` not before this (also a lease, so two rounds never send it twice). */
+	tellAt?: number;
 	orderId?: string;
 	code?: string;
 	priceReview?: boolean;
@@ -456,6 +465,8 @@ type Store = {
 	>;
 	orders: Record<string, { owner: string; customerId?: string; order: Order }>;
 };
+/** Staff alerts Telegram never took are dropped after a week (the order stays listed in /quan-tri). */
+const TELL_GIVE_UP_MS = 7 * 86_400_000;
 const errorName = (e: unknown) =>
 	e instanceof CommerceError ? e.code : e instanceof Error ? e.name : "error";
 function sha(s: string) {
@@ -484,6 +495,12 @@ function sqliteStore(directory: string) {
 			/** CRM orders still not in the CRM (PROCESSING, not refused), for the 10-minute staff alert. */
 			crmPending(
 				createdBefore: number,
+				limit: number,
+			): { key: string; row: Store["intents"][string] }[];
+			/** CRM orders with a staff alert still to deliver (order made after `createdAfter`), oldest first. */
+			crmToTell(
+				now: number,
+				createdAfter: number,
 				limit: number,
 			): { key: string; row: Store["intents"][string] }[];
 			getOrder(
@@ -596,6 +613,18 @@ function sqliteStore(directory: string) {
 										"SELECT id, payload FROM intents WHERE json_extract(payload,'$.result.status')='PROCESSING' AND json_extract(payload,'$.crm.appOrderId') IS NOT NULL AND json_extract(payload,'$.crm.failed') IS NULL AND json_extract(payload,'$.crm.alertedAt') IS NULL AND json_extract(payload,'$.crm.createdAt')<? ORDER BY json_extract(payload,'$.crm.createdAt') LIMIT ?",
 									)
 									.all(createdBefore, limit) as {
+									id: string;
+									payload: string;
+								}[]
+							).map((r) => ({ key: r.id, row: JSON.parse(r.payload) }));
+						},
+						crmToTell(now, createdAfter, limit) {
+							return (
+								db
+									.prepare(
+										"SELECT id, payload FROM intents WHERE json_extract(payload,'$.crm.tell') IS NOT NULL AND coalesce(json_extract(payload,'$.crm.tellAt'),0)<=? AND json_extract(payload,'$.crm.createdAt')>? ORDER BY json_extract(payload,'$.crm.createdAt') LIMIT ?",
+									)
+									.all(now, createdAfter, limit) as {
 									id: string;
 									payload: string;
 								}[]
@@ -1958,16 +1987,21 @@ export function createCommerce(config: Config) {
 	}
 	/** A retry of an order already started: its answer as it stands, never a second send from the shopper's request. */
 	function settledCrm(row: Store["intents"][string]) {
-		if (row.crm?.failed) throw crmRejected(row.crm.failed);
+		if (row.crm?.failed)
+			throw crmRejected(row.crm.failed, row.crm.failedReason);
 		return row.result;
 	}
-	function crmRejected(error: string) {
+	function crmRejected(
+		error: string,
+		reason?: Parameters<typeof couponErrorOf>[0],
+	) {
+		// The voucher itself was refused: checkout takes it off and says why (30/12/2026).
+		if (error === "coupon_invalid")
+			return new CommerceError(`COUPON_${couponErrorOf(reason)}`, 409);
+		// The queue gave up without ever getting an answer: the order may be in the CRM, so never "not created".
+		if (error === "expired") return new CommerceError("ORDER_UNCONFIRMED", 503);
 		// Task 492: a carrier or fee the CRM no longer stands behind also means "check and pick the service again".
-		if (
-			error === "quote_changed" ||
-			error === "coupon_invalid" ||
-			SHIPPING_CHOICE_REFUSALS.has(error)
-		)
+		if (error === "quote_changed" || SHIPPING_CHOICE_REFUSALS.has(error))
 			return new CommerceError("REQUOTE_REQUIRED", 409);
 		if (error === "out_of_stock")
 			return new CommerceError("INSUFFICIENT_AVAILABLE", 409);
@@ -2031,24 +2065,30 @@ export function createCommerce(config: Config) {
 		const now = opts.now ?? Date.now();
 		if (outcome.kind === "created") {
 			const accepted = acceptCrm(row, key, outcome.created);
+			// Taken at another price than the shopper saw (a queued order the CRM priced itself): follow the CRM.
+			if (accepted.changed && accepted.total !== outcome.created.grandTotal)
+				followCrm(
+					row.sourceOrderRef,
+					await crmOrderView(c.client, row.sourceOrderRef).catch(() => null),
+				);
 			if (accepted.changed) notifyNewOrder(accepted.row);
 			return accepted.row.result;
 		}
 		if (outcome.kind === "refused") {
 			const error = outcome.error;
-			const failed = updateCrmIntent(key, row.owner, (fresh) => {
+			updateCrmIntent(key, row.owner, (fresh) => {
 				if (!stillOpen(fresh)) return false;
 				fresh.crm.failed = error;
+				if (outcome.reason) fresh.crm.failedReason = outcome.reason;
 				fresh.crm.attempts += 1;
+				delete fresh.crm.tell;
+				// The shopper may have left the page: staff are told once, with the website order code only.
+				if (!opts.inRequest)
+					fresh.crm.tell = `❌ Đơn web ${intent.appOrderId} không vào được CRM: CRM từ chối (${error}). Khách chưa có đơn; liên hệ khách theo mã đơn này (không tạo lại bằng mã cũ).`;
 				return true;
 			});
 			console.error("[crm] order refused", error);
-			if (opts.inRequest) throw crmRejected(error);
-			// The shopper may have left the page: staff are told once, with the website order code only.
-			if (failed)
-				void notify(
-					`❌ Đơn web ${intent.appOrderId} không vào được CRM: CRM từ chối (${error}). Khách chưa có đơn; liên hệ khách theo mã đơn này (không tạo lại bằng mã cũ).`,
-				);
+			if (opts.inRequest) throw crmRejected(error, outcome.reason);
 			return settledCrmRow(key, row);
 		}
 		if (outcome.kind === "not_taken") {
@@ -2066,16 +2106,13 @@ export function createCommerce(config: Config) {
 			// The shopper's own send never got an answer and the shop has since paused web orders: the queue does not
 			// slip it in as "queued" (the CRM takes queued orders while paused). No order; staff are told.
 			if (error === "web_orders_paused" && request.submittedVia === "sync") {
-				const failed = updateCrmIntent(key, row.owner, (fresh) => {
+				updateCrmIntent(key, row.owner, (fresh) => {
 					if (!stillOpen(fresh)) return false;
 					fresh.crm.failed = error;
 					fresh.crm.attempts += 1;
+					fresh.crm.tell = `❌ Đơn web ${intent.appOrderId} chưa vào CRM và shop đang tạm dừng nhận đơn web nên website không gửi lại. Khách chưa có đơn; liên hệ khách theo mã đơn này.`;
 					return true;
 				});
-				if (failed)
-					void notify(
-						`❌ Đơn web ${intent.appOrderId} chưa vào CRM và shop đang tạm dừng nhận đơn web nên website không gửi lại. Khách chưa có đơn; liên hệ khách theo mã đơn này.`,
-					);
 				return settledCrmRow(key, row);
 			}
 		}
@@ -2116,8 +2153,9 @@ export function createCommerce(config: Config) {
 			const fresh = repo.get("intents", key, row.owner) ?? row;
 			// Accepted once: a second round that got the same (replayed) answer changes nothing and tells no one again.
 			if (fresh.result.status === "ACCEPTED")
-				return { row: fresh, changed: false };
+				return { row: fresh, changed: false, total: null };
 			const order = repo.get("orders", fresh.sourceOrderRef, fresh.owner);
+			const total = order?.order.payableTotal ?? null;
 			if (order) {
 				order.order.pendingSource = false;
 				order.order.code = created.code;
@@ -2129,6 +2167,7 @@ export function createCommerce(config: Config) {
 				fresh.crm.priceReview = created.priceReview;
 				// An order the CRM has is never "refused": a refusal stored by a racing round is overruled by the order.
 				delete fresh.crm.failed;
+				delete fresh.crm.tell;
 			}
 			fresh.result = {
 				...fresh.result,
@@ -2136,8 +2175,35 @@ export function createCommerce(config: Config) {
 				orderRef: fresh.sourceOrderRef,
 			};
 			repo.put("intents", key, fresh);
-			return { row: fresh, changed: true };
+			return { row: fresh, changed: true, total };
 		});
+	}
+	/** Staff alerts still to deliver: each counts as told only when it went out, else the next round tries again. */
+	async function tellStaff(now: number) {
+		const waiting = store.transaction((repo) =>
+			repo.crmToTell(now, now - TELL_GIVE_UP_MS, 20),
+		);
+		await Promise.all(
+			waiting.map(async ({ key, row }) => {
+				let text: string | undefined;
+				updateCrmIntent(key, row.owner, (fresh) => {
+					if (!fresh.crm.tell || (fresh.crm.tellAt ?? 0) > now) return false;
+					text = fresh.crm.tell;
+					fresh.crm.tellAt = now + 20_000;
+					return true;
+				});
+				if (!text) return;
+				const sent = await Promise.resolve(notify(text)).catch(() => false);
+				if (sent === false) return;
+				updateCrmIntent(key, row.owner, (fresh) => {
+					// Another alert was written meanwhile (the order was refused since): that one still has to go out.
+					if (fresh.crm.tell !== text) return false;
+					delete fresh.crm.tell;
+					delete fresh.crm.tellAt;
+					return true;
+				});
+			}),
+		);
 	}
 	/** One round of the CRM queue and status feed: at most every 30 s per data folder (timer and requests). */
 	async function crmRound(now: number) {
@@ -2160,26 +2226,21 @@ export function createCommerce(config: Config) {
 					return null;
 				if (now - fresh.crm.createdAt > QUEUE_GIVE_UP_MS) {
 					fresh.crm.failed = "expired";
+					fresh.crm.tell = `❌ Đơn web ${fresh.crm.appOrderId} vẫn chưa vào được CRM sau một ngày; website ngừng gửi lại. Kiểm tra trong CRM theo mã này; nếu chưa có, liên hệ khách (không tạo lại bằng mã cũ).`;
 					repo.put("intents", key, fresh);
-					return { row: fresh, expired: true };
+					return null;
 				}
 				fresh.crm.nextAt = now + 120_000;
 				repo.put("intents", key, fresh);
-				return { row: fresh, expired: false };
+				return fresh;
 			});
 			if (!row) continue;
-			if (row.expired) {
-				void notify(
-					`❌ Đơn web ${row.row.crm?.appOrderId} vẫn chưa vào được CRM sau một ngày; website ngừng gửi lại. Kiểm tra trong CRM theo mã này; nếu chưa có, liên hệ khách (không tạo lại bằng mã cũ).`,
-				);
-				continue;
-			}
-			const result = await sendCrm(row.row, key, {
+			const result = await sendCrm(row, key, {
 				inRequest: false,
 				now,
 			}).catch((e) => {
 				console.error("[crm] queue send", errorName(e));
-				return row.row.result;
+				return row.result;
 			});
 			if (result.status === "ACCEPTED") settled++;
 		}
@@ -2187,26 +2248,55 @@ export function createCommerce(config: Config) {
 		const late = store.transaction((repo) =>
 			repo.crmPending(now - QUEUE_ALERT_MS, 20),
 		);
-		for (const { key, row } of late) {
-			const marked = updateCrmIntent(key, row.owner, (fresh) => {
+		for (const { key, row } of late)
+			updateCrmIntent(key, row.owner, (fresh) => {
 				if (!stillOpen(fresh) || fresh.crm.alertedAt) return false;
 				fresh.crm.alertedAt = now;
+				fresh.crm.tell = `⚠️ Đơn web ${fresh.crm.appOrderId} chưa vào được CRM sau 10 phút. Website vẫn tự gửi lại cùng mã (không tạo đơn trùng); kiểm tra kết nối website → CRM.`;
 				return true;
 			});
-			if (marked)
-				void notify(
-					`⚠️ Đơn web ${marked.crm.appOrderId} chưa vào được CRM sau 10 phút. Website vẫn tự gửi lại cùng mã (không tạo đơn trùng); kiểm tra kết nối website → CRM.`,
-				);
-		}
+		await tellStaff(now);
 		await syncOrderChanges(c.client, c.store, now).catch(() => null);
 		return settled;
 	}
+	/**
+	 * The website's copy of an order follows the CRM's lines and money (staff edited it, or the CRM priced it), and
+	 * keeps them for when the CRM does not answer. Returns the order as it is now.
+	 */
+	function followCrm(
+		ref: string,
+		view: Awaited<ReturnType<typeof crmOrderView>>,
+	): Order | null {
+		if (!view) return null;
+		return store.transaction((repo) => {
+			const row = repo.lookupRow(ref);
+			if (!row) return null;
+			const money = moneyFromView(row.order, view, toWebsiteVariant);
+			if (!money) return row.order;
+			row.order = { ...row.order, ...money };
+			repo.put("orders", ref, row);
+			return row.order;
+		});
+	}
 	/** The website order with the CRM's word on it: the feed projection, and for the order page the CRM's own view. */
 	function projectCrm(
-		order: Order,
+		stored: Order,
 		view?: Awaited<ReturnType<typeof crmOrderView>>,
 	): Order {
-		if (!crm || order.source !== "crm") return order;
+		if (!crm || stored.source !== "crm") return stored;
+		// Orders placed before 29/12/2026 kept the carrier's bare service number.
+		const order = stored.shipping
+			? {
+					...stored,
+					shipping: {
+						...stored.shipping,
+						serviceName: serviceLabel(
+							/spx/i.test(stored.shipping.carrierName) ? "spx" : undefined,
+							stored.shipping.serviceName,
+						),
+					},
+				}
+			: stored;
 		const p = crm.store.orderProjection(order.publicRef);
 		const label = view?.displayStatus ?? p?.displayStatus;
 		if (!label) return order;
@@ -2284,6 +2374,25 @@ export function createCommerce(config: Config) {
 			// Keeps a flash hold's shipping options apart from a cart with the same piece.
 			flashProgramId: "crm-flash:" + hold.ref,
 		}) satisfies PricedLine;
+	type FlashOrderCopy = { customerId?: string; order: Order };
+	/**
+	 * A completed hold is an order like any other on the website: looked up by its DH code and phone, its page, its
+	 * requests. Written once, from the copy kept with the request the CRM answered.
+	 */
+	function keepFlashOrder(owner: string, ref: string) {
+		const record = flashCrm().store.flashByRef(owner, ref);
+		if (!record?.completed || !record.completing) return;
+		const { code, grandTotal } = record.completed;
+		const copy = record.completing.order as FlashOrderCopy;
+		store.transaction((repo) => {
+			if (repo.lookupRow(ref)) return;
+			repo.put("orders", ref, {
+				owner,
+				...copy,
+				order: { ...copy.order, code, payableTotal: grandTotal },
+			});
+		});
+	}
 	function flashHoldFor(owner: string, ref: unknown) {
 		const c = flashCrm();
 		const hold =
@@ -2312,8 +2421,25 @@ export function createCommerce(config: Config) {
 				{ owner, phone: body.phone, clientIp: ctx.clientIp, item },
 			);
 		},
-		/** flash/holds/{ref}: the hold page (this browser's own hold only). */
-		flashHold: (owner: string, ref: string) => flashHoldFor(owner, ref),
+		/**
+		 * flash/holds/{ref}: the hold page (this browser's own hold only). Time up with "Hoàn tất" never answered: the
+		 * CRM is asked first, and while it does not answer the page is told to try again, never "expired".
+		 */
+		async flashHold(owner: string, ref: string) {
+			const c = flashCrm();
+			flashHoldFor(owner, ref);
+			const answer = await crmFlashRecover(
+				{ client: c.client, store: c.store },
+				owner,
+				ref,
+			);
+			if (answer?.result === "busy")
+				throw new CommerceError("CRM_UNAVAILABLE", 503);
+			if (answer?.result === "not_found")
+				throw new CommerceError("NOT_FOUND", 404);
+			keepFlashOrder(owner, ref);
+			return flashHoldFor(owner, ref);
+		},
 		/** flash/shipping: shipping options for a hold, as for a cart of that one piece at its flash price. */
 		async flashShipping(owner: string, input: unknown) {
 			const body = parse(
@@ -2335,7 +2461,7 @@ export function createCommerce(config: Config) {
 			);
 		},
 		/** flash/complete: the hold becomes an order (COD, no coupon, QĐ6) with the fee of the option picked [FS15]. */
-		async flashComplete(owner: string, input: unknown) {
+		async flashComplete(owner: string, input: unknown, customerId?: string) {
 			const body = parse(
 				z.strictObject({
 					ref: z.string().max(40),
@@ -2346,7 +2472,15 @@ export function createCommerce(config: Config) {
 				input,
 			);
 			const c = flashCrm();
+			const late = await crmFlashRecover(
+				{ client: c.client, store: c.store },
+				owner,
+				body.ref,
+			);
+			if (late?.result === "busy")
+				throw new CommerceError("CRM_UNAVAILABLE", 503);
 			const hold = flashHoldFor(owner, body.ref);
+			keepFlashOrder(owner, body.ref);
 			if (hold.status === "completed")
 				return {
 					result: "completed" as const,
@@ -2376,6 +2510,35 @@ export function createCommerce(config: Config) {
 			)
 				throw new CommerceError("SHIPPING_OPTION_INVALID", 409);
 			const fullFee = shipment.fullFee ?? shipment.option.customerFee;
+			const shippingFee = applyFree(fullFee, hold.salePrice);
+			const copy: FlashOrderCopy = {
+				...(customerId ? { customerId } : {}),
+				order: {
+					recipient: body.recipient,
+					...(body.note ? { note: body.note } : {}),
+					publicRef: hold.ref,
+					status: "AwaitingConfirmation",
+					paymentStatus: "NOT_COLLECTED",
+					shipmentStatus: "NOT_SENT",
+					lines: [
+						{
+							variantId: line.variantId,
+							quantity: line.quantity,
+							unitPrice: line.unitPrice,
+							lineTotal: line.lineTotal,
+							...(hold.regularPrice > hold.salePrice
+								? { listPrice: hold.regularPrice }
+								: {}),
+						},
+					],
+					shippingFee: { state: "QUOTED", amount: shippingFee },
+					shipping: shipment.option,
+					merchandiseTotal: hold.salePrice,
+					payableTotal: hold.salePrice + shippingFee,
+					createdAt: new Date().toISOString(),
+					source: "crm",
+				},
+			};
 			const answer = await crmFlashComplete(
 				{ client: c.client, store: c.store },
 				{
@@ -2388,15 +2551,17 @@ export function createCommerce(config: Config) {
 						provinceCode: place.provinceCode,
 						wardCode: place.wardCode,
 					},
-					shippingFee: applyFree(fullFee, hold.salePrice),
+					shippingFee,
 					shippingChoice: shippingChoiceOf(
 						shipment.crm,
 						fullFee,
 						shipment.crmQuote,
 					),
 					...(body.note ? { note: body.note } : {}),
+					order: copy,
 				},
 			);
+			keepFlashOrder(owner, hold.ref);
 			if (answer.result === "invalid") throw new CommerceError("INVALID_INPUT");
 			if (answer.result === "not_found")
 				throw new CommerceError("NOT_FOUND", 404);
@@ -3206,7 +3371,7 @@ export function createCommerce(config: Config) {
 					? await crmOrderView(crm.client, ref).catch(() => null)
 					: null;
 			const { recovered, pendingSource, sourceOrderId, ...visible } =
-				projectCrm(row.order, view);
+				projectCrm(followCrm(ref, view) ?? row.order, view);
 			return visible;
 		},
 		/**

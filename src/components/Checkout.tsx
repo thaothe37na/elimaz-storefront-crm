@@ -405,8 +405,8 @@ export function Checkout({
 			const changes = priceDifferences(before, next.lines);
 			priceBaseline.current = changes.length ? before : next.lines;
 			setPriceChanges(changes);
+			// A notice (order refused, price or service changed) stays: this new price is what it speaks of.
 			setQuote(next);
-			setSourceNotice("");
 			shippingReloaded.current = false;
 			if (!shippingSent.current) {
 				shippingSent.current = true;
@@ -546,11 +546,20 @@ export function Checkout({
 			return "Kho hàng ELIMAZ đang bận. Vui lòng đợi ít phút rồi bấm Đặt hàng lại; ELIMAZ không tạo đơn trùng.";
 		return "Chưa xác định được kết quả gửi đơn. Vui lòng kiểm tra lại bằng nút bên dưới; đừng đặt thêm đơn mới.";
 	}
+	const noticeBox = useRef<HTMLDivElement>(null);
+	/** Why the order was refused: above the form, brought into view (the button is at the other end on phones). */
+	function notice(text: string) {
+		setSourceNotice(text);
+		requestAnimationFrame(() =>
+			noticeBox.current?.scrollIntoView({ block: "center" }),
+		);
+	}
 	async function send(saved: PendingCheckout, resumeOnly = false) {
 		if (submitting.current) return;
 		submitting.current = true;
 		setBusy(true);
 		setError("");
+		setSourceNotice("");
 		try {
 			const result = await commerceRequest("checkouts", checkoutResultSchema, {
 				body: {
@@ -576,7 +585,20 @@ export function Checkout({
 			stop("submit_failed", {
 				error_code: e instanceof PublicApiError ? e.code : "NETWORK",
 			});
-			if (
+			if (e instanceof PublicApiError && e.code.startsWith("COUPON_")) {
+				// The CRM refused the voucher (spent by this phone, over…): no order. Take it off, keep the carrier, confirm
+				// the price without it; the next click orders.
+				const failure = e.code.slice("COUPON_".length);
+				clearPending();
+				setPending(null);
+				if (couponCode && couponCode === readGiftCode()) dropGiftCode();
+				setCouponCode("");
+				setCouponPreview(null);
+				setCouponError(couponMessage(failure));
+				notice(couponMessage(failure));
+				if (options.some((o) => o.ref === selected)) confirmNow.current("");
+				else setRetryShipping((x) => x + 1);
+			} else if (
 				e instanceof PublicApiError &&
 				[
 					"REQUOTE_REQUIRED",
@@ -591,7 +613,7 @@ export function Checkout({
 				setPending(null);
 				setQuote(null);
 				setSelected("");
-				setSourceNotice(message(e));
+				notice(message(e));
 				setError("");
 				setRetryShipping((x) => x + 1);
 			} else if (e instanceof PublicApiError && notStarted.includes(e.code)) {
@@ -1219,7 +1241,7 @@ export function Checkout({
 										busy ||
 										!valid ||
 										priceChanges.length > 0 ||
-										!!sourceNotice ||
+										(!!sourceNotice && !quote) ||
 										(!!selected && !quote && !expired && recipientValid)
 									}
 								>
@@ -1350,7 +1372,11 @@ export function Checkout({
 							/>
 						)}
 						{sourceNotice && (
-							<div className="warnbox checkout-source-notice" role="alert">
+							<div
+								className="warnbox checkout-source-notice"
+								role="alert"
+								ref={noticeBox}
+							>
 								<Icon name="info" />
 								<span>{sourceNotice}</span>
 							</div>
@@ -1599,6 +1625,7 @@ export function Checkout({
 													onChange={() => {
 														setSelected(option.ref);
 														setShippingMissing(false);
+														setSourceNotice("");
 													}}
 												/>
 												<i />

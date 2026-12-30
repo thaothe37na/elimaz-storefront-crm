@@ -232,6 +232,8 @@ export type CreateOutcome =
 				| "shipping_carrier_unavailable"
 				| "shipping_fee_mismatch"
 				| string;
+			/** Why the code was refused (coupon_invalid only), as in webQuote. */
+			reason?: CrmSchemas["WebQuoteCoupon"]["reason"];
 	  }
 	/** Refused without storing anything (paused intake, too many orders from one phone, too many wrong codes). */
 	| {
@@ -288,7 +290,16 @@ export function classifyCreate(r: CrmResult<CrmOrderCreated>): CreateOutcome {
 		};
 	if (r.kind === "retry")
 		return { kind: "later", cause: r.error, retryAfterMs: r.retryAfterMs };
-	if (FINAL_REFUSALS.has(r.error)) return { kind: "refused", error: r.error };
+	if (FINAL_REFUSALS.has(r.error)) {
+		const reason = (r.body as { reason?: unknown } | undefined)?.reason;
+		return {
+			kind: "refused",
+			error: r.error,
+			...(r.error === "coupon_invalid" && typeof reason === "string"
+				? { reason: reason as CrmSchemas["WebQuoteCoupon"]["reason"] }
+				: {}),
+		};
+	}
 	return {
 		kind: "later",
 		cause: `final:${r.status}:${r.error}`,
@@ -494,6 +505,102 @@ export async function orderView(
 	viewCache.set(externalRef, { at: now, view });
 	if (viewCache.size > 5000) viewCache.clear();
 	return view;
+}
+
+/** The money and lines of a website order, in the website's shape. */
+type OrderMoney = {
+	lines: MappedLine[];
+	merchandiseTotal: number;
+	shippingFee:
+		| { state: "PENDING_CONFIRMATION" }
+		| { state: "QUOTED"; amount: number };
+	payableTotal: number | null;
+};
+type MappedLine = {
+	variantId: string;
+	quantity: number;
+	unitPrice: number;
+	lineTotal: number;
+	listPrice?: number;
+	discount?: number;
+};
+/**
+ * The lines and money of an order as the CRM has them now: staff may have edited it, or the CRM priced a queued order
+ * itself (29/12/2026). Null when nothing differs from the website's copy, or the view has nothing usable (a deleted
+ * order comes without lines and with zero amounts: the copy stays). A line equal to the copy keeps the copy's split
+ * (sale price, voucher share), which the CRM's view does not give; another line shows what is paid for it.
+ */
+export function moneyFromView<L extends MappedLine>(
+	order: Omit<OrderMoney, "lines"> & { lines: L[] },
+	view: CrmSchemas["WebOrderView"],
+	websiteId: (crmVariantId: string) => string,
+): (Omit<OrderMoney, "lines"> & { lines: (L | MappedLine)[] }) | null {
+	if (view.displayStatus === "deleted" || !view.lines?.length) return null;
+	const amounts = [
+		view.merchandise,
+		view.discount,
+		view.shippingFee,
+		view.grandTotal,
+		view.merchandise - view.discount,
+	];
+	if (
+		!amounts.every(safe) ||
+		!view.lines.every(
+			(l) => safe(l.unitPrice) && safe(l.net) && safe(l.qty) && l.qty > 0,
+		)
+	) {
+		console.error("[crm] order view", "bad_amounts");
+		return null;
+	}
+	// One website line per variant (the CRM may keep a variant on two lines).
+	const merged = new Map<string, { qty: number; gross: number; net: number }>();
+	for (const l of view.lines) {
+		const id = websiteId(l.variantId);
+		const had = merged.get(id) ?? { qty: 0, gross: 0, net: 0 };
+		merged.set(id, {
+			qty: had.qty + l.qty,
+			gross: had.gross + l.unitPrice * l.qty,
+			net: had.net + l.net,
+		});
+	}
+	const lines = [...merged].map(([variantId, l]) => {
+		const copy = order.lines.find((x) => x.variantId === variantId);
+		if (
+			copy &&
+			copy.quantity === l.qty &&
+			// A flash line comes with the sale price as its unit price, any other line with the regular price.
+			[copy.listPrice ?? copy.unitPrice, copy.unitPrice].some(
+				(price) => price * copy.quantity === l.gross,
+			) &&
+			copy.lineTotal - (copy.discount ?? 0) === l.net
+		)
+			return copy;
+		const list = Math.round(l.gross / l.qty);
+		const unitPrice = Math.round(l.net / l.qty);
+		return {
+			variantId,
+			quantity: l.qty,
+			unitPrice,
+			lineTotal: l.net,
+			...(list > unitPrice ? { listPrice: list } : {}),
+		};
+	});
+	const merchandiseTotal = view.merchandise - view.discount;
+	const same =
+		lines.length === order.lines.length &&
+		lines.every((l) => order.lines.includes(l as L)) &&
+		order.merchandiseTotal === merchandiseTotal &&
+		order.shippingFee.state === "QUOTED" &&
+		order.shippingFee.amount === view.shippingFee &&
+		order.payableTotal === view.grandTotal;
+	return same
+		? null
+		: {
+				lines,
+				merchandiseTotal,
+				shippingFee: { state: "QUOTED", amount: view.shippingFee },
+				payableTotal: view.grandTotal,
+			};
 }
 
 export type CancelOutcome =

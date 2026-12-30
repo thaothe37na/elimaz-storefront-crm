@@ -499,6 +499,97 @@ for (const size of WIDTHS) {
 			});
 		});
 
+		test("hold page: «Hoàn tất» got no answer and the time runs out → the server is asked and the order shows, never «Hết thời gian giữ suất»", async ({
+			page,
+		}) => {
+			test.setTimeout(60_000);
+			await holdRoutes(page, { expiresInMs: 25_000 });
+			await page.route("**/commerce/v1/flash/complete", (route) =>
+				json(route, { code: "CRM_UNAVAILABLE" }, 503),
+			);
+			await page.goto(`/dat-hang/flash/${REF}`);
+			await page
+				.getByLabel("Họ và tên", { exact: true })
+				.fill("Nguyễn Thị Lan");
+			await page
+				.getByLabel("Số nhà, tên đường", { exact: true })
+				.fill("12 Nguyễn Trãi");
+			await page
+				.getByRole("button", { name: "Tỉnh / thành phố", exact: true })
+				.click();
+			await page
+				.getByRole("option", { name: "Tỉnh/thành thử nghiệm A", exact: true })
+				.click();
+			await page
+				.getByRole("option", { name: "Phường thử nghiệm A", exact: true })
+				.click();
+			await expect(
+				page.getByRole("radio", { name: /Hãng giao hàng A/ }),
+			).toBeChecked();
+			// From now on the server knows the order the CRM closed.
+			// The website waits 4 s for a slow CRM: the page must let an answer come before it asks again.
+			await page.route(`**/commerce/v1/flash/holds/${REF}`, async (route) => {
+				await new Promise((done) => setTimeout(done, 4_500));
+				await json(route, {
+					ref: REF,
+					saleName: "Flash sale 11.11",
+					variantId: VARIANTS[0],
+					productId: `crm-model-${uuid(100)}`,
+					salePrice: 299000,
+					regularPrice: 499000,
+					phone: "0912345678",
+					expiresAt: new Date(Date.now() - 1000).toISOString(),
+					status: "completed",
+					code: "DH-FLASH-2",
+					grandTotal: 329000,
+				}).catch(() => {});
+			});
+			await page
+				.getByRole("button", { name: "Hoàn tất đặt hàng" })
+				.first()
+				.click();
+			await expect(page.getByText("Chưa gửi được đơn.")).toBeVisible();
+			await expect(
+				page.getByRole("heading", { name: "Đặt hàng thành công" }),
+			).toBeVisible({ timeout: 30_000 });
+			await expect(page.getByText("DH-FLASH-2")).toBeVisible();
+		});
+
+		test("hold page: the order was sent and is not settled yet → «Chưa xác nhận được đơn», never «Suất vẫn được giữ»", async ({
+			page,
+		}) => {
+			await holdRoutes(page);
+			let settled = false;
+			// The server answers so only after "Hoàn tất" was sent and the hold's time ran out.
+			await page.route(`**/commerce/v1/flash/holds/${REF}`, (route) =>
+				settled
+					? route.fallback()
+					: json(route, { code: "CRM_UNAVAILABLE" }, 503),
+			);
+			await page.goto(`/dat-hang/flash/${REF}`);
+			const box = page.locator("main").getByRole("alert");
+			await expect(box).toContainText("Chưa xác nhận được đơn của bạn.");
+			await expect(box).toContainText(
+				"Đơn đã gửi, ELIMAZ đang chờ kết quả. Không cần đặt lại.",
+			);
+			await expect(box).not.toContainText("Suất vẫn được giữ");
+			await noSideScroll(page);
+			settled = true;
+			await page.getByRole("button", { name: "Kiểm tra lại" }).click();
+			await expect(page.locator(".fs-hold")).toBeVisible();
+		});
+
+		test("hold page: any other failed load keeps «Chưa tải được suất»", async ({
+			page,
+		}) => {
+			await page.route(`**/commerce/v1/flash/holds/${REF}`, (route) =>
+				route.abort(),
+			);
+			await page.goto(`/dat-hang/flash/${REF}`);
+			await expect(page.getByText("Chưa tải được suất của bạn.")).toBeVisible();
+			await expect(page.getByRole("button", { name: "Thử lại" })).toBeVisible();
+		});
+
 		test("hold page: time up reads «Hết thời gian giữ suất» with the way back", async ({
 			page,
 		}) => {

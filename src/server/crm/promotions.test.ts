@@ -278,17 +278,20 @@ describe("coupons through the CRM (crm mode)", () => {
 				error: "coupon_invalid",
 				extra: { reason: "exhausted" },
 			});
-			const r = await api()
-				.checkout(OWNER, {
-					quoteId: q.id,
-					quoteVersion: q.version,
-					idempotencyKey: "checkout-key-00000002",
-				})
-				.then(
-					(x) => x.status,
-					(e: { code: string }) => e.code,
-				);
-			expect(r).toBe("REQUOTE_REQUIRED");
+			const order = () =>
+				api()
+					.checkout(OWNER, {
+						quoteId: q.id,
+						quoteVersion: q.version,
+						idempotencyKey: "checkout-key-00000002",
+					})
+					.then(
+						(x) => x.status,
+						(e: { code: string }) => e.code,
+					);
+			expect(await order()).toBe("COUPON_USED_UP");
+			// The same click again reads the kept answer, reason included.
+			expect(await order()).toBe("COUPON_USED_UP");
 			expect(crm.state.orders.size).toBe(0);
 			crm.state.coupons.set("SNAB12CD", { reason: "exhausted" });
 			const again = await api().quote(OWNER, {
@@ -299,6 +302,38 @@ describe("coupons through the CRM (crm mode)", () => {
 			});
 			expect(again.promotion?.couponError).toBe("USED_UP");
 		});
+
+		it.each([
+			["customer_limit", "COUPON_USED_UP"],
+			["expired", "COUPON_EXPIRED"],
+			["min_subtotal", "COUPON_MIN_ORDER"],
+			[undefined, "COUPON_NOT_FOUND"],
+		])(
+			"the CRM refuses the code when ordering (%s) → the checkout learns why (30/12/2026)",
+			async (reason, code) => {
+				const lines = [{ variantId: W1, quantity: 2 }];
+				const ship = await api().shippingOptions(OWNER, { lines, recipient });
+				const q = await api().quote(OWNER, {
+					lines,
+					recipient,
+					shippingOptionRef: ship.options[0].ref,
+					couponCode: "SNAB12CD",
+				});
+				crm.script("webCreateOrder", {
+					kind: "error",
+					status: 422,
+					error: "coupon_invalid",
+					...(reason ? { extra: { reason } } : {}),
+				});
+				await expect(
+					api().checkout(OWNER, {
+						quoteId: q.id,
+						quoteVersion: q.version,
+						idempotencyKey: "checkout-key-00000003",
+					}),
+				).rejects.toMatchObject({ code, status: 409 });
+			},
+		);
 
 		it("another buyer's phone: the quote says whose code it is and prices without it", async () => {
 			const lines = [{ variantId: W1, quantity: 1 }];

@@ -220,6 +220,35 @@ describe("shipping through the CRM (createCommerce, crm mode) [WB01]", () => {
 		]);
 	});
 
+	it("a carrier's service number is never shown: SPX 1 and 2 by name, other numbers as the default; the CRM still gets the number (29/12/2026)", async () => {
+		crm.state.shipping.carriers = [
+			{ ...SPX, service: "1", fee: 20_000 },
+			{ ...SPX, service: "2", fee: 30_000 },
+			{ ...SPX, service: "9", fee: 40_000 },
+			{ ...BEST, service: "1", fee: 50_000 },
+			{ ...VTP, preferred: false, service: "Giao trong ngày", fee: 60_000 },
+		];
+		const lines = [
+			{ variantId: CRM_VARIANT_PREFIX + variantId(1, 0), quantity: 1 },
+		];
+		const r = await api().shippingOptions(OWNER, { lines, recipient });
+		expect(r.options.map((o) => o.serviceName)).toEqual([
+			"Tiêu chuẩn",
+			"Hỏa tốc",
+			"Tiêu chuẩn",
+			"Tiêu chuẩn",
+			"Giao trong ngày",
+		]);
+		await api().quote(OWNER, {
+			lines,
+			recipient,
+			shippingOptionRef: r.options[1].ref,
+		});
+		const asked = crm.requests.filter((x) => x.operation === "webQuote").at(-1)
+			?.body as { shippingChoice: { service: string } };
+		expect(asked.shippingChoice.service).toBe("2");
+	});
+
 	it("a parcel past the CRM's quote limits (100 kg): no option, the CRM is not asked, no fee guessed", async () => {
 		const r = await options([{ variantId: HEAVY, quantity: 17 }]);
 		expect(r.options).toEqual([]);

@@ -39,6 +39,17 @@ export class CrmShippingError extends Error {
 export const ESTIMATED_CARRIER = "Giao hàng tiêu chuẩn";
 export const ESTIMATED_SERVICE = "ELIMAZ chọn hãng phù hợp";
 const DEFAULT_SERVICE = "Tiêu chuẩn";
+/** SPX names its services by number only (same words as the CRM's console, quoteRules.ts). */
+const SPX_SERVICES: Record<string, string> = {
+	"1": "Tiêu chuẩn",
+	"2": "Hỏa tốc",
+};
+/** A service as shoppers read it: the carrier's words; a bare number or code without a letter is never shown. */
+export function serviceLabel(carrierKey: string | undefined, service?: string) {
+	const name = service?.trim() ?? "";
+	if (/\p{L}/u.test(name)) return name;
+	return (carrierKey === "spx" && SPX_SERVICES[name]) || DEFAULT_SERVICE;
+}
 
 const MAX_FEE = 10_000_000;
 /** webShippingQuote's limits (contract): weight 1–100.000 g, value and COD 0–1.000.000.000 đ. */
@@ -100,7 +111,7 @@ export async function requestShippingQuote(
 		}
 		out.push({
 			carrierName: name,
-			serviceName: o.service?.trim() || DEFAULT_SERVICE,
+			serviceName: serviceLabel(o.carrierKey, o.service),
 			customerFee: o.fee,
 			preferred: o.preferred === true,
 			crm: {

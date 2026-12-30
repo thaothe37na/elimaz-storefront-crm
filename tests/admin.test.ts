@@ -1,6 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Database from "better-sqlite3";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	ADMIN_COOKIE,
@@ -25,8 +26,9 @@ afterEach(() => vi.unstubAllEnvs());
 async function setup(
 	extra: Partial<Parameters<typeof createCommerce>[0]> = {},
 	adminMode: "fixture" | "crm" = "fixture",
+	folder?: string,
 ) {
-	const dataDir = await mkdtemp(join(tmpdir(), "elimaz-admin-"));
+	const dataDir = folder ?? (await mkdtemp(join(tmpdir(), "elimaz-admin-")));
 	vi.stubEnv(
 		"ADMIN_ACCOUNTS",
 		`staff@elimaz.vn:${hashPassword("mat-khau-du-dai-1")}`,
@@ -258,6 +260,44 @@ describe("operator area", () => {
 			expect.objectContaining({ intentRef: r.intentRef, status: "PROCESSING" }),
 		]);
 		expect(JSON.stringify(status)).not.toMatch(/0900000000|Khách thử/);
+	});
+	it("tells an order the CRM refused from one still waiting and one given up, and an alert that did not go out (29/12/2026)", async () => {
+		const dataDir = await mkdtemp(join(tmpdir(), "elimaz-admin-"));
+		const { call, login } = await setup({ dataDir }, "crm", dataDir);
+		const db = new Database(join(dataDir, "commerce.sqlite"));
+		db.exec(
+			"CREATE TABLE IF NOT EXISTS intents(id TEXT PRIMARY KEY, owner TEXT NOT NULL, payload TEXT NOT NULL)",
+		);
+		const add = (ref: string, crm: object, status = "PROCESSING") =>
+			db.prepare("INSERT INTO intents(id,owner,payload) VALUES(?,?,?)").run(
+				ref,
+				"o",
+				JSON.stringify({
+					sourceOrderRef: ref,
+					result: { status, intentRef: "INTENT-" + ref, source: "crm" },
+					crm: { createdAt: Date.now(), ...crm },
+				}),
+			);
+		add("A-wait", {});
+		add("B-refused", { failed: "out_of_stock", tell: "x" });
+		add("C-expired", { failed: "expired" });
+		add("D-done", {}, "ACCEPTED");
+		db.close();
+		const cookie = await login();
+		const { reviewQueue } = (
+			await (await call("status", undefined, cookie)).json()
+		).data as {
+			reviewQueue: { orderRef: string; outcome: string; untold: boolean }[];
+		};
+		expect(
+			reviewQueue
+				.map((r) => [r.orderRef, r.outcome, r.untold])
+				.sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+		).toEqual([
+			["A-wait", "waiting", false],
+			["B-refused", "refused", true],
+			["C-expired", "gave_up", false],
+		]);
 	});
 	it("crm mode (Task 222): the source is the CRM, missing settings are named, the key never shows; no trial orders", async () => {
 		const { call, login } = await setup({}, "crm");

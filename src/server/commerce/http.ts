@@ -52,6 +52,7 @@ async function flash(
 	path: string[],
 	owner: string,
 	config: Config,
+	customerId?: string,
 ) {
 	const limits = rateLimits(config.rateLimit ?? config.mode === "crm");
 	const client = clientKey(request.headers);
@@ -78,7 +79,7 @@ async function flash(
 	if (path[1] === "complete") {
 		if (!(await verifyHuman(request)))
 			throw new CommerceError("HUMAN_CHECK_FAILED", 403);
-		return api.flashComplete(owner, await readJson(request));
+		return api.flashComplete(owner, await readJson(request), customerId);
 	}
 	throw new CommerceError("NOT_FOUND", 404);
 }
@@ -143,14 +144,13 @@ export function createHandler(
 			if (session !== token)
 				newCookie = `elimaz_fixture_session=${session}; HttpOnly; SameSite=Strict; Path=/commerce/v1; Max-Age=15552000${new URL(config.origin).protocol === "https:" ? "; Secure" : ""}`;
 			const owner = createHash("sha256").update(session).digest("hex");
-			const customerId = [
-				"orders",
-				"checkouts",
-				"service-requests",
-				"attachments",
-			].includes(path[0])
-				? await auth?.customerId(request)
-				: undefined;
+			const customerId =
+				["orders", "checkouts", "service-requests", "attachments"].includes(
+					path[0],
+				) ||
+				(path[0] === "flash" && path[1] === "complete")
+					? await auth?.customerId(request)
+					: undefined;
 			if (!["GET", "POST", "DELETE"].includes(request.method))
 				throw new CommerceError("METHOD_NOT_ALLOWED", 405);
 			if (
@@ -184,7 +184,7 @@ export function createHandler(
 				throw new CommerceError("HUMAN_CHECK_FAILED", 403);
 			const url = new URL(request.url);
 			if (resource === "flash") {
-				data = await flash(api, request, path, owner, config);
+				data = await flash(api, request, path, owner, config, customerId);
 				return respond({ data, meta: { requestId } });
 			}
 			// Birthday gift card on the order result page (server/birthday): same access as the order itself.

@@ -118,7 +118,7 @@ for (const width of [390, 1440])
 		// both accounts (fakecarrier FAKECARRIER_QUOTE_FEE).
 		expect(order.data.payableTotal).toBe(499000 + (onCrm ? 30000 : 45000));
 	});
-test("a definitive re-quote rejection preserves recipient and waits for a new service selection", async ({
+test("a definitive re-quote rejection preserves recipient and says so until a service is picked", async ({
 	page,
 }) => {
 	await cart(page);
@@ -145,11 +145,17 @@ test("a definitive re-quote rejection preserves recipient and waits for a new se
 		"Khách thử checkout",
 	);
 	await page.unroute("**/commerce/v1/checkouts");
-	await page.getByRole("radio", { name: /Hãng giao hàng A/ }).check();
+	// The page picks a service and confirms the new price by itself: the message stays (30/12/2026: it was wiped here,
+	// before anyone could read it) until the shopper picks a service.
 	await expect(
 		page.getByRole("button", { name: "Đặt hàng", exact: true }),
 	).toBeEnabled();
+	await expect(page.locator(".checkout-source-notice")).toBeVisible();
+	await page.getByRole("radio", { name: /Hãng giao hàng B/ }).check();
 	await expect(page.locator(".checkout-source-notice")).toHaveCount(0);
+	await expect(
+		page.getByRole("button", { name: "Đặt hàng", exact: true }),
+	).toBeEnabled();
 });
 test("an inaccessible pending request keeps the same key instead of opening a fresh order", async ({
 	page,
