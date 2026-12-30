@@ -19,7 +19,7 @@ const PAYOUT_LABEL = new Map(
 		approved: "Chờ chuyển khoản",
 		paid: "Đã trả",
 		// The CRM puts the money of a failed transfer back for the next period.
-		failed: "Chuyển khoản lỗi, dồn sang kỳ sau",
+		failed: "Dồn kỳ sau",
 	}),
 );
 /** Words for one payout; the CRM sends the shop only these three states, any other never shows its code. */
@@ -40,38 +40,45 @@ export const dayOf = day;
 
 /**
  * Why an order earns nothing, by the CRM's code (affiliate/internal/calc/lifecycle.go). Any other code (not_counted,
- * attribution_rejected, one added later) reads "Không tính" alone: the CTV is not told why, and never sees a code.
+ * attribution_rejected, one added later) has no words: the CTV is not told why, and never sees a code.
  */
 const NOT_COUNTED = new Map(
 	Object.entries({
-		order_cancelled: "Không tính (đơn đã hủy)",
-		returned_before_delivery: "Không tính (khách không nhận hàng)",
-		fully_returned: "Không tính (khách trả hết hàng)",
-		line_removed: "Không tính (sản phẩm đã bỏ khỏi đơn)",
+		order_cancelled: "Đơn đã hủy",
+		returned_before_delivery: "Khách không nhận hàng",
+		fully_returned: "Khách trả hết hàng",
+		line_removed: "Sản phẩm đã bỏ khỏi đơn",
 	}),
 );
 
-export function orderStateLabel(o: {
+/** An order's state in one short label, what to add beside its date, and how it looks. */
+export function orderState(o: {
 	state: string;
 	reason?: string;
 	approveAfter?: string;
-}): string {
+}): { label: string; note: string; tone: "" | "ok" | "warn" | "mute" } {
 	switch (o.state) {
 		case "estimated":
-			return "Dự kiến";
+			return { label: "Dự kiến", note: "", tone: "warn" };
 		case "pending":
-			return o.approveAfter
-				? `Chờ duyệt (duyệt sau ngày ${day(o.approveAfter)})`
-				: "Chờ duyệt";
+			return {
+				label: "Chờ duyệt",
+				note: o.approveAfter ? `Duyệt sau ngày ${day(o.approveAfter)}` : "",
+				tone: "warn",
+			};
 		case "approved":
-			return "Được duyệt";
+			return { label: "Được duyệt", note: "", tone: "ok" };
 		case "paid":
-			return "Đã trả";
+			return { label: "Đã trả", note: "", tone: "ok" };
 		case "held":
-			return "Đang xem xét";
+			return { label: "Đang xem xét", note: "", tone: "" };
 		default:
 			// not_counted, cancelled: the CRM sends a code, never words.
-			return NOT_COUNTED.get(o.reason ?? "") ?? "Không tính";
+			return {
+				label: "Không tính",
+				note: NOT_COUNTED.get(o.reason ?? "") ?? "",
+				tone: "mute",
+			};
 	}
 }
 

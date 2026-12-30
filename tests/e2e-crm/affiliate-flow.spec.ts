@@ -389,7 +389,7 @@ test("7. staff pay the month; the CTV sees the payout and the paid balance", asy
 	await ctvPage.reload();
 	await expect(ctvPage.getByTestId("ctv-profile")).toContainText("••••6789");
 	await expect(ctvPage.getByTestId("ctv-profile")).toContainText(
-		"Đang chờ ELIMAZ xác minh",
+		"Đang chờ xác minh",
 	);
 	const detail = await crmStaff<{ profile: { version: number } }>(
 		"GET",
@@ -484,7 +484,7 @@ test("7. staff pay the month; the CTV sees the payout and the paid balance", asy
 	await expect(row).toContainText(money(payout.net));
 	await expect(row).toContainText(`••••${run}`);
 	await expect(ctvPage.getByTestId("ctv-profile")).toContainText(
-		"Đã được ELIMAZ xác minh",
+		"Đã xác minh",
 	);
 	await ctvPage.goto("/tai-khoan/ctv");
 	await expect(ctvPage.getByText(money(payout.net)).first()).toBeVisible();

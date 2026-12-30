@@ -298,7 +298,7 @@ export function AccountView({
 		}
 	}
 	const labels: Record<string, string> = {
-		"dang-nhap": "Chào mừng trở lại",
+		"dang-nhap": "Đăng nhập",
 		"dang-ky": "Tạo tài khoản ELIMAZ",
 		"quen-mat-khau": "Quên mật khẩu?",
 		"dat-lai-mat-khau": "Đặt mật khẩu mới",
@@ -552,7 +552,8 @@ export function AccountView({
 				)}
 				<form
 					className={
-						"formcard account-form" + (view === "dang-nhap" ? " login-form" : "")
+						"formcard account-form" +
+						(view === "dang-nhap" ? " login-form" : "")
 					}
 					onSubmit={submit}
 				>
@@ -716,7 +717,11 @@ export function AccountView({
 			<section className="account-content">
 				{!protectedView && (
 					<>
-						<span className="eyebrow">ELIMAZ · Dành riêng cho bạn</span>
+						<span className="eyebrow">
+							{view === "dang-nhap"
+								? "ELIMAZ · Tài khoản"
+								: "ELIMAZ · Dành riêng cho bạn"}
+						</span>
 						<h1 className="h-disp">{labels[view]}</h1>
 					</>
 				)}
@@ -734,7 +739,11 @@ export function AccountView({
 				{["tong-quan", "don-hang"].includes(view) && feedback}
 				{content}
 				{!protectedView && (
-					<div className="account-guest">
+					<div
+						className={
+							"account-guest" + (view === "dang-nhap" ? " login-guest" : "")
+						}
+					>
 						<Link
 							className="lnk"
 							href={next.startsWith("/dat-hang") ? next : "/san-pham"}

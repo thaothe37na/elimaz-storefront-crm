@@ -3,10 +3,14 @@ import {
 	CtvLinkTool,
 	CtvPayoutForm,
 } from "../../../../components/ctv/CtvForms";
-import { CtvNotice, CtvShell } from "../../../../components/ctv/CtvShell";
+import { CtvOrders } from "../../../../components/ctv/CtvOrders";
+import {
+	CtvChip,
+	CtvNotice,
+	CtvShell,
+} from "../../../../components/ctv/CtvShell";
 import {
 	dayOf,
-	orderStateLabel,
 	payoutLabel,
 	periodLabel,
 } from "../../../../features/affiliate/portal";
@@ -70,18 +74,7 @@ export default async function Page({
 			orders.items.length === 0 ? (
 				<p className="muted">Chưa có đơn nào từ link của bạn.</p>
 			) : (
-				<ul className="ctv-list">
-					{orders.items.map((o) => (
-						<li key={o.id} data-testid="ctv-order">
-							<b>{o.orderCodeMasked}</b> · {dayOf(o.createdAt)}
-							<br />
-							Tiền đủ điều kiện: {money(o.eligibleAmount)} · Hoa hồng:{" "}
-							{money(o.commission)}
-							<br />
-							<span className="muted">{orderStateLabel(o)}</span>
-						</li>
-					))}
-				</ul>
+				<CtvOrders orders={orders.items} />
 			),
 		);
 	}
@@ -97,36 +90,63 @@ export default async function Page({
 				) : (
 					<ul className="ctv-list">
 						{payouts.items.map((x) => (
-							<li key={x.period} data-testid="ctv-payout">
-								<b>Kỳ {periodLabel(x.period)}</b> · {payoutLabel(x.status)}
-								<br />
-								Tổng {money(x.gross)} · Thuế {money(x.taxWithheld)} · Thực nhận{" "}
-								{money(x.net)}
-								{x.referenceLast4
-									? ` · Mã giao dịch ••••${x.referenceLast4}`
-									: ""}
+							<li
+								key={x.period}
+								className={x.status === "failed" ? "ctv-soft" : undefined}
+								data-testid="ctv-payout"
+							>
+								<div className="ctv-row">
+									<b>Kỳ {periodLabel(x.period)}</b>
+									<CtvChip tone={x.status === "paid" ? "ok" : ""}>
+										{payoutLabel(x.status)}
+									</CtvChip>
+								</div>
+								{x.status === "failed" ? (
+									<p>
+										Chuyển khoản lỗi, dồn sang kỳ sau · Thực nhận {money(x.net)}
+									</p>
+								) : (
+									<dl className="ctv-kv ctv-kv-3">
+										<div>
+											<dt>Tổng</dt>
+											<dd>{money(x.gross)}</dd>
+										</div>
+										<div>
+											<dt>Thuế</dt>
+											<dd>{money(x.taxWithheld)}</dd>
+										</div>
+										<div>
+											<dt>Thực nhận</dt>
+											<dd>{money(x.net)}</dd>
+										</div>
+									</dl>
+								)}
+								{x.referenceLast4 && (
+									<small>Mã giao dịch ••••{x.referenceLast4}</small>
+								)}
 							</li>
 						))}
 					</ul>
 				)}
 				<h2>Hồ sơ nhận tiền</h2>
-				{p.exists ? (
-					<p data-testid="ctv-profile">
-						{p.bankName} · ••••{p.bankLast4} · {p.accountHolder}
-						<br />
-						Số định danh ••••{p.idLast4}
-						{p.taxCodeLast4 ? ` · Mã số thuế ••••${p.taxCodeLast4}` : ""}
-						<br />
-						<span className="muted">
-							{p.verified
-								? "Đã được ELIMAZ xác minh."
-								: "Đang chờ ELIMAZ xác minh."}
-						</span>
-					</p>
-				) : (
-					<p className="muted">Bạn chưa nhập hồ sơ nhận tiền.</p>
+				{p.exists && (
+					<div className="ctv-card ctv-row ctv-top" data-testid="ctv-profile">
+						<div>
+							<b>{p.bankName}</b>
+							<small>
+								••••{p.bankLast4} · {p.accountHolder}
+							</small>
+							<small>
+								Số định danh ••••{p.idLast4}
+								{p.taxCodeLast4 ? ` · MST ••••${p.taxCodeLast4}` : ""}
+							</small>
+						</div>
+						<CtvChip tone={p.verified ? "ok" : ""}>
+							{p.verified ? "Đã xác minh" : "Đang chờ xác minh"}
+						</CtvChip>
+					</div>
 				)}
-				<CtvPayoutForm />
+				<CtvPayoutForm exists={p.exists} />
 			</>,
 		);
 	}
@@ -139,31 +159,37 @@ export default async function Page({
 	return shell(
 		<>
 			<dl className="ctv-stats ctv-stats-2">
-				<div className="ctv-stat">
+				<div>
 					<dt>Lượt bấm</dt>
 					<dd>
-						<b data-testid="ctv-clicks">{stats.clicks}</b>
+						<span data-testid="ctv-clicks">
+							{stats.clicks.toLocaleString("vi-VN")}
+						</span>
 					</dd>
 				</div>
-				<div className="ctv-stat">
+				<div>
 					<dt>Đơn</dt>
-					<dd>
-						<b>{stats.orders}</b>
-					</dd>
+					<dd>{stats.orders.toLocaleString("vi-VN")}</dd>
 				</div>
 			</dl>
 			<h2>Theo ngày</h2>
+			{stats.byDay.length === 0 && (
+				<p className="muted">Chưa có lượt bấm nào trong 30 ngày qua.</p>
+			)}
 			<ul className="ctv-list">
 				{stats.byDay.map((d) => (
 					<li key={d.day}>
 						<div className="ctv-row">
-							<b>{d.day}</b>
+							<b>{dayOf(d.day)}</b>
 							<span className="muted">
-								{d.clicks} lượt bấm · {d.orders} đơn
+								{d.clicks.toLocaleString("vi-VN")} lượt bấm ·{" "}
+								{d.orders.toLocaleString("vi-VN")} đơn
 							</span>
 						</div>
 						<div className="ctv-bar" aria-hidden="true">
-							<i style={{ width: `${((d.clicks + d.orders) / peak) * 100}%` }} />
+							<i
+								style={{ width: `${((d.clicks + d.orders) / peak) * 100}%` }}
+							/>
 						</div>
 					</li>
 				))}

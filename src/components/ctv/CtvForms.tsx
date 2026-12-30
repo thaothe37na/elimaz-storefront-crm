@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { shareLinks } from "../../features/affiliate/portal";
 import { FormField } from "../FormField";
+import Link from "../SmartLink";
 
 type Terms = { id: string; title: string; body: string; version: string };
 const ERRORS: Record<string, string> = {
@@ -201,12 +202,12 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 				}
 			}}
 		>
-			{done ? "Đã chép" : "Chép"}
+			{done ? "Đã chép" : "Sao chép"}
 		</button>
 	);
 }
 
-type Link = {
+type CtvLink = {
 	id: string;
 	landingPath: string;
 	label: string;
@@ -219,7 +220,7 @@ export function CtvLinkTool({
 }: {
 	code: string;
 	origin: string;
-	links: Link[];
+	links: CtvLink[];
 }) {
 	const router = useRouter();
 	const key = useRef(newKey());
@@ -245,7 +246,7 @@ export function CtvLinkTool({
 	return (
 		<>
 			<form
-				className="account-form"
+				className="account-form ctv-card"
 				onSubmit={async (e) => {
 					e.preventDefault();
 					if (busy) return;
@@ -267,7 +268,7 @@ export function CtvLinkTool({
 				<FormField
 					id="ctvLinkUrl"
 					name="input"
-					label="Dán link trang của ELIMAZ"
+					label="Dán link trang ELIMAZ"
 					placeholder="https://elimaz.com.vn/san-pham/…"
 					required
 					maxLength={600}
@@ -286,6 +287,7 @@ export function CtvLinkTool({
 				<button className="btn btn-dark" disabled={busy}>
 					{busy ? "Đang tạo…" : "Tạo link"}
 				</button>
+				<small>Ghi rõ đây là nội dung quảng cáo khi đăng.</small>
 			</form>
 			{made && (
 				<div className="helpbox help-panel" data-testid="ctv-new-link">
@@ -293,28 +295,45 @@ export function CtvLinkTool({
 					{show(made)}
 				</div>
 			)}
-			<p className="muted">Ghi rõ đây là nội dung quảng cáo khi đăng.</p>
 			<h2>Link đã tạo</h2>
 			{links.length === 0 && <p className="muted">Chưa có link nào.</p>}
-			{links.map((l) => (
-				<div
-					key={l.id}
-					className="helpbox help-panel"
-					data-testid="ctv-link-row"
-				>
-					<b>{l.label || l.landingPath}</b>
-					<small className="muted">
-						{l.landingPath} · {l.clicks30d} lượt bấm trong 30 ngày
-					</small>
-					{show(l.landingPath)}
-					<ArchiveButton id={l.id} />
-				</div>
-			))}
+			<ul className="ctv-list">
+				{links.map((l) => {
+					const url = shareLinks(origin, code, l.landingPath).redirect;
+					const name = l.label || l.landingPath;
+					return (
+						<li key={l.id} data-testid="ctv-link-row">
+							<div className="ctv-row">
+								<b className="ctv-cut">{name}</b>
+								<small>
+									{l.clicks30d.toLocaleString("vi-VN")} lượt bấm / 30 ngày
+								</small>
+							</div>
+							<small className="ctv-cut">
+								{/* Readable form of the address; "Sao chép" copies the real one. */}
+								{`${origin.replace(/^https?:\/\//, "")}/r/${code}?to=${l.landingPath}`}
+							</small>
+							<div className="ctv-two">
+								<CopyButton text={url} label={`Sao chép link ${name}`} />
+								{/* The page itself, not the CTV's link: opening it here is not a shopper's click. */}
+								<Link
+									className="btn btn-line"
+									href={l.landingPath}
+									aria-label={`Mở trang ${name}`}
+								>
+									Mở trang
+								</Link>
+							</div>
+							<ArchiveButton id={l.id} name={name} />
+						</li>
+					);
+				})}
+			</ul>
 		</>
 	);
 }
 
-function ArchiveButton({ id }: { id: string }) {
+function ArchiveButton({ id, name }: { id: string; name: string }) {
 	const router = useRouter();
 	const key = useRef(newKey());
 	const [busy, setBusy] = useState(false);
@@ -322,6 +341,7 @@ function ArchiveButton({ id }: { id: string }) {
 		<button
 			type="button"
 			className="lnk"
+			aria-label={`Cất link ${name}`}
 			disabled={busy}
 			onClick={async () => {
 				setBusy(true);
@@ -335,15 +355,37 @@ function ArchiveButton({ id }: { id: string }) {
 	);
 }
 
-export function CtvPayoutForm() {
+/** Shown at once while there is no profile; after that only when the CTV asks to change it. */
+export function CtvPayoutForm({ exists }: { exists: boolean }) {
+	const [editing, setEditing] = useState(false);
 	const router = useRouter();
 	const key = useRef(newKey());
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [saved, setSaved] = useState(false);
+	if (exists && !editing)
+		return (
+			<>
+				{saved && (
+					<p className="account-status" role="status">
+						Đã lưu hồ sơ nhận tiền.
+					</p>
+				)}
+				<button
+					type="button"
+					className="lnk ctv-edit"
+					onClick={() => {
+						setSaved(false);
+						setEditing(true);
+					}}
+				>
+					Sửa hồ sơ nhận tiền
+				</button>
+			</>
+		);
 	return (
 		<form
-			className="account-form"
+			className="account-form ctv-card"
 			autoComplete="off"
 			onSubmit={async (e) => {
 				e.preventDefault();
@@ -368,6 +410,7 @@ export function CtvPayoutForm() {
 				key.current = newKey();
 				// The numbers leave the page at once; only the masked copy from the CRM is shown after the refresh.
 				form.reset();
+				setEditing(false);
 				setSaved(true);
 				router.refresh();
 			}}
@@ -429,11 +472,6 @@ export function CtvPayoutForm() {
 			{error && (
 				<p className="ferr field-error" role="alert">
 					{error}
-				</p>
-			)}
-			{saved && !error && (
-				<p className="account-status" role="status">
-					Đã lưu hồ sơ nhận tiền.
 				</p>
 			)}
 			<button className="btn btn-dark" disabled={busy}>

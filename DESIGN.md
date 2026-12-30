@@ -174,6 +174,11 @@ palette options.
   from 1200px, one when there is a single order. An amount too long for a narrow phone drops to its own line, right
   aligned. Status words and colours come from `features/checkout/order-status.ts`, shared with the order page. An
   order the CRM refused is not listed; one still being sent reads "Đang tiếp nhận" and does not open.
+- Sign-in and the CTV pages (mockup of 29/12/2026, header kept; `.login-form`, `.ctv-shell`): sign-in has no frame
+  around the form, one dark button and "Tạo tài khoản mới" outlined. CTV: small back link, title, underline tabs; from
+  1000px a 230px side menu in a 1180px frame. Money in tiles, "Được duyệt" dark and first; every order, payout and link
+  is one card with its state as a pill on the right (outlined; soft pink while the money is on its way); what does not count has a dashed border and grey text.
+  The order filter offers only the states the list has. No state pill on links: the CRM does not send one.
 - Dialog types are behaviour: tablets < 1000px use bottom sheets; content dialogs (size guide, policies, review, offer
   terms) keep the live right drawer; the phone menu is a left drawer. Changing any of these needs its own OK.
 

@@ -1,5 +1,6 @@
 import { CtvAcceptTerms, CtvApplyForm } from "../../../components/ctv/CtvForms";
-import { CtvNotice, CtvShell } from "../../../components/ctv/CtvShell";
+import { CtvChip, CtvNotice, CtvShell } from "../../../components/ctv/CtvShell";
+import Link from "../../../components/SmartLink";
 import { statusLabel } from "../../../features/affiliate/portal";
 import { money } from "../../../features/format/money";
 import { ctvContext } from "../../../server/affiliate/portal-page";
@@ -58,51 +59,69 @@ export default async function Page() {
 	const b = m.balances;
 	const progress =
 		m.nextPayoutThreshold > 0
-			? Math.min(100, (b.approved / m.nextPayoutThreshold) * 100)
+			? Math.max(0, Math.min(100, (b.approved / m.nextPayoutThreshold) * 100))
 			: 0;
 	return (
-		<CtvShell tab="" title="Tổng quan cộng tác viên">
-			<p data-testid="ctv-status">
-				Trạng thái: <b>{statusLabel(m.status)}</b>
-				{m.statusReason ? ` (${m.statusReason})` : ""}
-			</p>
-			{m.code && (
-				<p>
-					Mã của bạn: <b data-testid="ctv-code">{m.code}</b>
-				</p>
-			)}
+		<CtvShell tab="" title="Tổng quan">
 			{m.termsRequired && <CtvAcceptTerms terms={m.termsRequired} />}
-			<dl className="account-form ctv-stats">
-				{(
-					[
-						["Dự kiến", b.estimated],
-						["Chờ duyệt", b.pending],
-						["Được duyệt", b.approved],
-						["Đã trả", b.paid],
-					] as const
-				).map(([name, value]) => (
-					<div key={name}>
-						<dt className="muted">{name}</dt>
-						<dd>
-							<b>{money(value)}</b>
-						</dd>
+			<div className="ctv-ov">
+				<div className="ctv-card ctv-row ctv-code">
+					<div>
+						<small>{m.code ? "Mã của bạn" : "Tài khoản cộng tác viên"}</small>
+						{m.code && <b data-testid="ctv-code">{m.code}</b>}
+						{m.statusReason && <small>{m.statusReason}</small>}
 					</div>
-				))}
-			</dl>
-			<div className="ctv-progress">
-				<div
-					className="ctv-progress-bar"
-					role="progressbar"
-					aria-label="Tiến độ tới ngưỡng chi trả"
-					aria-valuemin={0}
-					aria-valuemax={100}
-					aria-valuenow={Math.round(progress)}
-				>
-					<i style={{ width: `${progress}%` }} />
+					<CtvChip tone={m.status === "active" ? "ok" : ""} testId="ctv-status">
+						{statusLabel(m.status)}
+					</CtvChip>
 				</div>
-				<p className="muted">
-					ELIMAZ chi trả khi số dư được duyệt đạt {money(m.nextPayoutThreshold)}.
-				</p>
+				<dl className="ctv-stats">
+					{(
+						[
+							["Được duyệt", b.approved],
+							["Dự kiến", b.estimated],
+							["Chờ duyệt", b.pending],
+							["Đã trả", b.paid],
+						] as const
+					).map(([name, value]) => (
+						<div key={name}>
+							<dt>{name}</dt>
+							<dd>{money(value)}</dd>
+						</div>
+					))}
+				</dl>
+				<div className="ctv-card ctv-progress">
+					<small id="ctv-progress-title">
+						Tiến độ tới {money(m.nextPayoutThreshold)} để được chi trả
+					</small>
+					<div
+						className="ctv-bar"
+						role="progressbar"
+						aria-labelledby="ctv-progress-title"
+						aria-valuemin={0}
+						aria-valuemax={100}
+						aria-valuenow={Math.round(progress)}
+					>
+						<i style={{ width: `${progress}%` }} />
+					</div>
+					<small>
+						{money(b.approved)} / {money(m.nextPayoutThreshold)} · ELIMAZ chỉ
+						trả khi số dư được duyệt đạt {money(m.nextPayoutThreshold)}.
+					</small>
+				</div>
+				{m.code && (
+					<>
+						<Link
+							className="btn btn-dark ctv-make"
+							href="/tai-khoan/ctv/lien-ket"
+						>
+							Tạo link
+						</Link>
+						<Link className="btn btn-line ctv-see" href="/tai-khoan/ctv/don">
+							Xem đơn
+						</Link>
+					</>
+				)}
 			</div>
 		</CtvShell>
 	);

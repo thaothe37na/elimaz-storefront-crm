@@ -160,6 +160,63 @@ test("register, verify by mail, sign in, become a CTV, see commission, reset the
 		).toBe(true);
 	}
 
+	// Links: copy and open; opening the page is not the CTV's own link, so it is not counted as a click.
+	await page.goto("/tai-khoan/ctv/lien-ket");
+	await page.getByLabel("Dán link trang ELIMAZ").fill("/san-pham");
+	await page.getByLabel("Tên gợi nhớ (không bắt buộc)").fill("Link thử");
+	await page.getByRole("button", { name: "Tạo link" }).click();
+	const link = page.getByTestId("ctv-link-row");
+	await expect(link).toContainText("Link thử");
+	await expect(link).toContainText("/r/THU2912?to=");
+	await expect(
+		link.getByRole("button", { name: "Sao chép link Link thử" }),
+	).toBeVisible();
+	await expect(
+		link.getByRole("link", { name: "Mở trang Link thử" }),
+	).toHaveAttribute("href", "/san-pham");
+
+	// Large balances stay inside their tiles at every width.
+	const size = page.viewportSize()!;
+	Object.assign(me.balances, {
+		estimated: 112_450_000,
+		pending: 112_450_000,
+		approved: 112_450_000,
+		paid: 112_450_000,
+	});
+	await page.goto("/tai-khoan/ctv");
+	await expect(page.locator(".ctv-stats")).toContainText("112.450.000");
+	for (const width of [320, 360, 390, 768, 1000, 1200, 1512]) {
+		await page.setViewportSize({ width, height: 800 });
+		expect(
+			await page.evaluate(() => ({
+				page: document.documentElement.scrollWidth > innerWidth,
+				tiles: [...document.querySelectorAll(".ctv-stats dd")].filter(
+					(x) => x.scrollWidth > x.clientWidth,
+				).length,
+			})),
+			`${width}px`,
+		).toEqual({ page: false, tiles: 0 });
+	}
+	await page.setViewportSize(size);
+
+	// Money taken back after a payout: the balance is negative and the bar is empty, not full.
+	const bar = page.getByRole("progressbar");
+	me.balances.approved = -50_000;
+	await page.goto("/tai-khoan/ctv");
+	await expect(bar).toHaveAttribute("aria-valuenow", "0");
+	expect(
+		await bar
+			.locator("i")
+			.evaluate((x) => (x as HTMLElement).getBoundingClientRect().width),
+	).toBe(0);
+	// The last tab is in view when it is the open one, also on the smallest phone.
+	await page.setViewportSize({ width: 320, height: 800 });
+	await page.goto("/tai-khoan/ctv/thong-ke");
+	await expect(
+		page.locator('.ctv-shell .accnav [aria-current="page"]'),
+	).toBeInViewport({ ratio: 1 });
+	await page.setViewportSize(size);
+
 	// Every state the CRM can send reads as words, never as its code.
 	const order = crm.state.affiliate.orders[0];
 	crm.state.affiliate.orders = (
@@ -185,15 +242,36 @@ test("register, verify by mail, sign in, become a CTV, see commission, reset the
 	}));
 	await page.goto("/tai-khoan/ctv/don");
 	await expect(page.getByTestId("ctv-order")).toHaveCount(5);
-	await expect(page.getByTestId("ctv-order").last()).toHaveText(/Không tính$/);
+	await expect(page.getByTestId("ctv-order").last()).toHaveText(
+		/Không tính29\/12\/2026$/,
+	);
 	await expect(page.locator("main")).not.toContainText(/[a-z]+_[a-z]+/);
+	await expect(page.getByTestId("ctv-order").first()).toContainText(
+		"Đơn đã hủy",
+	);
+	// One state only: nothing to filter. Two states: the filter offers exactly those.
+	await expect(
+		page.getByRole("group", { name: "Lọc theo trạng thái" }),
+	).toHaveCount(0);
+	crm.state.affiliate.orders.push({
+		...order,
+		id: randomUUID(),
+		state: "estimated",
+		reason: "",
+	});
+	await page.reload();
+	await expect(page.getByTestId("ctv-order")).toHaveCount(6);
+	await page.getByRole("button", { name: "Dự kiến", exact: true }).click();
+	await expect(page.getByTestId("ctv-order")).toHaveCount(1);
+	await page.getByRole("button", { name: "Tất cả", exact: true }).click();
+	await expect(page.getByTestId("ctv-order")).toHaveCount(6);
 	await page.goto("/tai-khoan/ctv/thanh-toan");
 	const payouts = page.getByTestId("ctv-payout");
 	await expect(payouts).toHaveCount(3);
-	await expect(payouts.nth(0)).toContainText("Kỳ 12/2026 · Chờ chuyển khoản");
-	await expect(payouts.nth(1)).toContainText("Kỳ 11/2026 · Đã trả");
+	await expect(payouts.nth(0)).toContainText(/Kỳ 12\/2026\s*Chờ chuyển khoản/);
+	await expect(payouts.nth(1)).toContainText(/Kỳ 11\/2026\s*Đã trả/);
 	await expect(payouts.nth(2)).toContainText(
-		"Kỳ 10/2026 · Chuyển khoản lỗi, dồn sang kỳ sau",
+		/Kỳ 10\/2026\s*Dồn kỳ sau.*Chuyển khoản lỗi, dồn sang kỳ sau/,
 	);
 	await expect(page.locator("main")).not.toContainText(/approved|paid|failed/);
 	expect(
@@ -202,6 +280,23 @@ test("register, verify by mail, sign in, become a CTV, see commission, reset the
 		),
 	).toBe(true);
 	await page.screenshot({ path: info.outputPath("thanh-toan.png") });
+
+	// The payout profile: typed once, then a card; the form comes back only when asked for.
+	await page.getByLabel("Số định danh (12 số)").fill("012345678901");
+	await page.getByLabel("Mã BIN ngân hàng (6 số)").fill("970436");
+	await page.getByLabel("Tên ngân hàng").fill("Vietcombank");
+	await page.getByLabel("Số tài khoản").fill("0123456789");
+	await page.getByLabel("Tên chủ tài khoản").fill("KHACH THU");
+	await page.getByRole("button", { name: "Lưu hồ sơ nhận tiền" }).click();
+	await expect(page.getByRole("status")).toContainText("Đã lưu hồ sơ");
+	await expect(page.getByTestId("ctv-profile")).toContainText("••••6789");
+	await expect(page.getByTestId("ctv-profile")).toContainText(
+		"Đang chờ xác minh",
+	);
+	await expect(page.locator("main")).not.toContainText("012345678901");
+	await expect(page.getByLabel("Số tài khoản")).toHaveCount(0);
+	await page.getByRole("button", { name: "Sửa hồ sơ nhận tiền" }).click();
+	await expect(page.getByLabel("Số tài khoản")).toHaveValue("");
 
 	// 5. Forgotten password: the mail link sets a new one, once; the old session and password stop working.
 	await page.goto("/tai-khoan/quen-mat-khau");

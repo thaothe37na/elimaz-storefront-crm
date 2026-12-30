@@ -8,7 +8,7 @@ import { GET as routeGet } from "../src/app/r/[code]/route";
 import {
 	dayOf,
 	linkPath,
-	orderStateLabel,
+	orderState,
 	ownHosts,
 	payoutLabel,
 	periodLabel,
@@ -161,20 +161,24 @@ describe("link tool", () => {
 		);
 	});
 	it("states in words", () => {
-		expect(orderStateLabel({ state: "estimated" })).toBe("Dự kiến");
+		expect(orderState({ state: "estimated" }).label).toBe("Dự kiến");
 		expect(
-			orderStateLabel({
+			orderState({
 				state: "pending",
 				approveAfter: "2026-12-20T00:00:00Z",
 			}),
-		).toBe(`Chờ duyệt (duyệt sau ngày ${dayOf("2026-12-20T00:00:00Z")})`);
-		expect(orderStateLabel({ state: "held" })).toBe("Đang xem xét");
-		expect(orderStateLabel({ state: "paid" })).toBe("Đã trả");
+		).toEqual({
+			label: "Chờ duyệt",
+			note: `Duyệt sau ngày ${dayOf("2026-12-20T00:00:00Z")}`,
+			tone: "warn",
+		});
+		expect(orderState({ state: "held" }).label).toBe("Đang xem xét");
+		expect(orderState({ state: "paid" }).label).toBe("Đã trả");
 	});
 	it.each([
 		["approved", "Chờ chuyển khoản"],
 		["paid", "Đã trả"],
-		["failed", "Chuyển khoản lỗi, dồn sang kỳ sau"],
+		["failed", "Dồn kỳ sau"],
 		["a_code_added_later", "Đang xử lý"],
 		["constructor", "Đang xử lý"],
 		["", "Đang xử lý"],
@@ -196,20 +200,24 @@ describe("link tool", () => {
 		expect(periodLabel("2027-01")).toBe("01/2027");
 	});
 	it.each([
-		["not_counted", "Không tính"],
-		["order_cancelled", "Không tính (đơn đã hủy)"],
-		["returned_before_delivery", "Không tính (khách không nhận hàng)"],
-		["fully_returned", "Không tính (khách trả hết hàng)"],
-		["line_removed", "Không tính (sản phẩm đã bỏ khỏi đơn)"],
-		["attribution_rejected", "Không tính"],
-		["attribution_changed", "Không tính"],
-		["a_code_added_later", "Không tính"],
-		["constructor", "Không tính"],
-		["", "Không tính"],
-		[undefined, "Không tính"],
+		["not_counted", ""],
+		["order_cancelled", "Đơn đã hủy"],
+		["returned_before_delivery", "Khách không nhận hàng"],
+		["fully_returned", "Khách trả hết hàng"],
+		["line_removed", "Sản phẩm đã bỏ khỏi đơn"],
+		["attribution_rejected", ""],
+		["attribution_changed", ""],
+		["a_code_added_later", ""],
+		["constructor", ""],
+		["", ""],
+		[undefined, ""],
 	])("an order that earns nothing, reason %s → %s", (reason, words) => {
 		for (const state of ["cancelled", "not_counted"])
-			expect(orderStateLabel({ state, reason })).toBe(words);
+			expect(orderState({ state, reason })).toEqual({
+				label: "Không tính",
+				note: words,
+				tone: "mute",
+			});
 	});
 });
 

@@ -579,125 +579,388 @@ body.shop {
 	gap: 14px;
 }
 
-/* Cộng tác viên pages (mockup approved 29/12, phương án header A kept): underline tabs, stat tiles, cards.
-   Web-only; the account pages keep their pills above. */
+/* Cộng tác viên pages (mockup approved 29/12, header kept): title, underline tabs, then cards; from 1000px the tabs
+   are a side menu. Web-only; the account pages keep their own frame (.acc-page). */
+.shop .ctv-shell {
+	gap: 14px;
+}
+.ctv-head {
+	display: grid;
+	gap: 6px;
+	justify-items: start;
+}
+.shop .ctv-head h1 {
+	margin: 0;
+	font-size: 26px;
+	line-height: 1.15;
+	text-wrap: balance;
+}
+.shop .ctv-back {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	margin-block: -12px -10px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--s-muted);
+}
 .shop .ctv-shell .accnav {
-	display: flex;
 	flex-wrap: nowrap;
-	gap: 18px;
+	gap: 20px;
 	overflow-x: auto;
 	scrollbar-width: none;
+	margin-top: -14px;
+	margin-inline: calc(var(--gut, 16px) * -1);
+	padding-inline: var(--gut, 16px);
 	border-bottom: 1px solid var(--s-rule);
 }
-.shop .ctv-shell .accnav > :is(a, button) {
+.shop .ctv-shell .accnav > a {
 	flex: none;
-	height: auto;
+	align-items: flex-end;
+	min-height: 44px;
 	padding: 0 0 12px;
 	border: 0;
 	border-bottom: 2px solid transparent;
 	border-radius: 0;
-	margin-bottom: -1px;
-	background: none;
 	font-size: 14px;
 	font-weight: 600;
 	color: var(--s-muted);
-	white-space: nowrap;
 }
 .shop .ctv-shell .accnav > a[aria-current="page"] {
 	background: none;
 	color: var(--s-ink);
 	border-bottom-color: var(--s-ink);
 }
-.shop .ctv-back {
-	font-size: 13px;
-	font-weight: 600;
-	color: var(--s-muted);
-	justify-self: start;
+.shop .ctv-shell .account-content {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
 }
-.shop .ctv-shell .account-content h2 {
-	font-size: 16px;
+.shop .ctv-shell .account-content :is(h2, h3) {
 	margin: 8px 0 0;
+	font: 700 16px / 1.3 var(--font-display);
 }
-.shop .ctv-stats {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 10px;
-	margin: 0;
-}
-.shop .ctv-stats > div {
-	background: var(--s-surface);
-	border-radius: 8px;
-	padding: 12px 14px;
-	display: grid;
-	gap: 6px;
-}
-.shop .ctv-stats dt {
+.shop .ctv-shell small {
 	font-size: 12px;
 	color: var(--s-muted);
 }
-.shop .ctv-stats dd {
+.shop .ctv-card,
+.ctv-list > li {
+	border: 1px solid var(--s-rule);
+	border-radius: 8px;
+	padding: 14px;
+}
+.ctv-list {
+	list-style: none;
 	margin: 0;
-	font-size: 18px;
-	font-variant-numeric: tabular-nums;
+	padding: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
 }
-.shop .ctv-stats > div:nth-child(3) {
-	background: var(--s-ink);
-	color: var(--s-bg);
+.ctv-list:empty {
+	display: none;
 }
-.shop .ctv-stats > div:nth-child(3) dt {
-	color: var(--tint);
+.ctv-list > li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 4px;
 }
-.shop .ctv-progress {
+.ctv-list > li p {
+	margin: 2px 0 0;
+	font-size: 12px;
+}
+.ctv-list > .ctv-off {
+	border-style: dashed;
+}
+.ctv-off b {
+	color: var(--s-muted);
+}
+.ctv-list > .ctv-soft {
+	background: var(--soft);
+	border-color: var(--soft);
+}
+.ctv-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+}
+.ctv-top {
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 8px 12px;
+}
+.ctv-top > :first-child {
+	flex: 1 1 200px;
+}
+.ctv-row > * {
+	min-width: 0;
+}
+.ctv-row > :last-child {
+	flex: none;
+}
+.ctv-row b {
+	font-size: 15px;
+	overflow-wrap: anywhere;
+}
+.ctv-card.ctv-row > :first-child {
+	display: grid;
+	gap: 4px;
+}
+.shop .ctv-code b {
+	font: 800 18px / 1.2 var(--font-display);
+	letter-spacing: 0.04em;
+}
+.ctv-chip {
+	padding: 6px 10px;
+	border: 1px solid var(--s-rule);
+	border-radius: 999px;
+	background: var(--s-bg);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
+}
+.ctv-chip-ok {
+	color: var(--s-ok);
+	border-color: var(--s-ok);
+}
+.ctv-chip-warn {
+	background: var(--soft);
+	border-color: var(--soft);
+}
+.ctv-chip-mute {
+	color: var(--s-muted);
+}
+.shop .ctv-cut {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ctv-two,
+.ctv-ov {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+.ctv-two {
+	margin-top: 8px;
+}
+.shop .ctv-two .btn,
+.shop .ctv-ov .btn {
+	min-height: 44px;
+	font-size: 13px;
+}
+.ctv-list .lnk {
+	margin-bottom: -8px;
+}
+.ctv-list .lnk,
+.ctv-edit {
+	justify-self: start;
+	min-height: 44px;
+	font-size: 13px;
+}
+.ctv-ov {
+	gap: 12px 10px;
+	grid-template-areas: "code code" "stats stats" "prog prog" "make see";
+}
+.ctv-code {
+	grid-area: code;
+}
+.ctv-ov .ctv-stats {
+	grid-area: stats;
+}
+.ctv-make {
+	grid-area: make;
+}
+.ctv-see {
+	grid-area: see;
+}
+.ctv-progress {
+	grid-area: prog;
 	display: grid;
 	gap: 8px;
 }
-.shop .ctv-progress p {
+.ctv-stats {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
 	margin: 0;
-	font-size: 12px;
 }
-.shop .ctv-progress-bar,
-.shop .ctv-bar {
+.ctv-stats > div {
+	display: grid;
+	gap: 6px;
+	padding: 12px;
+	border-radius: 8px;
+	background: var(--s-surface);
+}
+.ctv-stats dt,
+.ctv-kv dt {
+	font-size: 12px;
+	color: var(--s-muted);
+}
+.ctv-stats dd {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+}
+.ctv-ov .ctv-stats > :first-child {
+	background: var(--s-ink);
+	color: var(--s-bg);
+}
+.ctv-ov .ctv-stats > :first-child dt {
+	color: var(--s-rule);
+}
+.ctv-bar {
 	height: 6px;
 	border-radius: 999px;
 	background: var(--s-rule);
 	overflow: hidden;
 }
-.shop .ctv-progress-bar i,
-.shop .ctv-bar i {
+.ctv-bar i {
 	display: block;
 	height: 100%;
-	background: var(--s-ink);
 	border-radius: 999px;
+	background: var(--s-ink);
 }
-.shop .ctv-list {
-	list-style: none;
-	margin: 0;
-	padding: 0;
+.ctv-list .ctv-bar {
+	margin-top: 6px;
+}
+.ctv-kv {
 	display: grid;
-	gap: 10px;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px 12px;
+	margin: 6px 0 0;
 }
-.shop .ctv-list > li {
-	border: 1px solid var(--s-rule);
-	border-radius: 8px;
-	padding: 14px;
-	display: block;
+.ctv-kv dd {
+	margin: 2px 0 0;
+	font-size: 15px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+.ctv-kv-3 {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ctv-kv-3 dd {
 	font-size: 13px;
-	line-height: 1.6;
 }
-.shop .ctv-row {
-	display: flex;
-	justify-content: space-between;
-	gap: 12px;
-	align-items: baseline;
-}
-/* lab.css caps .narrow2 at 640px, which squeezed the CTV pages into a narrow column on laptops. The CTV frame
-   takes the approved width (sidebar + content, as in the mockup) from 1000px. */
-@media (min-width: 1000px) {
-	.shop .narrow2.ctv-shell {
-		max-width: 1100px;
-		padding-inline: 40px;
+@media (max-width: 999px) {
+	.shop .ctv-shell .accnav > :is(.ctv-nav-back, .ctv-nav-h) {
+		display: none;
 	}
 }
+@media (max-width: 759px) {
+	.shop .ctv-shell .chips {
+		margin-inline: calc(var(--gut, 16px) * -1);
+		padding-inline: var(--gut, 16px);
+	}
+}
+@media (min-width: 760px) {
+	.shop .ctv-shell .chips {
+		flex-wrap: wrap;
+	}
+}
+@media (min-width: 760px) and (max-width: 999px) {
+	.shop .narrow2.ctv-shell {
+		padding-inline: var(--gut, 24px);
+	}
+}
+/* Two amounts in the hundreds of millions do not fit side by side on the smallest phones. */
+@media (max-width: 359px) {
+	.ctv-ov .ctv-stats,
+	.ctv-kv-3 {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.shop .ctv-shell .accnav {
+		gap: 16px;
+	}
+}
+@media (min-width: 1000px) {
+	.shop .narrow2.ctv-shell:not(.ctv-solo) {
+		max-width: 1180px;
+		padding-inline: 40px;
+		grid-template-columns: 230px minmax(0, 1fr);
+		grid-template-rows: auto 1fr;
+		gap: 16px 40px;
+	}
+	.ctv-shell:not(.ctv-solo) > :is(.ctv-head, .account-content) {
+		grid-column: 2;
+	}
+	.shop .ctv-shell:not(.ctv-solo) .ctv-back {
+		display: none;
+	}
+	.shop .ctv-head h1 {
+		font-size: 30px;
+	}
+	.shop .ctv-shell .accnav {
+		display: grid;
+		align-content: start;
+		grid-column: 1;
+		grid-row: 1 / span 2;
+		gap: 0;
+		margin: 0;
+		padding: 0;
+		overflow: visible;
+		border: 0;
+	}
+	.shop .ctv-shell .accnav > a {
+		align-items: center;
+		width: 100%;
+		padding: 12px 14px;
+		border: 0;
+		border-left: 2px solid transparent;
+	}
+	.shop .ctv-nav-h {
+		padding: 0 14px 10px;
+	}
+	.shop .ctv-shell .accnav > a[aria-current="page"] {
+		background: var(--s-surface);
+		border-left-color: var(--s-ink);
+	}
+	.ctv-ov {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas: "code make" "stats stats" "prog prog";
+		gap: 16px 12px;
+	}
+	.shop .ctv-ov .btn {
+		min-height: 48px;
+		height: 100%;
+		font-size: 14px;
+	}
+	.shop .ctv-ov .ctv-see {
+		display: none;
+	}
+	.shop .ctv-ov .ctv-card {
+		padding: 16px 18px;
+	}
+	.shop .ctv-code b {
+		font-size: 22px;
+	}
+	.ctv-ov .ctv-stats {
+		gap: 12px;
+	}
+	.ctv-progress .ctv-bar {
+		height: 8px;
+	}
+}
+/* The application form lines up with its title. */
+.shop .ctv-solo .account-content {
+	max-width: none;
+	margin: 0;
+}
+/* Four amounts in one row need this width. */
+@media (min-width: 1200px) {
+	.ctv-ov .ctv-stats {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+	.ctv-ov .ctv-stats dd {
+		font-size: 22px;
+	}
+}
+/* Sign-in (same mockup): no frame around the form, one main button, "Tạo tài khoản mới" as the second. */
 .shop .login-form {
 	border: 0;
 	padding: 0;
@@ -708,25 +971,17 @@ body.shop {
 	font-size: 14px;
 	color: var(--s-muted);
 }
-@media (min-width: 1000px) {
-	.shop .ctv-shell .accnav {
-		display: grid;
-		align-content: start;
-		gap: 4px;
-		overflow: visible;
-		border-bottom: 0;
-	}
-	.shop .ctv-shell .accnav > :is(a, button) {
-		padding: 12px 14px;
-		border-bottom: 0;
-		border-left: 2px solid transparent;
-		text-align: left;
-		min-height: 48px;
-	}
-	.shop .ctv-shell .accnav > a[aria-current="page"] {
-		background: var(--s-surface);
-		border-left-color: var(--s-ink);
-	}
+/* The link keeps its 44px but reads as part of the password field. */
+.shop .login-form .account-forgot {
+	margin-block: -12px -8px;
+}
+.shop .login-guest .lnk {
+	font-weight: 400;
+}
+.login-guest {
+	border-top: 0;
+	padding-top: 0;
+	text-align: center;
 }
 
 /* On-screen keyboard (KeyboardInset publishes the visible area): phone sheets sit on top of the keyboard and the
