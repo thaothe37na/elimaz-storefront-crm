@@ -358,15 +358,20 @@ jobs:
           SPECS_chromium: >-
             tests/e2e/design-sync.spec.ts tests/e2e/engagement.spec.ts tests/e2e/look-page.spec.ts
             tests/e2e/price-review.spec.ts tests/e2e/shein-layout.spec.ts tests/e2e/release-0511.spec.ts
-            tests/e2e/cart-design.spec.ts
-          SPECS_promo: tests/e2e-promo/birthday.spec.ts
+            tests/e2e/cart-design.spec.ts tests/e2e/checkout.spec.ts tests/e2e/order-code.spec.ts
+            tests/e2e/order-result.spec.ts tests/e2e/shipping-changed.spec.ts tests/e2e/unhappy.spec.ts
+            tests/e2e/tracking.spec.ts tests/e2e/support.spec.ts tests/e2e/admin.spec.ts
+          SPECS_promo: >-
+            tests/e2e-promo/birthday.spec.ts tests/e2e-promo/order-refused.spec.ts
+            tests/e2e-promo/voucher-quote.spec.ts
           SPECS_affiliate: tests/e2e-crm/affiliate-flow.spec.ts
           SPECS_webkit: >-
             tests/e2e/crm-outage.spec.ts tests/e2e/design-sync.spec.ts tests/e2e/discovery-design.spec.ts
             tests/e2e/engagement.spec.ts tests/e2e/layout-matrix.spec.ts tests/e2e/look-page.spec.ts
             tests/e2e/price-review.spec.ts tests/e2e/product-cart.spec.ts tests/e2e/product-design.spec.ts
             tests/e2e/home-banners.spec.ts tests/e2e/home-looks.spec.ts tests/e2e/release-0511.spec.ts
-            tests/e2e/shein-layout.spec.ts tests/e2e/smoothness.spec.ts
+            tests/e2e/shein-layout.spec.ts tests/e2e/smoothness.spec.ts tests/e2e/order-result.spec.ts
+            tests/e2e/shipping-changed.spec.ts
         run: |
           specs_var="SPECS_${CRM_E2E_SUITE}"
           # shellcheck disable=SC2086
