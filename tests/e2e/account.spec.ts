@@ -69,10 +69,11 @@ test("register, verify, login, edit profile and logout without losing guest cart
 	await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
 	await expect(page).toHaveURL(/\/tai-khoan$/);
 	await page
+		.getByRole("navigation", { name: "Tài khoản" })
 		.getByRole("link", { name: "Thông tin cá nhân", exact: true })
 		.click();
 	await page.getByLabel("Họ và tên", { exact: true }).fill("Tên mới");
-	await page.getByRole("button", { name: "Lưu thông tin" }).click();
+	await page.getByRole("button", { name: "Lưu", exact: true }).click();
 	await expect(page.getByRole("status")).toContainText("Đã lưu");
 	// Saving refreshes the page data (router.refresh, as on the live site); reload once that has finished, or Firefox
 	// aborts the reload (NS_BINDING_ABORTED).

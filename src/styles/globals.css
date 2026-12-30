@@ -1222,87 +1222,8 @@ input[type="search"]::-webkit-search-results-button {
 	line-height: 1.8;
 	color: var(--muted);
 }
-.account-cards {
-	display: grid;
-	gap: 20px;
-}
-.account-cards a {
-	padding: 20px;
-	border: 1px solid var(--rule);
-}
-.account-cards h2 {
-	font: 24px var(--font-display);
-	margin-bottom: 12px;
-}
-.account-cards p {
-	font-size: 12px;
-	line-height: 1.9;
-	color: var(--muted);
-	margin-bottom: 20px;
-}
-.account-cards span {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	font-size: 12px;
-}
-.account-cards svg {
-	width: 16px;
-	height: 16px;
-}
 .account-content .help-panel h2 {
 	font: 500 17px / 1.5 var(--font-body);
-}
-.account-note {
-	font-size: 12px;
-}
-.account-order-list {
-	display: flex;
-	flex-direction: column;
-	gap: 20px;
-}
-.account-order-card {
-	display: flex;
-	flex-direction: column;
-	gap: 18px;
-	padding: 18px;
-	border: 1px solid var(--rule);
-}
-.account-order-card > div {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	gap: 12px;
-	min-width: 0;
-}
-.account-order-card > div > a {
-	font-size: 12px;
-	font-weight: 600;
-	overflow-wrap: anywhere;
-	min-width: 0;
-}
-.account-order-card .button:not(.btn) {
-	align-self: flex-end;
-	font-size: 12px;
-}
-.account-order-status {
-	flex: none;
-	padding: 6px 10px;
-	background: var(--surface);
-	color: var(--brand);
-	font-size: 11px;
-	white-space: nowrap;
-}
-@media (min-width: 768px) {
-	.account-cards {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-	.account-cards a {
-		padding: 24px;
-	}
-	.account-order-card {
-		padding: 22px;
-	}
 }
 /* Floating contact (design.css #floating-contact): halo, breathe, ring; paused on hover; off for reduced motion. */
 /* Hide only while a dialog is open; a closing dialog may stay mounted during its exit animation. */

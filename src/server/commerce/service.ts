@@ -55,6 +55,7 @@ import {
 	couponErrorOf,
 	cancelOrder as crmCancelOrder,
 	createOrder as crmCreateOrder,
+	forgetOrderViews,
 	orderView as crmOrderView,
 	mapCrmQuote,
 	moneyFromView,
@@ -463,7 +464,16 @@ type Store = {
 			crm?: CrmIntent;
 		}
 	>;
-	orders: Record<string, { owner: string; customerId?: string; order: Order }>;
+	orders: Record<
+		string,
+		{
+			owner: string;
+			customerId?: string;
+			order: Order;
+			/** The CRM change (feed `changedAt`) this copy's lines and money already follow; server only. */
+			followedAt?: string;
+		}
+	>;
 };
 /** Staff alerts Telegram never took are dropped after a week (the order stays listed in /quan-tri). */
 const TELL_GIVE_UP_MS = 7 * 86_400_000;
@@ -508,9 +518,13 @@ function sqliteStore(directory: string) {
 				owner: string,
 				customerId?: string,
 			): Store["orders"][string] | undefined;
-			customerOrders(
-				customerId: string,
-			): { publicRef: string; code: string | null }[];
+			/** An account's orders, newest first; never one the CRM refused (there is no such order). */
+			customerOrders(customerId: string): {
+				publicRef: string;
+				row: Store["orders"][string];
+				/** Sent for a day without an answer: nobody knows yet whether the CRM has it. */
+				unconfirmed: boolean;
+			}[];
 			refByCode(code: string): string | undefined;
 			// Order lookup by code + phone: the matching browser is granted access to that order.
 			lookupRow(id: string): Store["orders"][string] | undefined;
@@ -666,14 +680,30 @@ function sqliteStore(directory: string) {
 							).run(id, Date.now());
 						},
 						customerOrders(customerId) {
-							return db
-								.prepare(
-									"SELECT id publicRef, json_extract(payload,'$.order.code') code FROM orders WHERE json_extract(payload,'$.customerId')=? ORDER BY json_extract(payload,'$.order.createdAt') DESC",
-								)
-								.all(customerId) as {
-								publicRef: string;
-								code: string | null;
-							}[];
+							const rows = (
+								db
+									.prepare(
+										"SELECT id, payload FROM orders WHERE json_extract(payload,'$.customerId')=? ORDER BY json_extract(payload,'$.order.createdAt') DESC",
+									)
+									.all(customerId) as { id: string; payload: string }[]
+							).map((r) => ({
+								publicRef: r.id,
+								row: JSON.parse(r.payload) as Store["orders"][string],
+							}));
+							const failed = db.prepare(
+								"SELECT json_extract(payload,'$.crm.failed') failed FROM intents WHERE owner=? AND json_extract(payload,'$.sourceOrderRef')=? AND json_extract(payload,'$.crm.failed') IS NOT NULL LIMIT 1",
+							);
+							return rows.flatMap(({ publicRef, row }) => {
+								const why = row.order.pendingSource
+									? (
+											failed.get(row.owner, publicRef) as
+												| { failed: string }
+												| undefined
+										)?.failed
+									: undefined;
+								if (why && why !== "expired") return [];
+								return [{ publicRef, row, unconfirmed: why === "expired" }];
+							});
 						},
 						refByCode(code) {
 							const row = db
@@ -2266,15 +2296,17 @@ export function createCommerce(config: Config) {
 	function followCrm(
 		ref: string,
 		view: Awaited<ReturnType<typeof crmOrderView>>,
+		/** The feed change known before the view was asked for: the copy follows the CRM up to there. */
+		changedAt?: string,
 	): Order | null {
 		if (!view) return null;
 		return store.transaction((repo) => {
 			const row = repo.lookupRow(ref);
 			if (!row) return null;
 			const money = moneyFromView(row.order, view, toWebsiteVariant);
-			if (!money) return row.order;
-			row.order = { ...row.order, ...money };
-			repo.put("orders", ref, row);
+			if (money) row.order = { ...row.order, ...money };
+			if (changedAt) row.followedAt = changedAt;
+			if (money || changedAt) repo.put("orders", ref, row);
 			return row.order;
 		});
 	}
@@ -3287,7 +3319,57 @@ export function createCommerce(config: Config) {
 		},
 		customerOrders(customerId: string) {
 			if (!customerId) throw new CommerceError("NOT_FOUND", 404);
-			return store.transaction((repo) => repo.customerOrders(customerId));
+			return store.transaction((repo) =>
+				repo.customerOrders(customerId).map(({ publicRef, row }) => ({
+					publicRef,
+					code: row.order.code ?? null,
+				})),
+			);
+		},
+		/**
+		 * The account's order list: the status the order page shows, and the CRM's lines and money for orders that
+		 * changed there since the copy last followed it (at most 10 are asked for at once; no answer → the copy).
+		 */
+		async customerOrderList(customerId: string) {
+			if (!customerId) throw new CommerceError("NOT_FOUND", 404);
+			const rows = store.transaction((repo) => repo.customerOrders(customerId));
+			const changed = new Map<string, string>();
+			if (crm)
+				for (const { publicRef, row } of rows) {
+					if (row.order.source !== "crm" || row.order.pendingSource) continue;
+					const at = crm.store.orderProjection(publicRef)?.changedAt;
+					if (at && at > (row.followedAt ?? "") && changed.size < 10)
+						changed.set(publicRef, at);
+				}
+			const fresh = new Map(
+				await Promise.all(
+					[...changed].map(async ([ref, at]) => {
+						// A view remembered from before the change must not count as the change.
+						forgetOrderViews(ref);
+						const view = await crmOrderView(crmOnly().client, ref).catch(
+							() => null,
+						);
+						return [ref, followCrm(ref, view, at)] as const;
+					}),
+				),
+			);
+			return rows.map(({ publicRef, row, unconfirmed }) => {
+				const order = projectCrm(fresh.get(publicRef) ?? row.order);
+				return {
+					publicRef,
+					code: order.code ?? null,
+					/** Not in the CRM yet: its page does not open. */
+					pending: !!order.pendingSource,
+					unconfirmed,
+					status: order.status,
+					createdAt: order.createdAt,
+					lines: order.lines.map((l) => ({
+						variantId: l.variantId,
+						quantity: l.quantity,
+					})),
+					total: order.payableTotal ?? order.merchandiseTotal,
+				};
+			});
 		},
 		async authorizedOrder(owner: string, ref: string, customerId?: string) {
 			return store.transaction((repo) => {

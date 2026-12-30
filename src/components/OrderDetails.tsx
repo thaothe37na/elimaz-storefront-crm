@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
 import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
+import { orderLabel, orderTone } from "../features/checkout/order-status";
 import { goodsTotal } from "../features/checkout/order-totals";
 import { commerceRequest } from "../features/commerce/client";
 import {
@@ -144,18 +145,7 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 	const fee =
 		order.shippingFee.state === "QUOTED" ? order.shippingFee.amount : null;
 	const view = statusView(order);
-	const tone =
-		order.status === "Delivered"
-			? " ok"
-			: [
-						"DeliveryIssue",
-						"ReturnInProgress",
-						"ReturnReview",
-						"Cancelled",
-						"ShipmentCancelled",
-					].includes(order.status)
-				? " bad"
-				: "";
+	const tone = orderTone(order.status) && " " + orderTone(order.status);
 	const failed = (label: string) =>
 		label === "Giao chưa thành công" || label === "Đang hoàn về";
 	// Lab order page (trackFull): status, shipping code, timeline, the order, recipient, what can be done next.
@@ -420,56 +410,56 @@ function statusView(order: PublicOrder) {
 	switch (order.status) {
 		case "Preparing":
 			return {
-				badge: "Đang chuẩn bị",
+				badge: orderLabel(order.status),
 				title: "ELIMAZ đang chuẩn bị đơn hàng",
 				body: "Thông tin tiến độ sẽ hiển thị tại đây khi đơn được cập nhật.",
 				steps: track(1, "Giao hàng thành công"),
 			};
 		case "AwaitingPickup":
 			return {
-				badge: "Chờ thu gom",
+				badge: orderLabel(order.status),
 				title: "Đang chờ đơn vị vận chuyển thu gom",
 				body: "Có thông tin vận chuyển chưa đồng nghĩa hãng đã nhận hàng. Tiến độ cập nhật khi có thông tin mới.",
 				steps: track(1, "Giao hàng thành công"),
 			};
 		case "InTransit":
 			return {
-				badge: "Đang giao",
+				badge: orderLabel(order.status),
 				title: "Đơn hàng đang trên đường đến bạn",
 				body: "Tiến độ giao hàng được theo dõi ngay trên trang này.",
 				steps: track(2, "Giao hàng thành công"),
 			};
 		case "Delivered":
 			return {
-				badge: "Đã giao",
+				badge: orderLabel(order.status),
 				title: "Đơn hàng đã giao",
 				body: "Cảm ơn bạn đã lựa chọn ELIMAZ. Nếu cần tư vấn hoặc đổi sản phẩm, bạn có thể gửi yêu cầu bên dưới.",
 				steps: track(3, "Giao hàng thành công", order.deliveredAt),
 			};
 		case "DeliveryIssue":
 			return {
-				badge: "Cần hỗ trợ",
+				badge: orderLabel(order.status),
 				title: "Đơn hàng cần hỗ trợ giao lại",
 				body: "ELIMAZ sẽ phối hợp cùng đơn vị vận chuyển để kiểm tra và liên hệ lại.",
 				steps: track(3, "Giao chưa thành công"),
 			};
 		case "ReturnInProgress":
 			return {
-				badge: "Đang hoàn",
+				badge: orderLabel(order.status),
 				title: "Đơn hàng đang hoàn về ELIMAZ",
 				body: "ELIMAZ theo dõi hàng hoàn; kết quả xử lý và thông tin thu tiền được xác nhận riêng.",
 				steps: track(3, "Đang hoàn về"),
 			};
 		case "ReturnReview":
 			return {
-				badge: "Đã hoàn",
+				badge: orderLabel(order.status),
 				title: "Yêu cầu đã được xử lý",
 				body: "ELIMAZ đã xử lý yêu cầu. Liên hệ kèm mã đơn nếu cần xem thêm thông tin.",
 			};
 		case "Cancelled":
 		case "ShipmentCancelled":
 			return {
-				badge: "Đã hủy",
+				badge: orderLabel(order.status),
 				title: "Đơn hàng đã hủy",
 				body: `Đơn ${order.code ?? order.publicRef} đã được xác nhận hủy.`,
 			};

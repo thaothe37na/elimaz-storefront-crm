@@ -1,5 +1,12 @@
 "use client";
-import { ArrowRight } from "lucide-react";
+import {
+	ChevronRight,
+	Heart,
+	Package,
+	Share2,
+	Sparkles,
+	UserRound,
+} from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -9,13 +16,16 @@ import {
 	setVerificationEmail,
 } from "../features/account/client";
 import { safeReturnPath } from "../features/account/paths";
+import { money } from "../features/format/money";
 import { usePromotions } from "../features/promotions/client";
 import {
 	HUMAN_CHECK_MESSAGE,
 	isHumanCheckCode,
 } from "../features/security/human-check";
+import type { AccountOrder } from "../server/commerce/account-orders";
 import { Dialog } from "./Dialog";
 import { FormField } from "./FormField";
+import Image from "./Photo";
 import Link from "./SmartLink";
 export type AccountCustomer = {
 	id: string;
@@ -74,11 +84,64 @@ function Terms() {
 		</label>
 	);
 }
+/** One order: the whole card opens it, except while the order is still on its way to the CRM (no page yet). */
+function OrderCard({ order }: { order: AccountOrder }) {
+	return (
+		<article
+			className={"od" + (order.open ? " od-tap" : "")}
+			aria-label={"Đơn hàng " + order.name}
+		>
+			{!order.deleted && (
+				<span className="od-th">
+					{order.photo ? (
+						<Image src={order.photo} alt="" fill sizes="72px" />
+					) : (
+						<span className="noimg sm">ELIMAZ</span>
+					)}
+					{order.others > 0 && (
+						<span className="od-n" aria-hidden="true">
+							+{order.others}
+						</span>
+					)}
+				</span>
+			)}
+			<div className="od-tx">
+				<div className="od-top">
+					{order.open ? (
+						<Link className="od-link" href={"/don-hang/" + order.publicRef}>
+							{order.name}
+						</Link>
+					) : (
+						<b className="od-link">{order.name}</b>
+					)}
+					<span className={"badge2" + (order.tone && " " + order.tone)}>
+						{order.label}
+					</span>
+				</div>
+				{!order.deleted && <p className="od-name">{order.product}</p>}
+				<div className="od-end">
+					<small>
+						{order.date}
+						{!order.deleted && (
+							<span className="od-qty"> · {order.pieces} món</span>
+						)}
+					</small>
+					{!order.deleted && <b className="money">{money(order.total)}</b>}
+				</div>
+			</div>
+			<ChevronRight
+				className={"od-go" + (order.open ? "" : " od-hid")}
+				aria-hidden="true"
+			/>
+		</article>
+	);
+}
 export function AccountView({
 	view,
 	customer,
 	providers = [],
 	orders = [],
+	orderCount = orders.length,
 	affiliate = false,
 }: {
 	/** CTV programme on (AFFILIATE_ENABLED): shows the "Cộng tác viên" card. */
@@ -86,7 +149,9 @@ export function AccountView({
 	view: string;
 	customer?: AccountCustomer;
 	providers?: string[];
-	orders?: { publicRef: string; code?: string | null }[];
+	orders?: AccountOrder[];
+	/** All orders of the account when `orders` holds only the newest (the overview). */
+	orderCount?: number;
 }) {
 	const router = useRouter(),
 		params = useSearchParams(),
@@ -280,88 +345,66 @@ export function AccountView({
 	if (view === "tong-quan")
 		content = (
 			<>
-				<p className="muted">
-					Một nơi để theo dõi đơn đã liên kết và quản lý thông tin cá nhân.
-				</p>
-				<div className="account-cards">
+				{orders[0] && (
+					<section className="ov-last" aria-labelledby="ov-last-title">
+						<div className="ov-h">
+							<h2 id="ov-last-title">Đơn gần nhất</h2>
+							<Link className="lnk" href="/tai-khoan/don-hang">
+								Xem tất cả ({orderCount})
+							</Link>
+						</div>
+						<OrderCard order={orders[0]} />
+					</section>
+				)}
+				<div className="ov-tiles">
 					<Link href="/tai-khoan/don-hang">
-						<h2>Đơn hàng</h2>
-						<p>Xem tiến độ và mở chi tiết từng đơn.</p>
-						<span>
-							Xem đơn hàng <ArrowRight aria-hidden="true" />
-						</span>
-					</Link>
-					<Link href="/tai-khoan/ho-so">
-						<h2>Thông tin cá nhân</h2>
-						<p>Cập nhật tên và email liên hệ.</p>
-						<span>
-							Chỉnh thông tin <ArrowRight aria-hidden="true" />
-						</span>
+						<Package aria-hidden="true" />
+						<span>Đơn hàng</span>
 					</Link>
 					<Link href="/yeu-thich">
-						<h2>Sản phẩm yêu thích</h2>
-						<p>Các mẫu đã lưu để xem lại hoặc thêm vào giỏ.</p>
-						<span>
-							Xem yêu thích <ArrowRight aria-hidden="true" />
-						</span>
+						<Heart aria-hidden="true" />
+						<span>Yêu thích</span>
 					</Link>
-					{affiliate && (
-						<Link href="/tai-khoan/ctv" data-testid="account-ctv">
-							<h2>Cộng tác viên</h2>
-							<p>Chia sẻ link ELIMAZ, theo dõi đơn và hoa hồng.</p>
-							<span>
-								Mở trang cộng tác viên <ArrowRight aria-hidden="true" />
-							</span>
-						</Link>
-					)}
 					{promos?.flags.loyalty && (
 						<Link href="/thanh-vien" data-testid="account-loyalty">
-							<h2>Điểm thành viên</h2>
-							<p>Xác minh số điện thoại để xem điểm.</p>
-							<span>
-								Tìm hiểu chương trình <ArrowRight aria-hidden="true" />
-							</span>
+							<Sparkles aria-hidden="true" />
+							<span>Điểm thành viên</span>
 						</Link>
 					)}
+					{affiliate && (
+						<Link href="/tai-khoan/ctv" data-testid="account-ctv">
+							<Share2 aria-hidden="true" />
+							<span>Cộng tác viên</span>
+						</Link>
+					)}
+					<Link href="/tai-khoan/ho-so">
+						<UserRound aria-hidden="true" />
+						<span>Thông tin cá nhân</span>
+					</Link>
 				</div>
-				<div className="helpbox help-panel">
-					<h2>ELIMAZ đồng hành cùng bạn</h2>
-					<p>Cần hỗ trợ với đơn cũ hoặc thông tin tài khoản?</p>
+				<p className="ov-help">
+					Cần hỗ trợ?{" "}
 					<Link className="lnk" href="/thong-tin/lien-he">
 						Liên hệ ELIMAZ
 					</Link>
-				</div>
+				</p>
 			</>
 		);
 	else if (view === "don-hang")
 		content = (
 			<>
-				<p className="muted account-note">
-					Chỉ hiển thị đơn đã được liên kết và cấp quyền cho tài khoản này.
-				</p>
 				{orders.length ? (
-					<div className="accorders account-order-list">
+					<div className="od-list">
 						{orders.map((order) => (
-							<article className="gl account-order-card" key={order.publicRef}>
-								<div>
-									<Link href={"/don-hang/" + order.publicRef}>
-										{order.code ?? order.publicRef}
-									</Link>
-									<span className="account-order-status">Chờ xác nhận</span>
-								</div>
-								<Link
-									className="btn btn-line"
-									href={"/don-hang/" + order.publicRef}
-									aria-label={"Xem đơn hàng " + (order.code ?? order.publicRef)}
-								>
-									Xem đơn hàng
-								</Link>
-							</article>
+							<OrderCard order={order} key={order.publicRef} />
 						))}
 					</div>
 				) : (
 					<div className="fstate inline-state">
-						<h2>Chưa có đơn hàng trong tài khoản</h2>
+						<span className="fstate-i">
+							<Package className="ico" aria-hidden="true" />
+						</span>
+						<h2 className="h-disp">Chưa có đơn hàng trong tài khoản</h2>
 						<p>
 							Chưa thấy đơn đã mua trước đây? Bạn có thể tra cứu hoặc nhờ ELIMAZ
 							kiểm tra.
@@ -378,7 +421,7 @@ export function AccountView({
 		);
 	else if (view === "ho-so")
 		content = (
-			<form className="formcard account-form" onSubmit={submit}>
+			<form className="formcard account-form pf-form" onSubmit={submit}>
 				<FormField
 					id="fullName"
 					name="fullName"
@@ -390,24 +433,26 @@ export function AccountView({
 					maxLength={100}
 					required
 				/>
-				<FormField
-					id="profilePhone"
-					label="Số điện thoại liên hệ"
-					value={customer?.contactPhone ?? ""}
-					hint="Chưa xác minh số điện thoại. Liên hệ ELIMAZ nếu cần thay đổi."
-					readOnly
-				/>
-				<FormField
-					id="profileEmail"
-					label="Email tài khoản"
-					value={customer?.email ?? ""}
-					hint="Liên hệ ELIMAZ nếu cần đổi email đăng nhập."
-					readOnly
-				/>
-				{feedback}
-				<button className="btn btn-dark wide" disabled={busy}>
-					{busy ? "Đang lưu…" : "Lưu thông tin"}
+				<button className="btn btn-dark" disabled={busy}>
+					{busy ? "Đang lưu…" : "Lưu"}
 				</button>
+				{feedback}
+				<dl className="pf-facts">
+					<div>
+						<dt>Số điện thoại</dt>
+						<dd>{customer?.contactPhone || "Chưa có"}</dd>
+					</div>
+					<div>
+						<dt>Email</dt>
+						<dd>{customer?.email}</dd>
+					</div>
+				</dl>
+				<p className="ov-help">
+					Cần đổi số điện thoại hoặc email?{" "}
+					<Link className="lnk" href="/thong-tin/lien-he">
+						Liên hệ ELIMAZ
+					</Link>
+				</p>
 			</form>
 		);
 	else if (view === "xac-minh")
@@ -620,13 +665,26 @@ export function AccountView({
 				)}
 			</>
 		);
+	const askLogout = (event: React.MouseEvent<HTMLElement>) => {
+		logoutFocus.current = event.currentTarget;
+		setLogout(true);
+	};
 	return (
 		<div
 			className={
 				"narrow2 " +
-				(protectedView ? "wide2 account-layout" : "auth auth-layout")
+				(protectedView ? "wide2 account-layout acc-page" : "auth auth-layout")
 			}
 		>
+			{/* The title sits above the menu, as on the product list; below 1000px "Đăng xuất" is beside it, not a tab. */}
+			{protectedView && (
+				<header className="acc-head">
+					<h1 className="h-disp">{labels[view]}</h1>
+					<button className="lnk acc-out" onClick={askLogout}>
+						Đăng xuất
+					</button>
+				</header>
+			)}
 			{protectedView ? (
 				<nav className="accnav account-nav" aria-label="Tài khoản">
 					<Link
@@ -647,19 +705,16 @@ export function AccountView({
 					>
 						Thông tin cá nhân
 					</Link>
-					<button
-						onClick={(event) => {
-							logoutFocus.current = event.currentTarget;
-							setLogout(true);
-						}}
-					>
-						Đăng xuất
-					</button>
+					<button onClick={askLogout}>Đăng xuất</button>
 				</nav>
 			) : null}
 			<section className="account-content">
-				<span className="eyebrow">ELIMAZ · Dành riêng cho bạn</span>
-				<h1 className="h-disp">{labels[view]}</h1>
+				{!protectedView && (
+					<>
+						<span className="eyebrow">ELIMAZ · Dành riêng cho bạn</span>
+						<h1 className="h-disp">{labels[view]}</h1>
+					</>
+				)}
 				{params.get("error") === "social" && (
 					<p role="alert" className="ferr field-error">
 						Chưa thể hoàn tất đăng nhập xã hội. Bạn có thể dùng email và mật

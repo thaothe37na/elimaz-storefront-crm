@@ -10110,3 +10110,332 @@ body:has(.psrch.search-layer) .contact-actions {
 	-webkit-mask-image: linear-gradient(#000 calc(100% - 80px), transparent);
 	mask-image: linear-gradient(#000 calc(100% - 80px), transparent);
 }
+
+/* Account pages (owner 30/12/2026, mockup "Trang Tài khoản, bản gọn"): the product list's frame — title on top, a
+   ruled side menu, wide content — and compact order cards; phones show the menu as chips under the title. */
+.shop .acc-page {
+	gap: 16px;
+}
+.acc-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+}
+.shop .acc-head h1 {
+	margin: 0;
+	font-size: 26px;
+	line-height: 1.15;
+	overflow-wrap: anywhere;
+	min-width: 0;
+}
+.shop .acc-head .acc-out {
+	flex: none;
+	min-height: 44px;
+	margin-block: -14px;
+	padding: 0;
+	background: none;
+	border: 0;
+	font-size: 13px;
+}
+.shop .acc-page .accnav {
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	border: 0;
+	margin-inline: calc(var(--gut, 16px) * -1);
+	padding-inline: var(--gut, 16px);
+	scroll-padding-inline: var(--gut, 16px);
+}
+.shop .acc-page .accnav > a {
+	flex: none;
+	min-height: 44px;
+}
+.shop .acc-page .account-content {
+	gap: 20px;
+}
+.od-list,
+.ov-last {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+.ov-last {
+	gap: 10px;
+}
+.od {
+	position: relative;
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 12px;
+	border: 1px solid var(--s-rule);
+	border-radius: 8px;
+}
+.od-th {
+	position: relative;
+	flex: none;
+	width: 72px;
+	aspect-ratio: 3 / 4;
+	border-radius: var(--s-r);
+	overflow: hidden;
+	background: var(--s-surface);
+}
+.od-th img {
+	object-fit: cover;
+}
+.od-n {
+	position: absolute;
+	right: 4px;
+	bottom: 4px;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--s-bg);
+	font-size: 12px;
+	font-weight: 600;
+}
+.od-tx {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 6px;
+}
+.od-top,
+.od-end {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+}
+.od-end {
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 10px;
+}
+.od-link {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-size: 14px;
+	font-weight: 600;
+}
+/* The whole card is the link's target. */
+.od-tap .od-link::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: 8px;
+}
+.od-top .badge2 {
+	flex: none;
+	white-space: nowrap;
+}
+.shop .od-name {
+	margin: 0;
+	font-size: 14px;
+	color: var(--s-ink);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.od small {
+	color: var(--s-muted);
+	font-size: 12.5px;
+	white-space: nowrap;
+}
+.od .money {
+	/* A long amount drops to its own line on narrow phones and stays in the money column. */
+	margin-left: auto;
+	font-size: 15px;
+	white-space: nowrap;
+}
+.od-go {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	color: var(--s-muted);
+}
+.od-hid {
+	visibility: hidden;
+}
+@media (hover: hover) {
+	.od-tap:hover,
+	.ov-tiles a:hover {
+		border-color: var(--s-ink);
+	}
+}
+.ov-h {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+}
+.shop .ov-h h2 {
+	margin: 0;
+	font-size: 18px;
+}
+.ov-tiles {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+.ov-tiles a {
+	display: grid;
+	gap: 10px;
+	align-content: start;
+	padding: 16px;
+	border: 1px solid var(--s-rule);
+	border-radius: 8px;
+	font-size: 14px;
+	font-weight: 600;
+}
+.ov-tiles a:last-child:nth-child(odd) {
+	grid-column: 1 / -1;
+}
+.ov-tiles svg {
+	width: 24px;
+	height: 24px;
+	stroke-width: 1.5;
+}
+.shop .acc-page .ov-help {
+	margin: 0;
+	font-size: 14px;
+	color: var(--s-muted);
+}
+.shop .acc-page .account-content > .ov-help {
+	font-size: 13px;
+}
+.shop .acc-page .pf-form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	max-width: none;
+	padding: 20px;
+	border-radius: 8px;
+}
+.pf-facts {
+	display: grid;
+	gap: 12px;
+	margin: 0;
+	padding-top: 16px;
+	border-top: 1px solid var(--s-rule);
+}
+.pf-facts dt {
+	font-size: 13px;
+	color: var(--s-muted);
+}
+.pf-facts dd {
+	margin: 2px 0 0;
+	font-size: 15px;
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+@media (max-width: 999px) {
+	.shop .acc-page .accnav > button {
+		display: none;
+	}
+}
+@media (max-width: 759px) {
+	.shop .acc-page .accnav > a {
+		padding: 0 12px;
+	}
+	.shop .acc-page .fstate .btn {
+		width: 100%;
+	}
+	.od-go {
+		display: none;
+	}
+	.od-top {
+		flex-wrap: wrap;
+		gap: 4px 8px;
+	}
+	.shop .od-top .badge2 {
+		letter-spacing: 0;
+		padding-inline: 8px;
+	}
+}
+@media (max-width: 359px) {
+	.od-qty {
+		display: none;
+	}
+}
+.shop .acc-page .fstate .btn {
+	margin-top: 8px;
+}
+@media (min-width: 760px) {
+	.od {
+		padding: 14px 16px;
+	}
+	.ov-tiles {
+		grid-template-columns: none;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+	}
+	.ov-tiles a:last-child:nth-child(odd) {
+		grid-column: auto;
+	}
+	.shop .acc-page .pf-form {
+		grid-template-columns: minmax(0, 1fr) 160px;
+		align-items: end;
+	}
+	.shop .acc-page .pf-form > :not(:first-child, .btn) {
+		grid-column: 1 / -1;
+	}
+	.pf-facts {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (min-width: 760px) and (max-width: 999px) {
+	.shop .narrow2.wide2.acc-page {
+		padding-inline: var(--gut, 24px);
+	}
+}
+@media (min-width: 1000px) {
+	.shop .narrow2.wide2.acc-page {
+		max-width: var(--frame, 1280px);
+		padding: 32px var(--gut, 48px) 64px;
+		grid-template-columns: 228px minmax(0, 1fr);
+		column-gap: 44px;
+		row-gap: 24px;
+	}
+	.acc-head {
+		grid-column: 1 / -1;
+	}
+	.shop .acc-head h1 {
+		font-size: clamp(28px, 2.3vw, 34px);
+	}
+	.shop .acc-head .acc-out {
+		display: none;
+	}
+	.shop .acc-page .accnav {
+		display: grid;
+		align-content: start;
+		gap: 0;
+		margin: 0;
+		padding: 0;
+		border-top: 1px solid var(--s-rule);
+	}
+	.shop .acc-page .accnav > :is(a, button) {
+		width: 100%;
+		min-height: 52px;
+		padding: 0 14px;
+		border: 0;
+		border-bottom: 1px solid var(--s-rule);
+		border-radius: 0;
+		font-size: 14px;
+		justify-content: flex-start;
+	}
+	.shop .acc-page .accnav > a[aria-current="page"] {
+		background: var(--s-surface);
+		color: var(--s-ink);
+		font-weight: 700;
+	}
+}
+@media (min-width: 1200px) {
+	.od-list:not(:has(> :only-child)) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (min-width: 1440px) {
+	.shop .acc-page .pf-form {
+		padding: 24px;
+	}
+}

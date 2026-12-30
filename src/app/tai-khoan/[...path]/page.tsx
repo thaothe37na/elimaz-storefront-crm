@@ -7,6 +7,7 @@ import {
 	customerAuthAvailable,
 	getCustomerAuth,
 } from "../../../server/auth/config";
+import { accountOrders } from "../../../server/commerce/account-orders";
 import { readCommerce } from "../../../server/commerce/read";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -72,7 +73,7 @@ export default async function Page({
 			}
 			orders={
 				customer && view === "don-hang"
-					? readCommerce().customerOrders(customer.id)
+					? (await accountOrders(readCommerce(), customer.id)).orders
 					: []
 			}
 		/>

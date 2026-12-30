@@ -27,6 +27,7 @@ import {
 	times,
 } from "../../../tests/support/fake-crm";
 import { orderSchema, quoteSchema } from "../../features/checkout/contracts";
+import { accountOrders } from "../commerce/account-orders";
 import { deliveredPhones } from "../birthday/delivered";
 import {
 	type Config,
@@ -944,6 +945,10 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 			...o,
 		});
 
+		/** The status feed read right away, as a queue round does. */
+		const readFeed = (at: string) =>
+			syncOrderChanges(client(), createCrmStore(dir), Date.parse(at));
+
 		it("the feed moves the order page status; a later change wins", async () => {
 			const ref = await placed();
 			crm.state.orderChanges = [
@@ -1125,6 +1130,115 @@ describe("orders through the CRM (createCommerce, crm mode)", () => {
 			expect((await api().authorizedOrder(OWNER, ref)).order).toMatchObject(
 				now,
 			);
+		});
+
+		describe("the account's order list (owner 30/12/2026)", () => {
+			const ME = "customer-a";
+			async function buy(k: string, beforeSending = () => {}) {
+				const q = await quote();
+				beforeSending();
+				return api().checkout(
+					OWNER,
+					{ quoteId: q.id, quoteVersion: q.version, idempotencyKey: k },
+					ME,
+				);
+			}
+			const list = async () =>
+				(await accountOrders(api(), ME)).orders.map(
+					({ name, label, open, tone }) => ({ name, label, open, tone }),
+				);
+
+			it("shows each order's real status, as its page does", async () => {
+				const { orderRef } = await buy(key(1));
+				const [first] = (await accountOrders(api(), ME)).orders;
+				expect(first).toMatchObject({
+					publicRef: orderRef,
+					label: "Chờ xác nhận",
+					open: true,
+					pieces: 2,
+					others: 0,
+				});
+				expect(first.name).toMatch(/^(DH|W)\d+$/);
+				for (const [displayStatus, label, tone, at] of [
+					["shipping", "Đang giao", "", "2026-11-25T03:00:00Z"],
+					["delivered", "Đã giao", "ok", "2026-11-26T03:00:00Z"],
+					["returned", "Đã hoàn", "bad", "2026-11-27T03:00:00Z"],
+				] as const) {
+					crm.state.orderChanges = [
+						change(orderRef!, { displayStatus, changedAt: at }),
+					];
+					await readFeed(at);
+					expect(await list()).toMatchObject([{ label, tone, open: true }]);
+				}
+				expect(await accountOrders(api(), "customer-b")).toEqual({
+					orders: [],
+					count: 0,
+				});
+			});
+
+			it("an order still on its way: 'Đang tiếp nhận', not openable; refused by the CRM: gone from the list", async () => {
+				crm.script("webCreateOrder", { kind: "drop" });
+				const first = await buy(key(1));
+				expect(first.status).toBe("PROCESSING");
+				expect(await list()).toEqual([
+					{
+						name: "Đơn vừa đặt",
+						label: "Đang tiếp nhận",
+						open: false,
+						tone: "",
+					},
+				]);
+				crm.script("webCreateOrder", {
+					kind: "error",
+					status: 409,
+					error: "quote_changed",
+				});
+				await api().recoverStuck(Date.now() + 31_000);
+				expect(alerts).toHaveLength(1);
+				expect(await list()).toEqual([]);
+				expect(api().customerOrders(ME)).toEqual([]);
+			});
+
+			it("a day without an answer: nobody knows yet, so 'Đang đối chiếu' and still listed", async () => {
+				await buy(key(1), () => crm.down());
+				await api().recoverStuck(Date.now() + 25 * 3_600_000);
+				expect(await list()).toEqual([
+					{
+						name: "Đơn vừa đặt",
+						label: "Đang đối chiếu",
+						open: false,
+						tone: "",
+					},
+				]);
+			});
+
+			it("staff changed the order: the list has the CRM's total without the shopper opening it, asked once per change", async () => {
+				const { orderRef: ref } = await buy(key(1));
+				// Remembered before the change: must not pass for the change.
+				await api().order(OWNER, ref!, ME);
+				crm.state.orderViews.set(ref!, editedView(ref!));
+				crm.state.orderChanges = [change(ref!, {})];
+				await readFeed("2026-11-25T03:00:00Z");
+				const before = requests("webGetOrder").length;
+				for (let i = 0; i < 2; i++)
+					expect((await accountOrders(api(), ME)).orders[0]).toMatchObject({
+						total: 1_795_000,
+						pieces: 4,
+						others: 3,
+					});
+				expect(requests("webGetOrder").length - before).toBe(1);
+			});
+
+			it("a deleted order keeps its label only", async () => {
+				const { orderRef: ref } = await buy(key(1));
+				crm.state.orderChanges = [change(ref!, { displayStatus: "deleted" })];
+				await readFeed("2026-11-25T03:00:00Z");
+				expect((await accountOrders(api(), ME)).orders[0]).toMatchObject({
+					deleted: true,
+					label: "Không còn hiệu lực",
+					open: true,
+				});
+			});
 		});
 
 		it("the CRM's order is the one the shopper confirmed → the website's own lines stay as they were (voucher share)", async () => {

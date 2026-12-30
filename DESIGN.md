@@ -167,6 +167,13 @@ palette options.
   a table of contents only from 4 sections, and the help box "Cần hỏi thêm?" with a real "Nhắn Zalo ELIMAZ" button.
   Policy pages carry the owner's legal documents (07/11) word for word; a list in the document stays a bulleted list.
   Pages still being finished keep their own name as the title and say so in one plain line.
+- Account pages (owner 30/12/2026, "Trang Tài khoản, bản gọn"; `.acc-page` in `lab-adapt.css`): the product list's
+  frame, title on top, from 1000px a 228px ruled side menu, below that the menu as chips with "Đăng xuất" beside the
+  title. No eyebrow, no intro sentence. An order is a compact card (`.od`): 72px 3:4 photo with "+N" for the other
+  pieces, code + status, one-line product name, date · pieces, total; the whole card opens the order. Two cards a row
+  from 1200px, one when there is a single order. An amount too long for a narrow phone drops to its own line, right
+  aligned. Status words and colours come from `features/checkout/order-status.ts`, shared with the order page. An
+  order the CRM refused is not listed; one still being sent reads "Đang tiếp nhận" and does not open.
 - Dialog types are behaviour: tablets < 1000px use bottom sheets; content dialogs (size guide, policies, review, offer
   terms) keep the live right drawer; the phone menu is a left drawer. Changing any of these needs its own OK.
 
