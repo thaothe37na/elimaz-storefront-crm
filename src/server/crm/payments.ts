@@ -1,0 +1,59 @@
+// Bank transfer by VietQR (CRM plan "thanh toán trực tuyến"): the transfer of a website order, and the link staff send
+// a shopper. The website only repeats what the CRM says (amount, code, QR text, state); it never decides that money
+// arrived, and keeps no bank details. A link's token opens the payment page to whoever has it: it is never logged.
+import type { CrmClient, CrmSchemas } from "./client";
+
+export type CrmPayment = CrmSchemas["WebOrderPayment"];
+
+const STATES: readonly string[] = ["pending", "paid", "expired", "cancelled"];
+/** Everything a shopper needs to pay is there; anything less is treated as no answer. */
+const usable = (p: CrmPayment | undefined): p is CrmPayment =>
+	!!p &&
+	STATES.includes(p.status) &&
+	Number.isSafeInteger(p.amount) &&
+	p.amount > 0 &&
+	[p.transferCode, p.qrPayload, p.accountNumber].every(
+		(s) => typeof s === "string" && !!s,
+	) &&
+	!Number.isNaN(Date.parse(p.expiresAt));
+
+export type PaymentAnswer<T> =
+	| { kind: "ok"; value: T }
+	| { kind: "none" }
+	| { kind: "unanswered" };
+
+/** The latest transfer of an order; "none" = the order has none (cash on delivery, or nothing to pay). */
+export async function orderPayment(
+	client: CrmClient,
+	externalRef: string,
+): Promise<PaymentAnswer<CrmPayment>> {
+	const r = await client.get<CrmPayment>(
+		`/api/v1/web/orders/${encodeURIComponent(externalRef)}/payment`,
+	);
+	if (r.ok)
+		return usable(r.data)
+			? { kind: "ok", value: r.data }
+			: { kind: "unanswered" };
+	return r.kind === "final" && r.status === 404
+		? { kind: "none" }
+		: { kind: "unanswered" };
+}
+
+const TOKEN = /^[A-Za-z0-9_-]{16,128}$/;
+/** What a staff link opens; "none" = wrong or cancelled (or not a token at all: the CRM is not asked). */
+export async function paymentLink(
+	client: CrmClient,
+	token: unknown,
+): Promise<PaymentAnswer<CrmSchemas["WebPaymentLink"]>> {
+	if (typeof token !== "string" || !TOKEN.test(token)) return { kind: "none" };
+	const r = await client.get<CrmSchemas["WebPaymentLink"]>(
+		`/api/v1/web/payment-links/${token}`,
+	);
+	if (r.ok)
+		return r.data?.orderCode && usable(r.data.payment)
+			? { kind: "ok", value: r.data }
+			: { kind: "unanswered" };
+	return r.kind === "final" && r.status === 404
+		? { kind: "none" }
+		: { kind: "unanswered" };
+}

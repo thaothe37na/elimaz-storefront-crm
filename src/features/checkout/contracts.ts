@@ -100,6 +100,15 @@ export const quoteSchema = z.strictObject({
 		})
 		.optional(),
 });
+/** How the shopper pays: on delivery, or by a bank transfer (VietQR) before the shop sends the order. */
+export const PAYMENT_METHODS = ["cod", "bank_qr"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export const PAYMENT_STATUSES = [
+	"unpaid",
+	"partial",
+	"paid",
+	"refunded",
+] as const;
 export const checkoutResultSchema = z.strictObject({
 	status: z.enum(["ACCEPTED", "PROCESSING"]),
 	intentRef: z.string(),
@@ -120,6 +129,8 @@ export const orderSchema = z.strictObject({
 	// Spec 08/K07 public projection; unknown source codes arrive as ProcessingReview.
 	status: z.enum([
 		"AwaitingConfirmation",
+		// Bank transfer: the goods are held until the CRM has the money.
+		"AwaitingPayment",
 		"Preparing",
 		"AwaitingPickup",
 		"InTransit",
@@ -134,7 +145,10 @@ export const orderSchema = z.strictObject({
 		"ReturnReview",
 		"ProcessingReview",
 	]),
-	paymentStatus: z.literal("NOT_COLLECTED"),
+	paymentMethod: z.enum(PAYMENT_METHODS),
+	paymentStatus: z.enum(PAYMENT_STATUSES),
+	/** Money the shop already has for this order (a transfer), as the CRM counts it. */
+	prepaidTotal: amount.optional(),
 	shipmentStatus: z.enum([
 		"NOT_SENT",
 		"WITH_CARRIER",
@@ -168,3 +182,31 @@ export const orderSchema = z.strictObject({
 	note: z.string().optional(),
 });
 export type PublicOrder = z.infer<typeof orderSchema>;
+
+const transferSchema = z.object({
+	status: z.enum(["pending", "paid", "expired", "cancelled"]),
+	amount: z.number().int().positive(),
+	transferCode: z.string().min(1),
+	/** The VietQR text, drawn as it is. */
+	qrPayload: z.string().min(1),
+	bankName: z.string(),
+	accountNumber: z.string().min(1),
+	accountName: z.string(),
+	expiresAt: z.string(),
+});
+export type Transfer = z.infer<typeof transferSchema>;
+/** GET orders/{ref}/payment: the order's latest transfer (null: none) and the server's clock for the countdown. */
+export const orderPaymentSchema = z.object({
+	payment: transferSchema.nullable(),
+	received: amount,
+	orderStatus: orderSchema.shape.status,
+	serverNow: z.string(),
+});
+/** POST payment-links {token}: what a link sent by staff opens. */
+export const paymentLinkSchema = z.object({
+	orderCode: z.string(),
+	/** The order went to the carrier: pay on delivery, nothing to transfer. */
+	closed: z.literal("shipped").optional(),
+	payment: transferSchema.nullable(),
+	serverNow: z.string(),
+});

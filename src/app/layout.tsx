@@ -31,7 +31,7 @@ import { siteJsonLd, siteOrigin } from "../features/seo/seo";
 import { customerAuthAvailable } from "../server/auth/config";
 import { catalogAll, readCommerce } from "../server/commerce/read";
 import { promoFlags } from "../server/promotions/source";
-import { currentSite } from "../server/site/current";
+import { bankQrNow, currentSite } from "../server/site/current";
 // Footer business/legal details and the free-ship threshold come from runtime env, not the build.
 export const dynamic = "force-dynamic";
 const live = () => process.env.DEPLOYMENT_STAGE === "live";
@@ -218,7 +218,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
 				)}
 				{/* Owner 04/11: no separate "Ưu đãi" menu item (Flash Sale and Siêu ưu đãi already list what is on sale);
 				    the offers page stays, reached from the home offer strip, banners and the footer. */}
-				<SupportProvider value={site.support}>
+				<SupportProvider value={site.support} bankQr={!!bankQrNow()}>
 					<Header
 						categories={categories}
 						categoryImages={categoryImages}

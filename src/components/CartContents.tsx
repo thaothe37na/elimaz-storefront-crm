@@ -28,7 +28,8 @@ import { StateBlock } from "./lab/StateBlock";
 import Image from "./Photo";
 import { money, ProductCard } from "./ProductCard";
 import Link from "./SmartLink";
-import { useSupport } from "./SupportContext";
+import { payLine } from "../features/content/config";
+import { useBankQr, useSupport } from "./SupportContext";
 
 type Action = {
 	kind: "edit";
@@ -125,6 +126,7 @@ export function CartContents({
 	addOns?: PublicProduct[];
 }) {
 	const support = useSupport();
+	const bankQr = useBankQr();
 	const lines = useCart(),
 		skip = useCartSkip(),
 		wishlist = useWishlist(),
@@ -859,7 +861,9 @@ export function CartContents({
 						)}
 						{!drawer && (
 							<span className="fine">
-								Thanh toán khi nhận hàng · kiểm hàng trước khi trả tiền
+								{bankQr
+									? payLine(true)
+									: "Thanh toán khi nhận hàng · kiểm hàng trước khi trả tiền"}
 							</span>
 						)}
 						{drawer && (

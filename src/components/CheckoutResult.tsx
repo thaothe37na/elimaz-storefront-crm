@@ -1,6 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useState } from "react";
 import { trackPurchase } from "../features/analytics/track";
 import { applyPurchaseToCart } from "../features/cart/store";
 import { colorLabel } from "../features/catalog/swatch";
@@ -10,12 +11,18 @@ import {
 } from "../features/catalog/use-products";
 import {
 	checkoutResultSchema,
+	orderPaymentSchema,
 	orderSchema,
 	type PublicOrder,
 	type CheckoutResult as Result,
 } from "../features/checkout/contracts";
 import { goodsTotal } from "../features/checkout/order-totals";
 import { clearPending } from "../features/checkout/recovery";
+import {
+	paymentLine,
+	type TransferData,
+	type TransferPhase,
+} from "../features/checkout/transfer";
 import { commerceRequest } from "../features/commerce/client";
 import { PublicApiError } from "../features/commerce/contracts";
 import { BirthdayGift } from "./BirthdayGift";
@@ -23,7 +30,12 @@ import { Icon } from "./lab/Icon";
 import { StateBlock } from "./lab/StateBlock";
 import Image from "./Photo";
 import { money } from "./ProductCard";
+import { Reorder } from "./Reorder";
 import Link from "./SmartLink";
+// Only an order paid by transfer loads the QR drawing.
+const TransferPanel = dynamic(() =>
+	import("./TransferPanel").then((m) => m.TransferPanel),
+);
 /**
  * Why the CRM refused an order it was sent, by the server's code (commerce/service.ts crmRejected); null for any other
  * code: the order may exist, so the page never says it does not.
@@ -35,6 +47,8 @@ function refusedWhy(code: string) {
 		return "Một sản phẩm đã ngừng bán nên đơn chưa được tạo. Các sản phẩm vẫn ở trong giỏ hàng.";
 	if (code === "REQUOTE_REQUIRED" || code.startsWith("COUPON_"))
 		return "Giá, mã giảm giá hoặc phí giao hàng đã thay đổi nên đơn chưa được tạo. Sản phẩm vẫn ở trong giỏ hàng.";
+	if (code === "PAYMENT_METHOD_UNAVAILABLE")
+		return "ELIMAZ đang tạm ngừng nhận chuyển khoản nên đơn chưa được tạo. Sản phẩm vẫn ở trong giỏ hàng, bạn có thể đặt lại và trả tiền khi nhận hàng.";
 	if (code === "ORDER_NOT_CREATED")
 		return "Kho hàng ELIMAZ chưa nhận đơn này nên đơn chưa được tạo. Sản phẩm vẫn ở trong giỏ hàng.";
 	return null;
@@ -52,7 +66,32 @@ export function CheckoutResult() {
 		// The CRM refused the order after the shopper left the checkout: there is no order (refusedWhy).
 		[refused, setRefused] = useState(""),
 		[checking, setChecking] = useState(true),
-		[retry, setRetry] = useState(0);
+		[retry, setRetry] = useState(0),
+		[phase, setPhase] = useState<TransferPhase | null>(null);
+	const paidRef = order?.publicRef ?? "";
+	const loadTransfer = useCallback(
+		() =>
+			commerceRequest(
+				`orders/${encodeURIComponent(paidRef)}/payment`,
+				orderPaymentSchema,
+			),
+		[paidRef],
+	);
+	function onTransfer(data: TransferData, next: TransferPhase) {
+		setPhase(next);
+		// The money lines follow: part of the money, paid, or cancelled.
+		if (
+			order &&
+			(data.orderStatus !== order.status ||
+				(data.received ?? 0) !== (order.prepaidTotal ?? 0))
+		)
+			void commerceRequest(
+				"orders/" + encodeURIComponent(paidRef),
+				orderSchema,
+			)
+				.then(setOrder)
+				.catch(() => {});
+	}
 	const { items } = useProducts(order?.lines.map((l) => l.variantId) ?? []);
 	useEffect(() => {
 		let live = true,
@@ -174,29 +213,55 @@ export function CheckoutResult() {
 	if (accepted && result.orderRef) {
 		const fee =
 			order?.shippingFee.state === "QUOTED" ? order.shippingFee.amount : null;
+		// By transfer: the QR comes first; "none" = nothing to pay, the order is like any other.
+		const transfer = order?.paymentMethod === "bank_qr" && phase !== "none";
 		return (
 			<div className="order-result">
 				{steps}
 				<div className="cwrap res">
 					<div>
-						<div className="okhead">
-							<span className="okc">
-								<Icon name="check" />
-							</span>
-							<h1 className="h-disp">Cảm ơn bạn đã chọn ELIMAZ</h1>
-							<p>
-								Đơn <b>{order?.code ?? result.orderRef}</b> đã được tiếp nhận.
-								ELIMAZ sẽ liên hệ xác nhận trong bước tiếp theo.
-							</p>
-						</div>
-						<div className="next order-next-steps">
-							<h2>Điều gì diễn ra tiếp theo?</h2>
-							<ol>
-								<li>ELIMAZ kiểm tra hàng và liên hệ xác nhận.</li>
-								<li>Thống nhất phí giao cùng hình thức thu tiền.</li>
-								<li>Chuẩn bị và bàn giao đơn vị vận chuyển.</li>
-							</ol>
-						</div>
+						{transfer ? (
+							<div className="pay-wrap">
+								<span className="eyebrow">
+									Đơn {order.code ?? result.orderRef}
+								</span>
+								<TransferPanel
+									level={1}
+									load={loadTransfer}
+									onData={onTransfer}
+									overdueActions={<Reorder lines={order.lines} />}
+								/>
+							</div>
+						) : (
+							<div className="okhead">
+								<span className="okc">
+									<Icon name="check" />
+								</span>
+								<h1 className="h-disp">Cảm ơn bạn đã chọn ELIMAZ</h1>
+								<p>
+									Đơn <b>{order?.code ?? result.orderRef}</b> đã được tiếp nhận.
+									ELIMAZ sẽ liên hệ xác nhận trong bước tiếp theo.
+								</p>
+							</div>
+						)}
+						{(!transfer || phase === "qr") && (
+							<div className="next order-next-steps">
+								<h2>Điều gì diễn ra tiếp theo?</h2>
+								{transfer ? (
+									<ol>
+										<li>ELIMAZ giữ hàng cho bạn đến khi hết giờ ở trên.</li>
+										<li>Nhận đủ tiền, ELIMAZ xác nhận đơn.</li>
+										<li>Chuẩn bị và bàn giao đơn vị vận chuyển.</li>
+									</ol>
+								) : (
+									<ol>
+										<li>ELIMAZ kiểm tra hàng và liên hệ xác nhận.</li>
+										<li>Thống nhất phí giao cùng hình thức thu tiền.</li>
+										<li>Chuẩn bị và bàn giao đơn vị vận chuyển.</li>
+									</ol>
+								)}
+							</div>
+						)}
 						{order && <BirthdayGift orderRef={result.orderRef} />}
 						{order && (
 							<details className="disc box result-money">
@@ -272,7 +337,7 @@ export function CheckoutResult() {
 									</div>
 									<div className="lp line-pair">
 										<span>Thanh toán</span>
-										<span>Chưa thu tiền</span>
+										<span data-testid="order-payment">{paymentLine(order)}</span>
 									</div>
 								</div>
 							</details>
@@ -400,7 +465,10 @@ export function CheckoutResult() {
 								</span>
 							</div>
 							<p className="cod">
-								<Icon name="cash" /> Chưa thu tiền · thanh toán khi nhận hàng
+								<Icon name="cash" />{" "}
+								{transfer
+									? paymentLine(order)
+									: "Chưa thu tiền · thanh toán khi nhận hàng"}
 							</p>
 							<p className="muted sm order-carrier">
 								{order.shipping ? `${order.shipping.carrierName}. ` : ""}Chưa có

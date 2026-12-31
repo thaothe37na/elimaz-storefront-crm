@@ -1,3 +1,4 @@
+import { hidePaymentToken } from "../../features/checkout/payment-path";
 import { notifyStaff } from "./telegram";
 
 // Code errors → the ELIMAZ Telegram chat (owner 31/10: every code error is reported). Throttled so one broken page
@@ -31,7 +32,7 @@ export function maskPersonal(text: string) {
 }
 
 export const cleanPath = (path?: string) =>
-	maskPersonal((path ?? "").split(/[?#]/)[0]).slice(0, 120);
+	maskPersonal(hidePaymentToken((path ?? "").split(/[?#]/)[0])).slice(0, 120);
 
 export function createErrorReporter(
 	notify: Notify = notifyStaff,

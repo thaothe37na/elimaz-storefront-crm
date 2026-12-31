@@ -120,7 +120,7 @@ it("uses indexed single-record storage, preserves restart access and one order p
 	const order = await api.order("a", one.orderRef!);
 	expect(order.payableTotal).toBe(529000);
 	expect(order.shipmentStatus).toBe("NOT_SENT");
-	expect(order.paymentStatus).toBe("NOT_COLLECTED");
+	expect(order.paymentStatus).toBe("unpaid");
 	const db = new Database(join(dataDir, "commerce.sqlite"));
 	try {
 		expect(

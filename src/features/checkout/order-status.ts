@@ -3,6 +3,7 @@ import type { PublicOrder } from "./contracts";
 /** The short status label of an order, one set for the order page and the account's order list. */
 const LABELS: Record<PublicOrder["status"], string> = {
 	AwaitingConfirmation: "Chờ xác nhận",
+	AwaitingPayment: "Chờ chuyển khoản",
 	StockIssue: "Đang đối chiếu",
 	ProcessingReview: "Đang đối chiếu",
 	Preparing: "Đang chuẩn bị",

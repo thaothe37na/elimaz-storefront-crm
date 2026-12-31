@@ -424,6 +424,18 @@ export function createHandler(
 					// Provinces and wards hardly ever change (owner 05/11: "đặt hàng chờ hơi lâu"): the browser keeps
 					// them a day, so the next checkout opens the lists at once.
 					cacheFor = 86_400;
+				} else if (
+					path.length === 3 &&
+					resource === "orders" &&
+					path[2] === "payment"
+				) {
+					if (
+						!rateLimits(
+							config.rateLimit ?? config.mode === "crm",
+						).payments.take(clientKey(request.headers))
+					)
+						throw new CommerceError("RATE_LIMITED", 429);
+					data = await api.orderPayment(owner, path[1], customerId);
 				} else if (path.length === 2 && resource === "products")
 					data = api.product(path[1]);
 				else if (path.length === 2 && resource === "inventory")
@@ -447,7 +459,12 @@ export function createHandler(
 				}
 				if (
 					path.length !== 1 ||
-					!["quotes", "checkouts", "shipping-options"].includes(resource)
+					![
+						"quotes",
+						"checkouts",
+						"shipping-options",
+						"payment-links",
+					].includes(resource)
 				)
 					throw new CommerceError("METHOD_NOT_ALLOWED", 405);
 				// Shipping options and quotes are open to every visitor (no "Tôi là con người" check) and can cost CRM
@@ -461,7 +478,16 @@ export function createHandler(
 					(resource === "quotes" && !limits.quotes.take(client))
 				)
 					throw new CommerceError("RATE_LIMITED", 429);
+				if (resource === "payment-links" && !limits.payments.take(client))
+					throw new CommerceError("RATE_LIMITED", 429);
 				const body = await readJson(request);
+				// The token comes in the body, never in the address: addresses are written to the access log.
+				if (resource === "payment-links") {
+					data = await api.paymentLink(
+						(body as { token?: unknown } | null)?.token,
+					);
+					return respond({ data, meta: { requestId } });
+				}
 				const couponCode = (body as { couponCode?: unknown } | null)
 					?.couponCode;
 				// A client that keeps trying codes that do not exist is stopped here as on the voucher preview.

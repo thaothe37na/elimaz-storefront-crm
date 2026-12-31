@@ -29,7 +29,7 @@ const config: NextConfig = {
 	},
 	// Dev only: lets an OAuth test run through an ngrok https tunnel (providers reject localhost callbacks).
 	allowedDevOrigins: ["*.ngrok-free.app"],
-	logging: { incomingRequests: { ignore: [/\/api\/auth\//, /\/tai-khoan\//, /\/api\/admin\//] } },
+	logging: { incomingRequests: { ignore: [/\/thanh-toan\//, /\/api\/auth\//, /\/tai-khoan\//, /\/api\/admin\//] } },
 	// Photos from before the CRM stay on the old POS CDN (nvncdn.com); the CRM's own file host is added below.
 	images: {
 		// PNG originals reach 2.4 MB: serve resized WebP. Each size is encoded once and kept 30 days on the data
@@ -73,7 +73,18 @@ const config: NextConfig = {
 		return [{ source: "/.well-known/security.txt", destination: "/api/security-txt" }];
 	},
 	async headers() {
-		return [{ source: "/:path*", headers: securityHeaders }];
+		return [
+			{ source: "/:path*", headers: securityHeaders },
+			// A payment link's address is a secret: it is not passed on, not even to our own files (access logs).
+			{
+				source: "/thanh-toan/:token",
+				headers: [
+					{ key: "Referrer-Policy", value: "no-referrer" },
+					{ key: "X-Robots-Tag", value: "noindex, nofollow" },
+					{ key: "Cache-Control", value: "private, no-store" },
+				],
+			},
+		];
 	},
 };
 export default config;

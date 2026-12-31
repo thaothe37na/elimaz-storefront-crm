@@ -22,6 +22,7 @@ import { useProducts } from "../features/catalog/use-products";
 import {
 	checkoutResultSchema,
 	type Quote,
+	type PaymentMethod,
 	quoteSchema,
 	receiverSchema,
 	recipientSchema,
@@ -84,11 +85,14 @@ const draftSchema = z.object({
 export function Checkout({
 	freeShipThreshold,
 	affiliate,
+	bankQr,
 }: {
 	/** Same threshold the server quote applies (site config); unset shows nothing. */
 	freeShipThreshold?: number;
 	/** CTV programme on (AFFILIATE_ENABLED); `by` = the code in the shopper's referral cookie, already checked. Unset: nothing shown. */
 	affiliate?: { by?: string };
+	/** The shop takes bank transfers by QR (CRM setting); `minutes` = how long the order is held for it. */
+	bankQr?: { minutes: number } | null;
 } = {}) {
 	const support = useSupport();
 	// Only what was ticked in the cart and can be bought now (owner 29/10); the rest stays in the cart, and the
@@ -134,6 +138,9 @@ export function Checkout({
 		[receiver, setReceiver] = useState({ name: "", mobile: "" }),
 		[options, setOptions] = useState<ShippingOption[]>([]),
 		[selected, setSelected] = useState(""),
+		// The CRM said no to transfers after this page was opened: cash only from then on.
+		[qrOff, setQrOff] = useState(false),
+		[method, setMethod] = useState<PaymentMethod>(bankQr ? "bank_qr" : "cod"),
 		[quote, setQuote] = useState<Quote | null>(null),
 		[shippingState, setShippingState] = useState<
 			"idle" | "loading" | "ready" | "error"
@@ -537,6 +544,8 @@ export function Checkout({
 			return "Một sản phẩm không còn đủ số lượng. Vui lòng kiểm tra lại giỏ hàng.";
 		if (code === "CHECKOUT_PAUSED")
 			return "ELIMAZ đang tạm dừng nhận đơn trên website, đơn chưa được tạo. Vui lòng quay lại sau hoặc nhắn ELIMAZ qua Zalo.";
+		if (code === "PAYMENT_METHOD_UNAVAILABLE")
+			return "ELIMAZ vừa tạm ngừng nhận chuyển khoản, đơn chưa được tạo. Đơn đã đổi sang thanh toán khi nhận hàng; vui lòng bấm Đặt hàng lại nếu bạn đồng ý.";
 		if (code === "NOT_STARTED")
 			return "Lần gửi trước chưa tạo đơn. Giỏ hàng đã thay đổi, vui lòng chọn lại dịch vụ giao hàng rồi bấm Đặt hàng.";
 		if (sourceRefused.includes(code))
@@ -566,6 +575,9 @@ export function Checkout({
 					quoteId: saved.quoteId,
 					quoteVersion: saved.quoteVersion,
 					idempotencyKey: saved.idempotencyKey,
+					...(saved.paymentMethod
+						? { paymentMethod: saved.paymentMethod }
+						: {}),
 					...(resumeOnly ? { resumeOnly: true } : {}),
 					...(affiliate && referralInput.trim()
 						? { referralCode: referralInput.trim() }
@@ -597,6 +609,19 @@ export function Checkout({
 				setCouponError(couponMessage(failure));
 				notice(couponMessage(failure));
 				if (options.some((o) => o.ref === selected)) confirmNow.current("");
+				else setRetryShipping((x) => x + 1);
+			} else if (
+				e instanceof PublicApiError &&
+				e.code === "PAYMENT_METHOD_UNAVAILABLE"
+			) {
+				// No order was made. Cash is chosen for her, but she presses "Đặt hàng" again herself; the price is confirmed
+				// anew because the server may keep the refusal for this quote.
+				clearPending();
+				setPending(null);
+				setQrOff(true);
+				setMethod("cod");
+				notice(message(e));
+				if (options.some((o) => o.ref === selected)) confirmNow.current();
 				else setRetryShipping((x) => x + 1);
 			} else if (
 				e instanceof PublicApiError &&
@@ -1168,8 +1193,10 @@ export function Checkout({
 								</span>
 							)}
 							<p className="cod checkout-cod">
-								<Icon name="cash" /> Thanh toán khi nhận hàng (COD) · được kiểm
-								tra hàng trước khi trả tiền
+								<Icon name="cash" />{" "}
+								{method === "bank_qr"
+									? "Chuyển khoản QR · mã hiện ra sau khi đặt hàng"
+									: "Thanh toán khi nhận hàng (COD) · được kiểm tra hàng trước khi trả tiền"}
 							</p>
 						</div>
 					</details>
@@ -1339,6 +1366,7 @@ export function Checkout({
 								quoteId: quote.id,
 								quoteVersion: quote.version,
 								idempotencyKey: crypto.randomUUID(),
+								...(bankQr && !qrOff ? { paymentMethod: method } : {}),
 								lines: quote.lines.map((l) => ({
 									variantId: l.variantId,
 									quantity: l.quantity,
@@ -1669,6 +1697,49 @@ export function Checkout({
 								</em>
 							)}
 						</fieldset>
+						{bankQr && !qrOff && (
+							<fieldset className="fsec shipping-section payment-section">
+								<legend className="sr-only">Phương thức thanh toán</legend>
+								<h2 aria-hidden="true">
+									<i>04</i>Phương thức thanh toán
+								</h2>
+								<div className="shipopts">
+									{(
+										[
+											[
+												"bank_qr",
+												"Chuyển khoản QR",
+												`Quét mã bằng app ngân hàng. ELIMAZ giữ hàng ${bankQr.minutes} phút chờ bạn chuyển.`,
+											],
+											[
+												"cod",
+												"Thanh toán khi nhận hàng (COD)",
+												"Kiểm tra hàng rồi trả tiền mặt cho nhân viên giao hàng.",
+											],
+										] as const
+									).map(([value, name, about]) => (
+										<label
+											key={value}
+											className={"radio2" + (method === value ? " on" : "")}
+										>
+											<input
+												type="radio"
+												className="sr-only"
+												name="payment"
+												value={value}
+												checked={method === value}
+												onChange={() => setMethod(value)}
+											/>
+											<i />
+											<span>
+												<b>{name}</b>
+												<small>{about}</small>
+											</span>
+										</label>
+									))}
+								</div>
+							</fieldset>
+						)}
 						{!valid && (
 							<div className="warnbox field-error" role="alert">
 								<Icon name="info" />

@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
 		rules: {
 			userAgent: "*",
 			allow: "/",
-			disallow: ["/quan-tri", "/tai-khoan", "/dat-hang", "/gio-hang", "/api/"],
+			disallow: ["/quan-tri", "/tai-khoan", "/dat-hang", "/gio-hang", "/thanh-toan/", "/api/"],
 		},
 		...(origin ? { sitemap: `${origin}/sitemap.xml` } : {}),
 	};

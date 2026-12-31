@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { hidePaymentToken } from "../../features/checkout/payment-path";
 import { notifyStaff } from "../notify/telegram";
 
 // CSP violation reports (report-uri JSON or Reporting API batches) → one line per new (directive, blocked host)
@@ -54,7 +55,7 @@ function hostOf(u: string) {
 }
 function pathOf(u: string) {
 	try {
-		return new URL(u).pathname.slice(0, 80);
+		return hidePaymentToken(new URL(u).pathname).slice(0, 80);
 	} catch {
 		return "";
 	}

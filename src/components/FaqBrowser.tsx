@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
-import { faq, faqAnswer } from "../features/content/config";
+import { faq, faqAnswer, faqRows } from "../features/content/config";
 import { stripAccents } from "../features/text";
 import { Icon } from "./lab/Icon";
-import { useSupport } from "./SupportContext";
+import { useBankQr, useSupport } from "./SupportContext";
 
 const normal = stripAccents;
 /** FAQ: search across groups, otherwise one group per tab (approved-updates uFaq). */
@@ -15,6 +15,7 @@ export function FaqBrowser({
 	freeShipThreshold?: number;
 }) {
 	const support = useSupport();
+	const bankQr = useBankQr();
 	const groups = Object.keys(faq);
 	const [group, setGroup] = useState(
 		initialGroup && groups.includes(initialGroup) ? initialGroup : groups[0],
@@ -24,7 +25,7 @@ export function FaqBrowser({
 	const shown = (q ? groups : [group])
 		.map((name) => ({
 			name,
-			rows: faq[name].flatMap(([h, raw]) => {
+			rows: faqRows(name, bankQr).flatMap(([h, raw]) => {
 				const p = faqAnswer(raw, freeShipThreshold, support.hours);
 				return p !== null && (!q || normal(`${h} ${p}`).includes(q))
 					? [[h, p] as const]

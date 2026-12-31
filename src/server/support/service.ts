@@ -260,6 +260,7 @@ export function createSupport({
 			!crmCancel &&
 			![
 				"AwaitingConfirmation",
+				"AwaitingPayment",
 				"Confirmed",
 				"Preparing",
 				"AwaitingPickup",

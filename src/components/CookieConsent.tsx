@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { isPaymentPath } from "../features/checkout/payment-path";
 import {
 	CONSENT_KEY,
 	type Consent,
@@ -16,9 +17,11 @@ import {
  * Cookie bar for the measuring tools (only when one is configured). Nothing is measured before "Chấp nhận tất cả" (copy approved 2026-10-24); the
  * choice is kept in this browser and can be changed from the footer ("Cài đặt cookie").
  */
-export function CookieConsent({ enabled }: { enabled: boolean }) {
-	const [choice, setChoice] = useState<Consent | null | "unknown">("unknown");
+export function CookieConsent(props: { enabled: boolean }) {
 	const path = usePathname();
+	// A payment link's address is a secret: nothing that reports addresses runs on that page.
+	const enabled = props.enabled && !isPaymentPath(path);
+	const [choice, setChoice] = useState<Consent | null | "unknown">("unknown");
 	useEffect(() => {
 		if (enabled && choice === "granted") trackPageView(path);
 	}, [enabled, choice, path]);

@@ -7,13 +7,18 @@ export const support = {
 	hours: "8:30–17:30, thứ Hai–Chủ nhật",
 };
 /**
- * Footer "Chúng tôi chấp nhận": only what a website order can use today. Shop orders (2026-10-23, last 30 days)
- * also show bank transfers, but those are taken by staff; the website has no transfer step yet, so it is not listed
- * until checkout offers it.
+ * Footer "Chúng tôi chấp nhận": only what a website order can use now. Bank transfer by QR while the shop has it
+ * switched on in the CRM (wording approved by the owner 31/12/2026, here and in payLine, QR_POLICY and QR_FAQ).
  */
-export const acceptedPayments = [
-	{ icon: "cash", label: "Thanh toán khi nhận hàng (COD)" },
-] as const;
+export const acceptedPayments = (bankQr: boolean) => [
+	...(bankQr ? [{ icon: "qr" as const, label: "Chuyển khoản QR" }] : []),
+	{ icon: "cash" as const, label: "Thanh toán khi nhận hàng (COD)" },
+];
+/** The short line on product and cart pages. */
+export const payLine = (bankQr: boolean) =>
+	bankQr
+		? "Chuyển khoản QR hoặc trả tiền khi nhận hàng"
+		: "Thanh toán khi nhận hàng";
 /** Sales policy (owner 27/10/2026): orders arrive within these days; also the product page's "Dự kiến nhận hàng". */
 export const delivery = { minDays: 3, maxDays: 5 } as const;
 const deliveryDays = `${delivery.minDays}–${delivery.maxDays} ngày`;
@@ -97,19 +102,41 @@ const COOKIE_TEXT =
 	"Website dùng cookie cần thiết cho phiên đăng nhập và bảo mật, cùng bộ nhớ trình duyệt để giữ giỏ hàng. Chỉ khi bạn bấm “Chấp nhận tất cả”, website mới dùng thêm Google Analytics và Microsoft Clarity để hiểu cách trang được sử dụng, và Meta Pixel để đo hiệu quả quảng cáo trên Facebook, Instagram. Các công cụ này chỉ nhận mã sản phẩm, số lượng, giá trị và mã đơn hàng, không nhận họ tên, số điện thoại, địa chỉ hay email của bạn. Bạn có thể đổi lựa chọn ở “Cài đặt cookie” cuối trang.";
 const COOKIE_TEXT_NO_BAR =
 	"Website dùng cookie cần thiết cho phiên đăng nhập và bảo mật, cùng bộ nhớ trình duyệt để giữ giỏ hàng. Website cũng dùng Google Analytics và Microsoft Clarity để hiểu cách trang được sử dụng, và Meta Pixel để đo hiệu quả quảng cáo trên Facebook, Instagram. Các công cụ này chỉ nhận mã sản phẩm, số lượng, giá trị và mã đơn hàng, không nhận họ tên, số điện thoại, địa chỉ hay email của bạn. Bạn có thể chặn chúng bằng cài đặt trình duyệt, hoặc liên hệ ELIMAZ để rút lại sự đồng ý.";
+/** The payment policy while bank transfers are on: both ways, the transfer, then the owner's cash text without "chỉ COD". */
+const qrPolicy = ([cash]: Section[]): Section[] => [
+	{
+		title: "Hình thức thanh toán",
+		paragraphs: [
+			"ELIMAZ nhận hai hình thức: chuyển khoản bằng mã QR và thanh toán khi nhận hàng (COD). Đơn flash sale chỉ áp dụng COD.",
+		],
+	},
+	{
+		title: "Chuyển khoản QR",
+		paragraphs: [
+			"Sau khi đặt hàng, bạn quét mã QR bằng app ngân hàng và giữ nguyên số tiền, nội dung chuyển khoản.",
+			"ELIMAZ giữ hàng trong thời gian hiện trên màn thanh toán. Quá thời gian này mà chưa nhận đủ tiền, đơn tự hủy.",
+			"Nếu bạn chuyển thiếu, chuyển dư hoặc chuyển sau khi đơn đã hủy, ELIMAZ sẽ liên hệ để xử lý hoặc hoàn tiền trong 3 ngày làm việc.",
+		],
+	},
+	{ ...cash, paragraphs: cash.paragraphs.slice(1) },
+];
 export function policyPage(
 	slug: string,
 	threshold?: number | null,
 	{
 		askConsent = true,
 		contact = OWNER_CONTACT,
-	}: { askConsent?: boolean; contact?: Contact } = {},
+		bankQr = false,
+	}: { askConsent?: boolean; contact?: Contact; bankQr?: boolean } = {},
 ) {
 	const page = pages[slug];
 	if (!page) return undefined;
 	return {
 		...page,
-		sections: page.sections.flatMap((s) => {
+		sections: (bankQr && slug === "thanh-toan"
+			? qrPolicy(page.sections)
+			: page.sections
+		).flatMap((s) => {
 			const title = withFreeShip(s.title, threshold);
 			const text = (p: string) =>
 				withFreeShip(
@@ -482,6 +509,15 @@ export const pages: Record<string, { title: string; sections: Section[] }> = {
 		],
 	},
 };
+/** Answers that change while bank transfers are on. */
+const QR_FAQ: Record<string, string> = {
+	"Website đã thu tiền chưa?":
+		"Nếu chọn chuyển khoản QR, bạn thanh toán ngay sau khi đặt và trang tự báo khi ELIMAZ nhận được tiền. Nếu chọn COD, bạn trả tiền khi nhận hàng.",
+};
+export const faqRows = (group: string, bankQr: boolean) =>
+	faq[group].map(
+		([q, a]) => [q, (bankQr && QR_FAQ[q]) || a] as [string, string],
+	);
 /** FAQ groups from approved-updates.js uFAQ. */
 export const faq: Record<string, [string, string][]> = {
 	"Đặt hàng": [

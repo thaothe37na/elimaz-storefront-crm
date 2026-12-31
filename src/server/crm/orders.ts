@@ -16,7 +16,11 @@ import type { CrmClient, CrmResult, CrmSchemas } from "./client";
 import type { CrmStore } from "./store";
 
 export type CrmQuoteLineInput = CrmSchemas["WebQuoteLineInput"];
-export type CrmOrderRequest = CrmSchemas["WebOrderRequest"];
+/** paymentMethod is sent only for a bank transfer (absent = cod, the CRM's default). */
+export type CrmOrderRequest = Omit<
+	CrmSchemas["WebOrderRequest"],
+	"paymentMethod"
+> & { paymentMethod?: "bank_qr" };
 export type CrmOrderCreated = CrmSchemas["WebOrderCreated"];
 
 /** What one CRM quote was asked for: the order must send exactly this again so the fingerprint matches. */
@@ -238,7 +242,12 @@ export type CreateOutcome =
 	/** Refused without storing anything (paused intake, too many orders from one phone, too many wrong codes). */
 	| {
 			kind: "not_taken";
-			error: "web_orders_paused" | "too_fast" | "coupon_attempts_exceeded";
+			error:
+				| "web_orders_paused"
+				| "too_fast"
+				| "coupon_attempts_exceeded"
+				// 409: the shop switched bank transfers off; the same order may be sent again as cod.
+				| "payment_method_unavailable";
 			retryAfterMs: number;
 	  }
 	/** No decision yet (busy, same key still running, no answer): send again later, same externalRef. */
@@ -266,6 +275,7 @@ const NOT_TAKEN = new Set([
 	"web_orders_paused",
 	"too_fast",
 	"coupon_attempts_exceeded",
+	"payment_method_unavailable",
 ]);
 
 export function classifyCreate(r: CrmResult<CrmOrderCreated>): CreateOutcome {
@@ -358,6 +368,8 @@ export function publicStatusOf(label: string | undefined): PublicOrderStatus {
 		case "awaiting_customer":
 		case "out_of_stock":
 			return "AwaitingConfirmation";
+		case "awaiting_payment":
+			return "AwaitingPayment";
 		case "confirmed":
 		case "packing":
 		case "packed":

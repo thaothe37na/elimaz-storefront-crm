@@ -76,6 +76,8 @@ type Limits = {
 	/** Flash-sale clicks (Task 217): the CRM limits 30 per IP per 10 s; the website stops a flood before it spends the
 	 * service key's own budget. */
 	flashBuys: RateLimiter;
+	/** An open QR screen asks every 5 s; also stops guessing payment-link tokens. */
+	payments: RateLimiter;
 };
 const open: RateLimiter = {
 	take: () => true,
@@ -88,6 +90,7 @@ const unlimited: Limits = {
 	couponPreview: open,
 	couponFailures: open,
 	flashBuys: open,
+	payments: open,
 };
 /**
  * enabled = false gives limiters that allow everything: fixture mode makes no CRM calls and only runs on localhost
@@ -102,6 +105,7 @@ export function rateLimits(enabled = true): Limits {
 		couponPreview: createRateLimiter({ limit: 10, windowMs: 60_000 }),
 		couponFailures: createRateLimiter({ limit: 5, windowMs: 10 * 60_000 }),
 		flashBuys: createRateLimiter({ limit: 30, windowMs: 10_000 }),
+		payments: createRateLimiter({ limit: 120, windowMs: 60_000 }),
 	};
 	return holder[KEY];
 }

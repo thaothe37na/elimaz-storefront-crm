@@ -8,7 +8,8 @@ restoreFixtureStockOnCrm();
 // Packet 07: public tracking states from the Nhanh projection (spec 08/K07), rendered from the order contract.
 const base = {
 	publicRef: "ELIMAZ-test-tracking",
-	paymentStatus: "NOT_COLLECTED",
+	paymentMethod: "cod",
+	paymentStatus: "unpaid",
 	lines: [
 		{
 			variantId: variantId("test-skirt-navy-xl"),

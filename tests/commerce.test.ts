@@ -188,7 +188,7 @@ describe("fixture API contract", () => {
 		const restarted = createCommerce({ ...config, dataDir });
 		expect(await restarted.checkout(owner, body)).toEqual(a);
 		const order = await restarted.order(owner, a.orderRef!);
-		expect(order.paymentStatus).toBe("NOT_COLLECTED");
+		expect(order.paymentStatus).toBe("unpaid");
 		expect(order.shippingFee.state).toBe("QUOTED");
 		await expect(
 			restarted.order("session-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", a.orderRef!),

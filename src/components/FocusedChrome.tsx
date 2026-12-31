@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { isPaymentPath } from "../features/checkout/payment-path";
 import { Icon } from "./lab/Icon";
 import Link from "./SmartLink";
 import { useSupport } from "./SupportContext";
@@ -10,7 +11,7 @@ import { useSupport } from "./SupportContext";
  * page keeps the full chrome so she can shop on.
  */
 export const focusedPath = (path: string) =>
-	path === "/gio-hang" || path.startsWith("/dat-hang");
+	path === "/gio-hang" || path.startsWith("/dat-hang") || isPaymentPath(path);
 
 const LAST_BROWSE = "elimaz-last-browse";
 /** Remembers the last shopping page so the cart's back link returns there. */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PAYMENT_METHODS } from "./contracts";
 
 const pendingSchema = z.strictObject({
 	quoteId: z.uuid(),
@@ -13,6 +14,8 @@ const pendingSchema = z.strictObject({
 			}),
 		)
 		.optional(),
+	// How the shopper chose to pay (absent: cash on delivery), so a retry sends the same.
+	paymentMethod: z.enum(PAYMENT_METHODS).optional(),
 });
 export type PendingCheckout = z.infer<typeof pendingSchema>;
 const lineKey = (lines: { variantId: string; quantity: number }[]) =>

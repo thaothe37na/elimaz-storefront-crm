@@ -1,10 +1,20 @@
 "use client";
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useState } from "react";
 import { colorLabel } from "../features/catalog/swatch";
 import { useProducts } from "../features/catalog/use-products";
-import { orderSchema, type PublicOrder } from "../features/checkout/contracts";
+import {
+	orderPaymentSchema,
+	orderSchema,
+	type PublicOrder,
+} from "../features/checkout/contracts";
 import { orderLabel, orderTone } from "../features/checkout/order-status";
 import { goodsTotal } from "../features/checkout/order-totals";
+import {
+	paymentLine,
+	type TransferData,
+	type TransferPhase,
+} from "../features/checkout/transfer";
 import { commerceRequest } from "../features/commerce/client";
 import {
 	type ExchangeEligibility,
@@ -15,14 +25,43 @@ import { Icon } from "./lab/Icon";
 import { StateBlock } from "./lab/StateBlock";
 import Image from "./Photo";
 import { money } from "./ProductCard";
+import { Reorder } from "./Reorder";
 import Link from "./SmartLink";
 import { useSupport } from "./SupportContext";
+// Only an order paid by transfer loads the QR drawing.
+const TransferPanel = dynamic(() =>
+	import("./TransferPanel").then((m) => m.TransferPanel),
+);
 export function OrderDetails({ publicRef }: { publicRef: string }) {
 	const support = useSupport();
 	const [order, setOrder] = useState<PublicOrder | null>(null),
 		[error, setError] = useState(""),
 		[retry, setRetry] = useState(0),
-		[exchange, setExchange] = useState<ExchangeEligibility | null>(null);
+		[exchange, setExchange] = useState<ExchangeEligibility | null>(null),
+		[phase, setPhase] = useState<TransferPhase | null>(null);
+	const loadTransfer = useCallback(
+		() =>
+			commerceRequest(
+				`orders/${encodeURIComponent(publicRef)}/payment`,
+				orderPaymentSchema,
+			),
+		[publicRef],
+	);
+	function onTransfer(data: TransferData, next: TransferPhase) {
+		setPhase(next);
+		// The order moved while its QR was open (part of the money, paid, cancelled): show it as it is now.
+		if (
+			order &&
+			(data.orderStatus !== order.status ||
+				(data.received ?? 0) !== (order.prepaidTotal ?? 0))
+		)
+			void commerceRequest(
+				"orders/" + encodeURIComponent(publicRef),
+				orderSchema,
+			)
+				.then(setOrder)
+				.catch(() => {});
+	}
 	const { items } = useProducts(order?.lines.map((l) => l.variantId) ?? []);
 	useEffect(() => {
 		let live = true;
@@ -144,7 +183,12 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 		);
 	const fee =
 		order.shippingFee.state === "QUOTED" ? order.shippingFee.amount : null;
-	const view = statusView(order);
+	const view = statusView(order, phase);
+	// Waiting for the transfer, or cancelled (was it for being overdue?); kept on screen to say "Đã nhận tiền".
+	const transfer =
+		order.paymentMethod === "bank_qr" &&
+		(["AwaitingPayment", "Cancelled"].includes(order.status) ||
+			phase === "paid");
 	const tone = orderTone(order.status) && " " + orderTone(order.status);
 	const failed = (label: string) =>
 		label === "Giao chưa thành công" || label === "Đang hoàn về";
@@ -170,6 +214,14 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 				<h1 className="h-disp">{view.title}</h1>
 				<p>{view.body}</p>
 			</div>
+			{transfer && (
+				<TransferPanel
+					title={false}
+					load={loadTransfer}
+					onData={onTransfer}
+					overdueActions={<Reorder lines={order.lines} />}
+				/>
+			)}
 			{order.partialReturn && (
 				<div className="warnbox" data-testid="order-partial-return">
 					<Icon name="info" />
@@ -291,11 +343,7 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 				)}
 				<div className="lp line-pair">
 					<span>Thanh toán</span>
-					<span>
-						{order.status === "Delivered"
-							? "Đã thanh toán khi nhận hàng"
-							: "Chưa thu tiền"}
-					</span>
+					<span data-testid="order-payment">{paymentLine(order)}</span>
 				</div>
 				<div className="lp tot line-pair total">
 					<span>Tổng đơn hàng</span>
@@ -354,7 +402,9 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 						Yêu cầu đổi hàng
 					</Link>
 				)}
-				{["AwaitingConfirmation", "Preparing"].includes(order.status) && (
+				{["AwaitingConfirmation", "AwaitingPayment", "Preparing"].includes(
+					order.status,
+				) && (
 					<Link
 						className="btn btn-line"
 						href={
@@ -387,7 +437,7 @@ const stamp = (iso: string) =>
 		minute: "2-digit",
 		timeZone: "Asia/Ho_Chi_Minh",
 	}).format(new Date(iso));
-function statusView(order: PublicOrder) {
+function statusView(order: PublicOrder, phase: TransferPhase | null) {
 	const at = order.statusUpdatedAt;
 	const track = (stage: 1 | 2 | 3, last: string, lastAt?: string) => [
 		{ label: "Đã tiếp nhận", done: true, at: order.createdAt },
@@ -456,8 +506,20 @@ function statusView(order: PublicOrder) {
 				title: "Yêu cầu đã được xử lý",
 				body: "ELIMAZ đã xử lý yêu cầu. Liên hệ kèm mã đơn nếu cần xem thêm thông tin.",
 			};
+		case "AwaitingPayment":
+			return {
+				badge: orderLabel(order.status),
+				title: "Đơn đang chờ chuyển khoản",
+				body: "ELIMAZ giữ hàng cho bạn trong thời gian chờ chuyển khoản và xác nhận đơn khi nhận đủ tiền.",
+			};
 		case "Cancelled":
 		case "ShipmentCancelled":
+			if (phase === "overdue")
+				return {
+					badge: orderLabel(order.status),
+					title: "Đơn đã hủy vì quá hạn thanh toán",
+					body: `Đơn ${order.code ?? order.publicRef} chưa nhận đủ tiền trong thời gian giữ hàng.`,
+				};
 			return {
 				badge: orderLabel(order.status),
 				title: "Đơn hàng đã hủy",

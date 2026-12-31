@@ -25,6 +25,11 @@ import {
 	campaignPath,
 } from "../../features/promotions/campaign-link";
 import { stripAccents } from "../../features/text";
+import {
+	PAYMENT_METHODS,
+	type PAYMENT_STATUSES,
+	type PaymentMethod,
+} from "../../features/checkout/contracts";
 import type { OrderSource } from "../../features/checkout/legacy-source";
 import { checkoutPause } from "../admin/store";
 import { bannerImageExists } from "../banners/images";
@@ -74,6 +79,10 @@ import {
 	flashRecover as crmFlashRecover,
 	flashState as crmFlashState,
 } from "../crm/flash";
+import {
+	orderPayment as crmOrderPayment,
+	paymentLink as crmPaymentLink,
+} from "../crm/payments";
 import { crmSettings } from "../crm/settings";
 import {
 	type CrmShipChoice,
@@ -193,6 +202,8 @@ const checkoutInput = z.strictObject({
 	resumeOnly: z.literal(true).optional(),
 	// Typed "Mã giới thiệu" (CTV); the server keeps it only when it looks like a code (a wrong one never blocks an order).
 	referralCode: z.string().max(40).optional(),
+	/** Not part of the request's fingerprint: one quote makes one order, whichever way it was first sent. */
+	paymentMethod: z.enum(PAYMENT_METHODS).optional(),
 });
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 	const result = schema.safeParse(value);
@@ -365,6 +376,8 @@ export type CheckoutResult = {
 };
 export type PublicOrderStatus =
 	| "AwaitingConfirmation"
+	/** Bank transfer not received yet; the goods are held until its deadline. */
+	| "AwaitingPayment"
 	| "Preparing"
 	| "AwaitingPickup"
 	| "InTransit"
@@ -402,7 +415,11 @@ type Order = {
 	/** The CRM's own order code (DH…), shown to the shopper once the CRM has the order; publicRef stays the key. */
 	code?: string;
 	status: PublicOrderStatus;
-	paymentStatus: "NOT_COLLECTED";
+	/** Absent on orders from before bank transfers: cash on delivery. */
+	paymentMethod?: PaymentMethod;
+	/** As the CRM last said (followCrm); orders stored before that say NOT_COLLECTED, read as unpaid (paymentOf). */
+	paymentStatus: (typeof PAYMENT_STATUSES)[number] | "NOT_COLLECTED";
+	prepaidTotal?: number;
 	shipmentStatus: ShipmentStatus;
 	// Read-only source facts (the CRM order feed); absent until the source reports them.
 	carrier?: { name: string | null; code: string | null };
@@ -421,6 +438,12 @@ type Order = {
 	pendingSource?: boolean;
 	sourceOrderId?: number;
 };
+/** The payment part of an order as pages read it. */
+const paymentOf = (o: Pick<Order, "paymentMethod" | "paymentStatus">) => ({
+	paymentMethod: o.paymentMethod ?? ("cod" as const),
+	paymentStatus:
+		o.paymentStatus === "NOT_COLLECTED" ? ("unpaid" as const) : o.paymentStatus,
+});
 /** A quote priced for the CRM (Task 212): what the order must send again, and what the shopper confirmed. */
 type CrmQuoteMeta = {
 	basis: CrmQuoteBasis;
@@ -1440,6 +1463,9 @@ export function createCommerce(config: Config) {
 				...lines,
 				`Phí giao: ${fee}${order.shipping ? ` · ${order.shipping.carrierName}` : ""}`,
 				`Tổng: ${order.payableTotal === null ? "chờ xác nhận" : vnd(order.payableTotal)}`,
+				...(order.paymentMethod === "bank_qr"
+					? ["Thanh toán: chuyển khoản QR, đang chờ khách chuyển"]
+					: []),
 				...(order.note ? [`Ghi chú: ${order.note}`] : []),
 			].join("\n"),
 		);
@@ -1929,6 +1955,7 @@ export function createCommerce(config: Config) {
 			if (!place) throw new CommerceError("INVALID_INPUT");
 			const publicRef = "ELIMAZ-" + randomUUID();
 			const to = q.receiver ?? q.recipient;
+			const bankQr = body.paymentMethod === "bank_qr";
 			const request: CrmOrderRequest = {
 				externalRef: publicRef,
 				customer: {
@@ -1965,6 +1992,7 @@ export function createCommerce(config: Config) {
 				},
 				// Priced by the copy (CRM did not answer at quote time): the CRM takes it at its own prices (QĐ15).
 				submittedVia: meta.fingerprint ? "sync" : "queued",
+				...(bankQr ? { paymentMethod: "bank_qr" as const } : {}),
 				...(q.note ? { note: q.note.slice(0, 2000) } : {}),
 				// Kept in the request, so the queue's resends carry it unchanged.
 				...(ctx.referralRef ? { referralRef: ctx.referralRef } : {}),
@@ -1996,8 +2024,9 @@ export function createCommerce(config: Config) {
 					...(q.receiver ? { receiver: q.receiver } : {}),
 					...(q.note ? { note: q.note } : {}),
 					publicRef,
-					status: "AwaitingConfirmation",
-					paymentStatus: "NOT_COLLECTED",
+					status: bankQr ? "AwaitingPayment" : "AwaitingConfirmation",
+					...(bankQr ? { paymentMethod: "bank_qr" as const } : {}),
+					paymentStatus: "unpaid",
 					shipmentStatus: "NOT_SENT",
 					lines: q.lines,
 					shippingFee: q.shippingFee,
@@ -2037,6 +2066,8 @@ export function createCommerce(config: Config) {
 			return new CommerceError("INSUFFICIENT_AVAILABLE", 409);
 		if (error === "item_unavailable")
 			return new CommerceError("VARIANT_UNAVAILABLE", 409);
+		if (error === "payment_method_unavailable")
+			return new CommerceError("PAYMENT_METHOD_UNAVAILABLE", 409);
 		return new CommerceError("ORDER_NOT_CREATED", 503);
 	}
 	/**
@@ -2129,9 +2160,23 @@ export function createCommerce(config: Config) {
 					repo.remove("intents", key);
 					repo.remove("orders", row.sourceOrderRef);
 				});
-				throw error === "web_orders_paused"
-					? new CommerceError("CHECKOUT_PAUSED", 503)
-					: new CommerceError("RATE_LIMITED", 429);
+				if (error === "web_orders_paused")
+					throw new CommerceError("CHECKOUT_PAUSED", 503);
+				if (error === "payment_method_unavailable")
+					throw new CommerceError("PAYMENT_METHOD_UNAVAILABLE", 409);
+				throw new CommerceError("RATE_LIMITED", 429);
+			}
+			// Bank transfers were switched off before this order got in: it would be refused for ever, and only the
+			// shopper can choose cash instead.
+			if (error === "payment_method_unavailable") {
+				updateCrmIntent(key, row.owner, (fresh) => {
+					if (!stillOpen(fresh)) return false;
+					fresh.crm.failed = error;
+					fresh.crm.attempts += 1;
+					fresh.crm.tell = `❌ Đơn web ${intent.appOrderId} không vào được CRM: khách chọn chuyển khoản QR nhưng shop đã tắt nhận chuyển khoản. Khách chưa có đơn; liên hệ khách theo mã đơn này.`;
+					return true;
+				});
+				return settledCrmRow(key, row);
 			}
 			// The shopper's own send never got an answer and the shop has since paused web orders: the queue does not
 			// slip it in as "queued" (the CRM takes queued orders while paused). No order; staff are told.
@@ -2305,8 +2350,19 @@ export function createCommerce(config: Config) {
 			if (!row) return null;
 			const money = moneyFromView(row.order, view, toWebsiteVariant);
 			if (money) row.order = { ...row.order, ...money };
+			// Kept with the copy, so an order seen paid stays paid while the CRM does not answer.
+			const paid =
+				!!view.paymentStatus &&
+				(view.paymentStatus !== row.order.paymentStatus ||
+					view.prepaidTotal !== row.order.prepaidTotal);
+			if (paid)
+				row.order = {
+					...row.order,
+					paymentStatus: view.paymentStatus!,
+					prepaidTotal: view.prepaidTotal,
+				};
 			if (changedAt) row.followedAt = changedAt;
-			if (money || changedAt) repo.put("orders", ref, row);
+			if (money || paid || changedAt) repo.put("orders", ref, row);
 			return row.order;
 		});
 	}
@@ -2550,7 +2606,7 @@ export function createCommerce(config: Config) {
 					...(body.note ? { note: body.note } : {}),
 					publicRef: hold.ref,
 					status: "AwaitingConfirmation",
-					paymentStatus: "NOT_COLLECTED",
+					paymentStatus: "unpaid",
 					shipmentStatus: "NOT_SENT",
 					lines: [
 						{
@@ -3253,7 +3309,7 @@ export function createCommerce(config: Config) {
 						...(q.note ? { note: q.note } : {}),
 						publicRef: orderRef,
 						status: "AwaitingConfirmation",
-						paymentStatus: "NOT_COLLECTED",
+						paymentStatus: "unpaid",
 						shipmentStatus: "NOT_SENT",
 						lines: q.lines,
 						...(q.campaignRevision !== undefined
@@ -3454,7 +3510,57 @@ export function createCommerce(config: Config) {
 					: null;
 			const { recovered, pendingSource, sourceOrderId, ...visible } =
 				projectCrm(followCrm(ref, view) ?? row.order, view);
-			return visible;
+			return { ...visible, ...paymentOf(visible) };
+		},
+		/**
+		 * The order's bank transfer for the QR screen, asked from the CRM each time (never remembered: the screen waits
+		 * for "paid"). null: the order has none. Once it is no longer pending the order is read again too, so the
+		 * screen and the order say the same thing.
+		 */
+		async orderPayment(owner: string, ref: string, customerId?: string) {
+			const row = store.transaction((repo) =>
+				repo.getOrder(ref, owner, customerId),
+			);
+			if (!row || row.order.pendingSource)
+				throw new CommerceError("NOT_FOUND", 404);
+			const serverNow = () => new Date().toISOString();
+			if (!crm || row.order.source !== "crm" || !row.order.paymentMethod)
+				return {
+					payment: null,
+					received: 0,
+					orderStatus: projectCrm(row.order).status,
+					serverNow: serverNow(),
+				};
+			const answer = await crmOrderPayment(crm.client, ref);
+			if (answer.kind === "unanswered")
+				throw new CommerceError("CRM_UNAVAILABLE", 503);
+			const payment = answer.kind === "ok" ? answer.value : null;
+			if (payment?.status !== "pending") forgetOrderViews(ref);
+			const view = await crmOrderView(crm.client, ref).catch(() => null);
+			const order = projectCrm(followCrm(ref, view) ?? row.order, view);
+			return {
+				payment,
+				received: order.prepaidTotal ?? 0,
+				orderStatus: order.status,
+				serverNow: serverNow(),
+			};
+		},
+		/** The page behind a link staff sent (/thanh-toan/{token}); whoever has the token may pay. */
+		async paymentLink(token: unknown) {
+			if (!crm) throw new CommerceError("NOT_FOUND", 404);
+			const answer = await crmPaymentLink(crm.client, token);
+			if (answer.kind === "none") throw new CommerceError("NOT_FOUND", 404);
+			if (answer.kind === "unanswered")
+				throw new CommerceError("CRM_UNAVAILABLE", 503);
+			const { orderCode, closedReason, payment } = answer.value;
+			const closed = closedReason === "shipped";
+			return {
+				orderCode,
+				...(closed ? { closed: "shipped" as const } : {}),
+				// Closed: no account or QR leaves the server, so nobody can pay an order that is paid on delivery.
+				payment: closed ? null : payment,
+				serverNow: new Date().toISOString(),
+			};
 		},
 		/**
 		 * Shopper cancels a CRM order (Task 212): cancelled at once while it has not gone to a carrier, otherwise a cancel

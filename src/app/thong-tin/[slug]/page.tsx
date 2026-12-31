@@ -11,7 +11,7 @@ import {
 import { clip } from "../../../features/seo/seo";
 import { catalogAll, readCommerce } from "../../../server/commerce/read";
 import { siteConfig } from "../../../server/site/config";
-import { currentSite } from "../../../server/site/current";
+import { bankQrNow, currentSite } from "../../../server/site/current";
 
 const titles: Record<string, string> = {
 	"cau-hoi": "Câu hỏi thường gặp",
@@ -25,7 +25,9 @@ export async function generateMetadata({
 	params: Promise<{ slug: string }>;
 }) {
 	const { slug } = await params;
-	const policy = policyPage(slug, siteConfig().freeShipThreshold);
+	const policy = policyPage(slug, siteConfig().freeShipThreshold, {
+		bankQr: !!bankQrNow(),
+	});
 	const first = policy?.sections
 		.flatMap((s) => s.paragraphs.flat())
 		.find((p) => p.length > 40);
@@ -328,6 +330,7 @@ export default async function Page({
 			</div>
 		);
 	const page = policyPage(slug, siteConfig().freeShipThreshold, {
+		bankQr: !!bankQrNow(),
 		askConsent: process.env.ANALYTICS_CONSENT?.trim().toLowerCase() !== "off",
 		// Filled in on the CRM: its details, as in the footer. Not yet: the owner's documents as written.
 		...(site.hideMissing ? { contact: site.business } : {}),

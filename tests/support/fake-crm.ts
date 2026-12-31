@@ -125,6 +125,11 @@ export type FakeCrm = {
 		orderChanges: CrmSchemas["WebOrderChange"][];
 		/** webGetOrder answers by externalRef (absent → 404). */
 		orderViews: Map<string, CrmSchemas["WebOrderView"]>;
+		/** Bank transfers (CRM TT-4): the latest attempt of a bank_qr order by externalRef. A bank_qr order also gets
+		 * its view; fakePayOrder and fakeExpireOrder move both as the CRM does. */
+		payments: Map<string, CrmSchemas["WebOrderPayment"]>;
+		/** Links staff send (CRM TT-8) by token; a cancelled link is not here (404). */
+		paymentLinks: Map<string, CrmSchemas["WebPaymentLink"]>;
 		/** webCancelOrder answers by externalRef (absent: 200 cancelled when the order exists, else 404). */
 		cancelOutcomes: Map<
 			string,
@@ -225,6 +230,60 @@ export const times = (n: number, step: FakeStep): FakeStep[] =>
 
 /** A valid-looking service key for tests (shape of identity.GenerateServiceKey). */
 export const TEST_SERVICE_KEY = `ek_${"a".repeat(12)}_${"b2c3d4e5".repeat(6)}abcd`;
+
+/** A pending bank transfer as the CRM answers it (made-up account; the QR text is only drawn). */
+export function fakePayment(
+	o: { amount?: number; minutes?: number } = {},
+): CrmSchemas["WebOrderPayment"] {
+	const amount = o.amount ?? 480_000;
+	const transferCode = `ELZ${randomUUID().slice(0, 8).toUpperCase()}`;
+	return {
+		status: "pending",
+		amount,
+		transferCode,
+		qrPayload: `00020101021238THU-${amount}-${transferCode}6304ABCD`,
+		bankBin: "970400",
+		bankName: "Ngân hàng Thử",
+		accountNumber: "000111222333",
+		accountName: "SHOP THU",
+		expiresAt: new Date(Date.now() + (o.minutes ?? 30) * 60_000).toISOString(),
+	};
+}
+/** Money arrived for a bank_qr order: short → the attempt stays pending and the order is partial; enough → paid. */
+export function fakePayOrder(crm: FakeCrm, ref: string, amount: number) {
+	const payment = crm.state.payments.get(ref);
+	const view = crm.state.orderViews.get(ref);
+	if (!payment || !view) throw new Error("no transfer for " + ref);
+	const prepaidTotal = (view.prepaidTotal ?? 0) + amount;
+	const paid = prepaidTotal >= payment.amount;
+	crm.state.orderViews.set(ref, {
+		...view,
+		prepaidTotal,
+		paymentStatus: paid ? "paid" : "partial",
+		...(paid && view.displayStatus === "awaiting_payment"
+			? { displayStatus: "new" as const }
+			: {}),
+	});
+	if (paid && payment.status === "pending")
+		crm.state.payments.set(ref, {
+			...payment,
+			status: "paid",
+			paidAt: new Date().toISOString(),
+		});
+}
+/** The deadline passed without enough money: the CRM cancels the order and closes the attempt. */
+export function fakeExpireOrder(crm: FakeCrm, ref: string) {
+	const payment = crm.state.payments.get(ref);
+	const view = crm.state.orderViews.get(ref);
+	if (!payment || !view) throw new Error("no transfer for " + ref);
+	crm.state.payments.set(ref, { ...payment, status: "expired" });
+	crm.state.orderViews.set(ref, {
+		...view,
+		status: "cancelled",
+		displayStatus: "cancelled",
+		cancellable: false,
+	});
+}
 
 type Route = {
 	method: string;
@@ -823,6 +882,10 @@ const defaults: Record<string, FakeHandler> = {
 		// Task 465 (CRM Task 456): no Retry-After, nothing stored; a queued order is still taken.
 		if (crm.state.webOrdersPaused && order.submittedVia === "sync")
 			return errorReply(503, "web_orders_paused");
+		// CRM TT-4: nothing stored, the shopper may send the same order again as cod.
+		const bankQr = order.paymentMethod === "bank_qr";
+		if (bankQr && !crm.state.webSite.payment?.bankQrEnabled)
+			return errorReply(409, "payment_method_unavailable");
 		let grandTotal = order.quoted?.grandTotal ?? 0;
 		let priceReview = false;
 		// Task 490: checked before the order is written; a direct order is refused (stored under the key), a queued one
@@ -873,6 +936,29 @@ const defaults: Record<string, FakeHandler> = {
 			grandTotal,
 			priceReview,
 		};
+		if (bankQr && grandTotal > 0) {
+			created.payment = fakePayment({
+				amount: grandTotal,
+				minutes: crm.state.webSite.payment?.expiresMinutes,
+			});
+			crm.state.payments.set(order.externalRef, created.payment);
+			crm.state.orderViews.set(order.externalRef, {
+				externalRef: order.externalRef,
+				code: created.code,
+				status: "new",
+				displayStatus: "awaiting_payment",
+				lines: [],
+				merchandise: grandTotal - order.shippingFee,
+				discount: 0,
+				shippingFee: order.shippingFee,
+				grandTotal,
+				createdAt: new Date().toISOString(),
+				cancellable: true,
+				priceReview,
+				paymentStatus: "unpaid",
+				prepaidTotal: 0,
+			});
+		}
 		crm.state.orders.set(order.externalRef, {
 			...created,
 			request: order,
@@ -910,6 +996,16 @@ const defaults: Record<string, FakeHandler> = {
 	webGetOrder(req, crm) {
 		const view = crm.state.orderViews.get(req.params.externalRef);
 		return view ? { status: 200, body: view } : errorReply(404, "not_found");
+	},
+	getWebOrderPayment(req, crm) {
+		const payment = crm.state.payments.get(req.params.externalRef);
+		return payment
+			? { status: 200, body: payment }
+			: errorReply(404, "not_found");
+	},
+	getWebPaymentLink(req, crm) {
+		const link = crm.state.paymentLinks.get(req.params.token);
+		return link ? { status: 200, body: link } : errorReply(404, "not_found");
 	},
 	webShippingCarriers(_req, crm) {
 		const seen = new Set<string>();
@@ -1523,6 +1619,8 @@ export async function startFakeCrm(
 			coupons: new Map(),
 			orderChanges: [],
 			orderViews: new Map(),
+			payments: new Map(),
+			paymentLinks: new Map(),
 			cancelOutcomes: new Map(),
 			shipping: { carriers: [], fallbackFee: null, estimates: [] },
 			files: new Map(),

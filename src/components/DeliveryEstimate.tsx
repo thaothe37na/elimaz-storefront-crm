@@ -4,8 +4,10 @@ import {
 	deliveryRange,
 	type DeliveryEstimate as Estimate,
 } from "../features/catalog/delivery";
+import { payLine } from "../features/content/config";
 import { Icon } from "./lab/Icon";
 import { money } from "./ProductCard";
+import { useBankQr } from "./SupportContext";
 
 /** The date range is worked out in the browser (today's date), so the server-rendered page never disagrees. */
 export function useDeliveryRange(estimate: Estimate) {
@@ -32,7 +34,7 @@ export function DeliveryEstimate({
 	const range = useDeliveryRange(estimate);
 	const checks: ReactNode[] = [
 		freeShipThreshold && `Miễn phí giao từ ${money(freeShipThreshold)}`,
-		"Thanh toán khi nhận hàng",
+		payLine(useBankQr()),
 	].filter(Boolean);
 	// Lab buy perks row: truck, the date range (or nationwide delivery), the checks, an arrow to the shipping info.
 	return (

@@ -7,6 +7,15 @@
 	header X-Robots-Tag "noindex, nofollow"
 	log {
 		output stdout
-		format json
+		# The address of a payment link holds a secret token.
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "^/thanh-toan/[^/?]+" "/thanh-toan/..."
+				request>headers>Referer regexp "/thanh-toan/[^/?]+" "/thanh-toan/..."
+				request>headers>Next-Url delete
+				request>headers>Next-Router-State-Tree delete
+			}
+		}
 	}
 }
