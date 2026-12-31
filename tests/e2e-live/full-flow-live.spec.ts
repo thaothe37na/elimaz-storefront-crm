@@ -26,8 +26,6 @@ test.use({
 	userAgent:
 		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
 });
-test.describe.configure({ mode: "serial" });
-
 const run = String(randomInt(1000, 9999));
 const SHIRT = "EA27.007"; // Sơ mi dài tay sợi tre nữ (mẫu bán chạy, có trên CRM thử)
 const SHIRT_NAME = "Sơ mi dài tay sợi tre nữ";
@@ -45,6 +43,7 @@ const ctv = {
 };
 const buyer1 = { name: `TEST-E2E Khách qua link ${run}`, phone: phone(3) };
 const buyer2 = { name: `TEST-E2E Khách hoàn hàng ${run}`, phone: phone(4) };
+const qrBuyer = { name: `TEST-E2E Khách chuyển khoản ${run}`, phone: phone(5) };
 const made: string[] = []; // mã đơn thử, dọn ở afterAll
 let affiliateId = "";
 
@@ -90,12 +89,13 @@ async function addToCart(page: Page, code: string, name: string) {
 	return v;
 }
 
-/** Điền người nhận (địa chỉ riêng mỗi đơn: CRM giữ lại đơn trùng địa chỉ CTV), chọn Hãng giao hàng A, đặt; trả mã đơn. */
-async function placeOrder(
+/** Điền người nhận (địa chỉ riêng mỗi đơn: CRM giữ lại đơn trùng địa chỉ CTV), chọn Hãng giao hàng A và cách trả, bấm đặt. */
+async function submitOrder(
 	page: Page,
 	who: { name: string; phone: string },
 	street: string,
-): Promise<string> {
+	pay: "cod" | "bank_qr",
+): Promise<void> {
 	await page.goto("/dat-hang");
 	await page.getByLabel("Họ và tên", { exact: true }).fill(who.name);
 	await page.getByLabel("Số điện thoại", { exact: true }).fill(who.phone);
@@ -103,18 +103,35 @@ async function placeOrder(
 	await page
 		.getByRole("button", { name: "Tỉnh / thành phố", exact: true })
 		.click();
-	await page.getByRole("option", { name: "Hà Nội", exact: true }).click();
-	await page.getByRole("option").first().click();
+	await page
+		.getByRole("option", { name: "Thành phố Hà Nội", exact: true })
+		.click();
+	await page
+		.getByRole("option", { name: "Phường Cầu Giấy", exact: true })
+		.click();
 	const carrierA = page.getByRole("radio", { name: /Hãng giao hàng A/u });
 	await ((await carrierA.count())
 		? carrierA
-		: page.getByRole("radio").first()
+		: page.locator("input[name=shipping]").first()
 	).check();
+	// Chuyển khoản QR đứng đầu và được chọn sẵn khi CRM bật; COD phải chọn.
+	const method = page.locator(`input[name=payment][value=${pay}]`);
+	await method.check({ force: true });
+	await expect(method).toBeChecked();
 	await page
 		.getByRole("button", { name: "Đặt hàng", exact: true })
 		.first()
 		.click();
 	await expect(page).toHaveURL(/ket-qua-dat-hang/u, { timeout: 60_000 });
+}
+
+/** Đặt đơn trả khi nhận hàng; trả mã đơn khách thấy. */
+async function placeOrder(
+	page: Page,
+	who: { name: string; phone: string },
+	street: string,
+): Promise<string> {
+	await submitOrder(page, who, street, "cod");
 	await expect(
 		page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" }),
 	).toBeVisible();
@@ -184,7 +201,7 @@ const attribution = (orderId: string) =>
 test.afterAll(async () => {
 	// Mọi đơn của các SĐT thử của lượt này (kể cả đơn test hỏng trước khi đọc được mã), cộng các mã đã đọc.
 	const codes = new Set(made.filter((c) => /^DH\d{8}$/u.test(c)));
-	for (const who of [shopper, ctv, buyer1, buyer2])
+	for (const who of [shopper, ctv, buyer1, buyer2, qrBuyer])
 		for (const c of await crm.orderCodesOfPhone(who.phone).catch(() => []))
 			codes.add(c);
 	for (const code of codes) await cleanupOrder(code);
@@ -247,9 +264,115 @@ test.describe("A. luồng đơn", () => {
 			})
 			.toMatch(/Đã giao/iu);
 	});
+
+	// Tiền vào là giao dịch giả lập SePay Test mode, do người chạy gửi (test không giữ khóa SePay): test in mã và số tiền,
+	// chờ trong hạn thanh toán của đơn. Tắt bằng LIVE_QR=0 khi không có ai gửi.
+	test("đơn chuyển khoản QR: chờ tiền → đã nhận tiền → giao, hãng không thu hộ → khách trả hàng, CRM mở khoản phải hoàn", async ({
+		page,
+	}) => {
+		test.skip(
+			process.env.LIVE_QR === "0",
+			"LIVE_QR=0: không có ai gửi giao dịch giả lập",
+		);
+		test.setTimeout(2_700_000);
+		const v = await addToCart(page, SHIRT, SHIRT_NAME);
+		await submitOrder(
+			page,
+			qrBuyer,
+			`Số ${run} đường TEST-E2E Chuyển Khoản`,
+			"bank_qr",
+		);
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+			"Quét mã để thanh toán",
+			{ timeout: 30_000 },
+		);
+		await expect(
+			page.getByRole("img", { name: "Mã QR chuyển khoản" }),
+		).toBeVisible();
+		const rows = await page.locator(".pay-rows").innerText();
+		const transferCode = /ELZ[0-9A-Z]{8}/u.exec(rows)?.[0] ?? "";
+		expect(transferCode).not.toBe("");
+
+		let codes: string[] = [];
+		await expect
+			.poll(
+				async () => (codes = await crm.orderCodesOfPhone(qrBuyer.phone)).length,
+				{ timeout: 30_000 },
+			)
+			.toBe(1);
+		const code = codes[0] ?? "";
+		made.push(code);
+		const o = await crmOrder(code);
+		expect(o).toMatchObject({
+			status: "new",
+			paymentStatus: "unpaid",
+			prepaidTotal: 0,
+		});
+		expect(o.items.map((i) => i.sku)).toEqual([v.sku]);
+		expect(rows).toContain(vnd(o.grandTotal));
+
+		console.log(
+			`CẦN CHUYỂN TIỀN: ${transferCode} ${o.grandTotal} (đơn ${code})`,
+		);
+		await expect(
+			page.getByRole("heading", { level: 1 }),
+			"màn QR tự đổi khi CRM báo có tiền",
+		).toHaveText("Đã nhận tiền", { timeout: 1_740_000 });
+		expect(await orderById(o.id)).toMatchObject({
+			paymentStatus: "paid",
+			prepaidTotal: o.grandTotal,
+			codAmount: 0,
+		});
+		expect(await lookup(page, code, qrBuyer.phone)).toMatch(/Đã thanh toán/iu);
+
+		await shipOrder(o.id, "in_transit");
+		const parcels = await call<{
+			items: { status: string; codAmount: number }[];
+		}>("GET", `/api/v1/orders/${o.id}/shipments`);
+		expect(
+			parcels.items
+				.filter((x) => x.status !== "cancelled")
+				.map((x) => x.codAmount),
+			"khách đã trả đủ: hãng không thu thêm",
+		).toEqual([0]);
+		await expect
+			.poll(() => lookup(page, code, qrBuyer.phone), {
+				timeout: 180_000,
+				intervals: [15_000],
+			})
+			.toMatch(/Đang giao/iu);
+		await shipOrder(o.id, "delivered");
+		await expect
+			.poll(() => lookup(page, code, qrBuyer.phone), {
+				timeout: 180_000,
+				intervals: [15_000],
+			})
+			.toMatch(/Đã giao/iu);
+		expect(await lookup(page, code, qrBuyer.phone)).toMatch(/Đã thanh toán/iu);
+
+		await returnOrder(o.id, "TEST-E2E khách trả hàng đã chuyển khoản");
+		const owed = () =>
+			call<{
+				items: { id: string; source: string; amount: number; status: string }[];
+			}>("GET", `/api/v1/refund-obligations?orderId=${o.id}`);
+		await expect
+			.poll(
+				async () => (await owed()).items.map((x) => `${x.source} ${x.status}`),
+				{
+					timeout: 60_000,
+					intervals: [3_000],
+				},
+			)
+			.toEqual(["customer_return open"]);
+		console.log(
+			`khoản phải hoàn của đơn ${code}:`,
+			(await owed()).items[0]?.amount,
+		);
+	});
 });
 
 test.describe("B. luồng CTV", () => {
+	test.describe.configure({ mode: "serial" });
 	let ctvContext: BrowserContext;
 	const orders: Record<
 		"buyer1" | "buyer2" | "self",

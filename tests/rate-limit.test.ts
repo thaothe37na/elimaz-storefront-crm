@@ -1,7 +1,15 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+	onTestFinished,
+} from "vitest";
 import { createHandler } from "../src/server/commerce/http";
 import { PayloadTooLarge, readCapped } from "../src/server/security/body";
 import { clientIp, clientKey } from "../src/server/security/client-ip";
@@ -181,6 +189,9 @@ describe("limits on public commerce endpoints", () => {
 	];
 	it("answers 429 RATE_LIMITED after 30 shipping-option requests a minute from one client", async () => {
 		const handle = await handler(true);
+		// The clock stands still: requests come back slowly, and on a slow machine that gave the next one a turn.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		onTestFinished(() => void vi.useRealTimers());
 		for (let i = 0; i < 30; i++)
 			expect(
 				(
@@ -205,6 +216,9 @@ describe("limits on public commerce endpoints", () => {
 	});
 	it("allows 60 quotes a minute (the form re-quotes after typing pauses)", async () => {
 		const handle = await handler(true);
+		// The clock stands still: requests come back slowly, and on a slow machine that gave the next one a turn.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		onTestFinished(() => void vi.useRealTimers());
 		for (let i = 0; i < 60; i++)
 			expect(
 				(await handle(...post("quotes", { lines, recipient }, "203.0.113.3")))

@@ -14,7 +14,7 @@ export default defineConfig({
 	timeout: 240_000,
 	expect: { timeout: 15_000 },
 	reporter: [["list"]],
-	use: { baseURL: web, trace: "retain-on-failure", locale: "vi-VN" },
+	use: { baseURL: web, trace: "retain-on-failure", locale: "vi-VN", actionTimeout: 20_000 },
 	projects: [
 		{ name: "laptop", use: { ...devices["Desktop Chrome"], viewport: { width: 1512, height: 900 } } },
 		{ name: "iphone", use: { ...devices["iPhone 13"] } },

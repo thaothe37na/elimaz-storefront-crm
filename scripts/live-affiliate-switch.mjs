@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Bật / tắt chương trình CTV trên CRM THỬ (crm.elimaz.com.vn) quanh lượt e2e trọn luồng (scripts/live-e2e-vps.sh).
- * Không bao giờ dùng cho CRM thật: chỉ đi qua cổng nội bộ của bản thử (CRM_GATEWAY, nhân viên chu-shop của bản thử).
+ * Không bao giờ dùng cho CRM thật: chỉ đi qua cổng nội bộ của bản thử (CRM_GATEWAY, tài khoản thử của scripts/live-crm-login.mjs).
  *
  *   on  --state <tệp>: lưu cài đặt đang có vào tệp, rồi bật như bước setup của CI (scripts/crm-e2e-affiliate-setup.mjs):
  *       điều khoản phát hành + luật hoa hồng mặc định đã duyệt (chỉ tạo khi CRM chưa có, ghi rõ TEST-E2E), mode pilot,
@@ -14,6 +14,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { staffCookie } from "./live-crm-login.mjs";
 
 const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { state: { type: "string" } } });
 const what = positionals[0];
@@ -23,7 +24,7 @@ if (!GW) throw new Error("CRM_GATEWAY chưa đặt");
 const ORIGIN = "https://crm.elimaz.com.vn";
 
 async function staff(method, path, body) {
-	const headers = { Origin: ORIGIN, Accept: "application/json" };
+	const headers = { Origin: ORIGIN, Accept: "application/json", Cookie: await staffCookie(GW) };
 	if (method !== "GET") {
 		headers["Idempotency-Key"] = randomUUID();
 		headers["Content-Type"] = "application/json";

@@ -65,7 +65,7 @@ export function fixturePromotions(): PromotionSource {
 				value: 10,
 				valueMax: 50000,
 				startsAt: "2026-01-01T00:00:00.000Z",
-				endsAt: "2027-01-01T00:00:00.000Z",
+				endsAt: "2099-01-01T00:00:00.000Z",
 				active: true,
 				remainingUses: 100,
 				minOrder: 300000,

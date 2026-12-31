@@ -43,6 +43,13 @@ async function cartWith(page: Page, variantId: string, quantity: number) {
 	);
 }
 
+/** Chữ của trang giỏ khi đã tải xong (khung "Tóm tắt đơn hàng" chỉ hiện lúc đó), không phải lúc "Đang kiểm tra giỏ hàng…". */
+async function cartText(page: Page) {
+	await page.goto("/gio-hang");
+	await expect(page.getByText("Tạm tính").first()).toBeVisible({ timeout: 20_000 });
+	return page.locator("body").innerText();
+}
+
 const colorLabel = (c: string) => c.charAt(0).toUpperCase() + c.slice(1).toLowerCase();
 
 async function addToCart(page: Page, url: string, color: string, size: string, qty = 1) {
@@ -62,8 +69,8 @@ async function fillRecipient(page: Page): Promise<void> {
 	await page.getByLabel("Số điện thoại", { exact: true }).fill(PHONE);
 	await page.getByLabel("Số nhà, tên đường", { exact: true }).fill("Số 1 đường Thử Nghiệm");
 	await page.getByRole("button", { name: "Tỉnh / thành phố", exact: true }).click();
-	await page.getByRole("option", { name: "Hà Nội", exact: true }).click();
-	await page.getByRole("option").first().click();
+	await page.getByRole("option", { name: "Thành phố Hà Nội", exact: true }).click();
+	await page.getByRole("option", { name: "Phường Cầu Giấy", exact: true }).click();
 }
 
 /**
@@ -72,8 +79,9 @@ async function fillRecipient(page: Page): Promise<void> {
  */
 async function placeOrder(page: Page): Promise<{ ref: string; order: CrmOrder }> {
 	const before = new Set(await crm.orderCodesOfPhone(PHONE));
-	const carrier = page.getByRole("radio").first();
-	await carrier.check();
+	await page.locator("input[name=shipping]").first().check({ force: true });
+	// Chuyển khoản QR được chọn sẵn khi CRM bật; các ca ở đây là đơn trả khi nhận hàng.
+	await page.locator("input[name=payment][value=cod]").check({ force: true });
 	await page.getByRole("button", { name: "Đặt hàng", exact: true }).first().click();
 	await expect(page).toHaveURL(/ket-qua-dat-hang/, { timeout: 30_000 });
 	await expect(page.getByRole("heading", { name: "Cảm ơn bạn đã chọn ELIMAZ" })).toBeVisible();
@@ -339,11 +347,7 @@ test.describe("ca lỗi của khách", () => {
 		try {
 			await expect
 				.poll(
-					async () => {
-						await page.goto("/gio-hang");
-						await expect(page.getByText("Đang kiểm tra giỏ hàng…")).toHaveCount(0, { timeout: 20_000 });
-						return page.locator("body").innerText();
-					},
+					() => cartText(page),
 					{ timeout: 150_000, intervals: [10_000] },
 				)
 				.toMatch(/Chỉ còn 2 sản\s*phẩm; bạn đang chọn 3/u);
@@ -363,11 +367,7 @@ test.describe("ca lỗi của khách", () => {
 		try {
 			await expect
 				.poll(
-					async () => {
-						await page.goto("/gio-hang");
-						await expect(page.getByText("Đang kiểm tra giỏ hàng…")).toHaveCount(0, { timeout: 20_000 });
-						return page.locator("body").innerText();
-					},
+					() => cartText(page),
 					{ timeout: 150_000, intervals: [10_000] },
 				)
 				.toMatch(/Tạm hết hàng|đã ngừng bán/u);
@@ -376,11 +376,7 @@ test.describe("ca lỗi của khách", () => {
 		}
 		await expect
 			.poll(
-				async () => {
-					await page.goto("/gio-hang");
-					await expect(page.getByText("Đang kiểm tra giỏ hàng…")).toHaveCount(0, { timeout: 20_000 });
-					return page.locator("body").innerText();
-				},
+				() => cartText(page),
 				{ timeout: 150_000, intervals: [10_000] },
 			)
 			.not.toMatch(/Tạm hết hàng|đã ngừng bán/u);

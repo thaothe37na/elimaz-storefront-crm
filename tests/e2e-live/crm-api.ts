@@ -1,7 +1,8 @@
 // Gọi CRM thử (crm.elimaz.com.vn) từ test mua sắm thật: đọc đơn, số tồn, sửa giá rồi trả lại, hủy đơn thử.
-// CRM_GATEWAY là cổng nội bộ của bản thử (đường nối ssh tới gateway, nhân viên chu-shop của bản thử); không bao giờ là CRM
+// CRM_GATEWAY là cổng nội bộ của bản thử (đường nối ssh tới gateway, tài khoản thử, scripts/live-crm-login.mjs); không bao giờ là CRM
 // thật của shop. Mọi lệnh ghi mang Idempotency-Key và Origin của màn nhân viên như màn CRM.
 import { randomUUID } from "node:crypto";
+import { staffCookie } from "../../scripts/live-crm-login.mjs";
 
 const GW = process.env.CRM_GATEWAY ?? "http://127.0.0.1:18080";
 const CARRIER = (process.env.FAKECARRIER_URL ?? "").replace(/\/+$/u, "");
@@ -13,9 +14,10 @@ export async function call<T>(
 	path: string,
 	body?: unknown,
 ): Promise<T> {
+	const Cookie = await staffCookie(GW);
 	// Gateway của bản thử trả 502 vài giây khi API vừa khởi động lại: thử lại lệnh đọc tối đa 3 lần.
 	for (let i = 0; method === "GET" && i < 3; i++) {
-		const r = await fetch(GW + path, { headers: { Origin: ORIGIN } });
+		const r = await fetch(GW + path, { headers: { Origin: ORIGIN, Cookie } });
 		if (r.status !== 502) return parse<T>(r, method, path);
 		await new Promise((ok) => setTimeout(ok, 2000));
 	}
@@ -23,6 +25,7 @@ export async function call<T>(
 		method,
 		headers: {
 			Origin: ORIGIN,
+			Cookie,
 			"Content-Type": "application/json",
 			// Mọi lệnh ghi cần Idempotency-Key, kể cả lệnh không có thân (đồng bộ vận đơn).
 			"Idempotency-Key": randomUUID(),
@@ -71,6 +74,10 @@ export interface CrmOrder {
 	grandTotal: number;
 	subtotal: number;
 	shippingFee: number;
+	codAmount?: number;
+	orderType?: "ship" | "exchange" | "customer_return";
+	paymentStatus?: "unpaid" | "partial" | "paid" | "refunded";
+	prepaidTotal?: number;
 	version?: number;
 	items: { sku: string; variantId: string; qty: number; unitPrice: number }[];
 }
@@ -300,7 +307,8 @@ export async function returnOrder(orderId: string, reason: string) {
 export async function cleanupOrder(code: string) {
 	try {
 		const o = await crm.findOrder(code);
-		if (!o) return;
+		// CRM tự tạo một đơn "trả hàng" cho mỗi phiếu hoàn (cùng SĐT khách): không phải đơn cần dọn.
+		if (!o || o.orderType === "customer_return") return;
 		const ships = (
 			await call<{ items: { status: string }[] }>(
 				"GET",

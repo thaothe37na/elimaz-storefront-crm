@@ -195,7 +195,7 @@ describe("the fixture as the CRM seed reads it", () => {
 				maxDiscount: 50000,
 				minSubtotal: 300000,
 				startsAt: "2026-01-01T00:00:00.000Z",
-				endsAt: "2027-01-01T00:00:00.000Z",
+				endsAt: "2099-01-01T00:00:00.000Z",
 				usageLimit: 100,
 				combinableWithSale: false,
 				channel: "web",
