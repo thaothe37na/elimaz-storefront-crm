@@ -320,6 +320,26 @@ test.describe("staff's link", () => {
 		expect(leaks).toEqual([]);
 	});
 
+	test("leaving it loads a new page: measuring tools never share a page with the token", async ({
+		page,
+	}) => {
+		crm.state.paymentLinks.set(token, {
+			orderCode: "DH000777",
+			payment: fakePayment(),
+		});
+		await open(page);
+		await expect(qr(page)).toBeVisible();
+		await page.evaluate(() => {
+			(window as { samePage?: boolean }).samePage = true;
+		});
+		await page.getByRole("link", { name: "Chính sách bảo mật" }).click();
+		await expect(page).toHaveURL(/thong-tin\/bao-mat/);
+		expect(
+			await page.evaluate(() => (window as { samePage?: boolean }).samePage),
+		).toBeUndefined();
+		expect(await page.evaluate(() => document.referrer)).toBe("");
+	});
+
 	test("shipped: pay on delivery, no QR", async ({ page }) => {
 		crm.state.paymentLinks.set(token, {
 			orderCode: "DH000777",

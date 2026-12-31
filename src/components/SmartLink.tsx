@@ -2,6 +2,7 @@
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";
 import { type ComponentProps, useEffect, useRef, useState } from "react";
+import { isPaymentPath } from "../features/checkout/payment-path";
 
 /**
  * Drop-in `next/link`: nothing is fetched while a link merely flashes past (pages here are rendered per request,
@@ -12,6 +13,8 @@ import { type ComponentProps, useEffect, useRef, useState } from "react";
  *   between pages felt slow on 5G, since the server is far away and every tap waited for it). At most
  *   TOUCH_BUDGET pages per page view, so a long list never floods the server.
  * An explicit `prefetch` prop is respected.
+ * Leaving a payment link's page loads the next page anew: its address holds a secret, and the measuring tools started
+ * on the next page would otherwise still be running when the shopper comes back to it.
  */
 const TOUCH_DWELL = 600;
 const TOUCH_BUDGET = 12;
@@ -65,6 +68,13 @@ export default function Link({
 			{...props}
 			ref={ref}
 			prefetch={prefetch ?? intent}
+			{...(isPaymentPath(pathname) && {
+				onNavigate: (e) => {
+					if (!ref.current) return;
+					e.preventDefault();
+					location.assign(ref.current.href);
+				},
+			})}
 			onMouseEnter={(e) => {
 				setIntent(true);
 				onMouseEnter?.(e);
