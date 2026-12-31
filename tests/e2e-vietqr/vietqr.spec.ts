@@ -175,6 +175,33 @@ test("too little: no QR for the full sum any more, the rest with the same code; 
 	await expect(page.getByTestId("order-payment")).toHaveText("Đã thanh toán");
 });
 
+test("looked up from another browser while waiting: the QR and 'Chờ chuyển khoản' are there too", async ({
+	page,
+	browser,
+}) => {
+	const ref = await order(page);
+	const order$ = crm.state.orders.get(ref)!;
+	const other = await (
+		await browser.newContext({ baseURL: new URL(page.url()).origin })
+	).newPage();
+	await other.goto("/tra-cuu");
+	await other.getByLabel("Mã đơn hàng").fill(order$.code);
+	await other
+		.getByLabel("Số điện thoại đặt hàng")
+		.fill(
+			(order$.request as { customer: { phone: string } }).customer.phone,
+		);
+	await other.getByRole("button", { name: "Xem đơn hàng" }).click();
+	await expect(other.getByRole("heading", { level: 1 })).toHaveText(
+		"Đơn đang chờ chuyển khoản",
+	);
+	await expect(other.getByTestId("order-payment")).toHaveText(
+		"Chờ chuyển khoản",
+	);
+	await expect(qr(other)).toBeVisible();
+	await other.context().close();
+});
+
 test("too much: received, and the shop will give the rest back", async ({
 	page,
 }) => {

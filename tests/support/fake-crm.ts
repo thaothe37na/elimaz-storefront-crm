@@ -260,9 +260,6 @@ export function fakePayOrder(crm: FakeCrm, ref: string, amount: number) {
 		...view,
 		prepaidTotal,
 		paymentStatus: paid ? "paid" : "partial",
-		...(paid && view.displayStatus === "awaiting_payment"
-			? { displayStatus: "new" as const }
-			: {}),
 	});
 	if (paid && payment.status === "pending")
 		crm.state.payments.set(ref, {
@@ -946,7 +943,9 @@ const defaults: Record<string, FakeHandler> = {
 				externalRef: order.externalRef,
 				code: created.code,
 				status: "new",
-				displayStatus: "awaiting_payment",
+				// The real CRM shows a shopper "new" while it waits for the money (its internal label stays inside);
+				// only the attempt says that a transfer is awaited.
+				displayStatus: "new",
 				lines: [],
 				merchandise: grandTotal - order.shippingFee,
 				discount: 0,

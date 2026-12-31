@@ -132,6 +132,40 @@ describe("bank transfer by QR", () => {
 			});
 		});
 
+		it("the account's order list says it is waiting too, until the money is there", async () => {
+			const q = await quote();
+			const r = await api().checkout(
+				OWNER,
+				{
+					quoteId: q.id,
+					quoteVersion: q.version,
+					idempotencyKey: "checkout-key-customer1",
+					paymentMethod: "bank_qr",
+				},
+				"customer-1",
+			);
+			const status = async () =>
+				(await api().customerOrderList("customer-1"))[0].status;
+			expect(await status()).toBe("AwaitingPayment");
+			fakePayOrder(
+				crm,
+				r.orderRef!,
+				crm.state.payments.get(r.orderRef!)!.amount,
+			);
+			expect(await status()).toBe("AwaitingConfirmation");
+		});
+
+		it("staff moved the order to cash: no longer waiting for a transfer", async () => {
+			const ref = await placed();
+			crm.state.payments.set(ref, {
+				...crm.state.payments.get(ref)!,
+				status: "cancelled",
+			});
+			expect(await api().order(OWNER, ref)).toMatchObject({
+				status: "AwaitingConfirmation",
+			});
+		});
+
 		it("no method, or cod: the request stays as it was before transfers", async () => {
 			const ref = await placed("cod");
 			expect(sent()[0]).not.toHaveProperty("paymentMethod");

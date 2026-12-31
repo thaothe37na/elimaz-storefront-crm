@@ -2417,6 +2417,33 @@ export function createCommerce(config: Config) {
 			...(changedAt ? { statusUpdatedAt: changedAt } : {}),
 		};
 	}
+	/** May still wait for a bank transfer: only the CRM's attempt can tell (awaitingTransfer). */
+	const maybeAwaiting = (o: Order) =>
+		!!crm &&
+		o.source === "crm" &&
+		o.paymentMethod === "bank_qr" &&
+		["AwaitingConfirmation", "AwaitingPayment"].includes(o.status);
+	const waitingStatus = (
+		order: Order,
+		answer: Awaited<ReturnType<typeof crmOrderPayment>>,
+	): PublicOrderStatus =>
+		!maybeAwaiting(order) || answer.kind === "unanswered"
+			? order.status
+			: answer.kind === "ok" && answer.value.status === "pending"
+				? "AwaitingPayment"
+				: "AwaitingConfirmation";
+	/**
+	 * The CRM shows a shopper "new" both while it waits for the money and after (its waiting label is internal). The
+	 * order waits while its attempt is pending; staff may have moved it to cash, so it is never guessed from the order.
+	 */
+	async function awaitingTransfer(order: Order): Promise<Order> {
+		if (!crm || !maybeAwaiting(order)) return order;
+		// The copy already knows (an order stays paid while the CRM does not answer).
+		if (["paid", "refunded"].includes(order.paymentStatus))
+			return { ...order, status: "AwaitingConfirmation" };
+		const answer = await crmOrderPayment(crm.client, order.publicRef);
+		return { ...order, status: waitingStatus(order, answer) };
+	}
 	// Flash sale through the CRM (Task 217, M5-34): only in crm mode with FLASH_SALE_ENABLED (QĐ2); otherwise every
 	// flash path answers 404 and nothing is shown. Flash items never enter the cart (QĐ6).
 	const flashOn = () =>
@@ -3409,8 +3436,21 @@ export function createCommerce(config: Config) {
 					}),
 				),
 			);
-			return rows.map(({ publicRef, row, unconfirmed }) => {
-				const order = projectCrm(fresh.get(publicRef) ?? row.order);
+			const shown = rows.map(({ publicRef, row }) =>
+				projectCrm(fresh.get(publicRef) ?? row.order),
+			);
+			const waiting = new Map(
+				await Promise.all(
+					shown
+						.filter(maybeAwaiting)
+						.slice(0, 10)
+						.map(
+							async (o) => [o.publicRef, await awaitingTransfer(o)] as const,
+						),
+				),
+			);
+			return rows.map(({ publicRef, unconfirmed }, i) => {
+				const order = waiting.get(publicRef) ?? shown[i];
 				return {
 					publicRef,
 					code: order.code ?? null,
@@ -3509,7 +3549,9 @@ export function createCommerce(config: Config) {
 					? await crmOrderView(crm.client, ref).catch(() => null)
 					: null;
 			const { recovered, pendingSource, sourceOrderId, ...visible } =
-				projectCrm(followCrm(ref, view) ?? row.order, view);
+				await awaitingTransfer(
+					projectCrm(followCrm(ref, view) ?? row.order, view),
+				);
 			return { ...visible, ...paymentOf(visible) };
 		},
 		/**
@@ -3541,7 +3583,7 @@ export function createCommerce(config: Config) {
 			return {
 				payment,
 				received: order.prepaidTotal ?? 0,
-				orderStatus: order.status,
+				orderStatus: waitingStatus(order, answer),
 				serverNow: serverNow(),
 			};
 		},
