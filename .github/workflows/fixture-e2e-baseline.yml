@@ -2,6 +2,11 @@
 # crm-integration-e2e.yml, so a test that fails against the CRM can be compared with the same test without the CRM
 # (webkit had never run on a Linux runner). Same server mode as the CRM suites (production build, `next start`), same
 # browsers. No image is built, nothing is deployed. Runs when this file changes on crm/* (GitHub dispatches by hand only from main).
+#
+# Since 02/01/2027 (owner: "chạy trên github") every e2e run of the website goes here, not on the owner's Mac. By hand, on a
+# pushed branch; `suites` picks the suites, `filter` what to run in them (Playwright arguments):
+#   gh workflow run fixture-e2e-baseline.yml --ref <branch> -f suites=chromium,webkit -f filter="tracking.spec.ts"
+# vietqr: bank transfer by QR against the fake CRM (playwright.vietqr.config.ts).
 name: fixture-e2e-baseline
 
 on:
@@ -9,6 +14,13 @@ on:
     branches: ["crm/**"]
     paths: [".github/workflows/fixture-e2e-baseline.yml"]
   workflow_dispatch:
+    inputs:
+      suites:
+        description: "Suites, comma separated (chromium,promo,webkit,vietqr)"
+        default: chromium,promo,webkit,vietqr
+      filter:
+        description: "Playwright arguments: spec files, -g \"part of a title\"; empty = the whole suites"
+        default: ""
 
 permissions:
   contents: read
@@ -18,14 +30,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      suites: ${{ steps.pick.outputs.suites }}
+    steps:
+      - id: pick
+        env:
+          SUITES: ${{ inputs.suites || 'chromium,promo,webkit,vietqr' }}
+        run: |
+          jq -cn --arg s "$SUITES" '$s | split(",") | map(gsub("\\s"; "") | select(. != ""))
+            | if length == 0 or (. - ["chromium","promo","webkit","vietqr"] | length) > 0
+              then error("unknown suite") else . end' > suites.json
+          echo "suites=$(cat suites.json)" >> "$GITHUB_OUTPUT"
   e2e:
+    needs: pick
     name: fixture (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        suite: [chromium, promo, webkit]
+        suite: ${{ fromJSON(needs.pick.outputs.suites) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -33,23 +59,28 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.suite == 'webkit' && 'webkit' || 'chromium' }}
+      - run: npx playwright install --with-deps ${{ matrix.suite == 'webkit' && 'webkit' || matrix.suite == 'vietqr' && 'chromium webkit' || 'chromium' }}
       # Same server mode as crm-integration-e2e.yml: a production build served by `next start`.
       - name: Build the website (next build)
         env:
-          APP_ORIGIN: http://127.0.0.1:4176
+          APP_ORIGIN: ${{ matrix.suite == 'vietqr' && 'http://127.0.0.1:4651' || 'http://127.0.0.1:4176' }}
+          COMMERCE_SOURCE: ${{ matrix.suite == 'vietqr' && 'crm' || '' }}
+          CRM_FILES_ORIGIN: ${{ matrix.suite == 'vietqr' && 'https://files.crm.test' || '' }}
         run: npx next build
       - name: Run suite ${{ matrix.suite }} (fixture source)
         env:
           PLAYWRIGHT_PRODUCTION: "1"
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
+          FILTER: ${{ inputs.filter }}
         run: |
           case "${{ matrix.suite }}" in
             webkit) cfg=playwright.webkit.config.ts ;;
             promo) cfg=playwright.promo.config.ts ;;
+            vietqr) cfg=playwright.vietqr.config.ts ;;
             *) cfg=playwright.config.ts ;;
           esac
-          npx playwright test -c "$cfg" --reporter=list,json
+          # xargs keeps a quoted title together and runs nothing else that is typed in the filter.
+          printf '%s' "$FILTER" | xargs npx playwright test -c "$cfg" --reporter=list,json
       - if: always()
         uses: actions/upload-artifact@v4
         with:
