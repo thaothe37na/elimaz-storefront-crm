@@ -6,6 +6,8 @@ export type TransferData = {
 	payment: Transfer | null;
 	/** Money already received for the order (a link does not say). */
 	received?: number;
+	/** The order's total, only when the money received covers it (orderPaymentSchema). */
+	settledTotal?: number;
 	/** The order as it is now; a link does not say, and its end cancels nothing. */
 	orderStatus?: PublicOrder["status"];
 	closed?: "shipped";
@@ -23,19 +25,27 @@ export type TransferPhase =
 	| "none";
 
 export function transferPhase(
-	d: Pick<TransferData, "payment" | "orderStatus" | "closed">,
+	d: Pick<TransferData, "payment" | "orderStatus" | "closed" | "settledTotal">,
 	left: number,
 ): TransferPhase {
 	if (d.closed) return "shipped";
+	// Staff attached the money by hand (the CRM closes the code as cancelled), or restored an order paid too late: the
+	// code is over, the order is paid. A cancelled order never is, whatever money came.
+	const settled =
+		!!d.settledTotal &&
+		!["Cancelled", "ShipmentCancelled", "Deleted"].includes(
+			d.orderStatus ?? "Cancelled",
+		);
 	switch (d.payment?.status) {
 		case "paid":
 			return "paid";
 		case "pending":
 			return left > 0 ? "qr" : "checking";
 		case "expired":
+			if (settled) return "paid";
 			return d.orderStatus === "Cancelled" ? "overdue" : "closed";
 		case "cancelled":
-			return "closed";
+			return settled ? "paid" : "closed";
 		default:
 			return "none";
 	}

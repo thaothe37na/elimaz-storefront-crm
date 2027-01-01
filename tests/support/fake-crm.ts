@@ -282,6 +282,33 @@ export function fakeExpireOrder(crm: FakeCrm, ref: string) {
 	});
 }
 
+/**
+ * Staff end a transfer by hand: its money attached without the code (attempt cancelled), or a late one on a restored
+ * order (attempt stays expired). `received` 0: staff only let the order go on, to be paid on delivery.
+ */
+export function fakeKeepOrder(
+	crm: FakeCrm,
+	ref: string,
+	o: { received: number; attempt: "cancelled" | "expired" },
+) {
+	const payment = crm.state.payments.get(ref);
+	const view = crm.state.orderViews.get(ref);
+	if (!payment || !view) throw new Error("no transfer for " + ref);
+	crm.state.payments.set(ref, { ...payment, status: o.attempt });
+	crm.state.orderViews.set(ref, {
+		...view,
+		status: "confirmed",
+		displayStatus: "confirmed",
+		prepaidTotal: o.received,
+		paymentStatus:
+			o.received >= view.grandTotal
+				? "paid"
+				: o.received
+					? "partial"
+					: "unpaid",
+	});
+}
+
 type Route = {
 	method: string;
 	pattern: RegExp;

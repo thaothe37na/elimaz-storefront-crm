@@ -14,6 +14,7 @@ import {
 import {
 	type FakeCrm,
 	fakeExpireOrder,
+	fakeKeepOrder,
 	fakePayment,
 	fakePayOrder,
 	startFakeCrm,
@@ -278,6 +279,44 @@ describe("bank transfer by QR", () => {
 				payment: { status: "expired" },
 				orderStatus: "Cancelled",
 			});
+		});
+
+		it.each(["cancelled", "expired"] as const)(
+			"attempt %s, all the money on the order: says so, with the order's total",
+			async (attempt) => {
+				const ref = await placed();
+				const due = crm.state.orderViews.get(ref)!.grandTotal;
+				if (attempt === "expired") fakeExpireOrder(crm, ref);
+				fakeKeepOrder(crm, ref, { received: due + 20_000, attempt });
+				const p = await api().orderPayment(OWNER, ref);
+				expect(orderPaymentSchema.safeParse(p).success).toBe(true);
+				expect(p).toMatchObject({
+					payment: { status: attempt },
+					received: due + 20_000,
+					settledTotal: due,
+					orderStatus: "Preparing",
+				});
+			},
+		);
+
+		it("not settled: kept to be paid on delivery, part of the money, or paid in cash on delivery", async () => {
+			const ref = await placed();
+			for (const received of [0, 100_000]) {
+				fakeKeepOrder(crm, ref, { received, attempt: "cancelled" });
+				expect(await api().orderPayment(OWNER, ref)).not.toHaveProperty(
+					"settledTotal",
+				);
+			}
+			fakeKeepOrder(crm, ref, { received: 0, attempt: "cancelled" });
+			crm.state.orderViews.set(ref, {
+				...crm.state.orderViews.get(ref)!,
+				status: "delivered",
+				displayStatus: "delivered",
+				paymentStatus: "paid",
+			});
+			expect(await api().orderPayment(OWNER, ref)).not.toHaveProperty(
+				"settledTotal",
+			);
 		});
 
 		it("staff changed the amount: the new code and amount", async () => {

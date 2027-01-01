@@ -137,6 +137,38 @@ test("shipping and address failures explain themselves, retry, and keep ordering
 	expect(sent).toBe(0);
 });
 
+for (const code of ["INSUFFICIENT_AVAILABLE", "VARIANT_UNAVAILABLE"])
+	for (const width of [375, 1512])
+		test(`${code} while choosing delivery: says so and leads to the cart, no retry that cannot work, at ${width}px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 812 });
+			await page.route("**/commerce/v1/shipping-options", (route) =>
+				route.fulfill(refuse(code, 409)),
+			);
+			await cart(page);
+			await recipient(page);
+			const box = page.locator("#shipping-section").getByRole("alert");
+			await expect(box).toContainText("Một sản phẩm không còn đủ số lượng.");
+			await expect(box).toContainText("đổi size hoặc giảm số lượng");
+			await expect(
+				page.getByText(/Chưa tải được dịch vụ và phí giao/),
+			).toHaveCount(0);
+			await expect(page.getByRole("button", { name: "Thử lại" })).toHaveCount(0);
+			expect(
+				await page.evaluate(
+					() => document.documentElement.scrollWidth <= innerWidth,
+				),
+			).toBe(true);
+			await box.getByRole("link", { name: "Về giỏ hàng" }).click();
+			await expect(page).toHaveURL(/\/gio-hang$/);
+			// What was typed is still there on the way back.
+			await page.goto("/dat-hang");
+			await expect(page.getByLabel("Họ và tên", { exact: true })).toHaveValue(
+				"Khách thử lỗi",
+			);
+		});
+
 test("reloading checkout keeps what was typed", async ({ page }) => {
 	await cart(page);
 	await page.getByLabel("Họ và tên", { exact: true }).fill("Khách tải lại");

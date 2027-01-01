@@ -8,6 +8,7 @@ import {
 import {
 	type FakeCrm,
 	fakeExpireOrder,
+	fakeKeepOrder,
 	fakePayment,
 	fakePayOrder,
 	startFakeCrm,
@@ -239,6 +240,55 @@ test("time over: being checked until the CRM decides, then cancelled, and 'Đặ
 	await page.getByRole("button", { name: "Đặt lại" }).click();
 	await expect(page).toHaveURL(/dat-hang/);
 	await expect(page.getByTestId("checkout-total")).toContainText("450.000");
+});
+
+test("money without the code, attached by staff: 'Đã nhận tiền', never 'the QR no longer works'", async ({
+	page,
+}, info) => {
+	const ref = await order(page);
+	const due = crm.state.orderViews.get(ref)!.grandTotal;
+	fakeKeepOrder(crm, ref, { received: due, attempt: "cancelled" });
+	const title = page.getByRole("heading", { level: 1 });
+	await expect(title).toHaveText("Đã nhận tiền", { timeout: 15_000 });
+	await expect(page.locator("main")).not.toContainText("không còn hiệu lực");
+	await expect(page.locator("main")).not.toContainText("chuyển dư");
+	await page.reload();
+	await expect(title).toHaveText("Đã nhận tiền");
+	await page.screenshot({ path: info.outputPath("gan-tay.png"), fullPage: true });
+});
+
+test("late money on a restored order: 'Đã nhận tiền'; while still cancelled it says cancelled", async ({
+	page,
+}) => {
+	const ref = await order(page);
+	const title = page.getByRole("heading", { level: 1 });
+	fakeExpireOrder(crm, ref);
+	await expect(title).toHaveText("Đơn đã hủy vì quá hạn thanh toán", {
+		timeout: 15_000,
+	});
+	const due = crm.state.orderViews.get(ref)!.grandTotal;
+	crm.state.orderViews.set(ref, {
+		...crm.state.orderViews.get(ref)!,
+		prepaidTotal: due,
+		paymentStatus: "paid",
+	});
+	await page.reload();
+	await expect(title).toHaveText("Đơn đã hủy vì quá hạn thanh toán");
+	fakeKeepOrder(crm, ref, { received: due, attempt: "expired" });
+	await page.reload();
+	await expect(title).toHaveText("Đã nhận tiền");
+});
+
+test("staff moved the order to cash, nothing paid: never 'Đã nhận tiền'", async ({
+	page,
+}) => {
+	const ref = await order(page);
+	fakeKeepOrder(crm, ref, { received: 0, attempt: "cancelled" });
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+		"Mã QR này không còn hiệu lực",
+		{ timeout: 15_000 },
+	);
+	await expect(page.locator("main")).not.toContainText("Đã nhận tiền");
 });
 
 test("staff changed the order: the QR on screen is drawn again", async ({

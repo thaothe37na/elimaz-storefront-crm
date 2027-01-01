@@ -143,7 +143,7 @@ export function Checkout({
 		[method, setMethod] = useState<PaymentMethod>(bankQr ? "bank_qr" : "cod"),
 		[quote, setQuote] = useState<Quote | null>(null),
 		[shippingState, setShippingState] = useState<
-			"idle" | "loading" | "ready" | "error"
+			"idle" | "loading" | "ready" | "error" | "stock"
 		>("idle"),
 		[busy, setBusy] = useState(false),
 		[error, setError] = useState(""),
@@ -324,8 +324,17 @@ export function Checkout({
 						)[0];
 					if (first) setSelected(first.ref);
 				})
-				.catch(() => {
+				.catch((e) => {
 					if (run !== shippingRun.current) return;
+					// Sold out while the shopper was here: asking again gives the same answer, only the cart can change it.
+					if (
+						e instanceof PublicApiError &&
+						["INSUFFICIENT_AVAILABLE", "VARIANT_UNAVAILABLE"].includes(e.code)
+					) {
+						setShippingState("stock");
+						stop("stock");
+						return;
+					}
 					setShippingState("error");
 					stop("shipping_load_failed");
 				});
@@ -1601,6 +1610,19 @@ export function Checkout({
 									</button>
 								</div>
 							)}
+							{shippingState === "stock" && (
+								<div className="warnbox shipping-prompt" role="alert">
+									<Icon name="info" />
+									<span>
+										<b>Một sản phẩm không còn đủ số lượng.</b> Vui lòng về giỏ
+										hàng để đổi size hoặc giảm số lượng. Thông tin đã nhập vẫn
+										được giữ.
+									</span>
+									<Link className="btn btn-line sm" href="/gio-hang">
+										Về giỏ hàng
+									</Link>
+								</div>
+							)}
 							{shippingState === "ready" && !options.length && (
 								<div className="warnbox shipping-prompt" role="status">
 									<Icon name="info" />
@@ -1691,7 +1713,7 @@ export function Checkout({
 										: ""}
 								</p>
 							)}
-							{shippingMissing && !selected && (
+							{shippingMissing && !selected && shippingState !== "stock" && (
 								<em className="ferr field-error" role="alert">
 									Chọn một dịch vụ giao hàng trước khi đặt.
 								</em>

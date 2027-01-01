@@ -199,6 +199,8 @@ export type Transfer = z.infer<typeof transferSchema>;
 export const orderPaymentSchema = z.object({
 	payment: transferSchema.nullable(),
 	received: amount,
+	/** The order's total, present only when money received before delivery covers it, whatever became of the code. */
+	settledTotal: amount.optional(),
 	orderStatus: orderSchema.shape.status,
 	serverNow: z.string(),
 });

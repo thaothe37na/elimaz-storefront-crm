@@ -3580,9 +3580,15 @@ export function createCommerce(config: Config) {
 			if (payment?.status !== "pending") forgetOrderViews(ref);
 			const view = await crmOrderView(crm.client, ref).catch(() => null);
 			const order = projectCrm(followCrm(ref, view) ?? row.order, view);
+			const received = order.prepaidTotal ?? 0;
+			const total = order.payableTotal ?? 0;
 			return {
 				payment,
-				received: order.prepaidTotal ?? 0,
+				received,
+				// Cash taken on delivery also makes an order "paid", with nothing received before: not a transfer.
+				...(order.paymentStatus === "paid" && total > 0 && received >= total
+					? { settledTotal: total }
+					: {}),
 				orderStatus: waitingStatus(order, answer),
 				serverNow: serverNow(),
 			};

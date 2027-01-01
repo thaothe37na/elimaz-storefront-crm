@@ -157,7 +157,9 @@ export function TransferPanel({
 	const received = answer.received ?? 0;
 	if (phase === "none") return null;
 	if (phase === "paid") {
-		const extra = p ? received - p.amount : 0;
+		// A code that ended otherwise may have asked for another amount: the order's own total counts then.
+		const due = p?.status === "paid" ? p.amount : answer.settledTotal;
+		const extra = due ? received - due : 0;
 		return (
 			<StateBlock
 				icon="check"

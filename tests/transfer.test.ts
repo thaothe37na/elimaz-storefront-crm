@@ -37,6 +37,25 @@ describe("which screen", () => {
 		// A link from staff: its end does not cancel the order.
 		expect(transferPhase({ payment: payment("expired") }, -1)).toBe("closed");
 	});
+	it("the code is over but the order has all its money (attached by staff, or late): paid, unless the order is cancelled", () => {
+		for (const status of ["cancelled", "expired"] as const) {
+			const d = { payment: payment(status), settledTotal: 480_000 };
+			expect(transferPhase({ ...d, orderStatus: "Preparing" }, -1)).toBe("paid");
+			expect(transferPhase({ ...d, orderStatus: "Delivered" }, -1)).toBe("paid");
+			for (const orderStatus of [
+				"Cancelled",
+				"ShipmentCancelled",
+				"Deleted",
+			] as const)
+				expect(transferPhase({ ...d, orderStatus }, -1)).not.toBe("paid");
+			expect(
+				transferPhase(
+					{ payment: payment(status), orderStatus: "Preparing" },
+					-1,
+				),
+			).toBe("closed");
+		}
+	});
 	it("cancelled, or shipped, or nothing to pay", () => {
 		expect(transferPhase({ payment: payment("cancelled") }, 1000)).toBe(
 			"closed",
