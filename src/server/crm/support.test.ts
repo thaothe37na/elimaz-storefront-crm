@@ -2,6 +2,7 @@
 // before the request, the request carries their CRM ids, staff answers in the CRM show on the request page, the
 // customer answers and withdraws there, the cancel form goes to webCancelOrder, and exchange eligibility is the CRM's.
 // Orders that are not CRM orders keep the website's own requests. [WB04]
+import { CANCEL_MESSAGE_MAX } from "../../features/support/client";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -489,7 +490,28 @@ describe("order requests through the CRM", () => {
 			expect(ops("webCancelOrder")[0].body).toEqual({ note });
 		});
 
-		it("a long message still fits the CRM's 500 characters", async () => {
+		it("the longest message the form takes reaches staff whole, whatever the reason", async () => {
+			crm.state.cancelOutcomes.set(ORDER, { cancelled: true });
+			const message = "ạ".repeat(CANCEL_MESSAGE_MAX);
+			for (const [i, reason] of [
+				"CHANGED_MIND",
+				"DUPLICATE",
+				"ADDRESS_CHANGE",
+				"OTHER",
+			].entries())
+				await support().create(ORDER, {
+					...cancel(key(50 + i)),
+					reason,
+					message,
+				});
+			const notes = ops("webCancelOrder").map(
+				(x) => (x.body as { note: string }).note,
+			);
+			expect(notes).toHaveLength(4);
+			for (const note of notes) expect(note.endsWith(message)).toBe(true);
+		});
+
+		it("a longer message from an older page still fits the CRM's 500 characters", async () => {
 			crm.state.cancelOutcomes.set(ORDER, { cancelled: true });
 			await support().create(ORDER, {
 				...cancel(key(48)),

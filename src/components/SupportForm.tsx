@@ -9,7 +9,11 @@ import {
 	HUMAN_CHECK_MESSAGE,
 	isHumanCheckCode,
 } from "../features/security/human-check";
-import { reasons, uploadEvidence } from "../features/support/client";
+import {
+	CANCEL_MESSAGE_MAX,
+	reasons,
+	uploadEvidence,
+} from "../features/support/client";
 import {
 	attachmentSchema,
 	type ServiceRequest,
@@ -254,8 +258,8 @@ export function SupportForm({
 						))}
 					</select>
 				</div>
-				<label className="fld2 form-field" htmlFor="supportMessage">
-					Mô tả thêm
+				<div className="fld2 form-field">
+					<label htmlFor="supportMessage">Mô tả thêm</label>
 					<textarea
 						id="supportMessage"
 						placeholder="Mô tả nhu cầu hoặc vấn đề cần ELIMAZ hỗ trợ..."
@@ -263,10 +267,18 @@ export function SupportForm({
 						onChange={(e) => setMessage(e.target.value)}
 						required
 						minLength={5}
-						maxLength={1000}
+						maxLength={type === "CANCEL" ? CANCEL_MESSAGE_MAX : 1000}
+						aria-describedby={
+							type === "CANCEL" ? "supportMessageHint" : undefined
+						}
 						disabled={busy || uncertain}
 					/>
-				</label>
+					{type === "CANCEL" && (
+						<small className="muted" id="supportMessageHint">
+							Tối đa {CANCEL_MESSAGE_MAX} ký tự.
+						</small>
+					)}
+				</div>
 				<div className="fld2 support-upload">
 					<button
 						type="button"

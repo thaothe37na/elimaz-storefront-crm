@@ -9,6 +9,8 @@ export const reasons = {
 	WRONG_ITEM: "Sản phẩm nhận chưa đúng",
 	OTHER: "Lý do khác",
 };
+/** The CRM takes 500 characters with a cancel, the reason's words included (support/service.ts). */
+export const CANCEL_MESSAGE_MAX = 400;
 /** Per-line exchange reasons (spec 22/Q06), customer words. */
 export const exchangeReasons = {
 	TOO_SMALL: "Chật",

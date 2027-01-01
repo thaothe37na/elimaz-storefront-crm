@@ -113,6 +113,22 @@ test("a refused human check says so instead of 'order not found'", async ({
 	).toBeVisible();
 	await expect(page.getByText("Không tìm thấy đơn")).toHaveCount(0);
 });
+test("the cancel form says and keeps its 400 characters; a question keeps 1000", async ({
+	page,
+}) => {
+	const ref = await order(page);
+	const box = page.getByLabel("Mô tả thêm", { exact: true });
+	for (const width of [375, 1512]) {
+		await page.setViewportSize({ width, height: 812 });
+		await page.goto("/don-hang/" + ref + "/ho-tro?loai=huy");
+		await expect(box).toHaveAttribute("maxlength", "400");
+		await expect(box).toHaveAccessibleDescription("Tối đa 400 ký tự.");
+		await expect(page.getByText("Tối đa 400 ký tự.")).toBeVisible();
+	}
+	await page.goto("/don-hang/" + ref + "/ho-tro");
+	await expect(box).toHaveAttribute("maxlength", "1000");
+	await expect(page.getByText("Tối đa 400 ký tự.")).toHaveCount(0);
+});
 test("customer sends cancel request with a private image; receipt is not cancellation", async ({
 	page,
 }) => {
