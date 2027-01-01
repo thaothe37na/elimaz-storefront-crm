@@ -501,6 +501,14 @@ function statusView(order: PublicOrder, phase: TransferPhase | null) {
 				steps: track(3, "Đang hoàn về"),
 			};
 		case "ReturnReview":
+			// The CRM says "returned" only for a parcel the carrier brought back undelivered; an order whose goods the
+			// shopper returned stays "delivered" there. Orders of the old POS said it for both: neutral words below.
+			if (order.source === "crm")
+				return {
+					badge: orderLabel(order.status),
+					title: "Đơn giao không thành, hàng đã về shop",
+					body: "Đơn vị vận chuyển đã hoàn hàng về ELIMAZ. Nếu vẫn muốn nhận hàng hoặc cần hỗ trợ, vui lòng chọn “Liên hệ về đơn”.",
+				};
 			return {
 				badge: orderLabel(order.status),
 				title: "Yêu cầu đã được xử lý",

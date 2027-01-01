@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import sharp from "sharp";
 import type { z } from "zod";
+import { reasons } from "../../features/support/client";
 import {
 	type ExchangeEligibility,
 	requestInput,
@@ -361,12 +362,17 @@ export function createSupport({
 		let result: ServiceRequest;
 		let local = 0;
 		if (body.type === "CANCEL") {
-			// webCancelOrder takes a note only (≤ 500): the reason code leads it. Photos stay on the website.
+			// webCancelOrder takes a note only (≤ 500), no reason: the one the shopper chose leads it in the form's own
+			// words ("Lý do khác" says nothing, so the message goes alone). Photos stay on the website.
+			const note =
+				body.reason === "OTHER"
+					? body.message
+					: `Lý do: ${reasons[body.reason]}. ${body.message}`;
 			const r = await crmCancelOrder(
 				client,
 				orderRef,
 				keyHash,
-				`[${body.reason}] ${body.message}`.slice(0, 500),
+				note.slice(0, 500),
 			);
 			// 401/403/404 (key, permission, order not in the CRM yet): try again later, not "not eligible".
 			if (

@@ -465,9 +465,39 @@ describe("order requests through the CRM", () => {
 				state: "RECEIVED",
 			});
 			const sent = ops("webCancelOrder")[0];
-			expect(sent.body).toEqual({ note: "[CHANGED_MIND] Em đặt nhầm màu ạ" });
+			expect(sent.body).toEqual({
+				note: "Lý do: Thay đổi nhu cầu. Em đặt nhầm màu ạ",
+			});
 			expect(sent.headers["idempotency-key"]).toMatch(/^[0-9a-f]{64}$/);
 			expect(serviceRequestSchema.safeParse(r).success).toBe(true);
+		});
+
+		// webCancelOrder has no reason field: a chosen reason reaches staff in Vietnamese, "Lý do khác" adds nothing.
+		it.each([
+			["OTHER", "Em đặt nhầm màu ạ"],
+			["DUPLICATE", "Lý do: Đặt trùng đơn. Em đặt nhầm màu ạ"],
+			[
+				"ADDRESS_CHANGE",
+				"Lý do: Cần đổi thông tin nhận hàng. Em đặt nhầm màu ạ",
+			],
+		])("reason %s → the note staff read has no code", async (reason, note) => {
+			crm.state.cancelOutcomes.set(ORDER, {
+				cancelled: false,
+				requestRef: "YC-0104",
+			});
+			await support().create(ORDER, { ...cancel(key(47)), reason });
+			expect(ops("webCancelOrder")[0].body).toEqual({ note });
+		});
+
+		it("a long message still fits the CRM's 500 characters", async () => {
+			crm.state.cancelOutcomes.set(ORDER, { cancelled: true });
+			await support().create(ORDER, {
+				...cancel(key(48)),
+				message: "a".repeat(900),
+			});
+			const { note } = ops("webCancelOrder")[0].body as { note: string };
+			expect(note).toHaveLength(500);
+			expect(note).toMatch(/^Lý do: Thay đổi nhu cầu\. a+$/);
 		});
 
 		it("not with a carrier yet → cancelled at once: a closed case, never sent again", async () => {

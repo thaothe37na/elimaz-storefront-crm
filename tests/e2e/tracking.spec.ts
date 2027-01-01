@@ -132,6 +132,53 @@ test("delivered offers the exchange entry; issue and cancelled use their own cop
 	).toHaveCount(0);
 });
 
+// 01/01/2027: the CRM says "returned" only when the carrier brought an undelivered parcel back; an order whose goods
+// the shopper sent back stays "delivered" there. Orders of the old POS said it for both, so they keep neutral words.
+for (const width of [375, 1512])
+	test(`a parcel the carrier brought back is not called a handled request, at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 844 });
+		const title = (name: string) =>
+			page.getByRole("heading", { level: 1, name, exact: true });
+		await show(page, {
+			status: "ReturnReview",
+			shipmentStatus: "RETURNING",
+			source: "crm",
+		});
+		const status = page.locator(".order-detail .status");
+		await expect(
+			title("Đơn giao không thành, hàng đã về shop"),
+		).toBeVisible();
+		await expect(status.locator(".order-status-badge")).toHaveText("Đã hoàn");
+		await expect(status).toContainText(
+			"Đơn vị vận chuyển đã hoàn hàng về ELIMAZ. Nếu vẫn muốn nhận hàng hoặc cần hỗ trợ, vui lòng chọn “Liên hệ về đơn”.",
+		);
+		await expect(status).not.toContainText(/yêu cầu/i);
+		await expect(
+			page.getByRole("link", { name: "Liên hệ về đơn" }),
+		).toBeVisible();
+		expect(
+			await page.evaluate(
+				() =>
+					document.documentElement.scrollWidth -
+					document.documentElement.clientWidth,
+			),
+		).toBeLessThanOrEqual(0);
+		await page.unrouteAll();
+		// Goods the shopper sent back: the CRM keeps the order delivered.
+		await show(page, {
+			status: "Delivered",
+			shipmentStatus: "DELIVERED",
+			deliveredAt: "2026-12-20T03:00:00.000Z",
+			source: "crm",
+		});
+		await expect(title("Đơn hàng đã giao")).toBeVisible();
+		await page.unrouteAll();
+		await show(page, { status: "ReturnReview", shipmentStatus: "RETURNING" });
+		await expect(title("Yêu cầu đã được xử lý")).toBeVisible();
+	});
+
 // Owner 24/12/2026 (mockup "đơn đã bị shop xóa", option A): short words, no items, no money, no recipient; help is on
 // Zalo because the CRM takes no request for a deleted order.
 for (const width of [360, 390, 1512])
