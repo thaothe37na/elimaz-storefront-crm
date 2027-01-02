@@ -95,6 +95,8 @@ export type FakeCrm = {
 			string,
 			CrmSchemas["WebOrderCreated"] & { request: unknown; submittedVia: string }
 		>;
+		/** Added to the order number: a second fake CRM behind the same website must not give the first one's codes. */
+		orderCodeOffset?: number;
 		/** Task 212: webCreateOrder prices the order like webQuote and refuses as the CRM does (quote_changed,
 		 * item_unavailable, out_of_stock, coupon_invalid); off by default (Task 210 tests send free-form orders). */
 		priceOrders: boolean;
@@ -955,7 +957,7 @@ const defaults: Record<string, FakeHandler> = {
 		}
 		const created: CrmSchemas["WebOrderCreated"] = {
 			orderId: randomUUID(),
-			code: `W${String(crm.state.orders.size + 1).padStart(6, "0")}`,
+			code: `W${String((crm.state.orderCodeOffset ?? 0) + crm.state.orders.size + 1).padStart(6, "0")}`,
 			status: "new",
 			grandTotal,
 			priceReview,

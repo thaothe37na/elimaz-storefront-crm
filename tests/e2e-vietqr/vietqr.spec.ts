@@ -16,7 +16,7 @@ import {
 
 const LINE = `crm-${variantId(1, 0)}`;
 let crm: FakeCrm;
-test.beforeAll(async () => {
+test.beforeAll(async ({}, info) => {
 	crm = await startFakeCrm({
 		port: Number(process.env.E2E_VIETQR_PORT) + 1,
 	});
@@ -24,6 +24,8 @@ test.beforeAll(async () => {
 	crm.state.taxonomy = sampleTaxonomy;
 	crm.state.locations = sampleLocations;
 	crm.state.priceOrders = true;
+	// Each screen size (and a worker restarted after a failure) has a new fake CRM, the website keeps its orders.
+	crm.state.orderCodeOffset = info.workerIndex * 1000;
 	crm.state.shipping.fallbackFee = 30_000;
 	switchQr(true);
 });
