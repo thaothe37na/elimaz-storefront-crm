@@ -2167,6 +2167,21 @@ input[type="search"]::-webkit-search-results-button {
 		animation: none;
 	}
 }
+/* Safari and every iPhone browser: no View Transitions API there (it could freeze the page, see setUpPageChanges), the
+   new page just fades in. Opacity only: a transform would move the fixed buy bar inside the page. */
+[data-page-fade] .page-view {
+	animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards page-fade-in;
+}
+@keyframes page-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	[data-page-fade] .page-view {
+		animation: none;
+	}
+}
 /* Navigation feedback while the next page streams in: the skeleton (holding the page height so the footer does not
    jump up) and a thin progress bar drawn by its ::before. The bar must not be a separate first element of the
    loading screen: a fixed element at top 0 sits above scroll-padding-top, so Next scrolled the page down to it and

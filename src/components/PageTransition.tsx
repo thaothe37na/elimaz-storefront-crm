@@ -1,6 +1,12 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, ViewTransition } from "react";
+import {
+	type ReactNode,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	ViewTransition,
+} from "react";
 
 /** A page transition still running after this long is cut: the new page shows at once (owner 05/12, "chốt an toàn"). */
 export const TRANSITION_LIMIT_MS = 1000;
@@ -66,6 +72,32 @@ export function guardViewTransitions(
 }
 
 /**
+ * How pages change in this browser. Safari and every browser on iPhone (WebKit, `vendor` "Apple Computer, Inc."): the
+ * View Transitions API is switched off (`plain`). There a page change could freeze the whole page for about 5 s after
+ * the tap, next page already fetched (seen 02/01/2027 on "Mua ngay" and a menu link; on Linux WebKit 9 page changes in
+ * 300 with the API, 0 in 300 without). Timers freeze with it, so guardViewTransitions cannot cut it short. React then
+ * swaps the page at once and the new page fades in with plain CSS (`data-page-fade` in globals.css). Other browsers
+ * keep the transition with the safety cut.
+ */
+export function setUpPageChanges(
+	doc: DocumentLike,
+	vendor: string,
+): { plain: boolean; remove: () => void } {
+	if (!vendor.startsWith("Apple"))
+		return { plain: false, remove: guardViewTransitions(doc) };
+	if (typeof doc.startViewTransition !== "function")
+		return { plain: true, remove: () => undefined };
+	// Shadows the browser's method; deleting the shadow brings it back.
+	doc.startViewTransition = undefined;
+	return {
+		plain: true,
+		remove: () => {
+			delete doc.startViewTransition;
+		},
+	};
+}
+
+/**
  * Route change = one short opacity cross-fade of the page body (see .page-fade in globals.css), nothing moves.
  * Keyed by pathname so the old and new page are a separate exit/enter pair: each snapshot stays where it was on
  * screen (no morph between pages of different height or scroll position). `default="none"` keeps every other
@@ -74,7 +106,22 @@ export function guardViewTransitions(
  */
 export function PageTransition({ children }: { children: ReactNode }) {
 	const pathname = usePathname();
-	useEffect(() => guardViewTransitions(document as DocumentLike), []);
+	const plain = useRef(false);
+	const shown = useRef(pathname);
+	useEffect(() => {
+		const setUp = setUpPageChanges(
+			document as DocumentLike,
+			navigator.vendor ?? "",
+		);
+		plain.current = setUp.plain;
+		return setUp.remove;
+	}, []);
+	// Set at the first page change, not at load: the page the shopper lands on must show at once, without a fade.
+	useLayoutEffect(() => {
+		if (shown.current === pathname) return;
+		shown.current = pathname;
+		if (plain.current) document.documentElement.dataset.pageFade = "";
+	}, [pathname]);
 	return (
 		<ViewTransition
 			key={pathname}

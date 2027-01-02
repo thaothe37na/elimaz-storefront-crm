@@ -68,9 +68,17 @@ for (const width of [390, 1440])
 			variantIds("test-shirt-pink-m"),
 		);
 		await page.goto(productPath("chan-vay-chu-a-xoe"));
-		await page
-			.getByRole("button", { name: "Chọn màu Đen", exact: true })
-			.click();
+		// Pressed again until it takes: right after the page loads React may not have attached yet, and the press is lost.
+		const black = page.getByRole("button", {
+			name: "Chọn màu Đen",
+			exact: true,
+		});
+		await expect(async () => {
+			await black.click();
+			await expect(black).toHaveAttribute("aria-pressed", "true", {
+				timeout: 500,
+			});
+		}).toPass({ timeout: 10_000 });
 		const buyNow = page
 			.locator(".buy-row")
 			.getByRole("button", { name: "Mua ngay" });

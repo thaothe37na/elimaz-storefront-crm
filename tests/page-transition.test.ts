@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	guardViewTransitions,
+	setUpPageChanges,
 	TRANSITION_LIMIT_MS,
 } from "../src/components/PageTransition";
 
@@ -94,6 +95,44 @@ describe("page transition safety cut", () => {
 	it("a browser without the View Transitions API: nothing to guard", () => {
 		const doc = {};
 		const remove = guardViewTransitions(doc);
+		remove();
+		expect(doc).toEqual({});
+	});
+});
+
+// Safari (every iPhone browser, the Facebook app included): the browser's own page transition could freeze the page
+// for about 5 s after a tap ("Mua ngay", a menu link), timers included, so the 1 s cut above cannot help there.
+describe("page changes on Safari", () => {
+	const APPLE = "Apple Computer, Inc.";
+
+	it("the browser's transition is never started: React finds no API and swaps the page at once", () => {
+		class Doc {
+			startViewTransition() {}
+		}
+		const doc = new Doc();
+		const { plain, remove } = setUpPageChanges(doc as never, APPLE);
+		expect(plain).toBe(true);
+		expect(doc.startViewTransition).toBeUndefined();
+		remove();
+		expect(doc.startViewTransition).toBe(Doc.prototype.startViewTransition);
+	});
+
+	it("other browsers keep the transition, with the safety cut", () => {
+		const { doc, started } = fakeDocument(true);
+		const original = doc.startViewTransition;
+		const { plain, remove } = setUpPageChanges(doc, "Google Inc.");
+		expect(plain).toBe(false);
+		doc.startViewTransition(vi.fn() as never);
+		expect(started).toHaveLength(1);
+		expect(doc.startViewTransition).not.toBe(original);
+		remove();
+		expect(doc.startViewTransition).toBe(original);
+	});
+
+	it("an older Safari without the API: nothing to switch off, the plain fade still applies", () => {
+		const doc = {};
+		const { plain, remove } = setUpPageChanges(doc, APPLE);
+		expect(plain).toBe(true);
 		remove();
 		expect(doc).toEqual({});
 	});
