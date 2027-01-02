@@ -4,11 +4,7 @@
 import type { CrmClient, CrmSchemas } from "./client";
 
 export type CrmPayment = CrmSchemas["WebOrderPayment"];
-/** closedReason "paid" (the order got its money another way) is newer than the generated contract. */
-export type CrmPaymentLink = Omit<
-	CrmSchemas["WebPaymentLink"],
-	"closedReason"
-> & { closedReason?: "shipped" | "paid" };
+export type CrmPaymentLink = CrmSchemas["WebPaymentLink"];
 
 const STATES: readonly string[] = ["pending", "paid", "expired", "cancelled"];
 /**
