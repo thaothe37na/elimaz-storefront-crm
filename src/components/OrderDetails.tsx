@@ -184,11 +184,13 @@ export function OrderDetails({ publicRef }: { publicRef: string }) {
 	const fee =
 		order.shippingFee.state === "QUOTED" ? order.shippingFee.amount : null;
 	const view = statusView(order, phase);
-	// Waiting for the transfer, or cancelled (was it for being overdue?); kept on screen to say "Đã nhận tiền".
+	// Waiting for the transfer, or cancelled (was it for being overdue?); kept on screen to say "Đã nhận tiền", or that
+	// it is now paid on delivery.
 	const transfer =
 		order.paymentMethod === "bank_qr" &&
 		(["AwaitingPayment", "Cancelled"].includes(order.status) ||
-			phase === "paid");
+			phase === "paid" ||
+			phase === "cash");
 	const tone = orderTone(order.status) && " " + orderTone(order.status);
 	const failed = (label: string) =>
 		label === "Giao chưa thành công" || label === "Đang hoàn về";

@@ -7,6 +7,7 @@ import {
 } from "../support/crm-catalog";
 import {
 	type FakeCrm,
+	fakeClosedLink,
 	fakeExpireOrder,
 	fakeKeepOrder,
 	fakePayment,
@@ -281,17 +282,35 @@ test("late money on a restored order: 'Đã nhận tiền'; while still cancelle
 	await expect(title).toHaveText("Đã nhận tiền");
 });
 
-test("staff moved the order to cash, nothing paid: never 'Đã nhận tiền'", async ({
-	page,
-}) => {
-	const ref = await order(page);
-	fakeKeepOrder(crm, ref, { received: 0, attempt: "cancelled" });
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-		"Mã QR này không còn hiệu lực",
-		{ timeout: 15_000 },
-	);
-	await expect(page.locator("main")).not.toContainText("Đã nhận tiền");
-});
+for (const received of [0, 100_000])
+	test(`staff moved the order to cash, ${received} received: what is left to pay on delivery`, async ({
+		page,
+	}, info) => {
+		const ref = await order(page);
+		const total = crm.state.orderViews.get(ref)!.grandTotal;
+		fakeKeepOrder(crm, ref, { received, attempt: "cancelled" });
+		const title = page.getByRole("heading", { level: 1 });
+		const main = page.locator("main");
+		await expect(title).toHaveText(
+			"Đơn đã chuyển sang thanh toán khi nhận hàng",
+			{ timeout: 15_000 },
+		);
+		await expect(main).toContainText(
+			`Bạn trả ${(total - received).toLocaleString("vi-VN")}`,
+		);
+		await expect(main).toContainText("không cần chuyển khoản nữa");
+		await expect(main).not.toContainText("không còn hiệu lực");
+		await expect(main).not.toContainText("Đã nhận tiền");
+		await expect(qr(page)).toHaveCount(0);
+		await page.reload();
+		await expect(title).toHaveText(
+			"Đơn đã chuyển sang thanh toán khi nhận hàng",
+		);
+		await page.screenshot({
+			path: info.outputPath("tra-khi-nhan.png"),
+			fullPage: true,
+		});
+	});
 
 test("staff changed the order: the QR on screen is drawn again", async ({
 	page,
@@ -420,11 +439,7 @@ test.describe("staff's link", () => {
 	});
 
 	test("shipped: pay on delivery, no QR", async ({ page }) => {
-		crm.state.paymentLinks.set(token, {
-			orderCode: "DH000777",
-			closedReason: "shipped",
-			payment: { ...fakePayment(), status: "cancelled" },
-		});
+		crm.state.paymentLinks.set(token, fakeClosedLink("cancelled", "shipped"));
 		await open(page);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 			"Đơn đã gửi, thanh toán khi nhận hàng",
@@ -432,13 +447,20 @@ test.describe("staff's link", () => {
 		await expect(qr(page)).toHaveCount(0);
 	});
 
+	test("paid another way: 'Đã nhận tiền'", async ({ page }) => {
+		crm.state.paymentLinks.set(token, fakeClosedLink("cancelled", "paid"));
+		await open(page);
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+			"Đã nhận tiền",
+		);
+		await expect(page.locator("main")).not.toContainText("chuyển dư");
+		await expect(qr(page)).toHaveCount(0);
+	});
+
 	test("over: the code no longer works, but never 'the order is cancelled'", async ({
 		page,
 	}) => {
-		crm.state.paymentLinks.set(token, {
-			orderCode: "DH000777",
-			payment: { ...fakePayment(), status: "expired" },
-		});
+		crm.state.paymentLinks.set(token, fakeClosedLink("expired"));
 		await open(page);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 			"Mã QR này không còn hiệu lực",

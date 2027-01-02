@@ -15,6 +15,7 @@ import {
 import type { AddressInfo, Socket } from "node:net";
 import { join } from "node:path";
 import type { CrmSchemas } from "../../src/server/crm/client";
+import type { CrmPaymentLink } from "../../src/server/crm/payments";
 
 export type FakeReply = {
 	status: number;
@@ -131,7 +132,7 @@ export type FakeCrm = {
 		 * its view; fakePayOrder and fakeExpireOrder move both as the CRM does. */
 		payments: Map<string, CrmSchemas["WebOrderPayment"]>;
 		/** Links staff send (CRM TT-8) by token; a cancelled link is not here (404). */
-		paymentLinks: Map<string, CrmSchemas["WebPaymentLink"]>;
+		paymentLinks: Map<string, CrmPaymentLink>;
 		/** webCancelOrder answers by externalRef (absent: 200 cancelled when the order exists, else 404). */
 		cancelOutcomes: Map<
 			string,
@@ -282,6 +283,26 @@ export function fakeExpireOrder(crm: FakeCrm, ref: string) {
 		displayStatus: "cancelled",
 		cancellable: false,
 	});
+}
+
+/** A link that is over, as the CRM answers it: no QR and no bank details (they are empty, not absent). */
+export function fakeClosedLink(
+	status: "cancelled" | "expired",
+	closedReason?: CrmPaymentLink["closedReason"],
+): CrmPaymentLink {
+	return {
+		orderCode: "DH000777",
+		...(closedReason ? { closedReason } : {}),
+		payment: {
+			...fakePayment(),
+			status,
+			qrPayload: "",
+			bankBin: "",
+			bankName: "",
+			accountNumber: "",
+			accountName: "",
+		},
+	};
 }
 
 /**

@@ -4,16 +4,24 @@
 import type { CrmClient, CrmSchemas } from "./client";
 
 export type CrmPayment = CrmSchemas["WebOrderPayment"];
+/** closedReason "paid" (the order got its money another way) is newer than the generated contract. */
+export type CrmPaymentLink = Omit<
+	CrmSchemas["WebPaymentLink"],
+	"closedReason"
+> & { closedReason?: "shipped" | "paid" };
 
 const STATES: readonly string[] = ["pending", "paid", "expired", "cancelled"];
-/** Everything a shopper needs to pay is there; anything less is treated as no answer. */
+/**
+ * While there is something to pay, everything needed to pay it is there; anything less is treated as no answer. Once
+ * a link is over the CRM leaves the QR and the account empty on purpose.
+ */
 const usable = (p: CrmPayment | undefined): p is CrmPayment =>
 	!!p &&
 	STATES.includes(p.status) &&
 	Number.isSafeInteger(p.amount) &&
 	p.amount > 0 &&
 	[p.transferCode, p.qrPayload, p.accountNumber].every(
-		(s) => typeof s === "string" && !!s,
+		(s) => typeof s === "string" && (!!s || p.status !== "pending"),
 	) &&
 	!Number.isNaN(Date.parse(p.expiresAt));
 
@@ -44,9 +52,9 @@ const TOKEN = /^[A-Za-z0-9_-]{16,128}$/;
 export async function paymentLink(
 	client: CrmClient,
 	token: unknown,
-): Promise<PaymentAnswer<CrmSchemas["WebPaymentLink"]>> {
+): Promise<PaymentAnswer<CrmPaymentLink>> {
 	if (typeof token !== "string" || !TOKEN.test(token)) return { kind: "none" };
-	const r = await client.get<CrmSchemas["WebPaymentLink"]>(
+	const r = await client.get<CrmPaymentLink>(
 		`/api/v1/web/payment-links/${token}`,
 	);
 	if (r.ok)
