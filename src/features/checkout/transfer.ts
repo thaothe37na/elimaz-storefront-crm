@@ -10,7 +10,9 @@ export type TransferData = {
 	settledTotal?: number;
 	/** The order as it is now; a link does not say, and its end cancels nothing. */
 	orderStatus?: PublicOrder["status"];
-	closed?: "shipped";
+	/** Moved to cash on delivery: what is left to pay (orderPaymentSchema). */
+	cashDue?: number;
+	closed?: "shipped" | "paid";
 	serverNow: string;
 };
 export type TransferPhase =
@@ -20,15 +22,20 @@ export type TransferPhase =
 	| "paid"
 	| "overdue"
 	| "shipped"
+	/** Staff moved the order to cash on delivery. */
+	| "cash"
 	/** The code no longer works for another reason (order cancelled by someone, link over, replaced). */
 	| "closed"
 	| "none";
 
 export function transferPhase(
-	d: Pick<TransferData, "payment" | "orderStatus" | "closed" | "settledTotal">,
+	d: Pick<
+		TransferData,
+		"payment" | "orderStatus" | "closed" | "settledTotal" | "cashDue"
+	>,
 	left: number,
 ): TransferPhase {
-	if (d.closed) return "shipped";
+	if (d.closed) return d.closed;
 	// Staff attached the money by hand (the CRM closes the code as cancelled), or restored an order paid too late: the
 	// code is over, the order is paid. A cancelled order never is, whatever money came.
 	const settled =
@@ -45,7 +52,8 @@ export function transferPhase(
 			if (settled) return "paid";
 			return d.orderStatus === "Cancelled" ? "overdue" : "closed";
 		case "cancelled":
-			return settled ? "paid" : "closed";
+			if (settled) return "paid";
+			return d.cashDue ? "cash" : "closed";
 		default:
 			return "none";
 	}

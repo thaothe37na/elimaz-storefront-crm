@@ -2417,6 +2417,14 @@ export function createCommerce(config: Config) {
 			...(changedAt ? { statusUpdatedAt: changedAt } : {}),
 		};
 	}
+	/** Orders still to be delivered: the carrier can collect what is left. */
+	const CASH_DUE: PublicOrderStatus[] = [
+		"AwaitingConfirmation",
+		"Preparing",
+		"AwaitingPickup",
+		"InTransit",
+		"DeliveryIssue",
+	];
 	/** May still wait for a bank transfer: only the CRM's attempt can tell (awaitingTransfer). */
 	const maybeAwaiting = (o: Order) =>
 		!!crm &&
@@ -3582,6 +3590,15 @@ export function createCommerce(config: Config) {
 			const order = projectCrm(followCrm(ref, view) ?? row.order, view);
 			const received = order.prepaidTotal ?? 0;
 			const total = order.payableTotal ?? 0;
+			const orderStatus = waitingStatus(order, answer);
+			// Staff moved it to cash: the transfer is cancelled, the order goes on and money is still due. Only from the
+			// CRM's own answer: an old copy of the order could name a wrong amount.
+			const cash =
+				!!view &&
+				payment?.status === "cancelled" &&
+				["unpaid", "partial"].includes(order.paymentStatus) &&
+				received < total &&
+				CASH_DUE.includes(orderStatus);
 			return {
 				payment,
 				received,
@@ -3589,7 +3606,8 @@ export function createCommerce(config: Config) {
 				...(order.paymentStatus === "paid" && total > 0 && received >= total
 					? { settledTotal: total }
 					: {}),
-				orderStatus: waitingStatus(order, answer),
+				...(cash ? { cashDue: total - received } : {}),
+				orderStatus,
 				serverNow: serverNow(),
 			};
 		},
@@ -3601,11 +3619,14 @@ export function createCommerce(config: Config) {
 			if (answer.kind === "unanswered")
 				throw new CommerceError("CRM_UNAVAILABLE", 503);
 			const { orderCode, closedReason, payment } = answer.value;
-			const closed = closedReason === "shipped";
+			const closed =
+				closedReason === "shipped" || closedReason === "paid"
+					? closedReason
+					: null;
 			return {
 				orderCode,
-				...(closed ? { closed: "shipped" as const } : {}),
-				// Closed: no account or QR leaves the server, so nobody can pay an order that is paid on delivery.
+				...(closed ? { closed } : {}),
+				// Closed: no account or QR leaves the server, so nobody can pay an order that is paid, or paid on delivery.
 				payment: closed ? null : payment,
 				serverNow: new Date().toISOString(),
 			};

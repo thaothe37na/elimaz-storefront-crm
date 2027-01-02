@@ -183,17 +183,23 @@ export const orderSchema = z.strictObject({
 });
 export type PublicOrder = z.infer<typeof orderSchema>;
 
-const transferSchema = z.object({
-	status: z.enum(["pending", "paid", "expired", "cancelled"]),
-	amount: z.number().int().positive(),
-	transferCode: z.string().min(1),
-	/** The VietQR text, drawn as it is. */
-	qrPayload: z.string().min(1),
-	bankName: z.string(),
-	accountNumber: z.string().min(1),
-	accountName: z.string(),
-	expiresAt: z.string(),
-});
+const transferSchema = z
+	.object({
+		status: z.enum(["pending", "paid", "expired", "cancelled"]),
+		amount: z.number().int().positive(),
+		transferCode: z.string(),
+		/** The VietQR text, drawn as it is. Empty, like the account, once a staff link is over. */
+		qrPayload: z.string(),
+		bankName: z.string(),
+		accountNumber: z.string(),
+		accountName: z.string(),
+		expiresAt: z.string(),
+	})
+	.refine(
+		(t) =>
+			t.status !== "pending" ||
+			(!!t.transferCode && !!t.qrPayload && !!t.accountNumber),
+	);
 export type Transfer = z.infer<typeof transferSchema>;
 /** GET orders/{ref}/payment: the order's latest transfer (null: none) and the server's clock for the countdown. */
 export const orderPaymentSchema = z.object({
@@ -201,14 +207,16 @@ export const orderPaymentSchema = z.object({
 	received: amount,
 	/** The order's total, present only when money received before delivery covers it, whatever became of the code. */
 	settledTotal: amount.optional(),
+	/** Staff moved the order from a transfer to cash: what is left to pay the carrier. */
+	cashDue: amount.optional(),
 	orderStatus: orderSchema.shape.status,
 	serverNow: z.string(),
 });
 /** POST payment-links {token}: what a link sent by staff opens. */
 export const paymentLinkSchema = z.object({
 	orderCode: z.string(),
-	/** The order went to the carrier: pay on delivery, nothing to transfer. */
-	closed: z.literal("shipped").optional(),
+	/** "shipped": with the carrier, pay on delivery. "paid": the order got its money another way. */
+	closed: z.enum(["shipped", "paid"]).optional(),
 	payment: transferSchema.nullable(),
 	serverNow: z.string(),
 });

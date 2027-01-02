@@ -65,6 +65,21 @@ describe("which screen", () => {
 		);
 		expect(transferPhase({ payment: null }, 0)).toBe("none");
 	});
+	it("a link whose order got its money another way: paid", () => {
+		expect(transferPhase({ payment: null, closed: "paid" }, 0)).toBe("paid");
+	});
+	it("moved to cash on delivery: only when the server says what is left to pay", () => {
+		const d = { payment: payment("cancelled"), cashDue: 380_000 };
+		expect(transferPhase({ ...d, orderStatus: "Preparing" }, 1000)).toBe(
+			"cash",
+		);
+		expect(
+			transferPhase(
+				{ payment: payment("cancelled"), orderStatus: "Cancelled" },
+				1000,
+			),
+		).toBe("closed");
+	});
 });
 
 describe("the countdown", () => {

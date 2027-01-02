@@ -1065,7 +1065,10 @@ paths:
       description: |
         Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT, địa chỉ khách, món hàng. Token sai, của
         shop khác, link đã hủy → 404 not_found; riêng link tự hủy vì đơn đã gửi hãng → 200,
-        closedReason shipped. Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+        closedReason shipped; link đã hủy hay hết hạn mà đơn (chưa hủy) đã nhận đủ tiền theo đường khác → 200,
+        closedReason paid. Cả hai: payment không còn mã QR, tài khoản nhận (qrPayload, bankBin, bankName, accountNumber,
+        accountName là chuỗi rỗng): link đã đóng thì không đưa chỗ chuyển tiền. Token là bí mật: website không ghi vào log.
+        Đọc thẳng database, không bộ đệm.
       x-auth: service_key
       x-permission: web.orders.read
       parameters:
@@ -1699,12 +1702,15 @@ components:
         - invoice_provider_unknown
         - invoice_series_invalid
         - invoice_tax_code_invalid
-        # Thanh toán trực tuyến (TT-3, TT-4, TT-8)
+        # Thanh toán trực tuyến (TT-3, TT-4, TT-6, TT-8)
         - payment_account_not_ready
         - payment_just_received
+        - order_already_paid
+        - refund_not_open
         - payment_link_disabled
         - payment_link_unavailable
         - payment_method_unavailable
+        - payment_provider_unavailable
         # Kho (M1-28, M1-29, M1-35)
         - document_not_draft
         - document_not_editable
@@ -1971,6 +1977,15 @@ components:
           type: string
           format: uuid
           description: Chỉ có ở insufficient_stock, out_of_stock, stock_short — biến thể đầu tiên không đủ hàng
+        items:
+          type: array
+          description: Chỉ có ở out_of_stock của lần khôi phục, mở lại đơn — đủ danh sách món thiếu, kể cả món ở variantId (TT-7)
+          items:
+            type: object
+            required: [variantId, available]
+            properties:
+              variantId: {type: string, format: uuid}
+              available: {type: integer, format: int32}
         available:
           type: integer
           format: int32
@@ -3404,8 +3419,8 @@ components:
           type: string
         closedReason:
           type: string
-          enum: [shipped]
-          description: Vì sao link đóng; shipped là đơn đã gửi hãng, khách thanh toán khi nhận hàng (payment.status là cancelled)
+          enum: [shipped, paid]
+          description: Vì sao link đóng; shipped là đơn đã gửi hãng, khách thanh toán khi nhận hàng (payment.status là cancelled); paid là đơn đã nhận đủ tiền theo đường khác (payment.status là cancelled hay expired)
         payment:
           $ref: "#/components/schemas/WebOrderPayment"
     WebOrderLine:
@@ -3726,7 +3741,7 @@ components:
       enum: [not_found, disabled, not_started, expired, exhausted, min_subtotal, channel, bound_other, customer_limit, seller, zero_discount]
     OrderChannel:
       type: string
-      description: Kênh của đơn (manual, facebook, web, store; mốc sau có thể thêm giá trị)
+      description: Kênh của đơn (manual, facebook, zalo, web, store; mốc sau có thể thêm giá trị)
       pattern: "^[a-z][a-z0-9_]{0,31}$"
     Actor:
       type: object

@@ -22,7 +22,14 @@ import { useSupport } from "./SupportContext";
 const ASK_EVERY = 5_000;
 /** Long after the deadline the CRM is still not done: keep looking, less often. */
 const ASK_SLOW = 30_000;
-const DONE: TransferPhase[] = ["paid", "overdue", "closed", "shipped", "none"];
+const DONE: TransferPhase[] = [
+	"paid",
+	"overdue",
+	"closed",
+	"shipped",
+	"cash",
+	"none",
+];
 
 /**
  * The bank transfer screen: the QR the CRM made, the amount, the transfer content, the countdown, and what became of
@@ -186,6 +193,17 @@ export function TransferPanel({
 				className="pay-state"
 				title="Đơn đã gửi, thanh toán khi nhận hàng"
 				text="Đơn đã được bàn giao vận chuyển. Bạn trả tiền cho nhân viên giao hàng, không cần chuyển khoản nữa."
+			/>
+		);
+	if (phase === "cash")
+		return (
+			<StateBlock
+				icon="truck"
+				role="status"
+				level={level}
+				className="pay-state"
+				title="Đơn đã chuyển sang thanh toán khi nhận hàng"
+				text={`Bạn trả ${money(answer.cashDue ?? 0)} cho nhân viên giao hàng, không cần chuyển khoản nữa.`}
 			/>
 		);
 	if (phase === "overdue") {

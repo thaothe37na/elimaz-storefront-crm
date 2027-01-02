@@ -13,6 +13,7 @@ import {
 } from "../../../tests/support/crm-catalog";
 import {
 	type FakeCrm,
+	fakeClosedLink,
 	fakeExpireOrder,
 	fakeKeepOrder,
 	fakePayment,
@@ -319,6 +320,39 @@ describe("bank transfer by QR", () => {
 			);
 		});
 
+		it.each([0, 100_000])(
+			"staff moved the order to cash, %i received: what is left to pay on delivery",
+			async (received) => {
+				const ref = await placed();
+				const total = crm.state.orderViews.get(ref)!.grandTotal;
+				fakeKeepOrder(crm, ref, { received, attempt: "cancelled" });
+				const p = await api().orderPayment(OWNER, ref);
+				expect(orderPaymentSchema.parse(p).cashDue).toBe(total - received);
+			},
+		);
+
+		it("no amount to pay on delivery: all the money is here, the code is not over, or the order is not to be delivered", async () => {
+			const ref = await placed();
+			const due = async () => (await api().orderPayment(OWNER, ref)).cashDue;
+			expect(await due()).toBeUndefined();
+			const total = crm.state.orderViews.get(ref)!.grandTotal;
+			fakeKeepOrder(crm, ref, { received: total, attempt: "cancelled" });
+			expect(await due()).toBeUndefined();
+			fakeKeepOrder(crm, ref, { received: 0, attempt: "expired" });
+			expect(await due()).toBeUndefined();
+			fakeKeepOrder(crm, ref, { received: 0, attempt: "cancelled" });
+			const view = crm.state.orderViews.get(ref)!;
+			for (const status of ["cancelled", "delivered"] as const) {
+				forgetOrderViews();
+				crm.state.orderViews.set(ref, {
+					...view,
+					status,
+					displayStatus: status,
+				});
+				expect(await due()).toBeUndefined();
+			}
+		});
+
 		it("staff changed the amount: the new code and amount", async () => {
 			const ref = await placed();
 			const next = fakePayment({ amount: 777_000 });
@@ -422,16 +456,45 @@ describe("bank transfer by QR", () => {
 			});
 		});
 
-		it("closed because the order was shipped: nothing to pay with leaves the server", async () => {
-			crm.state.paymentLinks.set(TOKEN, {
-				orderCode: "DH000123",
-				closedReason: "shipped",
-				payment: { ...fakePayment(), status: "cancelled" },
-			});
+		it.each(["shipped", "paid"] as const)(
+			"closed, %s: says why; nothing to pay with leaves the server",
+			async (reason) => {
+				crm.state.paymentLinks.set(TOKEN, fakeClosedLink("cancelled", reason));
+				const r = await link({ token: TOKEN });
+				expect(r.status).toBe(200);
+				const { data } = await r.json();
+				expect(paymentLinkSchema.safeParse(data).success).toBe(true);
+				expect(data).toMatchObject({ orderCode: "DH000777", closed: reason });
+				expect(data.payment).toBeNull();
+			},
+		);
+
+		it("paid another way after its deadline: paid, not over", async () => {
+			crm.state.paymentLinks.set(TOKEN, fakeClosedLink("expired", "paid"));
 			const { data } = await (await link({ token: TOKEN })).json();
-			expect(data).toMatchObject({ orderCode: "DH000123", closed: "shipped" });
-			expect(data.payment).toBeNull();
+			expect(data).toMatchObject({ closed: "paid", payment: null });
 		});
+
+		it("over its deadline: an answer, though the CRM leaves the QR and the account empty", async () => {
+			crm.state.paymentLinks.set(TOKEN, fakeClosedLink("expired"));
+			const r = await link({ token: TOKEN });
+			expect(r.status).toBe(200);
+			const { data } = await r.json();
+			expect(paymentLinkSchema.safeParse(data).success).toBe(true);
+			expect(data.payment.status).toBe("expired");
+			expect(data.closed).toBeUndefined();
+		});
+
+		it.each(["qrPayload", "accountNumber"] as const)(
+			"still to pay but no %s: no answer, never a QR screen without it",
+			async (field) => {
+				crm.state.paymentLinks.set(TOKEN, {
+					orderCode: "DH000777",
+					payment: { ...fakePayment(), [field]: "" },
+				});
+				expect((await link({ token: TOKEN })).status).toBe(503);
+			},
+		);
 
 		it("wrong or cancelled: 404", async () => {
 			expect((await link({ token: TOKEN })).status).toBe(404);
